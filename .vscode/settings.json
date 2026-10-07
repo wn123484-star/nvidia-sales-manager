@@ -1,0 +1,15 @@
+{
+  "liveServer.settings.root": "/public",
+  "liveServer.settings.port": 5500,
+  "liveServer.settings.host": "127.0.0.1",
+  "liveServer.settings.useLocalIp": false,
+  "liveServer.settings.cors": false,
+  "liveServer.settings.headers": {
+    "Cache-Control": "no-store"
+  },
+  "liveServer.settings.proxy": {
+    "enable": true,
+    "baseUri": "/api",
+    "proxyUri": "http://127.0.0.1:8002/api"
+  }
+}
