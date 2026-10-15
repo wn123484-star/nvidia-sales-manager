@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chi tiết sản phẩm – Nvidia</title>
+  <link rel="stylesheet" href="./css/global.css">
+  <link rel="stylesheet" href="./css/home.css">
+  <link rel="stylesheet" href="./css/product.css">
+  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/product-detail.js"></script>
+  <script type="module" src="./js/auth.js"></script>
+</head>
+<body data-page="product">
+  <div id="site-header" inert></div>
+  <noscript>Vui lòng bật JavaScript để xem thông tin sản phẩm.</noscript>
+  <main id="main-content" inert>
+    <nav class="product-breadcrumb" aria-label="Đường dẫn trang">
+      <a href="./index.html">Trang chủ</a><span aria-hidden="true">/</span><span id="breadcrumb-name">Chi tiết sản phẩm</span>
+    </nav>
+    <p id="product-loading" role="status">Đang tải sản phẩm...</p>
+    <article id="product-detail" class="product-detail" aria-labelledby="product-name" hidden>
+      <div class="product-visual">
+        <div id="product-image" class="product-image product-detail-image" role="img"></div>
+      </div>
+      <div class="product-info">
+        <p class="demo-label">Sản phẩm minh họa</p>
+        <h1 id="product-name"></h1>
+        <div class="detail-rating">
+          <span id="product-stars" class="stars" role="img">★★★★★</span>
+          <strong id="product-rating"></strong>
+          <span id="product-sold"></span>
+        </div>
+        <p id="product-price" class="detail-price"></p>
+        <section class="product-description" aria-labelledby="description-title">
+          <h2 id="description-title">Mô tả sản phẩm</h2>
+          <p id="product-description"></p>
+        </section>
+        <div class="detail-actions">
+          <button id="product-add-cart" class="detail-add-cart" type="button"><svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg>Thêm vào giỏ</button>
+          <button id="product-favorite" class="detail-favorite" type="button" data-upgrade="Yêu thích"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>Yêu thích</button>
+        </div>
+        <a class="detail-back" href="./index.html">← Tiếp tục xem sản phẩm</a>
+      </div>
+    </article>
+    <section id="product-not-found" class="product-not-found" hidden>
+      <h1>Không tìm thấy sản phẩm</h1>
+      <p>Liên kết sản phẩm không hợp lệ. Bạn có thể chọn lại sản phẩm từ trang chủ.</p>
+      <a class="detail-back" href="./index.html">← Về trang chủ</a>
+    </section>
+  </main>
+  <p id="message" role="status" aria-live="polite"></p>
+  <div id="site-footer" inert></div>
+</body>
+</html>

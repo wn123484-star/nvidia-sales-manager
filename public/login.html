@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nvidia – Đăng nhập</title>
+  <link rel="stylesheet" href="./css/global.css">
+  <link rel="stylesheet" href="./css/auth.css">
+  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/auth.js"></script>
+</head>
+<body data-page="login">
+<div id="site-header" inert></div>
+<noscript>Vui lòng bật JavaScript để sử dụng website.</noscript>
+<main id="main-content" inert>
+<section id="auth" class="account-card">
+<a href="./index.html" class="back-home">← Trang chủ</a>
+<div class="tabs"><a id="login-tab" href="./login.html" class="selected">Đăng nhập</a><a id="register-tab" href="./register.html">Đăng ký</a></div>
+<form id="login-form">
+  <h1>Đăng nhập</h1>
+  <p>Dùng username hoặc Gmail của tài khoản đã xác minh.</p>
+  <label for="login-identifier">Username hoặc Gmail</label>
+  <input id="login-identifier" name="identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Username hoặc địa chỉ Gmail" required maxlength="254">
+  <label for="login-password">Mật khẩu</label>
+  <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+  <label class="password-toggle" for="login-show-password"><input id="login-show-password" type="checkbox">Hiện mật khẩu</label>
+  <button id="forgot-password" type="button" class="forgot-password" data-upgrade="Quên mật khẩu">Quên mật khẩu</button>
+  <button type="submit">Đăng nhập</button>
+  <a href="./register.html#verify" class="secondary auth-link" id="open-verify">Tôi cần xác minh Gmail</a>
+</form>
+<form id="forgot-password-form" hidden>
+  <h1>Quên mật khẩu</h1>
+  <p>Nhập Gmail đã xác minh. Chúng tôi sẽ gửi mã đặt lại mật khẩu.</p>
+  <label for="forgot-email">Gmail</label>
+  <input id="forgot-email" name="email" type="email" autocomplete="email" placeholder="ban@gmail.com" pattern="[^@]+@gmail\.com" required maxlength="254">
+  <button type="submit">Gửi mã đặt lại</button>
+  <button type="button" id="back-to-login-from-forgot" class="secondary">Quay lại đăng nhập</button>
+</form>
+<form id="forgot-reset-form" hidden>
+  <h1>Đặt lại mật khẩu</h1>
+  <p>Nhập mã 6 số đã gửi đến Gmail và tạo mật khẩu mới.</p>
+  <label for="forgot-reset-email">Gmail</label>
+  <input id="forgot-reset-email" name="email" type="email" autocomplete="email" placeholder="ban@gmail.com" pattern="[^@]+@gmail\.com" required maxlength="254">
+  <label for="forgot-code">Mã xác minh</label>
+  <input id="forgot-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+  <label for="forgot-reset-password">Mật khẩu mới</label>
+  <input id="forgot-reset-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+  <small>8–128 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.</small>
+  <label for="forgot-reset-confirm">Nhập lại mật khẩu mới</label>
+  <input id="forgot-reset-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+  <label class="password-toggle" for="forgot-reset-show-password"><input id="forgot-reset-show-password" type="checkbox">Hiện mật khẩu</label>
+  <button type="submit">Đặt lại mật khẩu</button>
+  <button type="button" id="resend-reset-code" class="secondary">Gửi lại mã</button>
+  <button type="button" id="back-to-login-from-reset" class="secondary">Quay lại đăng nhập</button>
+</form>
+<p id="message" role="status" aria-live="polite"></p>
+</section>
+</main>
+<div id="site-footer" inert></div>
+</body>
+</html>

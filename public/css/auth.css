@@ -1,0 +1,198 @@
+/* Form đăng nhập, đăng ký, xác minh Gmail và trang tài khoản. */
+
+.account-card {
+  max-width: 470px;
+  margin: 40px auto 60px;
+  padding: 30px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 8px 28px #0b2a5b12;
+}
+
+.back-home {
+  display: inline-block;
+  color: var(--green);
+  font-size: 14px;
+  margin-bottom: 24px;
+}
+
+.account-card h1 {
+  font-size: 26px;
+  margin: 24px 0 12px;
+}
+
+.account-dashboard {
+  max-width: 760px;
+}
+
+.account-dashboard h2 {
+  margin: 0 0 12px;
+  font-size: 19px;
+}
+
+.wallet-section,
+.orders-section,
+.admin-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dce5dc;
+}
+
+.wallet-balance {
+  margin: 0 0 8px;
+  color: var(--green) !important;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.admin-section summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.admin-section label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 14px;
+}
+
+.admin-section select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid #cbd9ce;
+  border-radius: 7px;
+  font: inherit;
+  background: white;
+}
+
+.admin-section button {
+  margin-top: 14px;
+}
+
+.account-order {
+  padding: 12px 0;
+  border-bottom: 1px solid #dce5dc;
+}
+
+.account-order p {
+  margin: 4px 0 0;
+}
+
+.account-card p,.account-card small {
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.account-card label {
+  display: block;
+  margin: 18px 0 7px;
+  font-weight: 600;
+}
+
+.account-card input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd9ce;
+  border-radius: 7px;
+  font-size: 16px;
+}
+
+.account-card button {
+  background: var(--green);
+  color: white;
+  border-radius: 7px;
+  padding: 12px 15px;
+  font-size: 15px;
+  font-weight: 600;
+  width: 100%;
+  margin-top: 20px;
+}
+
+.account-card .secondary {
+  background: #f0f7f0;
+  color: var(--green);
+  margin-top: 10px;
+}
+
+.account-card .forgot-password {
+  display: block;
+  width: auto;
+  margin: 12px 0 0 auto;
+  padding: 4px 0;
+  background: none;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 0;
+}
+
+.account-card .forgot-password:hover {
+  text-decoration: underline;
+}
+
+.tabs {
+  display: flex;
+  gap: 10px;
+}
+
+.tabs button {
+  margin: 0;
+  background: #edf3ed;
+  color: var(--muted);
+}
+
+.tabs .selected {
+  background: var(--green);
+  color: white;
+}
+
+.account-card .password-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.password-toggle input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+
+@media(max-width:550px) {
+  .account-card {
+    margin: 24px auto 40px;
+    padding: 24px;
+  }
+}
+
+.tabs a {
+  flex: 1;
+  padding: 12px 15px;
+  border-radius: 7px;
+  background: #edf3ed;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.account-card .auth-link {
+  display: block;
+  padding: 12px 15px;
+  border-radius: 7px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+#account-loading {
+  text-align: center;
+  color: var(--muted);
+}
