@@ -6,6 +6,9 @@ const kinds = { coin: 'Hạt xu', money: 'Hạt tiền', voucher: 'Hạt voucher
 const stages = ['Hạt giống / mầm', 'Cây non', 'Trưởng thành'];
 let state, selected = 0, shopKind = 'coin', storageTab = 'seeds', busy = false;
 let signature = '', receivedAt = 0, toastTimer, svgId = 0, modalVersion = 0;
+let wheel = null, wheelGesture = null, suppressPlotClickUntil = 0, lastWheelKind = 'coin';
+let harvestEffectId = 0;
+let seedBatch = null, batchPointer = null, batchScrollTimer = null, suppressBatchClickUntil = 0;
 
 function esc(value) {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -17,17 +20,21 @@ function toast(text, error = false) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 4800);
 }
 function modal(title, html) {
+  cancelBatchPlant();
+  closeSeedWheel();
   modalVersion++; $('modal-title').textContent = title; $('modal-body').innerHTML = html;
   if (!$('modal').open) $('modal').showModal();
 }
 function closeModal() { modalVersion++; $('modal').close(); }
 
 async function fetchState() {
-  if (busy) return;
+  if (busy || wheelGesture || batchPointer) return;
   try {
     const response = await fetch('/api/state', {cache:'no-store'});
     if (!response.ok) throw new Error('Không kết nối được server.');
-    acceptState(await response.json()); $('connection').hidden = true;
+    const next=await response.json();
+    if(!busy&&!wheelGesture&&!batchPointer)acceptState(next);
+    $('connection').hidden = true;
   } catch (error) { $('connection').textContent = 'Mất kết nối. Tiến trình đã lưu ở server; đang thử kết nối lại…'; $('connection').hidden = false; }
 }
 function acceptState(next, force = false) {
@@ -107,7 +114,7 @@ function renderScene() {
     const label = `Ô ${plot.id+1}: ${!plot.unlocked?'chưa mở':!plant?'đất trống':plant.name+', '+stages[plant.stage]+(plant.needs_water?', cần tưới':'')}`;
     const soil = plot.unlocked ? `<path d="M-65 0L0 -33L65 0L0 33Z" fill="#63813e"/><path class="soil-top" d="M-59 0L0 -29L59 0L0 29Z" fill="url(#soil)" stroke="#bb986a" stroke-width="3"/>${[-18,-8,2,12].map(v=>`<path d="M${-36+v} ${v/2+1}l49 -25" stroke="#765731" opacity=".4" stroke-width="2"/>`).join('')}` : `<path class="locked-top" d="M-61 0L0 -31L61 0L0 31Z" fill="#a3b48c" stroke="#c2cfab" stroke-width="3"/><g transform="translate(0 -4)" opacity=".6"><rect x="-8" y="-2" width="16" height="13" rx="3" fill="#eef3e6"/><path d="M-5 -2V-7a5 5 0 0 1 10 0v5" fill="none" stroke="#eef3e6" stroke-width="3"/><circle cy="4" r="1.5" fill="#8d9d78"/></g>`;
     const marker = !plant ? '' : plant.needs_water ? `<g transform="translate(30 -${plant.stage===0?42:68})"><circle r="10" fill="#edf8fc" stroke="#c5e8f4"/><path d="M0 -6Q-9 4 0 7Q9 4 0 -6" fill="#61afcd"/></g>` : plant.stage===2 ? `<g class="ready-glow" transform="translate(33 -87)"><circle r="11" fill="#76b900" stroke="#fff" stroke-width="2"/><path d="M-4 0L-1 4L5 -4" stroke="#fff" stroke-width="2" fill="none"/></g>` : '';
-    return `<g class="plot${selected===plot.id?' selected':''}" transform="translate(${x} ${y})" role="button" tabindex="0" data-plot="${plot.id}" aria-label="${esc(label)}"><title>${esc(label)}</title>${soil}<text x="0" y="18" text-anchor="middle" fill="${plot.unlocked?'#e4c89d':'#d7e2ca'}" font-size="10" opacity=".7">${plot.id+1}</text>${plant?`<g transform="translate(0 -4)" pointer-events="none"><ellipse cy="2" rx="24" ry="9" fill="#3e4821" opacity=".14"/>${plantArt(plant.crop,plant.stage,true)}</g>`:''}${marker}</g>`;
+    return `<g class="plot${selected===plot.id?' selected':''}" transform="translate(${x} ${y})" role="button" tabindex="0" data-plot="${plot.id}" aria-label="${esc(label)}"><title>${esc(label)}</title>${soil}<text x="0" y="18" text-anchor="middle" fill="${plot.unlocked?'#e4c89d':'#d7e2ca'}" font-size="10" opacity=".7">${plot.id+1}</text>${plant?`<g transform="translate(0 -4)"><ellipse cy="2" rx="24" ry="9" fill="#3e4821" opacity=".14"/>${plantArt(plant.crop,plant.stage,true)}</g>`:''}${marker}</g>`;
   }).join('');
   $('scene').innerHTML = `<svg viewBox="0 50 900 600" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Khu vườn nhìn nghiêng, 16 ô đất">${background}${tiles}</svg>`;
 }
@@ -145,7 +152,7 @@ function renderStorage() {
   $('storage-count').textContent=`${Object.values(state.seeds).reduce((a,b)=>a+b,0)} hạt trong kho`;
   let html='';
   if (storageTab==='seeds') {
-    html=Object.entries(state.seeds).filter(([,n])=>n>0).map(([key,n])=>{const [id,kind]=key.split(':');return `<div class="seed-item">${thumb(id)}<span class="quantity">×${n}</span><strong>${crop(id).name}</strong><p>${kinds[kind]}</p><button class="button secondary small" data-action="plant-dialog" data-seed="${key}">Trồng</button></div>`;}).join('');
+    html=Object.entries(state.seeds).filter(([,n])=>n>0).map(([key,n])=>{const [id,kind]=key.split(':');return `<div class="seed-item">${thumb(id)}<span class="quantity">×${n}</span><strong>${crop(id).name}</strong><p>${kinds[kind]}</p><button class="button secondary small" data-action="plant-dialog" data-seed="${key}">Trồng</button><button class="button secondary small seed-batch-source" data-action="batch-mode" data-drag-seed="${key}">Kéo nhiều ô</button></div>`;}).join('');
     html=html?`<div class="inventory-grid">${html}</div>`:empty('Kho hạt đang trống','Mua hạt ở cửa hàng hoặc nhận hạt từ nhiệm vụ.');
   } else if (storageTab==='produce') {
     html=state.produce.map(p=>`<div class="produce-row">${thumb(p.crop)}<div><strong>${p.name}</strong><p>${date(p.harvested_at)}<br>${p.kind==='money'?p.sold?'Đã bán cho Shop':`Có thể bán: ${money(p.reward)}`:p.kind==='coin'?`Đã nhận ${coins(p.reward)}`:'Voucher đã thêm vào tài khoản'}</p></div>${p.kind==='money'&&!p.sold?`<button class="button small" data-action="sell-dialog" data-produce="${p.id}">Bán</button>`:'<span class="tag">Đã ghi nhận</span>'}</div>`).join('')||empty('Chưa có mùa thu hoạch','Cây trưởng thành sẽ xuất hiện ở đây sau khi thu hoạch.');
@@ -170,11 +177,16 @@ function render() {
   if($('test-wallet')) $('test-wallet').textContent=money(state.wallet);
   if($('test-coins')) $('test-coins').textContent=coins(state.coins);
   $('plot-count').textContent=`${state.plots.filter(p=>p.unlocked).length} / 16 ô đất`;
+  const ready=state.plots.filter(p=>p.plant&&p.plant.stage===2).length;
+  $('harvest-all').disabled=ready===0;
+  $('harvest-all').textContent=`Thu hoạch tất cả (${ready})`;
   $('unlock-cost').textContent=state.plots.every(p=>p.unlocked)?'đã mở toàn bộ':coins(state.unlock_price);
   document.querySelector('[data-action="next-unlock"]').disabled=state.plots.every(p=>p.unlocked);
   $('speed').value=state.clock.speed;
   $('plot-picker').innerHTML=state.plots.map(p=>`<option value="${p.id}">Ô ${p.id+1} · ${!p.unlocked?'Chưa mở':!p.plant?'Đất trống':p.plant.name}</option>`).join('');
   renderScene();renderDetails();renderShop();renderStorage();renderTasks();
+  renderBatchSeeds();renderBatchPreview();
+  if(wheel){const plot=state.plots[wheel.plot];if(!plot.unlocked||plot.plant)closeSeedWheel();else renderSeedWheel();}
   $('activity').innerHTML=state.history.slice(0,3).map(h=>`<div class="activity-row"><span class="activity-dot">✓</span><div><p>${esc(h.text)}</p><time>${date(h.at)}</time></div></div>`).join('')||'<p class="empty-activity">Khu vườn mới đã sẵn sàng.<br>Bạn có 6 hạt giống khởi đầu trong kho.</p>';
 }
 function tick() {
@@ -190,6 +202,165 @@ function selectPlot(index) {
   selected=index;
   document.querySelectorAll('.plot').forEach(p=>p.classList.toggle('selected',Number(p.dataset.plot)===selected));
   renderDetails();
+}
+
+function wheelChoice(x,y,cx,cy,size) {
+  const dx=x-cx,dy=y-cy,distance=Math.hypot(dx,dy),scale=size/320;
+  if(distance<42*scale||distance>160*scale)return null;
+  const angle=(Math.atan2(dy,dx)*180/Math.PI+450)%360;
+  return Math.round(angle/72)%5;
+}
+function closeSeedWheel(restoreFocus=false) {
+  const index=wheel?.plot;
+  wheel=null;wheelGesture=null;$('seed-wheel').hidden=true;
+  if(restoreFocus&&index!==undefined)document.querySelector(`.plot[data-plot="${index}"]`)?.focus();
+}
+function openSeedWheel(index,x,y) {
+  if(busy||!state.plots[index]?.unlocked||state.plots[index].plant)return false;
+  const size=Math.max(180,Math.min(320,window.innerWidth-24,window.innerHeight-120));
+  if(x===undefined||y===undefined){const rect=document.querySelector(`.plot[data-plot="${index}"]`).getBoundingClientRect();x=rect.left+rect.width/2;y=rect.top+rect.height/2;}
+  const kind=[lastWheelKind,'coin','money','voucher'].find(k=>state.catalog.some(c=>(state.seeds[`${c.id}:${k}`]||0)>0))||'coin';
+  wheel={plot:index,kind,size,cx:Math.max(size/2+12,Math.min(x,window.innerWidth-size/2-12)),cy:Math.max(size/2+12,Math.min(y,window.innerHeight-size/2-94)),hot:null};
+  const root=$('seed-wheel');root.style.setProperty('--wheel-size',`${size}px`);root.style.left=`${wheel.cx-size/2}px`;root.style.top=`${wheel.cy-size/2}px`;
+  renderSeedWheel();root.hidden=false;$('wheel-cancel').focus({preventScroll:true});
+  return true;
+}
+function renderSeedWheel() {
+  if(!wheel)return;
+  const slices=state.catalog.map((c,i)=>{
+    const a=(-126+i*72)*Math.PI/180,b=a+72*Math.PI/180;
+    return `<path data-wheel-sector="${i}" d="M${160+158*Math.cos(a)} ${160+158*Math.sin(a)} A158 158 0 0 1 ${160+158*Math.cos(b)} ${160+158*Math.sin(b)} L${160+43*Math.cos(b)} ${160+43*Math.sin(b)} A43 43 0 0 0 ${160+43*Math.cos(a)} ${160+43*Math.sin(a)}Z"/>`;
+  }).join('');
+  $('seed-wheel').innerHTML=`<svg class="wheel-ring" viewBox="0 0 320 320" aria-hidden="true">${slices}</svg>${state.catalog.map((c,i)=>{
+    const angle=(-90+i*72)*Math.PI/180,key=`${c.id}:${wheel.kind}`,quantity=state.seeds[key]||0;
+    return `<button class="wheel-option${quantity?'':' unavailable'}" style="left:${50+31.5*Math.cos(angle)}%;top:${50+31.5*Math.sin(angle)}%" data-action="wheel-plant" data-wheel-index="${i}" data-seed="${key}" aria-label="${c.name}, ${kinds[wheel.kind]}, ${quantity} hạt" aria-pressed="false" ${quantity?'':'disabled'}>${thumb(c.id)}<span>${c.name}</span><small>${quantity?'×'+quantity:'Chưa có'}</small></button>`;
+  }).join('')}<button class="wheel-center" id="wheel-cancel" data-action="wheel-close" aria-label="Đóng vòng chọn hạt"><strong>Ô ${wheel.plot+1}</strong><span>Hủy</span></button><div class="wheel-kinds" aria-label="Loại hạt giống">${Object.entries(kinds).map(([kind,label])=>`<button data-action="wheel-kind" data-wheel-kind="${kind}" aria-pressed="${kind===wheel.kind}">${label}</button>`).join('')}</div><div class="wheel-help" aria-live="polite">${state.catalog.some(c=>(state.seeds[`${c.id}:${wheel.kind}`]||0)>0)?'Kéo rồi thả để trồng · hoặc bấm chọn hạt':'Chưa có hạt loại này. Mua hoặc nhận thêm từ nhiệm vụ.'}</div>`;
+  highlightWheel(wheel.hot);
+}
+function highlightWheel(index) {
+  if(!wheel)return;
+  wheel.hot=index;
+  document.querySelectorAll('[data-wheel-index]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.wheelIndex)===index)));
+  document.querySelectorAll('[data-wheel-sector]').forEach(s=>s.classList.toggle('highlight',Number(s.dataset.wheelSector)===index));
+}
+async function plantFromWheel(seed) {
+  if(!wheel||busy)return;
+  const index=wheel.plot;closeSeedWheel();
+  await act('plant',{plot:index,seed});
+}
+async function waterPlot(index) {
+  const result=await act('water',{plot:index});
+  if(result){const tile=document.querySelector(`.plot[data-plot="${index}"]`);if(tile)tile.insertAdjacentHTML('beforeend','<g class="water-puff" fill="#72bdd4"><path d="M-18 -60Q-27 -49-18 -46Q-9 -49-18 -60M0 -72Q-9 -61 0 -58Q9 -61 0 -72M18 -60Q9 -49 18 -46Q27 -49 18 -60"/></g>');}
+}
+function animateHarvest(plots) {
+  for(const [order,plot] of plots.entries()){
+    const plant=plot.plant,id=`harvest-effect-${++harvestEffectId}`;
+    const r=Math.floor(plot.id/4),c=plot.id%4,x=447+(c-r)*80,y=233+(c+r)*43;
+    const label=plant.kind==='coin'?`+${coins(plant.reward)}`:plant.kind==='voucher'?'+1 voucher':'+1 nông sản';
+    const sparks=Array.from({length:9},(_,i)=>{
+      const angle=i*Math.PI*2/9,dx=Math.round(Math.cos(angle)*54),dy=Math.round(Math.sin(angle)*32-30);
+      return `<circle class="harvest-spark" cx="0" cy="-16" r="${i%2?2.5:3.5}" fill="${i%2?'#76b900':'#e3bd4b'}" style="--spark-x:${dx}px;--spark-y:${dy}px"/>`;
+    }).join('');
+    $('harvest-effects').insertAdjacentHTML('beforeend',`<g id="${id}" transform="translate(${x} ${y})" style="--harvest-delay:${order*35}ms"><ellipse class="harvest-ring" cy="-2" rx="39" ry="18" fill="none" stroke="#a2cf58" stroke-width="3"/><g class="harvest-crop">${plantArt(plant.crop,2)}</g>${sparks}<text class="harvest-label" y="-30" text-anchor="middle">${esc(label)}</text></g>`);
+    setTimeout(()=>$(id)?.remove(),1600+order*35);
+  }
+}
+async function harvestPlots(index) {
+  if(busy)return;
+  closeSeedWheel();
+  const before=state.plots.filter(p=>p.plant&&(index===undefined||p.id===index)).map(p=>({id:p.id,plant:{...p.plant}}));
+  const result=await act(index===undefined?'harvest_all':'harvest',index===undefined?{}:{plot:index});
+  if(result)animateHarvest(before.filter(p=>!result.plots[p.id].plant));
+}
+async function activatePlot(index,x,y) {
+  if(!state||busy)return;
+  if(seedBatch){addBatchPlot(index);renderBatchPreview();return;}
+  closeSeedWheel();selectPlot(index);
+  const p=state.plots[index];
+  if(p.unlocked&&!p.plant)openSeedWheel(index,x,y);
+  else if(p.plant?.needs_water&&p.plant.stage<2)await waterPlot(index);
+  else if(p.plant?.stage===2)await harvestPlots(index);
+}
+
+function renderBatchSeeds() {
+  $('batch-seeds').innerHTML=Object.entries(state.seeds).filter(([,n])=>n>0).map(([key,n])=>{
+    const [id,kind]=key.split(':');
+    return `<button class="tray-seed seed-batch-source" data-action="batch-mode" data-drag-seed="${key}" aria-label="Kéo ${crop(id).name}, ${kinds[kind]}, ${n} hạt">${thumb(id)}<span>${crop(id).name}<small>${kinds[kind]} · ×${n}</small></span></button>`;
+  }).join('')||'<span class="subtle">Kho chưa có hạt giống. Mua thêm ở cửa hàng.</span>';
+}
+function beginBatchPlant(seed) {
+  if(busy||!(state.seeds[seed]>0))return false;
+  closeSeedWheel();
+  seedBatch={seed,plots:[]};renderBatchPreview();return true;
+}
+function stopBatchPointer() {
+  batchPointer=null;clearInterval(batchScrollTimer);batchScrollTimer=null;$('seed-drag-ghost').hidden=true;
+}
+function cancelBatchPlant() {
+  if(batchPointer){suppressBatchClickUntil=performance.now()+500;suppressPlotClickUntil=performance.now()+500;}
+  stopBatchPointer();seedBatch=null;renderBatchPreview();
+}
+function addBatchPlot(index) {
+  if(!seedBatch||index===null)return false;
+  const p=state.plots[index];
+  if(!p?.unlocked||p.plant||seedBatch.plots.includes(index)||seedBatch.plots.length>=state.seeds[seedBatch.seed])return false;
+  seedBatch.plots.push(index);return true;
+}
+function renderBatchPreview() {
+  if(seedBatch)seedBatch.plots=seedBatch.plots.filter(i=>state.plots[i]?.unlocked&&!state.plots[i].plant).slice(0,state.seeds[seedBatch.seed]||0);
+  $('batch-tools').hidden=!seedBatch;
+  $('garden').classList.toggle('batch-active',!!seedBatch);
+  document.querySelectorAll('.plot').forEach(p=>{const chosen=!!seedBatch?.plots.includes(Number(p.dataset.plot));p.classList.toggle('batch-preview',chosen);p.setAttribute('aria-pressed',String(chosen));});
+  document.querySelectorAll('.batch-sprout').forEach(p=>p.remove());
+  if(!seedBatch)return;
+  const [id,kind]=seedBatch.seed.split(':');
+  $('batch-title').textContent=`${crop(id).name} · ${kinds[kind]}`;
+  $('batch-count').textContent=`${seedBatch.plots.length} ô đã chọn / ${state.seeds[seedBatch.seed]||0} hạt · Thả chuột để gieo, Esc để hủy`;
+  $('batch-confirm').disabled=seedBatch.plots.length===0;
+  for(const index of seedBatch.plots){
+    const tile=document.querySelector(`.plot[data-plot="${index}"]`);
+    tile?.insertAdjacentHTML('beforeend',`<g class="batch-sprout" opacity=".65" pointer-events="none">${plantArt(id,0)}</g>`);
+  }
+}
+function plotAtPoint(x,y,rect) {
+  const scale=Math.min(rect.width/900,rect.height/600);
+  if(!scale)return null;
+  const px=(x-rect.left-(rect.width-900*scale)/2)/scale;
+  const py=50+(y-rect.top-(rect.height-600*scale)/2)/scale;
+  for(let i=0;i<16;i++){
+    const r=Math.floor(i/4),c=i%4,cx=447+(c-r)*80,cy=233+(c+r)*43;
+    if(Math.abs(px-cx)/59+Math.abs(py-cy)/29<=1)return i;
+  }
+  return null;
+}
+function updateBatchPointer(x,y) {
+  if(!seedBatch||!batchPointer)return;
+  if(Math.hypot(x-batchPointer.startX,y-batchPointer.startY)>10)batchPointer.dragged=true;
+  const rect=document.querySelector('#scene > svg').getBoundingClientRect();
+  const from=batchPointer.last||{x,y},steps=Math.max(1,Math.ceil(Math.hypot(x-from.x,y-from.y)/8));
+  let changed=false;
+  for(let i=1;i<=steps;i++)changed=addBatchPlot(plotAtPoint(from.x+(x-from.x)*i/steps,from.y+(y-from.y)*i/steps,rect))||changed;
+  batchPointer.last={x,y};batchPointer.x=x;batchPointer.y=y;
+  const ghost=$('seed-drag-ghost');ghost.style.left=`${Math.min(x+15,window.innerWidth-90)}px`;ghost.style.top=`${Math.min(y+15,window.innerHeight-60)}px`;
+  ghost.innerHTML=`${thumb(seedBatch.seed.split(':')[0])}<span>${seedBatch.plots.length} / ${state.seeds[seedBatch.seed]}</span>`;
+  ghost.hidden=!batchPointer.dragged;
+  if(changed)renderBatchPreview();
+}
+function startBatchPointer(event,source) {
+  batchPointer={id:event.pointerId,startX:event.clientX,startY:event.clientY,dragged:false};
+  source.setPointerCapture?.(event.pointerId);
+  updateBatchPointer(event.clientX,event.clientY);
+  batchScrollTimer=setInterval(()=>{
+    if(!batchPointer?.dragged)return;
+    const y=batchPointer.y,top=y<65?-22:y>window.innerHeight-65?22:0;
+    if(top){window.scrollBy({top,behavior:'instant'});updateBatchPointer(batchPointer.x,batchPointer.y);}
+  },40);
+}
+async function submitBatchPlant() {
+  if(busy||!seedBatch||!seedBatch.plots.length)return;
+  const fields={seed:seedBatch.seed,plots:[...seedBatch.plots]};
+  cancelBatchPlant();suppressPlotClickUntil=performance.now()+500;
+  await act('plant_many',fields);
 }
 
 function plantDialog(key, index) {
@@ -231,13 +402,62 @@ async function adDialog() {
     if(left===0){clearInterval(timer);$('ad-finish').disabled=false;$('ad-finish').textContent='Hoàn thành';}
   },200);
 }
+document.addEventListener('pointerdown',event=>{
+  if(!state||busy||event.button!==0||wheelGesture||batchPointer)return;
+  const seedSource=event.target.closest('[data-drag-seed]');
+  if(seedSource){event.preventDefault();if(beginBatchPlant(seedSource.dataset.dragSeed))startBatchPointer(event,seedSource);return;}
+  if(seedBatch){const plot=event.target.closest('[data-plot].plot');if(plot){event.preventDefault();startBatchPointer(event,plot);return;}}
+  if(event.target.closest('#seed-wheel'))return;
+  closeSeedWheel();
+  const plot=event.target.closest('[data-plot].plot');if(!plot)return;
+  const index=Number(plot.dataset.plot),p=state.plots[index];
+  if(!p.unlocked||p.plant)return;
+  event.preventDefault();selectPlot(index);openSeedWheel(index,event.clientX,event.clientY);
+  wheelGesture={id:event.pointerId,x:event.clientX,y:event.clientY,dragged:false};
+  plot.setPointerCapture?.(event.pointerId);
+});
+document.addEventListener('pointermove',event=>{
+  if(batchPointer&&event.pointerId===batchPointer.id){event.preventDefault();updateBatchPointer(event.clientX,event.clientY);return;}
+  if(!wheel||!wheelGesture||event.pointerId!==wheelGesture.id)return;
+  event.preventDefault();
+  if(Math.hypot(event.clientX-wheelGesture.x,event.clientY-wheelGesture.y)>12)wheelGesture.dragged=true;
+  const index=wheelGesture.dragged?wheelChoice(event.clientX,event.clientY,wheel.cx,wheel.cy,wheel.size):null;
+  highlightWheel(index!==null&&(state.seeds[`${state.catalog[index].id}:${wheel.kind}`]||0)>0?index:null);
+});
+document.addEventListener('pointerup',async event=>{
+  if(batchPointer&&event.pointerId===batchPointer.id){
+    event.preventDefault();updateBatchPointer(event.clientX,event.clientY);
+    const dragged=batchPointer.dragged;stopBatchPointer();suppressBatchClickUntil=performance.now()+500;suppressPlotClickUntil=performance.now()+500;
+    if(dragged&&seedBatch?.plots.length)await submitBatchPlant();
+    else if(!dragged&&seedBatch&&!seedBatch.plots.length)$('garden').scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
+  if(!wheel||!wheelGesture||event.pointerId!==wheelGesture.id)return;
+  const dragged=wheelGesture.dragged;
+  const index=dragged?wheelChoice(event.clientX,event.clientY,wheel.cx,wheel.cy,wheel.size):null;
+  const seed=index===null?null:`${state.catalog[index].id}:${wheel.kind}`;
+  wheelGesture=null;suppressPlotClickUntil=performance.now()+500;
+  if(dragged){event.preventDefault();if(seed&&(state.seeds[seed]||0)>0)await plantFromWheel(seed);else closeSeedWheel();}
+});
+document.addEventListener('pointercancel',()=>{closeSeedWheel();cancelBatchPlant();});
+document.addEventListener('pointerover',event=>{if(wheel&&!wheelGesture){const b=event.target.closest('[data-wheel-index]');if(b&&!b.disabled)highlightWheel(Number(b.dataset.wheelIndex));}});
+window.addEventListener('blur',()=>{closeSeedWheel();cancelBatchPlant();});
+window.addEventListener('resize',()=>{closeSeedWheel();cancelBatchPlant();});
+window.addEventListener('scroll',()=>closeSeedWheel(),true);
 document.addEventListener('click',async event=>{
-  const plot=event.target.closest('[data-plot].plot');if(plot){selectPlot(Number(plot.dataset.plot));return;}
+  const plot=event.target.closest('[data-plot].plot');if(plot){if(performance.now()>=suppressPlotClickUntil)await activatePlot(Number(plot.dataset.plot));return;}
   const kind=event.target.closest('[data-kind]');if(kind){shopKind=kind.dataset.kind;renderShop();return;}
   const tab=event.target.closest('[data-storage]');if(tab){storageTab=tab.dataset.storage;renderStorage();return;}
   const button=event.target.closest('[data-action]');if(!button||button.disabled||!state)return;
   const a=button.dataset.action,index=button.dataset.plot===undefined?undefined:Number(button.dataset.plot);
   if(a==='close')closeModal();
+  else if(a==='batch-mode'){if(performance.now()>=suppressBatchClickUntil&&beginBatchPlant(button.dataset.dragSeed))$('garden').scrollIntoView({behavior:'smooth',block:'center'});}
+  else if(a==='batch-confirm')await submitBatchPlant();
+  else if(a==='batch-cancel')cancelBatchPlant();
+  else if(a==='wheel-close')closeSeedWheel(true);
+  else if(a==='wheel-kind'){if(wheel){wheel.kind=button.dataset.wheelKind;lastWheelKind=wheel.kind;wheel.hot=null;renderSeedWheel();document.querySelector(`[data-wheel-kind="${wheel.kind}"]`)?.focus({preventScroll:true});}}
+  else if(a==='wheel-plant')await plantFromWheel(button.dataset.seed);
+  else if(a==='harvest-all')await harvestPlots();
   else if(a==='rules')rules();
   else if(a==='prices')prices();
   else if(a==='test-menu')testMenu();
@@ -255,8 +475,8 @@ document.addEventListener('click',async event=>{
   else if(a==='next-unlock'){const next=state.plots.find(p=>!p.unlocked);if(next)unlockDialog(next.id);}
   else if(a==='buy')await act(a,{seed:button.dataset.seed,quantity:Number($('quantity').value)});
   else if(a==='plant'||a==='unlock')await act(a,{plot:index,seed:button.dataset.seed});
-  else if(a==='water'){const result=await act(a,{plot:index});if(result){const tile=document.querySelector(`.plot[data-plot="${index}"]`);if(tile){tile.insertAdjacentHTML('beforeend','<g class="water-puff" fill="#72bdd4"><path d="M-18 -60Q-27 -49-18 -46Q-9 -49-18 -60M0 -72Q-9 -61 0 -58Q9 -61 0 -72M18 -60Q9 -49 18 -46Q27 -49 18 -60"/></g>');}}}
-  else if(a==='harvest')await act(a,{plot:index});
+  else if(a==='water')await waterPlot(index);
+  else if(a==='harvest')await harvestPlots(index);
   else if(a==='sell-dialog'){const p=state.produce.find(p=>p.id===button.dataset.produce);modal(`Bán ${p.name} cho Shop`,`<p>Nông sản sẽ được ghi nhận đã bán; tiền cộng vào ví mô phỏng.</p><div class="confirm-total"><span>Giá bán đã chốt khi trồng</span><strong>${money(p.reward)}</strong></div><div class="modal-buttons"><button class="button secondary" data-action="close">Để sau</button><button class="button" data-action="sell" data-produce="${p.id}">Xác nhận bán</button></div>`);}
   else if(a==='sell')await act(a,{produce:button.dataset.produce});
   else if(a==='claim')await act(a,{task:button.dataset.task});
@@ -266,7 +486,18 @@ document.addEventListener('click',async event=>{
   else if(a==='demo_order')await act(a);
   else if(a==='task-guide'){document.querySelector('#garden').scrollIntoView({behavior:'smooth'});toast(button.dataset.task==='water'?'Trồng một hạt, rồi tưới nước khi cây cần nước.':'Thu hoạch cây ở giai đoạn trưởng thành để hoàn thành nhiệm vụ.');}
 });
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.plot')){e.preventDefault();selectPlot(Number(e.target.dataset.plot));}});
+document.addEventListener('keydown',e=>{
+  if(seedBatch&&e.key==='Escape'){e.preventDefault();cancelBatchPlant();return;}
+  if(wheel&&e.key==='Escape'){e.preventDefault();closeSeedWheel(true);return;}
+  if(wheel&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){
+    e.preventDefault();const available=state.catalog.map((c,i)=>(state.seeds[`${c.id}:${wheel.kind}`]||0)>0?i:null).filter(i=>i!==null);
+    if(!available.length)return;
+    const forward=['ArrowRight','ArrowDown'].includes(e.key),current=available.indexOf(wheel.hot);
+    const next=current<0?(forward?0:available.length-1):(current+(forward?1:-1)+available.length)%available.length;
+    highlightWheel(available[next]);document.querySelector(`[data-wheel-index="${available[next]}"]`)?.focus({preventScroll:true});return;
+  }
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.plot')){e.preventDefault();activatePlot(Number(e.target.dataset.plot));}
+});
 $('speed').addEventListener('change',async e=>{const value=Number(e.target.value);await act('speed',{speed:value});$('speed').value=state.clock.speed;});
 $('plot-picker').addEventListener('change',e=>selectPlot(Number(e.target.value)));
 $('modal').addEventListener('click',e=>{if(e.target===$('modal')){const rect=$('modal').getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)closeModal();}});

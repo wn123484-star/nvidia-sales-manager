@@ -203,6 +203,21 @@ class Farm:
                                   needs_water=True, started=None, planted_at=now,
                                   reward=copy.deepcopy(crop['voucher'] if kind == 'voucher' else crop[f'{kind}_reward']))
             notice = f'Đã trồng {crop["name"]}. Tưới nước để cây bắt đầu lớn.'
+        elif action == 'plant_many':
+            key = fields.get('seed')
+            self.seed(key)
+            indices = fields.get('plots')
+            require(isinstance(indices, list) and 1 <= len(indices) <= 16,
+                    'Chọn từ 1 đến 16 ô đất để gieo hạt.')
+            plots = [self.plot(state, index) for index in indices]
+            available = state['seeds'].get(key, 0)
+            require(available > 0, 'Bạn đã hết hạt giống này.')
+            eligible = list(dict.fromkeys(p['id'] for p in plots if p['unlocked'] and p['plant'] is None))
+            eligible = eligible[:available]
+            require(eligible, 'Không có ô đất trống đã mở trong vùng chọn.')
+            for index in eligible:
+                self.perform(db, state, now, 'plant', {'plot': index, 'seed': key})
+            notice = f'Đã gieo {len(eligible)} hạt. Tưới nước để cây bắt đầu phát triển.'
         elif action == 'water':
             plot = self.plot(state, fields.get('plot'))
             plant = plot['plant']
@@ -229,6 +244,12 @@ class Farm:
                 notice = f'Đã thu hoạch {plant["name"]}. Vào kho để bán cho Shop.'
             plot['plant'] = None
             self.count(state, 'harvest')
+        elif action == 'harvest_all':
+            ready = [p['id'] for p in state['plots'] if p['plant'] and p['plant']['stage'] == 2]
+            require(ready, 'Chưa có cây trưởng thành để thu hoạch.')
+            for index in ready:
+                self.perform(db, state, now, 'harvest', {'plot': index})
+            notice = f'Đã thu hoạch {len(ready)} cây. Xu/voucher đã nhận; nông sản hạt tiền được đưa vào kho.'
         elif action == 'sell':
             produce = next((p for p in state['produce'] if p['id'] == fields.get('produce')), None)
             require(produce and produce['kind'] == 'money' and not produce['sold'], 'Nông sản không còn bán được.')

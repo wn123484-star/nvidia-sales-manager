@@ -203,6 +203,58 @@ class FarmTests(unittest.TestCase):
         state = self.act('harvest', plot=1)
         self.assertEqual(len(state['vouchers']), 1)
 
+    def test_harvest_all_rewards_mature_crops_once_and_leaves_young_plants(self):
+        self.act('plant', plot=0, seed='carrot:coin')
+        self.act('plant', plot=1, seed='strawberry:voucher')
+        self.act('plant', plot=2, seed='watermelon:money')
+        self.act('demo_grow')
+        self.act('plant', plot=3, seed='grape:coin')
+        state = self.act('harvest_all', request_id='harvest-garden-1')
+        self.assertEqual(state['coins'], 12920)
+        self.assertEqual(state['wallet'], 250000)
+        self.assertEqual(len(state['vouchers']), 1)
+        self.assertEqual(len(state['produce']), 3)
+        self.assertEqual(state['daily']['counts']['harvest'], 3)
+        self.assertTrue(all(state['plots'][i]['plant'] is None for i in [0, 1, 2]))
+        self.assertEqual(state['plots'][3]['plant']['stage'], 0)
+        state = self.act('harvest_all', request_id='harvest-garden-1')
+        self.assertEqual(state['coins'], 12920)
+        self.assertEqual(len(state['produce']), 3)
+        self.assertFalse(next(p for p in state['produce'] if p['kind'] == 'money')['sold'])
+
+    def test_harvest_all_rejects_empty_garden_without_changing_balances(self):
+        with self.assertRaises(GameError):
+            self.act('harvest_all')
+        self.assertEqual(self.farm.state('alice')['coins'], 12500)
+
+    def test_batch_plant_skips_unusable_plots_and_stops_at_owned_seed_count(self):
+        self.act('plant', plot=2, seed='grape:coin')
+        state = self.act('plant_many', seed='carrot:coin', plots=[0, 2, 15, 1, 1, 3], request_id='plant-sweep')
+        self.assertEqual(state['plots'][0]['plant']['crop'], 'carrot')
+        self.assertEqual(state['plots'][1]['plant']['crop'], 'carrot')
+        self.assertEqual(state['plots'][2]['plant']['crop'], 'grape')
+        self.assertIsNone(state['plots'][3]['plant'])
+        self.assertIsNone(state['plots'][15]['plant'])
+        self.assertEqual(state['seeds']['carrot:coin'], 0)
+        self.assertEqual(state['wallet'], 250000)
+        self.assertEqual(state['coins'], 12500)
+        self.assertTrue(state['plots'][0]['plant']['needs_water'])
+        retry = self.act('plant_many', seed='carrot:coin', plots=[0, 2, 15, 1, 1, 3], request_id='plant-sweep')
+        self.assertEqual(retry['seeds']['carrot:coin'], 0)
+
+    def test_batch_plant_validates_entire_request_before_consuming_seeds(self):
+        for plots in [[], [0, -1], [0, 16], [0, True], [0, '1'], '0,1', [0] * 17]:
+            with self.assertRaises(GameError):
+                self.act('plant_many', seed='carrot:coin', plots=plots)
+        state = self.farm.state('alice')
+        self.assertIsNone(state['plots'][0]['plant'])
+        self.assertEqual(state['seeds']['carrot:coin'], 2)
+
+    def test_batch_plant_without_eligible_land_preserves_seeds(self):
+        with self.assertRaises(GameError):
+            self.act('plant_many', seed='carrot:coin', plots=[15])
+        self.assertEqual(self.farm.state('alice')['seeds']['carrot:coin'], 2)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -25,12 +25,14 @@
     <div id="connection" role="alert" hidden></div>
     <div class="main-layout">
       <section class="garden-panel" id="garden" aria-labelledby="garden-title">
-        <div class="panel-heading"><div><h2 id="garden-title"><span class="heading-icon">❧</span> Khu vườn của tôi</h2><span id="plot-count" class="subtle">7 / 16 ô đất</span></div><div class="garden-meta"><span class="sun-mark">☀</span> Ngày đẹp để gieo hạt</div></div>
-        <div class="garden-scene" id="scene" aria-label="Khu vườn 16 ô đất"><div class="loading">Đang mở khu vườn…</div></div>
+        <div class="panel-heading"><div><h2 id="garden-title"><span class="heading-icon">❧</span> Khu vườn của tôi</h2><span id="plot-count" class="subtle">7 / 16 ô đất</span></div><button class="button small" id="harvest-all" data-action="harvest-all" disabled>Thu hoạch tất cả (0)</button></div>
+        <div class="seed-tray"><span>Kéo hạt qua nhiều ô để gieo</span><div id="batch-seeds"></div></div>
+        <div class="batch-tools" id="batch-tools" hidden><div><strong id="batch-title"></strong><span id="batch-count" aria-live="polite"></span></div><div><button class="button small" id="batch-confirm" data-action="batch-confirm" disabled>Trồng các ô đã chọn</button><button class="button secondary small" data-action="batch-cancel">Hủy</button></div></div>
+        <div class="garden-stage"><div class="garden-scene" id="scene" aria-label="Khu vườn 16 ô đất"><div class="loading">Đang mở khu vườn…</div></div><svg class="harvest-effects" id="harvest-effects" viewBox="0 50 900 600" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg></div>
         <div class="garden-legend"><span><i class="legend-empty"></i>Đất trống</span><span><i class="legend-growing"></i>Đang trồng</span><span><i class="legend-ready"></i>Thu hoạch</span><span><i class="legend-locked"></i>Chưa mở</span></div>
         <label class="mobile-plot-picker" for="plot-picker">Chọn ô đất <select id="plot-picker"></select></label>
         <div class="plot-details" id="plot-details" aria-live="polite"></div>
-        <div class="garden-hint">Chọn một ô đất để trồng, tưới hoặc thu hoạch. Cây vẫn phát triển khi bạn rời trang.</div>
+        <div class="garden-hint">Ô trống: giữ và kéo chọn hạt. Cây khát: bấm tưới. Cây trưởng thành: bấm thu hoạch. Esc để hủy.</div>
       </section>
       <aside class="sidebar">
         <section class="shop-panel" id="shop" aria-labelledby="shop-title"><div class="panel-heading"><h2 id="shop-title"><span class="heading-icon">♧</span> Cửa hàng cây</h2><button class="text-button" data-action="prices">Bảng giá</button></div>
@@ -50,6 +52,8 @@
   </main>
   <footer><strong>NVIDIA STORE</strong><span>Nông trại thử nghiệm · Phiên bản đầu tiên</span><button data-action="rules">Hướng dẫn chơi</button></footer>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="seed-wheel" id="seed-wheel" role="dialog" aria-label="Vòng chọn hạt giống" hidden></div>
+  <div class="seed-drag-ghost" id="seed-drag-ghost" aria-hidden="true" hidden></div>
   <dialog id="modal" aria-labelledby="modal-title"><div class="modal-heading"><h2 id="modal-title"></h2><button class="close" aria-label="Đóng cửa sổ" data-action="close">×</button></div><div id="modal-body"></div></dialog>
 </body>
 </html>

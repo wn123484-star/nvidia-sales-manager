@@ -46,6 +46,16 @@ Hạt voucher không bán trong cửa hàng. Demo tặng sẵn 2 loại và cho 
 
 ## Vòng đời cây
 
+**Kéo gieo hàng loạt:** giữ một hạt ở thanh hạt phía trên khu vườn (hoặc nút **Kéo nhiều ô** trong kho), kéo quét qua các ô muốn trồng rồi thả. Các ô được chọn sáng lên và hiện mầm xem trước; mỗi ô dùng một hạt. Hệ thống lấy ô theo thứ tự quét, bỏ qua ô khóa/có cây/ô quét lặp và dừng khi hết hạt. Có cuộn trang khi kéo sát mép trên/dưới màn hình. Esc, nút Hủy hoặc mất thao tác chạm sẽ hủy trước khi gieo và không trừ hạt.
+
+Cũng có thể bấm hạt để bật chế độ gieo nhiều ô, bấm lần lượt các ô rồi chọn **Trồng các ô đã chọn**. API `plant_many` nhận `seed` và danh sách `plots` (tối đa 16 phần tử), xử lý cả lượt trong một transaction và hỗ trợ `request_id`. Không trừ thêm tiền/xu khi trồng hạt đã có trong kho. Cây mới gieo vẫn cần tưới.
+
+Ô đất trống có vòng chọn 5 cây: nhấn giữ ô đất, kéo về cây muốn trồng rồi thả. Hoặc bấm ô đất để mở vòng rồi bấm loại hạt. Chuyển giữa hạt xu, hạt tiền và hạt voucher bằng các nút dưới vòng; chỉ hạt có trong kho mới trồng được. Thả ở giữa vòng/ngoài vòng để hủy khi kéo; bấm Hủy, Esc hoặc ngoài vòng để đóng. Có thể dùng Enter/Space trên ô đất, phím mũi tên để chọn hạt và Enter để trồng.
+
+Bấm trực tiếp cây đang khát nước để tưới ngay; nút tưới trong thông tin ô vẫn có thể dùng. **Thu hoạch tất cả** thu toàn bộ cây đã trưởng thành trong một transaction, bỏ qua cây non và đất trống. Xu/voucher được cộng đúng loại; nông sản hạt tiền vào kho, chưa tự động bán. Nút hiển thị số cây sẵn sàng và bị vô hiệu khi chưa có cây trưởng thành.
+
+Bấm trực tiếp cây trưởng thành để thu hoạch. Khi server xác nhận thành công, cây bật lên và biến mất, có tia sáng cùng dòng thưởng nổi trên ô đất. Cả nút thu hoạch từng cây và thu hoạch tất cả dùng chung hiệu ứng; thu hoạch nhiều cây có độ trễ nhẹ giữa các ô. Hiệu ứng không chặn bấm vào khu vườn và không chạy nếu thao tác thất bại. Hỗ trợ tùy chọn giảm chuyển động của thiết bị.
+
 1. Gieo hạt: cây ở giai đoạn mầm, chờ tưới.
 2. Tưới lần đầu: bắt đầu đếm nửa thời gian phát triển.
 3. Sang cây non: tạm dừng, chờ tưới lần thứ hai.

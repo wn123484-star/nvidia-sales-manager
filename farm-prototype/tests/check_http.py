@@ -86,10 +86,25 @@ assert state['plots'][0]['plant']['stage'] == 2
 assert state['plots'][0]['plant']['needs_water'] is False
 assert len(state['produce']) == 3
 assert get()['wallet'] == initial_money + 80100
+state = act(state, 'plant', plot=1, seed='grape:coin')
+state = act(state, 'harvest_all', request_id='http-harvest-all')
+assert state['plots'][0]['plant'] is None
+assert state['plots'][1]['plant']['stage'] == 0
+assert len(state['produce']) == 4
+state = act(state, 'buy', seed='carrot:coin', quantity=3)
+state = act(state, 'plant_many', seed='carrot:coin', plots=[0, 1, 2, 3, 15], request_id='http-batch-plant')
+assert state['seeds']['carrot:coin'] == 0
+assert [state['plots'][i]['plant']['crop'] for i in [0, 2, 3]] == ['carrot', 'carrot', 'carrot']
+assert state['plots'][1]['plant']['crop'] == 'grape'
+assert state['plots'][15]['plant'] is None
+assert act(state, 'plant_many', seed='carrot:coin', plots=[0, 1, 2, 3, 15], request_id='http-batch-plant')['seeds']['carrot:coin'] == 0
+assert state['coins'] == initial_coins + 4440
+state = act(state, 'harvest_all', request_id='http-harvest-all')
+assert len(state['produce']) == 4
 try:
     client.open(urllib.request.Request(BASE + '/api/action', data=b'{"action":"demo_order"}',
                 headers={'Content-Type': 'application/json'}), timeout=10)
     raise AssertionError('Missing CSRF token was accepted')
 except urllib.error.HTTPError as error:
     assert error.code == 403
-print('PASS: HTTP lifecycle, demo money/coin topup, instant growth, persistence and CSRF')
+print('PASS: HTTP lifecycle, batch planting/retry, harvest all, test controls and CSRF')
