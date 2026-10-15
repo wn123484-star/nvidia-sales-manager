@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#76b900">
+  <meta name="description" content="Bản chơi thử nông trại NVIDIA: trồng cây, thu hoạch, nhận xu và voucher.">
+  <title>Nông trại của bạn · NVIDIA Store</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%2376b900'/%3E%3Cpath d='M20 32V17M20 23Q4 24 8 8Q24 9 20 23M20 19Q18 5 34 5Q35 21 20 19' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="/" aria-label="NVIDIA Store, nông trại">NVIDIA <span>STORE</span></a>
+    <nav aria-label="Điều hướng"><a href="#garden" class="active">Nông trại</a><a href="#shop">Cửa hàng cây</a><a href="#quests">Nhiệm vụ</a><button class="nav-button" data-action="rules">Luật chơi</button></nav>
+    <div class="account"><span class="avatar">H</span><span>Xin chào, <strong>Huân</strong></span></div>
+  </header>
+  <main>
+    <section class="page-intro">
+      <div><div class="breadcrumb">NVIDIA Store <span>/</span> Khu vườn của tôi</div><h1>Nông trại của bạn<span class="demo-badge">Bản demo v1</span></h1><p>Một chút chăm sóc. Một mùa thu hoạch mới.</p></div>
+      <div class="balances" aria-label="Số dư mô phỏng"><div><span class="balance-icon">₫</span><div><span class="balance-label">Ví mô phỏng</span><strong id="wallet">—</strong></div></div><div><span class="balance-icon coin-icon">✦</span><div><span class="balance-label">Xu trong game</span><strong id="coins">—</strong></div></div></div>
+    </section>
+    <div class="demo-strip"><span><span class="status-dot"></span> Tiền, voucher, đơn hàng và quảng cáo đều là mô phỏng.</span><div class="demo-controls"><button class="button secondary small" data-action="test-menu">Menu test</button><label for="speed">Thời gian <select id="speed"><option value="1">Thực tế · 1×</option><option value="3600">Thử nhanh · 1 giây = 1 giờ</option></select></label></div></div>
+    <div id="connection" role="alert" hidden></div>
+    <div class="main-layout">
+      <section class="garden-panel" id="garden" aria-labelledby="garden-title">
+        <div class="panel-heading"><div><h2 id="garden-title"><span class="heading-icon">❧</span> Khu vườn của tôi</h2><span id="plot-count" class="subtle">7 / 16 ô đất</span></div><div class="garden-meta"><span class="sun-mark">☀</span> Ngày đẹp để gieo hạt</div></div>
+        <div class="garden-scene" id="scene" aria-label="Khu vườn 16 ô đất"><div class="loading">Đang mở khu vườn…</div></div>
+        <div class="garden-legend"><span><i class="legend-empty"></i>Đất trống</span><span><i class="legend-growing"></i>Đang trồng</span><span><i class="legend-ready"></i>Thu hoạch</span><span><i class="legend-locked"></i>Chưa mở</span></div>
+        <label class="mobile-plot-picker" for="plot-picker">Chọn ô đất <select id="plot-picker"></select></label>
+        <div class="plot-details" id="plot-details" aria-live="polite"></div>
+        <div class="garden-hint">Chọn một ô đất để trồng, tưới hoặc thu hoạch. Cây vẫn phát triển khi bạn rời trang.</div>
+      </section>
+      <aside class="sidebar">
+        <section class="shop-panel" id="shop" aria-labelledby="shop-title"><div class="panel-heading"><h2 id="shop-title"><span class="heading-icon">♧</span> Cửa hàng cây</h2><button class="text-button" data-action="prices">Bảng giá</button></div>
+          <div class="tabs" role="tablist" aria-label="Loại hạt"><button role="tab" aria-selected="true" data-kind="coin">Hạt xu</button><button role="tab" aria-selected="false" data-kind="money">Hạt tiền</button><button role="tab" aria-selected="false" data-kind="voucher">Hạt voucher</button></div>
+          <div id="shop-info" class="shop-info"></div><div id="shop-items"></div>
+        </section>
+        <section class="expand-panel"><div class="expand-symbol">◇</div><div><h3>Thêm đất, thêm mùa vụ</h3><p>Mở ô tiếp theo từ <strong id="unlock-cost">500 xu</strong></p></div><button class="button secondary small" data-action="next-unlock">Mở đất</button></section>
+        <section class="activity-panel"><h3>Hoạt động gần đây</h3><div id="activity"></div></section>
+      </aside>
+    </div>
+    <section class="lower-layout">
+      <section class="storage-panel" id="storage" aria-labelledby="storage-title"><div class="panel-heading"><h2 id="storage-title">Kho của bạn</h2><span id="storage-count" class="subtle"></span></div>
+        <div class="tabs" role="tablist" aria-label="Kho đồ"><button role="tab" aria-selected="true" data-storage="seeds">Hạt giống</button><button role="tab" aria-selected="false" data-storage="produce">Đã thu hoạch</button><button role="tab" aria-selected="false" data-storage="vouchers">Voucher</button><button role="tab" aria-selected="false" data-storage="purchases">Đã mua</button></div><div id="storage-items"></div>
+      </section>
+      <section class="quests-panel" id="quests" aria-labelledby="quests-title"><div class="panel-heading"><h2 id="quests-title">Nhiệm vụ mỗi ngày</h2><span class="subtle">Làm mới 00:00 · giờ Việt Nam</span></div><div id="quest-items"></div></section>
+    </section>
+  </main>
+  <footer><strong>NVIDIA STORE</strong><span>Nông trại thử nghiệm · Phiên bản đầu tiên</span><button data-action="rules">Hướng dẫn chơi</button></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="modal" aria-labelledby="modal-title"><div class="modal-heading"><h2 id="modal-title"></h2><button class="close" aria-label="Đóng cửa sổ" data-action="close">×</button></div><div id="modal-body"></div></dialog>
+</body>
+</html>
