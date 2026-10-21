@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Bán Hàng</title>
+    <link rel="icon" type="image/x-icon" href="/assets/icons/logo_Nvidia.ico">
+    <link rel="stylesheet" href="../../core/global.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <main style="padding: 50px; max-width: 800px; margin: auto;">
+        <h1 style="color: #76b900;">Quản Lý Sản Phẩm Của Bạn</h1>
+        
+        <form id="addProductForm" style="background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 40px;">
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; font-weight: bold; margin-bottom: 5px;">Tên sản phẩm</label>
+                <input type="text" id="prodName" required style="width: 100%; padding: 12px; box-sizing: border-box; border-radius: 4px; border: 1px solid #ccc;">
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; font-weight: bold; margin-bottom: 5px;">Giá bán (VNĐ)</label>
+                <input type="number" id="prodPrice" min="0" step="any" required style="width: 100%; padding: 12px; box-sizing: border-box; border-radius: 4px; border: 1px solid #ccc;">
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; font-weight: bold; margin-bottom: 5px;">Ảnh Sản Phẩm</label>
+                <input type="file" id="prodImage" accept="image/*" required style="width: 100%; padding: 10px; box-sizing: border-box; border-radius: 4px; border: 1px solid #ccc; background: #f9f9f9;">
+            </div>
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; font-weight: bold; margin-bottom: 5px;">Mô tả</label>
+                <textarea id="prodDesc" required style="width: 100%; padding: 12px; box-sizing: border-box; height: 120px; border-radius: 4px; border: 1px solid #ccc;"></textarea>
+            </div>
+            <button type="submit" style="width: 100%; padding: 15px; background: #76b900; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; font-weight: bold;">Thêm Sản Phẩm</button>
+            <p id="formMessage" role="status" aria-live="polite" style="margin: 12px 0 0;"></p>
+        </form>
+
+        <h2>Danh sách sản phẩm đã đăng</h2>
+        <div id="productList"></div>
+    </main>
+    <div id="footer-placeholder"></div>
+    <script src="../../core/main.js"></script>
+    <script src="seller-dashboard.js"></script>
+</body>
+</html>
