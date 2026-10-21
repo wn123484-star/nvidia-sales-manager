@@ -1,0 +1,157 @@
+{
+  "crops": {
+    "qc_summary": {
+      "frame_count": 15,
+      "valid_frame_count": 15,
+      "empty_count": 0,
+      "edge_touch_count": 0,
+      "paste_clamped_count": 0,
+      "body_scale_mean": 0.3432940835506558,
+      "output_subject_height_mean": 91.46666666666667,
+      "body_scale_cv": 0.34289479021597924,
+      "anchor_x_std": 0.05860107817038737,
+      "anchor_y_std": 0.0651663278576014,
+      "anchor_y_mean": 0.8532750809061487
+    },
+    "output_origin": [
+      128.0,
+      231
+    ],
+    "scale_strategy": "preserve",
+    "fit_scale": 0.8,
+    "align": "bottom"
+  },
+  "soil": {
+    "qc_summary": {
+      "frame_count": 1,
+      "valid_frame_count": 1,
+      "empty_count": 0,
+      "edge_touch_count": 0,
+      "paste_clamped_count": 0,
+      "body_scale_mean": 0.4990769143559574,
+      "output_subject_height_mean": 246.0,
+      "body_scale_cv": 0.0,
+      "anchor_x_std": 0.0,
+      "anchor_y_std": 0.0,
+      "anchor_y_mean": 0.7733739837398373
+    },
+    "scale_strategy": "fit",
+    "fit_scale": 0.9,
+    "align": "bottom"
+  },
+  "tree": {
+    "qc_summary": {
+      "frame_count": 1,
+      "valid_frame_count": 1,
+      "empty_count": 0,
+      "edge_touch_count": 0,
+      "paste_clamped_count": 0,
+      "body_scale_mean": 0.5748804129830013,
+      "output_subject_height_mean": 450.0,
+      "body_scale_cv": 0.0,
+      "anchor_x_std": 0.0,
+      "anchor_y_std": 0.0,
+      "anchor_y_mean": 0.49194729136163984
+    },
+    "scale_strategy": "fit",
+    "fit_scale": 0.88,
+    "align": "center"
+  },
+  "shed": {
+    "qc_summary": {
+      "frame_count": 1,
+      "valid_frame_count": 1,
+      "empty_count": 0,
+      "edge_touch_count": 0,
+      "paste_clamped_count": 0,
+      "body_scale_mean": 0.5799184194668773,
+      "output_subject_height_mean": 450.0,
+      "body_scale_cv": 0.0,
+      "anchor_x_std": 0.0,
+      "anchor_y_std": 0.0,
+      "anchor_y_mean": 0.4793315743183817
+    },
+    "scale_strategy": "fit",
+    "fit_scale": 0.88,
+    "align": "center"
+  },
+  "fence": {
+    "qc_summary": {
+      "frame_count": 1,
+      "valid_frame_count": 1,
+      "empty_count": 0,
+      "edge_touch_count": 0,
+      "paste_clamped_count": 0,
+      "body_scale_mean": 0.2407837642446004,
+      "output_subject_height_mean": 271.0,
+      "body_scale_cv": 0.0,
+      "anchor_x_std": 0.0,
+      "anchor_y_std": 0.0,
+      "anchor_y_mean": 0.4827755905511811
+    },
+    "scale_strategy": "fit",
+    "fit_scale": 0.88,
+    "align": "center"
+  },
+  "watering-can": {
+    "qc_summary": {
+      "frame_count": 1,
+      "valid_frame_count": 1,
+      "empty_count": 0,
+      "edge_touch_count": 0,
+      "paste_clamped_count": 0,
+      "body_scale_mean": 0.49329720052470666,
+      "output_subject_height_mean": 313.0,
+      "body_scale_cv": 0.0,
+      "anchor_x_std": 0.0,
+      "anchor_y_std": 0.0,
+      "anchor_y_mean": 0.4891732283464567
+    },
+    "scale_strategy": "fit",
+    "fit_scale": 0.88,
+    "align": "center"
+  },
+  "sign": {
+    "qc_summary": {
+      "frame_count": 1,
+      "valid_frame_count": 1,
+      "empty_count": 0,
+      "edge_touch_count": 0,
+      "paste_clamped_count": 0,
+      "body_scale_mean": 0.45936031459759386,
+      "output_subject_height_mean": 336.0,
+      "body_scale_cv": 0.0,
+      "anchor_x_std": 0.0,
+      "anchor_y_std": 0.0,
+      "anchor_y_mean": 0.5
+    },
+    "scale_strategy": "fit",
+    "fit_scale": 0.88,
+    "align": "center"
+  },
+  "bridge": {
+    "qc_summary": {
+      "frame_count": 1,
+      "valid_frame_count": 1,
+      "empty_count": 0,
+      "edge_touch_count": 0,
+      "paste_clamped_count": 0,
+      "body_scale_mean": 0.4237455387000636,
+      "output_subject_height_mean": 324.0,
+      "body_scale_cv": 0.0,
+      "anchor_x_std": 0.0,
+      "anchor_y_std": 0.0,
+      "anchor_y_mean": 0.4719488188976378
+    },
+    "scale_strategy": "fit",
+    "fit_scale": 0.88,
+    "align": "center"
+  },
+  "ground": {
+    "size": [
+      1536,
+      1024
+    ],
+    "layer": "base terrain only"
+  }
+}

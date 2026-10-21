@@ -25,12 +25,25 @@ const context = vm.createContext({document:{getElementById:element,querySelector
   window:{innerWidth:1280,innerHeight:800,addEventListener(){}},
   crypto:{randomUUID:()=> 'request-1'},setInterval(){},setTimeout(){},clearTimeout(){},clearInterval(){},
   fetch:()=>new Promise(()=>{}),HTMLButtonElement:class{}});
+vm.runInContext(fs.readFileSync(path.join(root,'public/assets/manifest.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(root,'public/app.js'),'utf8'),context);
 context.fixture=fixture;
 vm.runInContext('acceptState(fixture, true)',context);
+assert.equal(vm.runInContext('plotPosition(0).y',context),193,'rear plot must sit toward the island center');
+assert.equal(vm.runInContext('plotPosition(15).y',context),451,'front plot must clear the island rim');
+assert.ok(element('scene').innerHTML.includes('transform="translate(447 193)"'),'rendered soil must use the centered position');
 assert.equal((element('scene').innerHTML.match(/role="button"/g)||[]).length,16);
 assert.equal((element('scene').innerHTML.match(/class="locked-top"/g)||[]).length,9);
+for (const name of ['ground','fence','bridge','sign']) {
+  assert.ok(element('scene').innerHTML.includes(`/assets/scenery/${name}.png`),`${name} must be visible in the garden`);
+}
+assert.ok(element('watering-can').innerHTML.includes('/assets/scenery/watering-can.png'),'watering tool must use the painted asset');
 assert.equal((element('shop-items').innerHTML.match(/class="shop-row"/g)||[]).length,5);
+vm.runInContext("buyDialog('carrot:coin')",context);
+assert.ok(element('modal-body').innerHTML.includes('max="16"'),'coin seed dialog must allow sixteen in one purchase');
+vm.runInContext("buyDialog('carrot:money')",context);
+assert.ok(element('modal-body').innerHTML.includes('max="16"'),'money seed dialog must allow sixteen when balance and stock permit');
+vm.runInContext('closeModal()',context);
 assert.equal(element('wallet').textContent,'250.000 đ');
 assert.ok(element('plot-details').innerHTML.includes('Gieo hạt'));
 assert.equal((element('storage-items').innerHTML.match(/class="seed-item"/g)||[]).length,5);
@@ -44,6 +57,19 @@ vm.runInContext("shopKind='voucher';renderShop();",context);
 assert.equal((element('shop-items').innerHTML.match(/Quà tặng/g)||[]).length,5);
 vm.runInContext("storageTab='vouchers';renderStorage();",context);
 assert.ok(element('storage-items').innerHTML.includes('Voucher đang chờ'));
+vm.runInContext("modal('Mua hạt thử nghiệm','');",context);
+element('quantity').value='4';
+element('toast').hidden=true;
+vm.runInContext("toast('Không đủ xu.',true)",context);
+assert.equal(element('modal').open,true,'purchase dialog must stay open after insufficient funds');
+assert.equal(element('modal-error').hidden,false,'error must be visible inside the dialog');
+assert.equal(element('modal-error').textContent,'Không đủ xu.');
+assert.equal(element('toast').hidden,true,'modal error must not appear behind the backdrop');
+assert.equal(element('quantity').value,'4','error must preserve the entered quantity');
+vm.runInContext("modal('Mua hạt khác','')",context);
+assert.equal(element('modal-error').hidden,true,'new dialog must clear the previous error');
+vm.runInContext("closeModal();toast('Không đủ tiền trong ví mô phỏng.',true)",context);
+assert.equal(element('toast').hidden,false,'errors outside dialogs must still use the normal toast');
 vm.runInContext('testMenu()',context);
 assert.equal(element('modal').open,true);
 assert.ok(element('modal-body').innerHTML.includes('data-currency="wallet"'));
@@ -67,6 +93,15 @@ for(const crop of fixture.catalog) for(let stage=0;stage<3;stage++) {
   const art=vm.runInContext('plantArt(cropId,stageNumber,true)',context);
   assert.ok(art.includes('plant-sway'));
   assert.ok(!/undefined|NaN/.test(art));
+  const asset=art.match(/href="(\/assets\/[^\"]+\.png)"/);
+  assert.ok(asset,'each growth stage must display its illustrated PNG');
+  const png=fs.readFileSync(path.join(root,'public',asset[1]));
+  assert.equal(png.subarray(1,4).toString(),'PNG','all displayed crop assets must be real PNGs');
+  assert.equal(png.readUInt32BE(16),256);
+  assert.equal(png.readUInt32BE(20),256);
+}
+for(const href of [...element('scene').innerHTML.matchAll(/href="(\/assets\/[^\"]+)"/g)].map(m=>m[1])) {
+  assert.ok(fs.existsSync(path.join(root,'public',href)),`missing scenery asset: ${href}`);
 }
 async function interactionChecks() {
   context.calls=[];
@@ -108,6 +143,7 @@ async function interactionChecks() {
   vm.runInContext('act=async(action,fields)=>{calls.push({action,fields});return harvestResponse;}',context);
   await vm.runInContext('harvestPlots(0)',context);
   assert.ok(element('harvest-effects').innerHTML.includes('harvest-crop'),'successful harvest must animate the picked crop');
+  assert.ok(element('harvest-effects').innerHTML.includes('transform="translate(447 193)"'),'harvest effect must follow the centered plot');
   assert.ok(element('harvest-effects').innerHTML.includes('+420 xu'));
   element('harvest-effects').innerHTML='';
   vm.runInContext('act=async()=>null;',context);
@@ -134,27 +170,55 @@ async function interactionChecks() {
   vm.runInContext("beginBatchPlant('carrot:coin');cancelBatchPlant()",context);
   assert.equal(vm.runInContext('seedBatch',context),null);
   context.rect={left:0,top:0,width:900,height:600};
-  for(const [x,y,want] of [[447,183,0],[527,226,1],[447,441,15],[0,0,null]]){
+  for(const [x,y,want] of [[447,143,0],[527,186,1],[447,401,15],[447,441,null],[0,0,null]]){
     context.point={x,y};assert.equal(vm.runInContext('plotAtPoint(point.x,point.y,rect)',context),want);
   }
   element('query').getBoundingClientRect=()=>({left:0,top:0,width:900,height:600});
-  const source={dataset:{dragSeed:'carrot:coin'},closest(selector){return selector==='[data-drag-seed]'?this:null;},setPointerCapture(){}};
-  const seedDown={target:source,button:0,pointerId:7,clientX:447,clientY:80,preventDefault(){}};
+  const source={dataset:{seed:'carrot:coin'},disabled:false,closest(selector){return selector==='.wheel-option[data-seed]'?this:null;}};
+  const seedDown={target:source,button:0,pointerId:7,clientX:542,clientY:152,preventDefault(){}};
+  vm.runInContext('openSeedWheel(0,447,143)',context);
   context.calls.length=0;
   for(const callback of handlers.get('pointerdown'))await callback(seedDown);
-  for(const [x,y] of [[447,183],[527,226],[607,269]]){
+  assert.equal(vm.runInContext('seedBatch.plots.length',context),0,'pressing a wheel seed must not select the land behind its icon');
+  for(const [x,y] of [[447,143],[527,186],[607,229]]){
     for(const callback of handlers.get('pointermove'))await callback({...seedDown,clientX:x,clientY:y});
   }
-  for(const callback of handlers.get('pointerup'))await callback({...seedDown,clientX:607,clientY:269});
+  for(const callback of handlers.get('pointerup'))await callback({...seedDown,clientX:607,clientY:229});
   assert.equal(context.calls.length,1,'one drag must submit a single batch request');
   assert.equal(context.calls[0].action,'plant_many');
   assert.equal(context.calls[0].fields.plots.join(','),'0,1');
   context.calls.length=0;
+  vm.runInContext('openSeedWheel(0,447,143)',context);
   for(const callback of handlers.get('pointerdown'))await callback(seedDown);
-  for(const callback of handlers.get('pointermove'))await callback({...seedDown,clientX:447,clientY:183});
+  for(const callback of handlers.get('pointermove'))await callback({...seedDown,clientX:447,clientY:143});
   for(const callback of handlers.get('pointercancel'))await callback({});
-  for(const callback of handlers.get('pointerup'))await callback({...seedDown,clientX:447,clientY:183});
+  for(const callback of handlers.get('pointerup'))await callback({...seedDown,clientX:447,clientY:143});
   assert.equal(context.calls.length,0,'cancelled seed drag must not consume seeds');
-  console.log('PASS: radial/seed sweep gestures, batch limits/cancel, watering and harvest effects');
+  vm.runInContext('openSeedWheel(0,447,143)',context);
+  for(const callback of handlers.get('pointerdown'))await callback(seedDown);
+  for(const callback of handlers.get('pointerup'))await callback(seedDown);
+  assert.equal(context.calls.length,1,'clicking a seed without dragging must still plant in the selected plot');
+  assert.equal(context.calls[0].action,'plant');
+  assert.equal(context.calls[0].fields.plot,0);
+  context.calls.length=0;
+  context.fixture.plots[0].plant={crop:'carrot',name:'Cà rốt',kind:'coin',stage:0,needs_water:true};
+  context.fixture.plots[1].plant={crop:'carrot',name:'Cà rốt',kind:'coin',stage:0,needs_water:false};
+  context.fixture.plots[2].plant={crop:'strawberry',name:'Dâu tây',kind:'voucher',stage:1,needs_water:true};
+  const can={closest(selector){return selector==='#watering-can'?this:null;}};
+  const canDown={target:can,button:0,pointerId:9,clientX:700,clientY:80,preventDefault(){}};
+  for(const callback of handlers.get('pointerdown'))await callback(canDown);
+  for(const [x,y] of [[447,143],[527,186],[607,229]]){
+    for(const callback of handlers.get('pointermove'))await callback({...canDown,clientX:x,clientY:y});
+  }
+  for(const callback of handlers.get('pointerup'))await callback({...canDown,clientX:607,clientY:229});
+  assert.equal(context.calls.length,1,'watering can drag must submit a single request');
+  assert.equal(context.calls[0].action,'water_many');
+  assert.equal(context.calls[0].fields.plots.join(','),'0,2','only thirsty plants should be watered');
+  context.calls.length=0;
+  for(const callback of handlers.get('pointerdown'))await callback(canDown);
+  for(const callback of handlers.get('pointermove'))await callback({...canDown,clientX:447,clientY:143});
+  for(const callback of handlers.get('pointercancel'))await callback({});
+  assert.equal(context.calls.length,0,'cancelled watering drag must not submit');
+  console.log('PASS: seed/watering can drag, thirsty plant filtering, cancel, radial and harvest interactions');
 }
 interactionChecks().catch(error=>{console.error(error);process.exitCode=1;});

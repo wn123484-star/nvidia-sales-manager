@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 VN = timezone(timedelta(hours=7))
+PURCHASE_LIMIT = 16
+DAILY_MONEY_LIMIT = 16
 CROPS = [
     dict(id='watermelon', name='Dưa hấu', hours=12, coin_price=900, coin_reward=1080,
          money_price=18000, money_reward=18540,
@@ -110,7 +112,8 @@ class Farm:
         result = copy.deepcopy(state)
         row = db.execute('SELECT sold FROM stock WHERE day=?', (self.day(now),)).fetchone()
         result['stock'] = dict(limit=300, remaining=300 - (row[0] if row else 0),
-                               personal_remaining=10 - state['daily']['bought'], day=self.day(now))
+                               personal_remaining=DAILY_MONEY_LIMIT - state['daily']['bought'], day=self.day(now))
+        result['purchase_limit'] = PURCHASE_LIMIT
         result['catalog'] = CROPS
         result['tasks'] = [dict(task, progress=min(task['target'], state['daily']['counts'].get(task['id'], 0)),
                                 claimed=task['id'] in state['daily']['claimed']) for task in TASKS]
@@ -175,12 +178,14 @@ class Farm:
             crop, kind = self.seed(key)
             require(kind != 'voucher', 'Hạt voucher được tặng từ đơn hàng và nhiệm vụ.')
             quantity = fields.get('quantity', 1)
-            require(type(quantity) is int and 1 <= quantity <= 10, 'Mỗi lần mua từ 1 đến 10 hạt.')
+            require(type(quantity) is int and 1 <= quantity <= PURCHASE_LIMIT,
+                    f'Mỗi lần mua từ 1 đến {PURCHASE_LIMIT} hạt.')
             total = crop[f'{kind}_price'] * quantity
             balance = 'coins' if kind == 'coin' else 'wallet'
             require(state[balance] >= total, 'Không đủ xu.' if kind == 'coin' else 'Không đủ tiền trong ví mô phỏng.')
             if kind == 'money':
-                require(state['daily']['bought'] + quantity <= 10, 'Mỗi tài khoản chỉ mua tối đa 10 hạt tiền/ngày.')
+                require(state['daily']['bought'] + quantity <= DAILY_MONEY_LIMIT,
+                        f'Mỗi tài khoản chỉ mua tối đa {DAILY_MONEY_LIMIT} hạt tiền/ngày.')
                 day = self.day(now)
                 db.execute('INSERT OR IGNORE INTO stock VALUES (?, 0)', (day,))
                 sold = db.execute('SELECT sold FROM stock WHERE day=?', (day,)).fetchone()[0]
@@ -226,6 +231,17 @@ class Farm:
             plant['started'] = self.logical_time(state, now)
             self.count(state, 'water')
             notice = f'Đã tưới {plant["name"]}.'
+        elif action == 'water_many':
+            indices = fields.get('plots')
+            require(isinstance(indices, list) and 1 <= len(indices) <= 16,
+                    'Chọn từ 1 đến 16 ô để tưới.')
+            plots = [self.plot(state, index) for index in indices]
+            thirsty = list(dict.fromkeys(p['id'] for p in plots if p['unlocked'] and p['plant']
+                                         and p['plant']['stage'] < 2 and p['plant']['needs_water']))
+            require(thirsty, 'Không có cây cần tưới trong vùng chọn.')
+            for index in thirsty:
+                self.perform(db, state, now, 'water', {'plot': index})
+            notice = f'Đã tưới {len(thirsty)} cây.'
         elif action == 'harvest':
             plot = self.plot(state, fields.get('plot'))
             plant = plot['plant']

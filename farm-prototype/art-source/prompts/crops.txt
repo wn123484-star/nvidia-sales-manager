@@ -1,0 +1,12 @@
+Use case: stylized-concept. Production game sprite atlas, not a website mockup.
+Reference image role: use the attached NVIDIA farm screenshot ONLY as art direction: softly modeled clean 2.5D hand-painted cozy farm art, luminous leafy greens, warm sunlight from upper left, lovely ripe produce. Do not copy any UI, island, text, plot, or background from it.
+
+Create ONE growth-state atlas with EXACTLY 5 columns and 3 rows, 15 isolated plant sprites. Canvas landscape aspect 5:3, equal SQUARE invisible cells. NO grid lines, frames, labels or text.
+Column order in EVERY row: watermelon, carrot, strawberry, sunflower, purple grape.
+Row 1: tiny sprout/seedling (2 to 4 leaves, no fruit).
+Row 2: young growing plant with recognizable foliage, no ripe produce; grape has a small wooden support, sunflower has a closed flower bud.
+Row 3: mature harvestable plants: watermelon low vine with TWO whole striped green melons, carrot cluster with orange shoulders and fern leaves, strawberry bush with THREE ripe red strawberries, sunflower upright with ONE large golden flower and brown seed center, purple grape vine on a small wooden support with TWO purple grape bunches.
+
+Isometric farm camera, viewed downwards at about 30 degrees. Upright stems remain vertical. Clean HD illustration, rounded volume, controlled highlights, leaf veins and natural yet readable shapes. Not pixel art, not vector flat icons, not photoreal. No hard black outlines.
+Root/ground contact baseline EXACTLY at 84 percent of each cell height, horizontally centered. Keep same camera and scale across rows. Sprouts intentionally tiny at 20-25 percent of cell height; young plants 35-48 percent; mature sunflower 65 percent, grape 60 percent, carrot and strawberry 45 percent, watermelon 35 percent. Each plant entirely within central 72 percent of cell width with generous empty gutters. All foliage and fruit contained. NO ground tile, soil mound, pots, scenery, shadow outside the plant, floating accessories or particles.
+Entire backdrop MUST be a perfectly flat solid #FF00FF magenta, including all gutters and behind every sprite. No gradient or texture in background. No magenta on the plants. This is a chroma key sprite sheet for deterministic slicing.

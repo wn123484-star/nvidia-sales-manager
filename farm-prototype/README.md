@@ -32,7 +32,7 @@ Mỗi tài khoản demo bắt đầu với 250.000 đ ví mô phỏng, 12.500 xu
 
 Giá bán là **tổng số tiền nhận về**, đã bao gồm khoản mua hạt ban đầu, không phải số tiền lời. Các giá này chỉ để kiểm tra luồng game, không phải kế hoạch lợi nhuận hay cam kết đầu tư thật. Giá thưởng được chốt và lưu khi trồng.
 
-Hạt tiền có chung hạn mức 300 hạt/ngày toàn server cho cả 5 cây; tối đa 10 hạt/tài khoản/ngày. Mỗi lần mua tối đa 10 hạt. Hạn mức reset 00:00 giờ Việt Nam, không bị thay đổi bởi tăng tốc game. Hạt xu không chiếm hạn mức hạt tiền.
+Hạt tiền có chung hạn mức 300 hạt/ngày toàn server cho cả 5 cây; tối đa 16 hạt/tài khoản/ngày. Mỗi lần mua tối đa 16 hạt. Hạn mức reset 00:00 giờ Việt Nam, không bị thay đổi bởi tăng tốc game. Hạt xu không chiếm hạn mức hạt tiền.
 
 | Hạt voucher | Phần thưởng | Nhóm hàng | Đơn tối thiểu | Giảm tối đa |
 | --- | --- | --- | ---: | ---: |
@@ -46,13 +46,15 @@ Hạt voucher không bán trong cửa hàng. Demo tặng sẵn 2 loại và cho 
 
 ## Vòng đời cây
 
-**Kéo gieo hàng loạt:** giữ một hạt ở thanh hạt phía trên khu vườn (hoặc nút **Kéo nhiều ô** trong kho), kéo quét qua các ô muốn trồng rồi thả. Các ô được chọn sáng lên và hiện mầm xem trước; mỗi ô dùng một hạt. Hệ thống lấy ô theo thứ tự quét, bỏ qua ô khóa/có cây/ô quét lặp và dừng khi hết hạt. Có cuộn trang khi kéo sát mép trên/dưới màn hình. Esc, nút Hủy hoặc mất thao tác chạm sẽ hủy trước khi gieo và không trừ hạt.
+**Kéo gieo hàng loạt từ vòng hạt:** bấm một ô đất trống để mở vòng chọn, nhấn giữ hạt ngay trong vòng, kéo quét qua các ô muốn trồng rồi thả. Vòng chọn ẩn đi khi cầm hạt; các ô được chọn sáng lên và hiện mầm xem trước, mỗi ô dùng một hạt. Hệ thống lấy ô theo thứ tự quét, bỏ qua ô khóa/có cây/ô quét lặp và dừng khi hết hạt. Có cuộn trang khi kéo sát mép trên/dưới màn hình. Esc, nút Hủy hoặc mất thao tác chạm sẽ hủy trước khi gieo và không trừ hạt. Không còn thanh kéo hạt riêng hay nút kéo trong kho.
 
-Cũng có thể bấm hạt để bật chế độ gieo nhiều ô, bấm lần lượt các ô rồi chọn **Trồng các ô đã chọn**. API `plant_many` nhận `seed` và danh sách `plots` (tối đa 16 phần tử), xử lý cả lượt trong một transaction và hỗ trợ `request_id`. Không trừ thêm tiền/xu khi trồng hạt đã có trong kho. Cây mới gieo vẫn cần tưới.
+Bấm và thả hạt trong vòng mà không kéo sẽ trồng một cây vào ô vừa chọn. Với bàn phím, Shift+Enter trên hạt trong vòng bật chế độ chọn nhiều ô, sau đó chọn các ô và bấm **Trồng các ô đã chọn**. API `plant_many` nhận `seed` và danh sách `plots` (tối đa 16 phần tử), xử lý cả lượt trong một transaction và hỗ trợ `request_id`. Không trừ thêm tiền/xu khi trồng hạt đã có trong kho. Cây mới gieo vẫn cần tưới.
 
 Ô đất trống có vòng chọn 5 cây: nhấn giữ ô đất, kéo về cây muốn trồng rồi thả. Hoặc bấm ô đất để mở vòng rồi bấm loại hạt. Chuyển giữa hạt xu, hạt tiền và hạt voucher bằng các nút dưới vòng; chỉ hạt có trong kho mới trồng được. Thả ở giữa vòng/ngoài vòng để hủy khi kéo; bấm Hủy, Esc hoặc ngoài vòng để đóng. Có thể dùng Enter/Space trên ô đất, phím mũi tên để chọn hạt và Enter để trồng.
 
 Bấm trực tiếp cây đang khát nước để tưới ngay; nút tưới trong thông tin ô vẫn có thể dùng. **Thu hoạch tất cả** thu toàn bộ cây đã trưởng thành trong một transaction, bỏ qua cây non và đất trống. Xu/voucher được cộng đúng loại; nông sản hạt tiền vào kho, chưa tự động bán. Nút hiển thị số cây sẵn sàng và bị vô hiệu khi chưa có cây trưởng thành.
+
+**Bình tưới kéo thả:** giữ nút Bình tưới cạnh nút thu hoạch, kéo qua các cây cần nước rồi thả để tưới hàng loạt. Cây được chọn sáng xanh nước, bình đi theo con trỏ và có hiệu ứng giọt nước khi server xác nhận. Bỏ qua cây đủ nước, cây trưởng thành, ô trống/khóa và lượt quét lặp. Có thể bấm Bình tưới, chọn cây rồi bấm **Tưới cây đã chọn**. Esc/Hủy hủy thao tác trước khi gửi. API `water_many` nhận `plots`, kiểm tra toàn bộ danh sách trước khi tưới trong một transaction; nhiệm vụ tưới chỉ tăng theo số cây thực sự được tưới. Không tiêu hao tiền, xu hay hạt.
 
 Bấm trực tiếp cây trưởng thành để thu hoạch. Khi server xác nhận thành công, cây bật lên và biến mất, có tia sáng cùng dòng thưởng nổi trên ô đất. Cả nút thu hoạch từng cây và thu hoạch tất cả dùng chung hiệu ứng; thu hoạch nhiều cây có độ trễ nhẹ giữa các ô. Hiệu ứng không chặn bấm vào khu vườn và không chạy nếu thao tác thất bại. Hỗ trợ tùy chọn giảm chuyển động của thiết bị.
 
@@ -91,7 +93,9 @@ Mỗi lần cộng từ 1 đến 1.000.000.000, chỉ nhận số nguyên dươn
 
 - `game.py`: danh mục, luật cây, tiền/xu mô phỏng, nhiệm vụ, hạn mức và transaction.
 - `server.py`: server Python stdlib, API, cookie tài khoản demo và CSRF.
-- `public/`: HTML/CSS/JS, cây vector 3 giai đoạn, hoạt ảnh CSS; không có dependency frontend.
+- `public/`: HTML/CSS/JS, asset cây minh họa 2,5D 3 giai đoạn, hoạt ảnh CSS; không có dependency frontend.
+- `public/assets/`: 15 ảnh cây, nền đảo, ô đất, cây cảnh, nhà kho, hàng rào, bảng gỗ, cầu và bình tưới; có thông tin căn gốc ảnh.
+- `art-source/`: prompt tạo ảnh, script xử lý/phát hành và báo cáo kiểm tra asset; xem `art-source/README.md`.
 - `data/farm.db`: dữ liệu SQLite local, không commit vào Git.
 - `tests/`: test luật game, kiểm tra API và kiểm tra render mã giao diện không dùng browser.
 

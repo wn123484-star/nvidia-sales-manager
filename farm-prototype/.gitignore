@@ -3,3 +3,5 @@ __pycache__/
 tests/__pycache__/
 tests/.tmp/
 tests/*.png
+art-source/raw/
+art-source/processed/

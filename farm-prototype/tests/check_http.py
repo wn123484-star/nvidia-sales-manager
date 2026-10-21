@@ -99,6 +99,12 @@ assert state['plots'][1]['plant']['crop'] == 'grape'
 assert state['plots'][15]['plant'] is None
 assert act(state, 'plant_many', seed='carrot:coin', plots=[0, 1, 2, 3, 15], request_id='http-batch-plant')['seeds']['carrot:coin'] == 0
 assert state['coins'] == initial_coins + 4440
+state = act(state, 'water', plot=1)
+water_count = state['daily']['counts']['water']
+state = act(state, 'water_many', plots=[0, 1, 2, 3, 0, 15], request_id='http-water-sweep')
+assert all(not state['plots'][i]['plant']['needs_water'] for i in [0, 1, 2, 3])
+assert state['daily']['counts']['water'] == water_count + 3
+assert act(state, 'water_many', plots=[0, 1, 2, 3, 0, 15], request_id='http-water-sweep')['daily']['counts']['water'] == water_count + 3
 state = act(state, 'harvest_all', request_id='http-harvest-all')
 assert len(state['produce']) == 4
 try:
@@ -107,4 +113,4 @@ try:
     raise AssertionError('Missing CSRF token was accepted')
 except urllib.error.HTTPError as error:
     assert error.code == 403
-print('PASS: HTTP lifecycle, batch planting/retry, harvest all, test controls and CSRF')
+print('PASS: HTTP lifecycle, batch planting/watering/retry, harvest all, test controls and CSRF')

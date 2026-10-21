@@ -48,6 +48,22 @@ class FarmTests(unittest.TestCase):
         self.assertEqual(state['wallet'], 250000)
         self.assertEqual(state['coins'], 11900)
 
+    def test_can_buy_sixteen_seeds_once_without_exceeding_limits(self):
+        state = self.act('buy', seed='carrot:coin', quantity=16)
+        self.assertEqual(state['purchase_limit'], 16)
+        self.assertEqual(state['seeds']['carrot:coin'], 18)
+        self.assertEqual(state['coins'], 7700)
+        with self.assertRaises(GameError):
+            self.act('buy', seed='carrot:coin', quantity=17)
+        state = self.act('buy', seed='carrot:money', quantity=16)
+        self.assertEqual(state['seeds']['carrot:money'], 16)
+        self.assertEqual(state['wallet'], 170000)
+        self.assertEqual(state['stock']['remaining'], 284)
+        self.assertEqual(state['stock']['personal_remaining'], 0)
+        with self.assertRaises(GameError):
+            self.act('buy', seed='carrot:money', quantity=1)
+        self.assertEqual(self.farm.state('alice')['stock']['remaining'], 284)
+
     def test_growth_pauses_until_watered_and_survives_reload(self):
         self.act('plant', plot=3, seed='carrot:coin')
         self.clock += 100000
@@ -254,6 +270,31 @@ class FarmTests(unittest.TestCase):
         with self.assertRaises(GameError):
             self.act('plant_many', seed='carrot:coin', plots=[15])
         self.assertEqual(self.farm.state('alice')['seeds']['carrot:coin'], 2)
+
+    def test_water_many_skips_wet_mature_and_empty_plots_and_counts_once(self):
+        self.act('plant', plot=0, seed='carrot:coin')
+        self.act('plant', plot=1, seed='carrot:coin')
+        self.act('plant', plot=2, seed='strawberry:voucher')
+        self.act('plant', plot=3, seed='grape:coin')
+        self.act('water', plot=1)
+        self.act('demo_grow', plot=2)
+        state = self.act('water_many', plots=[0, 1, 2, 3, 0, 15], request_id='watering-sweep')
+        self.assertFalse(state['plots'][0]['plant']['needs_water'])
+        self.assertFalse(state['plots'][3]['plant']['needs_water'])
+        self.assertEqual(state['plots'][2]['plant']['stage'], 2)
+        self.assertEqual(state['daily']['counts']['water'], 3)
+        self.assertEqual(state['wallet'], 250000)
+        retry = self.act('water_many', plots=[0, 1, 2, 3, 0, 15], request_id='watering-sweep')
+        self.assertEqual(retry['daily']['counts']['water'], 3)
+
+    def test_water_many_validates_before_watering_and_rejects_empty_targets(self):
+        self.act('plant', plot=0, seed='carrot:coin')
+        for plots in [[], [0, -1], [0, True], [0, 16], [0] * 17]:
+            with self.assertRaises(GameError):
+                self.act('water_many', plots=plots)
+        self.assertTrue(self.farm.state('alice')['plots'][0]['plant']['needs_water'])
+        with self.assertRaises(GameError):
+            self.act('water_many', plots=[1, 15])
 
 
 if __name__ == '__main__':
