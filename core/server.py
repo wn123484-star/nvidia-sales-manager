@@ -11,6 +11,11 @@ from services.cart_checkout.api import bp as order_bp
 from services.settings.api import bp as settings_bp
 from services.minigame.api import bp as minigame_bp
 from services.admin_dispute.api import bp as admin_dispute_bp
+from services.legal.api import bp as legal_bp
+from services.pc_builder.api import bp as pc_builder_bp
+from services.compare.api import bp as compare_bp
+from services.vouchers_deals.api import bp as vouchers_bp
+from services.order_tracking.api import bp as tracking_bp
 
 load_dotenv()
 
@@ -35,10 +40,19 @@ def create_app():
     app.register_blueprint(settings_bp, url_prefix="/api/settings")
     app.register_blueprint(minigame_bp, url_prefix="/api/minigame")
     app.register_blueprint(admin_dispute_bp, url_prefix="/api/admin-dispute")
+    app.register_blueprint(legal_bp, url_prefix="/api/legal")
+    app.register_blueprint(pc_builder_bp, url_prefix="/api/pc-builder")
+    app.register_blueprint(compare_bp, url_prefix="/api/compare")
+    app.register_blueprint(vouchers_bp, url_prefix="/api/vouchers")
+    app.register_blueprint(tracking_bp, url_prefix="/api/tracking")
 
     @app.route("/")
     def index():
         return redirect("/services/home/index.html")
+
+    @app.route("/standalone_terms_builder.html")
+    def serve_standalone_terms():
+        return send_from_directory(BASE_DIR, "standalone_terms_builder.html")
 
     @app.route("/core/<path:filename>")
     def serve_core(filename):

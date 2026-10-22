@@ -5,10 +5,7 @@ document.addEventListener('DOMContentLoaded', loadDetail);
 async function loadDetail() {
     const id = new URLSearchParams(window.location.search).get('id');
     const box = document.getElementById('productDetailBox');
-    if (!id) {
-        box.innerHTML = '<h4 class="text-center text-danger">Thiếu mã sản phẩm!</h4>';
-        return;
-    }
+    if (!id) return;
 
     const res = await fetch(`/api/products/${id}`);
     if (!res.ok) {
@@ -20,8 +17,9 @@ async function loadDetail() {
     addViewedProductId(currentProduct.id);
     recordInterestKeyword(currentProduct.name);
 
-    const user = getAuthUser();
-    const isOwner = user && (user.role === 'admin' || (user.role === 'seller' && Number(user.id) === Number(currentProduct.seller_id)));
+    let specs = {};
+    try { specs = JSON.parse(currentProduct.specs_json || '{}'); } catch {}
+    const specsTableRows = Object.entries(specs).map(([k, v]) => `<tr><th class="w-50">${k}</th><td>${v}</td></tr>`).join('') || '<tr><td colspan="2">Bảo hành chính hãng 36 tháng</td></tr>';
 
     const hasImg = currentProduct.image_url && currentProduct.image_url.trim() !== '';
     const imgHtml = hasImg
@@ -29,86 +27,68 @@ async function loadDetail() {
         : `<div class="detail-image d-flex align-items-center justify-content-center fw-bold fs-4 text-nvidia">${currentProduct.name}</div>`;
 
     box.innerHTML = `
-        <div class="row g-4 align-items-start">
+        <div class="row g-4 align-items-start mb-4">
             <div class="col-md-5">
                 ${imgHtml}
             </div>
-            <div class="col-md-7" id="viewSection">
+            <div class="col-md-7">
                 <div class="d-flex gap-2 align-items-center mb-2">
+                    <span class="badge bg-nvidia">NVIDIA MALL</span>
                     <span class="badge bg-secondary">${(currentProduct.category || 'gpu').toUpperCase()}</span>
-                    ${currentProduct.is_flash_sale ? '<span class="badge bg-danger">⚡ FLASH SALE</span>' : ''}
-                    ${currentProduct.discount_badge ? `<span class="badge bg-warning text-dark">${currentProduct.discount_badge}</span>` : ''}
+                    <span class="text-warning fw-bold">★ ${Number(currentProduct.rating || 5).toFixed(1)}</span>
                 </div>
-                <h2 class="fw-bold mb-2">${currentProduct.name}</h2>
-                <p class="text-muted small mb-3">Gian hàng: <strong>${currentProduct.company_name || currentProduct.seller_name || 'NVIDIA Official Store'}</strong> | Tồn kho: ${currentProduct.stock} | Đã bán: ${currentProduct.sold_count || 0}</p>
-                <div class="mb-4">
-                    <span class="text-nvidia fw-bold fs-2">${formatVND(currentProduct.price)}</span>
-                    ${currentProduct.old_price > currentProduct.price ? `<del class="text-muted ms-2 fs-5">${formatVND(currentProduct.old_price)}</del>` : ''}
-                </div>
-                <p class="mb-4" style="white-space: pre-line;">${currentProduct.description}</p>
-                <div class="d-flex gap-2">
-                    <button class="btn btn-nvidia btn-lg px-4" onclick="addDetailToCart()">🛒 Thêm Vào Giỏ Hàng</button>
-                    ${isOwner ? `<button class="btn btn-warning btn-lg" onclick="toggleEdit(true)">✏️ Chỉnh Sửa Chi Tiết</button>` : ''}
-                </div>
-            </div>
-
-            ${isOwner ? `
-            <div class="col-md-7 d-none" id="editSection">
-                <h4 class="text-nvidia fw-bold mb-3">Chỉnh Sửa Chi Tiết Sản Phẩm</h4>
-                <div class="mb-2">
-                    <label class="form-label fw-semibold">Tên sản phẩm</label>
-                    <input type="text" id="editName" class="form-control" value="${currentProduct.name}">
-                </div>
-                <div class="row g-2 mb-2">
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold">Giá bán (VNĐ)</label>
-                        <input type="number" id="editPrice" class="form-control" value="${currentProduct.price}">
+                <h3 class="fw-bold mb-2">${currentProduct.name}</h3>
+                <div class="p-2 border rounded mb-3 d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Gian hàng phân phối:</small>
+                        <strong>🏪 ${currentProduct.company_name || currentProduct.seller_name || 'NVIDIA Official Store'}</strong>
                     </div>
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold">Giá gốc (VNĐ)</label>
-                        <input type="number" id="editOldPrice" class="form-control" value="${currentProduct.old_price || 0}">
+                    <div class="d-flex gap-2">
+                        <a href="/services/home/index.html?seller_id=${currentProduct.seller_id || 1}" class="btn btn-outline-secondary btn-sm">Xem Gian Hàng</a>
+                        <button class="btn btn-outline-warning btn-sm fw-bold" onclick="openChatWithSeller(${currentProduct.seller_id || 1})">💬 Chat Với Người Bán</button>
                     </div>
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold">Tồn kho</label>
-                        <input type="number" id="editStock" class="form-control" value="${currentProduct.stock}">
-                    </div>
-                </div>
-                <div class="row g-2 mb-2">
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Danh mục</label>
-                        <select id="editCategory" class="form-select">
-                            <option value="gpu" ${currentProduct.category === 'gpu' ? 'selected' : ''}>Card đồ họa (GPU)</option>
-                            <option value="headphones" ${currentProduct.category === 'headphones' ? 'selected' : ''}>Tai nghe</option>
-                            <option value="keyboard" ${currentProduct.category === 'keyboard' ? 'selected' : ''}>Bàn phím</option>
-                            <option value="mouse" ${currentProduct.category === 'mouse' ? 'selected' : ''}>Chuột</option>
-                            <option value="speaker" ${currentProduct.category === 'speaker' ? 'selected' : ''}>Loa</option>
-                            <option value="watch" ${currentProduct.category === 'watch' ? 'selected' : ''}>Đồng hồ</option>
-                            <option value="bag" ${currentProduct.category === 'bag' ? 'selected' : ''}>Balo</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Nhãn giảm giá (VD: -25%)</label>
-                        <input type="text" id="editBadge" class="form-control" value="${currentProduct.discount_badge || ''}">
-                    </div>
-                </div>
-                <div class="form-check my-2">
-                    <input type="checkbox" id="editFlashSale" class="form-check-input" ${currentProduct.is_flash_sale ? 'checked' : ''}>
-                    <label class="form-check-label fw-semibold" for="editFlashSale">Hiển thị trong khung Flash Sale</label>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label fw-semibold">Tải ảnh mới (Hoặc giữ nguyên ảnh hiện tại)</label>
-                    <input type="file" id="editImage" class="form-control" accept="image/*">
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Mô tả chi tiết</label>
-                    <textarea id="editDesc" class="form-control" rows="4">${currentProduct.description}</textarea>
+                    <span class="text-nvidia fw-bold fs-2">${formatVND(currentProduct.price)}</span>
+                    ${currentProduct.old_price > currentProduct.price ? `<del class="text-muted ms-2">${formatVND(currentProduct.old_price)}</del>` : ''}
                 </div>
-                <div class="d-flex gap-2">
-                    <button class="btn btn-nvidia px-4" onclick="saveProductChanges()">Lưu Thay Đổi</button>
-                    <button class="btn btn-outline-secondary" onclick="toggleEdit(false)">Hủy</button>
+                <p class="small mb-3" style="white-space: pre-line;">${currentProduct.description}</p>
+
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <button class="btn btn-nvidia px-4" onclick="addDetailToCart()">🛒 Thêm Vào Giỏ Hàng</button>
+                    <button class="btn btn-outline-info" onclick="toggleCompareItem(${currentProduct.id}); notifyToast('Đã thêm vào danh sách so sánh!');">⚖️ So Sánh Cấu Hình</button>
                 </div>
             </div>
-            ` : ''}
+        </div>
+
+        <div class="row g-4 border-top pt-3">
+            <div class="col-md-5">
+                <h5 class="fw-bold text-nvidia mb-2">⚙️ Thông Số Kỹ Thuật</h5>
+                <table class="table table-sm table-bordered small">${specsTableRows}</table>
+            </div>
+            <div class="col-md-7">
+                <h5 class="fw-bold text-nvidia mb-2">⭐ Đánh Giá Từ Khách Hàng (${(currentProduct.reviews || []).length})</h5>
+                <form onsubmit="submitReview(event)" class="mb-3 d-flex gap-2">
+                    <select id="revRating" class="form-select form-select-sm" style="width:110px;">
+                        <option value="5">5 Sao ★★★★★</option>
+                        <option value="4">4 Sao ★★★★</option>
+                        <option value="3">3 Sao ★★★</option>
+                    </select>
+                    <input type="text" id="revComment" class="form-control form-control-sm" placeholder="Chia sẻ trải nghiệm thực tế của bạn..." required>
+                    <button type="submit" class="btn btn-nvidia btn-sm">Gửi</button>
+                </form>
+                <div class="d-flex flex-column gap-2">
+                    ${(currentProduct.reviews || []).map(r => `
+                        <div class="p-2 border rounded small">
+                            <div class="d-flex justify-content-between">
+                                <strong>${r.user_name}</strong>
+                                <span class="text-warning">${'★'.repeat(r.rating)}</span>
+                            </div>
+                            <div>${r.comment}</div>
+                        </div>
+                    `).join('') || '<p class="text-muted small">Chưa có đánh giá nào.</p>'}
+                </div>
+            </div>
         </div>
     `;
 }
@@ -116,49 +96,19 @@ async function loadDetail() {
 function addDetailToCart() {
     if (!currentProduct) return;
     addToCartGlobal(currentProduct);
-    alert('Đã thêm vào giỏ hàng!');
 }
 
-function toggleEdit(showEdit) {
-    document.getElementById('viewSection').classList.toggle('d-none', showEdit);
-    document.getElementById('editSection').classList.toggle('d-none', !showEdit);
-}
-
-async function saveProductChanges() {
-    let imageUrl = currentProduct.image_url;
-    const fileInput = document.getElementById('editImage');
-
-    if (fileInput.files.length > 0) {
-        const fd = new FormData();
-        fd.append('file', fileInput.files[0]);
-        const upRes = await fetch('/api/seller/upload-image', { method: 'POST', body: fd });
-        if (upRes.ok) {
-            const upData = await upRes.json();
-            imageUrl = upData.image_url;
-        }
-    }
-
-    const payload = {
-        name: document.getElementById('editName').value.trim(),
-        price: Number(document.getElementById('editPrice').value),
-        old_price: Number(document.getElementById('editOldPrice').value),
-        discount_badge: document.getElementById('editBadge').value.trim(),
-        stock: Number(document.getElementById('editStock').value),
-        category: document.getElementById('editCategory').value,
-        is_flash_sale: document.getElementById('editFlashSale').checked ? 1 : 0,
-        description: document.getElementById('editDesc').value.trim(),
-        image_url: imageUrl
-    };
-
-    const res = await fetch(`/api/products/${currentProduct.id}`, {
-        method: 'PUT',
+async function submitReview(e) {
+    e.preventDefault();
+    const user = getAuthUser();
+    const res = await fetch(`/api/products/${currentProduct.id}/reviews`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+            user_name: user ? user.full_name : 'Khách mua hàng',
+            rating: document.getElementById('revRating').value,
+            comment: document.getElementById('revComment').value.trim()
+        })
     });
-
-    if (res.ok) {
-        loadDetail();
-    } else {
-        alert('Lỗi khi lưu sản phẩm');
-    }
+    if (res.ok) loadDetail();
 }

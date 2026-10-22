@@ -373,3 +373,143 @@ def submit_admin_verdict(dispute_id):
         (dispute_id, verdict_label)
     )
     return jsonify({"message": "Đã ban hành phán quyết chính thức!", "status": status, "admin_verdict": verdict_label})
+
+@bp.route("/users", methods=["GET"])
+def list_all_users():
+    rows = query_db("SELECT id, username, full_name, email, role, company_name, wallet_balance, is_locked, is_mall, created_at FROM users ORDER BY id ASC")
+    return jsonify(rows)
+
+@bp.route("/users/<int:uid>/status", methods=["PUT"])
+def update_user_admin_status(uid):
+    data = request.get_json() or {}
+    execute_db(
+        "UPDATE users SET role = ?, is_locked = ?, is_mall = ? WHERE id = ?",
+        (data.get("role", "user"), int(data.get("is_locked", 0)), int(data.get("is_mall", 0)), uid)
+    )
+    return jsonify({"message": "Đã cập nhật quyền hạn và trạng thái tài khoản (Điều 5)!"})
+
+
+def get_or_create_store_session(buyer_id, buyer_name, seller_id):
+    seller = query_db("SELECT id, full_name, company_name FROM users WHERE id = ?", (seller_id,), one=True)
+    store_name = (seller["company_name"] or seller["full_name"]) if seller else "NVIDIA Official Store"
+    sess = query_db("SELECT * FROM store_chat_sessions WHERE buyer_id = ? AND seller_id = ?", (buyer_id, seller_id), one=True)
+    if not sess:
+        sid = execute_db(
+            "INSERT INTO store_chat_sessions (buyer_id, buyer_name, seller_id, seller_store_name, chat_mode) VALUES (?, ?, ?, ?, 'ai')",
+            (buyer_id, buyer_name, seller_id, store_name)
+        )
+        sess = query_db("SELECT * FROM store_chat_sessions WHERE id = ?", (sid,), one=True)
+    return sess
+
+@bp.route("/store-chat/history", methods=["GET"])
+def get_store_chat_history():
+    buyer_id = int(request.args.get("buyer_id") or 0)
+    seller_id = int(request.args.get("seller_id") or 1)
+    sess = get_or_create_store_session(buyer_id, "Khách mua hàng", seller_id)
+    msgs = query_db("SELECT * FROM store_chat_messages WHERE session_id = ? ORDER BY id ASC", (sess["id"],))
+    return jsonify({"session": sess, "messages": msgs})
+
+@bp.route("/store-chat/sessions", methods=["GET"])
+def list_seller_chat_sessions():
+    seller_id = request.args.get("seller_id")
+    role = request.args.get("role", "seller")
+    if role == "admin":
+        rows = query_db("SELECT * FROM store_chat_sessions ORDER BY updated_at DESC")
+    else:
+        rows = query_db("SELECT * FROM store_chat_sessions WHERE seller_id = ? ORDER BY updated_at DESC", (seller_id,))
+    return jsonify(rows)
+
+@bp.route("/store-chat/session/<int:session_id>", methods=["GET"])
+def get_single_chat_session(session_id):
+    sess = query_db("SELECT * FROM store_chat_sessions WHERE id = ?", (session_id,), one=True)
+    msgs = query_db("SELECT * FROM store_chat_messages WHERE session_id = ? ORDER BY id ASC", (session_id,))
+    return jsonify({"session": sess, "messages": msgs})
+
+@bp.route("/store-chat/session/<int:session_id>/mode", methods=["PUT"])
+def switch_chat_session_mode(session_id):
+    data = request.get_json() or {}
+    mode = data.get("chat_mode", "human")
+    execute_db("UPDATE store_chat_sessions SET chat_mode = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (mode, session_id))
+    notice = "Đã chuyển sang chế độ Người thật (Chủ Shop) trực tiếp trả lời." if mode == "human" else "Đã bật lại Trợ lý AI tự động hỗ trợ."
+    execute_db(
+        "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, is_error) VALUES (?, 'system', 'Hệ thống', ?, 0)",
+        (session_id, notice)
+    )
+    return jsonify({"message": notice, "chat_mode": mode})
+
+@bp.route("/store-chat/seller-reply", methods=["POST"])
+def seller_human_reply():
+    data = request.get_json() or {}
+    session_id = int(data.get("session_id"))
+    seller_name = data.get("seller_name", "Chủ Shop")
+    message = data.get("message", "").strip()
+
+    if message.lower().startswith("/ai"):
+        execute_db("UPDATE store_chat_sessions SET chat_mode = 'ai', updated_at = CURRENT_TIMESTAMP WHERE id = ?", (session_id,))
+        execute_db(
+            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, is_error) VALUES (?, 'seller', ?, 'Đã chuyển quyền trả lời tự động lại cho AI.', 0)",
+            (session_id, f"🏪 {seller_name}")
+        )
+        return jsonify({"message": "Đã bật lại AI"})
+
+    execute_db("UPDATE store_chat_sessions SET chat_mode = 'human', updated_at = CURRENT_TIMESTAMP WHERE id = ?", (session_id,))
+    execute_db(
+        "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, is_error) VALUES (?, 'seller', ?, ?, 0)",
+        (session_id, f"🏪 {seller_name} (Người thật)", message)
+    )
+    return jsonify({"message": "Đã gửi phản hồi"})
+
+@bp.route("/store-chat/send", methods=["POST"])
+def send_store_chat_message():
+    data = request.get_json() or {}
+    buyer_id = int(data.get("buyer_id") or 0)
+    buyer_name = data.get("buyer_name") or "Khách mua"
+    seller_id = int(data.get("seller_id") or 1)
+    message = data.get("message", "").strip()
+
+    sess = get_or_create_store_session(buyer_id, buyer_name, seller_id)
+    sid = sess["id"]
+
+    execute_db(
+        "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, is_error) VALUES (?, 'buyer', ?, ?, 0)",
+        (sid, buyer_name, message)
+    )
+
+    lower = message.lower()
+    if "/human" in lower or "chỉ nói chuyện với người" in lower or "gặp người thật" in lower or "chủ shop" in lower:
+        execute_db("UPDATE store_chat_sessions SET chat_mode = 'human', updated_at = CURRENT_TIMESTAMP WHERE id = ?", (sid,))
+        handover_msg = f"Đã chuyển sang chế độ NGƯỜI THẬT. Tin nhắn của bạn đã được gửi thẳng tới Hộp thư Kênh Người Bán của [{sess['seller_store_name']}], Chủ Shop sẽ trực tiếp phản hồi!"
+        execute_db(
+            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, is_error) VALUES (?, 'seller', '👤 Hệ Thống Chuyển Tiếp', ?, 0)",
+            (sid, handover_msg)
+        )
+        return jsonify({"reply": handover_msg, "chat_mode": "human"})
+
+    if sess["chat_mode"] == "human":
+        wait_msg = f"Tin nhắn đã gửi tới người thật tại [{sess['seller_store_name']}]. Vui lòng chờ Chủ Shop phản hồi (hoặc gõ /ai nếu muốn bật lại AI)."
+        execute_db(
+            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, is_error) VALUES (?, 'seller', '⏳ Chờ Chủ Shop', ?, 0)",
+            (sid, wait_msg)
+        )
+        return jsonify({"reply": wait_msg, "chat_mode": "human"})
+
+    if lower.startswith("/ai"):
+        execute_db("UPDATE store_chat_sessions SET chat_mode = 'ai', updated_at = CURRENT_TIMESTAMP WHERE id = ?", (sid,))
+
+    shop_products = query_db("SELECT name, price, stock, sold_count FROM products WHERE seller_id = ? LIMIT 8", (seller_id,))
+    shop_context = f"Bạn là Trợ lý AI của gian hàng '{sess['seller_store_name']}'. Danh sách sản phẩm hiện có của shop: {json.dumps(shop_products, ensure_ascii=False)}. Hãy tư vấn chính xác theo tồn kho và giá của shop."
+
+    try:
+        reply = call_groq_with_fallback(shop_context, message, force_json=False)
+        execute_db(
+            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, is_error) VALUES (?, 'bot', ?, ?, 0)",
+            (sid, f"🤖 AI ({sess['seller_store_name']})", reply)
+        )
+        return jsonify({"reply": reply, "chat_mode": "ai"})
+    except Exception as e:
+        err_text = f"Không thể gọi Groq API ({str(e)}). Vui lòng kiểm tra API Key trong Trung tâm Admin hoặc bấm 'Gặp Người Thật' để chat trực tiếp với Chủ Shop!"
+        execute_db(
+            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, is_error) VALUES (?, 'bot', '⚠️ Báo Lỗi API', ?, 1)",
+            (sid, err_text)
+        )
+        return jsonify({"reply": err_text, "api_error": err_text, "chat_mode": "ai"}), 502

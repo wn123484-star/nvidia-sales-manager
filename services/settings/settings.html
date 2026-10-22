@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hồ Sơ, Giao Diện & Khiếu Nại Đơn Hàng - Nvidia Store</title>
+    <title>Hồ Sơ, Custom Theme & Quản Trị - Nvidia Store</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/settings/settings.css">
 </head>
@@ -48,12 +48,12 @@
                 </div>
 
                 <div class="bg-surface border p-3 shadow-sm mb-3">
-                    <h5 class="fw-bold text-nvidia mb-2">🎨 Cá Nhân Hóa Style Bootstrap</h5>
+                    <h5 class="fw-bold text-nvidia mb-2">🎨 Custom Theme Maker & Style Bootstrap</h5>
                     <div class="form-check form-switch mb-2">
                         <input class="form-check-input" type="checkbox" id="darkModeSwitch">
-                        <label class="form-check-label small fw-semibold" for="darkModeSwitch">Chế Độ Nền Tối (Dark Mode)</label>
+                        <label class="form-check-label small fw-semibold" for="darkModeSwitch">🌙 Chế Độ Nền Tối (Dark Mode)</label>
                     </div>
-                    <div class="row g-2 mb-2">
+                    <div class="row g-2 mb-3">
                         <div class="col-6">
                             <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="nvidia" onclick="selectBootstrapStyle('nvidia')">🟢 Nvidia Green</button>
                         </div>
@@ -66,8 +66,16 @@
                         <div class="col-6">
                             <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="ocean" onclick="selectBootstrapStyle('ocean')">🌊 Ocean Rounded</button>
                         </div>
-                        <div class="col-12">
-                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="minimal" onclick="selectBootstrapStyle('minimal')">⚪ Minimalist Sharp</button>
+                    </div>
+
+                    <div class="row g-2 align-items-center border-top pt-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Màu chủ đạo tùy chỉnh:</label>
+                            <input type="color" id="customColorPicker" class="form-control form-control-color w-100" value="#76b900" onchange="applyCustomColorMaker(this.value)">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Độ bo góc (<span id="radiusValLabel">8</span>px):</label>
+                            <input type="range" id="customRadiusSlider" class="form-range" min="0" max="24" value="8" oninput="applyCustomRadiusMaker(this.value)">
                         </div>
                     </div>
 
@@ -82,34 +90,32 @@
 
                 <div id="disputeCreateCard" class="bg-surface border p-3 shadow-sm">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold text-nvidia m-0">🛡️ Gửi Yêu Cầu Trả Hàng / Khiếu Nại Tranh Chấp</h5>
+                        <h5 class="fw-bold text-nvidia m-0">🛡️ Gửi Yêu Cầu Trả Hàng / Khiếu Nại</h5>
                         <a href="/services/admin_dispute/admin-center.html" class="btn btn-outline-warning btn-sm py-0">Phòng Phân Xử →</a>
                     </div>
                     <form id="userDisputeForm">
                         <div class="row g-2 mb-2">
                             <div class="col-4">
-                                <label class="form-label small fw-semibold">Mã đơn hàng</label>
+                                <label class="form-label small fw-semibold">Mã đơn</label>
                                 <input type="number" id="dpOrderId" class="form-control form-control-sm" value="1005" required>
                             </div>
                             <div class="col-4">
                                 <label class="form-label small fw-semibold">Khiếu nại bên</label>
                                 <select id="dpParty" class="form-select form-select-sm">
                                     <option value="seller">Người bán (Shop)</option>
-                                    <option value="shipper">Đơn vị giao hàng</option>
+                                    <option value="shipper">Vận chuyển</option>
                                 </select>
                             </div>
                             <div class="col-4">
-                                <label class="form-label small fw-semibold">Tiền yêu cầu hoàn</label>
+                                <label class="form-label small fw-semibold">Tiền hoàn</label>
                                 <input type="number" id="dpRefund" class="form-control form-control-sm" value="1290000" required>
                             </div>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label small fw-semibold">Lý do khiếu nại</label>
-                            <input type="text" id="dpReason" class="form-control form-control-sm" placeholder="VD: Hộp móp méo, sản phẩm không lên nguồn..." required>
+                            <input type="text" id="dpReason" class="form-control form-control-sm" placeholder="Lý do khiếu nại..." required>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label small fw-semibold">Bằng chứng & Mô tả chi tiết</label>
-                            <textarea id="dpDesc" class="form-control form-control-sm" rows="2" placeholder="Link video mở hộp, tình trạng thực tế..." required></textarea>
+                            <textarea id="dpDesc" class="form-control form-control-sm" rows="2" placeholder="Link video mở hộp, bằng chứng..." required></textarea>
                         </div>
                         <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold">Gửi Hồ Sơ Lên Trọng Tài Nvidia</button>
                     </form>
@@ -119,14 +125,14 @@
             <div class="col-lg-6">
                 <div id="jsonSeedCard" class="bg-surface border border-2 border-nvidia p-3 shadow-sm mb-3 d-none">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold text-nvidia m-0">⚡ Admin: Nạp Dữ Liệu JSON Vào SQL</h5>
+                        <h5 class="fw-bold text-nvidia m-0">⚡ Công Cụ Quản Trị Dữ Liệu & Giỏ Hàng (Admin)</h5>
                         <span class="badge bg-danger">CHỈ ADMIN</span>
                     </div>
-                    <div class="mb-2 d-flex gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-info" onclick="fillSampleJson()">Điền mẫu JSON chuẩn (8 SP)</button>
-                        <a href="/services/seller/seller-dashboard.html" class="btn btn-sm btn-outline-warning">Kênh Người Bán Admin →</a>
+                    <div class="mb-2 d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-info" onclick="fillSampleJson()">Điền mẫu JSON (8 SP)</button>
+                        <button type="button" class="btn btn-sm btn-danger fw-bold" onclick="adminResetAllCarts()">🗑️ Xóa Sạch Toàn Bộ Giỏ Hàng Cũ</button>
                     </div>
-                    <textarea id="adminJsonInput" class="form-control font-monospace small mb-2" rows="6"></textarea>
+                    <textarea id="adminJsonInput" class="form-control font-monospace small mb-2" rows="5"></textarea>
                     <div class="d-flex justify-content-between align-items-center">
                         <div class="form-check">
                             <input type="checkbox" id="clearOldAdminProducts" class="form-check-input">

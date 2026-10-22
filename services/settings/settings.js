@@ -289,3 +289,34 @@ async function upgradeAccountToSeller() {
         window.location.href = '/services/seller/seller-dashboard.html';
     }
 }
+
+function applyCustomColorMaker(hexColor) {
+    localStorage.setItem('bs_style', 'custom');
+    localStorage.setItem('custom_accent_color', hexColor);
+    applySavedTheme();
+    highlightActiveStyleBtn();
+}
+
+function applyCustomRadiusMaker(radiusPx) {
+    document.getElementById('radiusValLabel').textContent = radiusPx;
+    localStorage.setItem('custom_card_radius', radiusPx);
+    applySavedTheme();
+}
+
+async function adminResetAllCarts() {
+    const user = getAuthUser();
+    if (!user || user.role !== 'admin') return;
+    const res = await fetch('/api/settings/admin/clear-all-carts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id })
+    });
+    const data = await res.json();
+    if (res.ok) {
+        saveCart([]);
+        localStorage.setItem('cart_reset_version', String(data.cart_reset_version));
+        notifyToast(data.message, 'success');
+    } else {
+        notifyToast(data.error || 'Lỗi xóa giỏ hàng', 'error');
+    }
+}

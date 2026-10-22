@@ -8,17 +8,17 @@
             <div class="col-6 col-md-3">
                 <h5>Dịch vụ khách hàng</h5>
                 <a href="/services/settings/settings.html">Hồ sơ, Ví & Khiếu nại đơn hàng</a>
-                <a href="/services/cart_checkout/cart.html">Giỏ hàng & Thanh toán</a>
+                <a href="/services/order_tracking/tracking.html">Tra cứu Vận đơn & Bảo hành</a>
             </div>
             <div class="col-6 col-md-3">
                 <h5>Hệ thống Quản trị</h5>
-                <a href="/services/seller/seller-dashboard.html">Kênh Người Bán</a>
+                <a href="/services/seller/seller-dashboard.html">Kênh Người Bán & AI Phân Tích</a>
                 <a href="/services/admin_dispute/admin-center.html">Trung Tâm Admin AI & Tranh Chấp</a>
             </div>
             <div class="col-6 col-md-2">
-                <h5>Bảo chứng</h5>
-                <span class="badge bg-secondary me-1">ACM/IEEE AI</span>
-                <span class="badge bg-secondary">Ví Đảm Bảo</span>
+                <h5>Pháp lý</h5>
+                <a href="/services/legal/terms.html">Điều khoản (24 Điều)</a>
+                <a href="/standalone_terms_builder.html">Công cụ Hóa HTML</a>
             </div>
         </div>
         <div class="text-center border-top border-secondary pt-2 mt-2">
@@ -30,27 +30,43 @@
 <div class="floating-widget-group">
     <div id="globalChatWindow" class="chat-popup-window d-none">
         <div class="chat-popup-header">
-            <span>💬 Trợ Lý AI Groq & CSKH</span>
-            <button type="button" class="btn-close btn-close-white" onclick="toggleChatPopup()"></button>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span>💬 Liên Hệ Gian Hàng & Hỗ Trợ</span>
+                <button type="button" class="btn-close btn-close-white" onclick="toggleChatPopup(false)"></button>
+            </div>
+            <div class="d-flex gap-1 align-items-center">
+                <select id="chatSellerSelect" class="form-select form-select-sm py-0" style="font-size:0.76rem;" onchange="onChatSellerChanged()"></select>
+                <a id="visitSelectedShopLink" href="/services/home/index.html" class="btn btn-dark btn-sm py-0 px-2 text-nowrap" style="font-size:0.72rem;" title="Đến gian hàng của người bán">Tới Shop ↗</a>
+            </div>
+            <div class="mt-1 d-flex justify-content-between align-items-center">
+                <span id="chatModeIndicator" class="badge bg-dark" style="font-size:0.68rem;">🤖 Trợ lý AI Gian hàng</span>
+                <button type="button" class="btn btn-warning btn-sm py-0 px-2 fw-bold" style="font-size:0.68rem;" onclick="sendQuickChat('/human Chỉ nói chuyện với người thật')">👤 Gặp Người Thật</button>
+            </div>
         </div>
-        <div id="globalChatMessages" class="chat-popup-messages">
-            <div class="chat-msg bot">Xin chào! Mình là Trợ lý AI của Nvidia Store. Bạn cần tư vấn GPU, tra cứu bảo hành hay hỗ trợ giải quyết tranh chấp đơn hàng?</div>
-        </div>
+
+        <div id="globalChatMessages" class="chat-popup-messages"></div>
+
         <div class="chat-quick-chips">
-            <button class="btn btn-outline-secondary btn-sm" onclick="sendQuickChat('Tư vấn cấu hình GPU')">Tư vấn GPU</button>
-            <button class="btn btn-outline-secondary btn-sm" onclick="sendQuickChat('Thủ tục khiếu nại trả hàng')">Tranh chấp</button>
-            <button class="btn btn-outline-secondary btn-sm" onclick="sendQuickChat('Chính sách bảo hành')">Bảo hành</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="sendQuickChat('Shop tư vấn giúp mình sản phẩm đang còn hàng')">Hỏi tồn kho Shop</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="sendQuickChat('/human Tôi muốn nói chuyện trực tiếp với chủ shop')">Chỉ nói chuyện với người</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="sendQuickChat('Chính sách bảo hành và đổi trả của Shop')">Bảo hành</button>
         </div>
+
         <form onsubmit="handleChatSubmit(event)" class="p-2 border-top d-flex gap-1">
-            <input type="text" id="globalChatInput" class="form-control form-control-sm" placeholder="Nhập câu hỏi cho AI...">
+            <input type="text" id="globalChatInput" class="form-control form-control-sm" placeholder="Nhập tin nhắn hoặc gõ /human...">
             <button type="submit" class="btn btn-nvidia btn-sm">Gửi</button>
         </form>
     </div>
 
-    <div class="d-flex align-items-center gap-2">
-        <button type="button" class="btn btn-dark border btn-sm rounded-circle shadow" style="width:34px;height:34px;" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+    <div class="petal-fab-container" id="petalFabMenu">
+        <div class="petal-actions">
+            <button type="button" class="petal-item" title="Cuộn lên đầu trang" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+            <a href="/services/vouchers_deals/vouchers.html" class="petal-item" title="Kho Voucher">🎟️</a>
+            <a href="/services/pc_builder/pc-builder.html" class="petal-item" title="Build PC AI">🛠️</a>
+            <a href="tel:19009999" class="petal-item" title="Hotline 1900 9999">📞</a>
+        </div>
         <button type="button" class="shopee-chat-btn" onclick="toggleChatPopup()">
-            <span>💬 Chat</span>
+            <span>💬 Chat Gian Hàng</span>
             <span class="shopee-chat-badge">23</span>
         </button>
     </div>
