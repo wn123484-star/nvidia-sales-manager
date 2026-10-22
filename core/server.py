@@ -10,6 +10,7 @@ from services.seller.api import bp as seller_bp
 from services.cart_checkout.api import bp as order_bp
 from services.settings.api import bp as settings_bp
 from services.minigame.api import bp as minigame_bp
+from services.admin_dispute.api import bp as admin_dispute_bp
 
 load_dotenv()
 
@@ -33,6 +34,7 @@ def create_app():
     app.register_blueprint(order_bp, url_prefix="/api/orders")
     app.register_blueprint(settings_bp, url_prefix="/api/settings")
     app.register_blueprint(minigame_bp, url_prefix="/api/minigame")
+    app.register_blueprint(admin_dispute_bp, url_prefix="/api/admin-dispute")
 
     @app.route("/")
     def index():

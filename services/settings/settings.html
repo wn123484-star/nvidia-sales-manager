@@ -3,108 +3,143 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hồ Sơ, Giao Diện & Quản Trị - Nvidia Store</title>
+    <title>Hồ Sơ, Giao Diện & Khiếu Nại Đơn Hàng - Nvidia Store</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/settings/settings.css">
 </head>
 <body>
     <div id="header-placeholder"></div>
 
-    <main class="container py-5">
-        <div class="row g-4">
+    <main class="container">
+        <div class="row g-3">
             <div class="col-lg-6">
-                <div class="bg-surface border p-4 shadow-sm mb-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h4 class="fw-bold text-nvidia m-0">👤 Hồ Sơ Người Dùng</h4>
+                <div class="bg-surface border p-3 shadow-sm mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="fw-bold text-nvidia m-0">👤 Hồ Sơ Của Tôi</h5>
                         <span class="badge bg-nvidia" id="profRoleBadge">USER</span>
                     </div>
                     <form id="profileForm">
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Họ và tên</label>
-                            <input type="text" id="profName" class="form-control" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Email đăng nhập</label>
-                            <input type="email" id="profEmail" class="form-control" disabled>
-                        </div>
-                        <div class="row g-2 mb-3">
+                        <div class="row g-2 mb-2">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Số điện thoại</label>
-                                <input type="text" id="profPhone" class="form-control">
+                                <label class="form-label small fw-semibold">Họ và tên</label>
+                                <input type="text" id="profName" class="form-control form-control-sm" required>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Tên Cửa Hàng (Seller/Admin)</label>
-                                <input type="text" id="profCompany" class="form-control">
+                                <label class="form-label small fw-semibold">Email</label>
+                                <input type="email" id="profEmail" class="form-control form-control-sm" disabled>
                             </div>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Địa chỉ giao hàng mặc định</label>
-                            <input type="text" id="profAddress" class="form-control">
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Số điện thoại</label>
+                                <input type="text" id="profPhone" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Tên Cửa Hàng (Seller/Admin)</label>
+                                <input type="text" id="profCompany" class="form-control form-control-sm">
+                            </div>
                         </div>
-                        <button type="submit" class="btn btn-nvidia px-4">Lưu Hồ Sơ</button>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Địa chỉ giao hàng mặc định</label>
+                            <input type="text" id="profAddress" class="form-control form-control-sm">
+                        </div>
+                        <button type="submit" class="btn btn-nvidia btn-sm px-3">Lưu Hồ Sơ</button>
                     </form>
                 </div>
 
-                <div class="bg-surface border p-4 shadow-sm mb-4">
-                    <h4 class="fw-bold text-nvidia mb-3">🎨 Cá Nhân Hóa Style Bootstrap</h4>
-                    <div class="form-check form-switch mb-3">
+                <div class="bg-surface border p-3 shadow-sm mb-3">
+                    <h5 class="fw-bold text-nvidia mb-2">🎨 Cá Nhân Hóa Style Bootstrap</h5>
+                    <div class="form-check form-switch mb-2">
                         <input class="form-check-input" type="checkbox" id="darkModeSwitch">
-                        <label class="form-check-label fw-semibold" for="darkModeSwitch">Chế Độ Nền Tối (Dark Mode)</label>
+                        <label class="form-check-label small fw-semibold" for="darkModeSwitch">Chế Độ Nền Tối (Dark Mode)</label>
                     </div>
-                    <label class="form-label fw-semibold">Chọn Chủ Đề Giao Diện (Bootstrap Theme Preset)</label>
-                    <div class="row g-2 mb-3">
+                    <div class="row g-2 mb-2">
                         <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary w-100 text-start style-preset-btn" data-style="nvidia" onclick="selectBootstrapStyle('nvidia')">🟢 Nvidia Green</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="nvidia" onclick="selectBootstrapStyle('nvidia')">🟢 Nvidia Green</button>
                         </div>
                         <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary w-100 text-start style-preset-btn" data-style="shopee" onclick="selectBootstrapStyle('shopee')">🟠 Shopee Orange</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="shopee" onclick="selectBootstrapStyle('shopee')">🟠 Shopee Orange</button>
                         </div>
                         <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary w-100 text-start style-preset-btn" data-style="cyberpunk" onclick="selectBootstrapStyle('cyberpunk')">🔵 Cyberpunk Neon</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="cyberpunk" onclick="selectBootstrapStyle('cyberpunk')">🔵 Cyberpunk Neon</button>
                         </div>
                         <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary w-100 text-start style-preset-btn" data-style="ocean" onclick="selectBootstrapStyle('ocean')">🌊 Ocean Rounded</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="ocean" onclick="selectBootstrapStyle('ocean')">🌊 Ocean Rounded</button>
                         </div>
                         <div class="col-12">
-                            <button type="button" class="btn btn-outline-secondary w-100 text-start style-preset-btn" data-style="minimal" onclick="selectBootstrapStyle('minimal')">⚪ Minimalist Sharp</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="minimal" onclick="selectBootstrapStyle('minimal')">⚪ Minimalist Sharp</button>
                         </div>
                     </div>
 
-                    <div id="upgradeSellerBox" class="border-top pt-3 d-none">
-                        <h6 class="fw-bold">Đăng ký mở Gian Hàng</h6>
-                        <div class="input-group mt-2">
-                            <input type="text" id="upgradeCompanyName" class="form-control" placeholder="Nhập tên cửa hàng của bạn...">
+                    <div id="upgradeSellerBox" class="border-top pt-2 d-none">
+                        <label class="small fw-bold">Đăng ký mở Gian Hàng</label>
+                        <div class="input-group input-group-sm mt-1">
+                            <input type="text" id="upgradeCompanyName" class="form-control" placeholder="Nhập tên cửa hàng...">
                             <button class="btn btn-nvidia" onclick="upgradeAccountToSeller()">Nâng Cấp Seller</button>
                         </div>
                     </div>
                 </div>
+
+                <div id="disputeCreateCard" class="bg-surface border p-3 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="fw-bold text-nvidia m-0">🛡️ Gửi Yêu Cầu Trả Hàng / Khiếu Nại Tranh Chấp</h5>
+                        <a href="/services/admin_dispute/admin-center.html" class="btn btn-outline-warning btn-sm py-0">Phòng Phân Xử →</a>
+                    </div>
+                    <form id="userDisputeForm">
+                        <div class="row g-2 mb-2">
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Mã đơn hàng</label>
+                                <input type="number" id="dpOrderId" class="form-control form-control-sm" value="1005" required>
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Khiếu nại bên</label>
+                                <select id="dpParty" class="form-select form-select-sm">
+                                    <option value="seller">Người bán (Shop)</option>
+                                    <option value="shipper">Đơn vị giao hàng</option>
+                                </select>
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Tiền yêu cầu hoàn</label>
+                                <input type="number" id="dpRefund" class="form-control form-control-sm" value="1290000" required>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Lý do khiếu nại</label>
+                            <input type="text" id="dpReason" class="form-control form-control-sm" placeholder="VD: Hộp móp méo, sản phẩm không lên nguồn..." required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Bằng chứng & Mô tả chi tiết</label>
+                            <textarea id="dpDesc" class="form-control form-control-sm" rows="2" placeholder="Link video mở hộp, tình trạng thực tế..." required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold">Gửi Hồ Sơ Lên Trọng Tài Nvidia</button>
+                    </form>
+                </div>
             </div>
 
             <div class="col-lg-6">
-                <div id="jsonSeedCard" class="bg-surface border border-2 border-nvidia p-4 shadow-sm mb-4 d-none">
+                <div id="jsonSeedCard" class="bg-surface border border-2 border-nvidia p-3 shadow-sm mb-3 d-none">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h4 class="fw-bold text-nvidia m-0">⚡ Admin: Nạp Dữ Liệu JSON Vào SQL</h4>
+                        <h5 class="fw-bold text-nvidia m-0">⚡ Admin: Nạp Dữ Liệu JSON Vào SQL</h5>
                         <span class="badge bg-danger">CHỈ ADMIN</span>
                     </div>
-                    <p class="small text-muted mb-2">Dữ liệu nạp từ JSON sẽ lưu trực tiếp vào bảng <code>products</code> trong SQLite và gắn thẳng vào <strong>Kênh Người Bán của Admin</strong> (không bắt buộc có ảnh).</p>
                     <div class="mb-2 d-flex gap-2">
                         <button type="button" class="btn btn-sm btn-outline-info" onclick="fillSampleJson()">Điền mẫu JSON chuẩn (8 SP)</button>
-                        <a href="/services/seller/seller-dashboard.html" class="btn btn-sm btn-outline-warning">Mở Kênh Người Bán Admin →</a>
+                        <a href="/services/seller/seller-dashboard.html" class="btn btn-sm btn-outline-warning">Kênh Người Bán Admin →</a>
                     </div>
-                    <textarea id="adminJsonInput" class="form-control font-monospace small mb-2" rows="8" placeholder='[{"name": "RTX 5090", "category": "gpu", "price": 59990000, "stock": 20, "is_flash_sale": 1}]'></textarea>
+                    <textarea id="adminJsonInput" class="form-control font-monospace small mb-2" rows="6"></textarea>
                     <div class="d-flex justify-content-between align-items-center">
                         <div class="form-check">
                             <input type="checkbox" id="clearOldAdminProducts" class="form-check-input">
-                            <label class="form-check-label small" for="clearOldAdminProducts">Xóa SP cũ của Admin trước khi nạp</label>
+                            <label class="form-check-label small" for="clearOldAdminProducts">Xóa SP cũ của Admin</label>
                         </div>
-                        <button type="button" class="btn btn-nvidia" onclick="pushJsonToSql()">🚀 Đẩy JSON Vào SQL</button>
+                        <button type="button" class="btn btn-nvidia btn-sm" onclick="pushJsonToSql()">🚀 Đẩy JSON Vào SQL</button>
                     </div>
-                    <div id="seedStatusMsg" class="small mt-2 fw-semibold"></div>
+                    <div id="seedStatusMsg" class="small mt-1 fw-semibold"></div>
                 </div>
 
-                <div class="bg-surface border p-4 shadow-sm mb-4">
-                    <h4 class="fw-bold text-nvidia mb-2">💳 Ví Điện Tử Nvidia</h4>
-                    <p class="fs-2 fw-bold text-nvidia mb-3" id="walletDisplay">0 đ</p>
+                <div class="bg-surface border p-3 shadow-sm mb-3">
+                    <h5 class="fw-bold text-nvidia mb-1">💳 Ví Điện Tử Nvidia</h5>
+                    <p class="fs-3 fw-bold text-nvidia mb-2" id="walletDisplay">0 đ</p>
                     <div class="d-flex flex-wrap gap-2">
                         <button class="btn btn-outline-success btn-sm" onclick="topupWallet(500000)">+ Nạp 500.000 đ</button>
                         <button class="btn btn-outline-success btn-sm" onclick="topupWallet(2000000)">+ Nạp 2.000.000 đ</button>
@@ -112,8 +147,8 @@
                     </div>
                 </div>
 
-                <div class="bg-surface border p-4 shadow-sm">
-                    <h4 class="fw-bold text-nvidia mb-3">🧾 Lịch Sử Đơn Mua</h4>
+                <div id="buyerOrdersCard" class="bg-surface border p-3 shadow-sm">
+                    <h5 class="fw-bold text-nvidia mb-2">🧾 Lịch Sử Đơn Mua</h5>
                     <div id="buyerOrdersList"></div>
                 </div>
             </div>

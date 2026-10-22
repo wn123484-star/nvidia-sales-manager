@@ -35,6 +35,31 @@ document.addEventListener('DOMContentLoaded', () => {
             alert('Đã lưu thông tin hồ sơ!');
         }
     });
+
+    document.getElementById('userDisputeForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+            order_id: Number(document.getElementById('dpOrderId').value),
+            buyer_id: user.id,
+            buyer_name: user.full_name,
+            seller_id: 1,
+            accused_party: document.getElementById('dpParty').value,
+            refund_amount: Number(document.getElementById('dpRefund').value),
+            reason: document.getElementById('dpReason').value.trim(),
+            description: document.getElementById('dpDesc').value.trim(),
+            buyer_evidence: document.getElementById('dpDesc').value.trim(),
+            damage_rate: 65
+        };
+        const res = await fetch('/api/admin-dispute/disputes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            alert('Đã gửi hồ sơ tranh chấp! Chuyển đến Phòng Phân Xử Trọng Tài.');
+            window.location.href = '/services/admin_dispute/admin-center.html';
+        }
+    });
 });
 
 function selectBootstrapStyle(styleName) {
@@ -82,10 +107,19 @@ async function loadUserSettings(userId) {
                     <strong>Đơn #${o.id}</strong> - <span class="text-nvidia fw-bold">${formatVND(o.total_amount)}</span>
                     <div class="small text-muted">${o.payment_method.toUpperCase()} | ${o.shipping_address}</div>
                 </div>
-                <span class="badge bg-secondary">${o.status}</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-secondary">${o.status}</span>
+                    <button class="btn btn-outline-danger btn-sm py-0 px-2" onclick="prefillDisputeOrder(${o.id}, ${o.total_amount})">Khiếu nại</button>
+                </div>
             </div>
         `).join('');
     }
+}
+
+function prefillDisputeOrder(orderId, amount) {
+    document.getElementById('dpOrderId').value = orderId;
+    document.getElementById('dpRefund').value = amount;
+    document.getElementById('dpReason').focus();
 }
 
 function fillSampleJson() {
@@ -199,8 +233,8 @@ async function pushJsonToSql() {
     try {
         parsed = JSON.parse(raw);
     } catch {
-        statusEl.className = 'small mt-2 fw-semibold text-danger';
-        statusEl.textContent = 'Lỗi cú pháp JSON! Vui lòng kiểm tra lại định dạng.';
+        statusEl.className = 'small mt-1 fw-semibold text-danger';
+        statusEl.textContent = 'Lỗi cú pháp JSON!';
         return;
     }
 
@@ -218,10 +252,10 @@ async function pushJsonToSql() {
     });
     const data = await res.json();
     if (res.ok) {
-        statusEl.className = 'small mt-2 fw-semibold text-nvidia';
+        statusEl.className = 'small mt-1 fw-semibold text-nvidia';
         statusEl.textContent = data.message;
     } else {
-        statusEl.className = 'small mt-2 fw-semibold text-danger';
+        statusEl.className = 'small mt-1 fw-semibold text-danger';
         statusEl.textContent = data.error || 'Nạp JSON thất bại';
     }
 }

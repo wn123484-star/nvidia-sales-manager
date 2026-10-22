@@ -80,6 +80,12 @@ function formatVND(amount) {
     return Number(amount || 0).toLocaleString('vi-VN') + ' đ';
 }
 
+function getDefaultAvatarDataUri(name) {
+    const initial = (name || 'U').trim().charAt(0).toUpperCase();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#f3f4f6"/><circle cx="32" cy="24" r="12" fill="#76b900"/><path d="M12 56c3-13 37-13 40 0" fill="#76b900"/><text x="32" y="29" text-anchor="middle" fill="#fff" font-size="13" font-family="Arial" font-weight="bold">${initial}</text></svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
 function applySavedTheme() {
     const theme = localStorage.getItem('theme') || 'dark';
     if (theme === 'dark') {
@@ -159,34 +165,46 @@ function highlightCurrentCategory() {
     });
 }
 
+function toggleUserPopover(event) {
+    if (event) event.stopPropagation();
+    const chip = document.getElementById('shopeeUserChip');
+    if (chip) chip.classList.toggle('open');
+}
+
+document.addEventListener('click', () => {
+    const chip = document.getElementById('shopeeUserChip');
+    if (chip) chip.classList.remove('open');
+});
+
 function setupHeaderState() {
     const user = getAuthUser();
     const guestBox = document.getElementById('guestNavActions');
     const userBox = document.getElementById('userNavActions');
-    const sellerLink = document.getElementById('sellerDashboardBtn');
-    const adminSeedLink = document.getElementById('adminQuickSeedBtn');
+    const sellerLink = document.getElementById('popoverSellerLink');
+    const adminCenterLink = document.getElementById('popoverAdminCenterLink');
+    const topAdminLink = document.getElementById('topBarAdminLink');
     const searchForm = document.getElementById('globalSearchForm');
 
     if (user) {
         if (guestBox) guestBox.classList.add('d-none');
         if (userBox) {
             userBox.classList.remove('d-none');
-            document.getElementById('navUserName').textContent = user.full_name;
+            const displayLabel = user.username || user.full_name;
+            document.getElementById('navUserName').textContent = displayLabel;
             document.getElementById('navWalletBalance').textContent = formatVND(user.wallet_balance);
+            const avatarImg = document.getElementById('navUserAvatar');
+            if (avatarImg) {
+                avatarImg.src = user.avatar_url || getDefaultAvatarDataUri(displayLabel);
+            }
         }
         if (sellerLink) {
-            if (user.role === 'seller' || user.role === 'admin') {
-                sellerLink.classList.remove('d-none');
-            } else {
-                sellerLink.classList.add('d-none');
-            }
+            sellerLink.classList.toggle('d-none', !(user.role === 'seller' || user.role === 'admin'));
         }
-        if (adminSeedLink) {
-            if (user.role === 'admin') {
-                adminSeedLink.classList.remove('d-none');
-            } else {
-                adminSeedLink.classList.add('d-none');
-            }
+        if (adminCenterLink) {
+            adminCenterLink.classList.toggle('d-none', user.role !== 'admin');
+        }
+        if (topAdminLink) {
+            topAdminLink.classList.toggle('d-none', user.role !== 'admin');
         }
     } else {
         if (guestBox) guestBox.classList.remove('d-none');
@@ -225,7 +243,7 @@ function sendQuickChat(text) {
     }
 }
 
-function handleChatSubmit(e) {
+async function handleChatSubmit(e) {
     if (e && e.preventDefault) e.preventDefault();
     const input = document.getElementById('globalChatInput');
     const log = document.getElementById('globalChatMessages');
@@ -236,21 +254,25 @@ function handleChatSubmit(e) {
 
     log.innerHTML += `<div class="chat-msg user">${text}</div>`;
     input.value = '';
+    log.scrollTop = log.scrollHeight;
 
-    let reply = 'Cảm ơn bạn! Đội ngũ hỗ trợ Nvidia Store & AI đã ghi nhận câu hỏi và sẽ phản hồi ngay.';
-    const lower = text.toLowerCase();
-    if (lower.includes('cấu hình') || lower.includes('gpu') || lower.includes('rtx')) {
-        reply = 'Với nhu cầu Gaming & AI năm 2026, bạn có thể tham khảo dòng RTX 4070 Super hoặc RTX 5080 đang có sẵn trên Kênh Chính Hãng nhé!';
-    } else if (lower.includes('bảo hành')) {
-        reply = 'Toàn bộ GPU và Gear chính hãng tại Nvidia Store đều được bảo hành 36 tháng 1 đổi 1 trong 30 ngày đầu.';
-    } else if (lower.includes('đơn hàng') || lower.includes('vận chuyển')) {
-        reply = 'Bạn có thể bấm vào tên tài khoản trên góc phải -> mục Lịch Sử Đơn Mua để xem trạng thái giao hàng thời gian thực.';
-    }
-
-    setTimeout(() => {
-        log.innerHTML += `<div class="chat-msg bot">${reply}</div>`;
+    const user = getAuthUser();
+    try {
+        const res = await fetch('/api/admin-dispute/chat-ai', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                user_name: user ? user.full_name : 'Khách vãng lai',
+                message: text
+            })
+        });
+        const data = await res.json();
+        log.innerHTML += `<div class="chat-msg bot">${data.reply || data.error || 'Hệ thống đang bận.'}</div>`;
         log.scrollTop = log.scrollHeight;
-    }, 300);
+    } catch {
+        log.innerHTML += `<div class="chat-msg bot">Không thể kết nối máy chủ AI lúc này.</div>`;
+        log.scrollTop = log.scrollHeight;
+    }
 }
 
 function globalLogout() {

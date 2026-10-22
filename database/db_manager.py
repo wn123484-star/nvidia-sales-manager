@@ -16,9 +16,9 @@ def init_db():
     with get_db() as conn:
         with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
             conn.executescript(f.read())
+
         cur = conn.execute("SELECT id FROM users WHERE email = ?", ("admin@nvidia.com",))
-        admin = cur.fetchone()
-        if not admin:
+        if not cur.fetchone():
             conn.execute(
                 """INSERT INTO users (username, full_name, email, password_hash, role, company_name, phone, address, wallet_balance)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -34,6 +34,11 @@ def init_db():
                     999999999
                 )
             )
+
+        cur_ai = conn.execute("SELECT id FROM ai_settings WHERE id = 1")
+        if not cur_ai.fetchone():
+            conn.execute("INSERT INTO ai_settings (id, kill_switch) VALUES (1, 0)")
+
         conn.commit()
 
 def query_db(query, args=(), one=False):
