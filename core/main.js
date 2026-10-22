@@ -1,0 +1,263 @@
+function getAuthUser() {
+    try {
+        return JSON.parse(localStorage.getItem('nvidia_user')) || null;
+    } catch {
+        return null;
+    }
+}
+
+function setAuthUser(user) {
+    localStorage.setItem('nvidia_user', JSON.stringify(user));
+}
+
+function clearAuthUser() {
+    localStorage.removeItem('nvidia_user');
+}
+
+function getCart() {
+    try {
+        return JSON.parse(localStorage.getItem('shopping_cart')) || [];
+    } catch {
+        return [];
+    }
+}
+
+function saveCart(cart) {
+    localStorage.setItem('shopping_cart', JSON.stringify(cart));
+    window.dispatchEvent(new Event('cartUpdated'));
+}
+
+function addToCartGlobal(product) {
+    const cart = getCart();
+    const existing = cart.find(item => String(item.id) === String(product.id));
+    if (existing) {
+        existing.quantity = (existing.quantity || 1) + 1;
+    } else {
+        cart.push({
+            id: product.id,
+            name: product.name,
+            category: product.category || 'gpu',
+            price: Number(product.price),
+            image_url: product.image_url || '',
+            quantity: 1
+        });
+    }
+    saveCart(cart);
+    recordInterestKeyword(product.name);
+}
+
+function getViewedProductIds() {
+    try {
+        return JSON.parse(localStorage.getItem('viewed_products')) || [];
+    } catch {
+        return [];
+    }
+}
+
+function addViewedProductId(id) {
+    const list = getViewedProductIds().filter(x => Number(x) !== Number(id));
+    list.unshift(Number(id));
+    localStorage.setItem('viewed_products', JSON.stringify(list.slice(0, 12)));
+}
+
+function getInterestKeywords() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('interest_keywords')) || [];
+        if (saved.length > 0) return saved;
+    } catch {}
+    return ['RTX 5090', 'Bàn phím cơ Custom', 'Tai nghe Gaming', 'Vô Lăng Chơi Game', 'Ram Laptop DDR5', 'Chuột Không Dây'];
+}
+
+function recordInterestKeyword(keyword) {
+    if (!keyword || keyword.trim().length < 2) return;
+    const clean = keyword.trim();
+    let current = getInterestKeywords().filter(k => k.toLowerCase() !== clean.toLowerCase());
+    current.unshift(clean);
+    localStorage.setItem('interest_keywords', JSON.stringify(current.slice(0, 8)));
+}
+
+function formatVND(amount) {
+    return Number(amount || 0).toLocaleString('vi-VN') + ' đ';
+}
+
+function applySavedTheme() {
+    const theme = localStorage.getItem('theme') || 'dark';
+    if (theme === 'dark') {
+        document.body.classList.add('dark-mode');
+    } else {
+        document.body.classList.remove('dark-mode');
+    }
+
+    const bsStyle = localStorage.getItem('bs_style') || 'nvidia';
+    document.body.setAttribute('data-bs-style', bsStyle);
+}
+
+async function detectBrandIcon() {
+    const iconEl = document.getElementById('brandLogoImg');
+    const textEl = document.getElementById('brandLogoText');
+    if (!iconEl || !textEl) return;
+
+    const candidates = [
+        '/assets/icons/icon.png',
+        '/assets/icons/icon.ico',
+        '/assets/icons/logo_Nvidia.ico'
+    ];
+
+    for (const url of candidates) {
+        try {
+            const res = await fetch(url, { method: 'HEAD' });
+            if (res.ok) {
+                iconEl.src = url;
+                iconEl.classList.remove('d-none');
+                textEl.classList.add('d-none');
+                return;
+            }
+        } catch {}
+    }
+}
+
+async function initLayout() {
+    applySavedTheme();
+
+    const headerEl = document.getElementById('header-placeholder');
+    if (headerEl) {
+        const res = await fetch('/components/header.html');
+        headerEl.innerHTML = await res.text();
+    }
+
+    const footerEl = document.getElementById('footer-placeholder');
+    if (footerEl) {
+        const res = await fetch('/components/footer.html');
+        footerEl.innerHTML = await res.text();
+    }
+
+    await detectBrandIcon();
+    setupHeaderState();
+    renderTrendingKeywordsBar();
+    highlightCurrentCategory();
+    updateCartBadge();
+}
+
+function renderTrendingKeywordsBar() {
+    const bar = document.getElementById('trendingKeywordsBar');
+    if (!bar) return;
+    const keywords = getInterestKeywords();
+    bar.innerHTML = keywords.map(kw =>
+        `<a href="/services/home/index.html?q=${encodeURIComponent(kw)}" onclick="recordInterestKeyword('${kw.replace(/'/g, "\\'")}')">${kw}</a>`
+    ).join('');
+}
+
+function highlightCurrentCategory() {
+    const params = new URLSearchParams(window.location.search);
+    const cat = params.get('category') || '';
+    document.querySelectorAll('#headerCategoryBar a[data-cat]').forEach(a => {
+        if (a.getAttribute('data-cat') === cat && window.location.pathname.includes('/home/')) {
+            a.classList.add('active');
+        } else {
+            a.classList.remove('active');
+        }
+    });
+}
+
+function setupHeaderState() {
+    const user = getAuthUser();
+    const guestBox = document.getElementById('guestNavActions');
+    const userBox = document.getElementById('userNavActions');
+    const sellerLink = document.getElementById('sellerDashboardBtn');
+    const adminSeedLink = document.getElementById('adminQuickSeedBtn');
+    const searchForm = document.getElementById('globalSearchForm');
+
+    if (user) {
+        if (guestBox) guestBox.classList.add('d-none');
+        if (userBox) {
+            userBox.classList.remove('d-none');
+            document.getElementById('navUserName').textContent = user.full_name;
+            document.getElementById('navWalletBalance').textContent = formatVND(user.wallet_balance);
+        }
+        if (sellerLink) {
+            if (user.role === 'seller' || user.role === 'admin') {
+                sellerLink.classList.remove('d-none');
+            } else {
+                sellerLink.classList.add('d-none');
+            }
+        }
+        if (adminSeedLink) {
+            if (user.role === 'admin') {
+                adminSeedLink.classList.remove('d-none');
+            } else {
+                adminSeedLink.classList.add('d-none');
+            }
+        }
+    } else {
+        if (guestBox) guestBox.classList.remove('d-none');
+        if (userBox) userBox.classList.add('d-none');
+    }
+
+    if (searchForm) {
+        searchForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const q = document.getElementById('globalSearchInput').value.trim();
+            if (q) recordInterestKeyword(q);
+            window.location.href = `/services/home/index.html?q=${encodeURIComponent(q)}`;
+        });
+    }
+}
+
+function updateCartBadge() {
+    const badge = document.getElementById('navCartCount');
+    if (!badge) return;
+    const cart = getCart();
+    const count = cart.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    badge.textContent = count;
+}
+
+function toggleChatPopup() {
+    const win = document.getElementById('globalChatWindow');
+    if (!win) return;
+    win.classList.toggle('d-none');
+}
+
+function sendQuickChat(text) {
+    const input = document.getElementById('globalChatInput');
+    if (input) {
+        input.value = text;
+        handleChatSubmit(new Event('submit'));
+    }
+}
+
+function handleChatSubmit(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const input = document.getElementById('globalChatInput');
+    const log = document.getElementById('globalChatMessages');
+    if (!input || !log) return;
+
+    const text = input.value.trim();
+    if (!text) return;
+
+    log.innerHTML += `<div class="chat-msg user">${text}</div>`;
+    input.value = '';
+
+    let reply = 'Cảm ơn bạn! Đội ngũ hỗ trợ Nvidia Store & AI đã ghi nhận câu hỏi và sẽ phản hồi ngay.';
+    const lower = text.toLowerCase();
+    if (lower.includes('cấu hình') || lower.includes('gpu') || lower.includes('rtx')) {
+        reply = 'Với nhu cầu Gaming & AI năm 2026, bạn có thể tham khảo dòng RTX 4070 Super hoặc RTX 5080 đang có sẵn trên Kênh Chính Hãng nhé!';
+    } else if (lower.includes('bảo hành')) {
+        reply = 'Toàn bộ GPU và Gear chính hãng tại Nvidia Store đều được bảo hành 36 tháng 1 đổi 1 trong 30 ngày đầu.';
+    } else if (lower.includes('đơn hàng') || lower.includes('vận chuyển')) {
+        reply = 'Bạn có thể bấm vào tên tài khoản trên góc phải -> mục Lịch Sử Đơn Mua để xem trạng thái giao hàng thời gian thực.';
+    }
+
+    setTimeout(() => {
+        log.innerHTML += `<div class="chat-msg bot">${reply}</div>`;
+        log.scrollTop = log.scrollHeight;
+    }, 300);
+}
+
+function globalLogout() {
+    clearAuthUser();
+    window.location.href = '/services/home/index.html';
+}
+
+window.addEventListener('cartUpdated', updateCartBadge);
+window.addEventListener('storage', updateCartBadge);
+document.addEventListener('DOMContentLoaded', initLayout);

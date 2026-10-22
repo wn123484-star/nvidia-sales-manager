@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nvidia Store - Sàn Thương Mại Điện Tử Công Nghệ</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/home/home.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container py-4">
+        <div class="row g-3 mb-4">
+            <div class="col-lg-8">
+                <div class="hero-slider-box rounded-3 p-4 p-md-5 text-white h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="badge bg-nvidia mb-2" id="heroSlideBadge">SIÊU SALE CÔNG NGHỆ 2026</span>
+                        <h1 class="display-6 fw-bold text-nvidia" id="heroSlideTitle">Kiến Trúc Đồ Họa RTX Thế Hệ Mới</h1>
+                        <p class="lead mb-4" id="heroSlideDesc">Phân phối chính hãng GPU, Gaming Gear & Thiết bị thông minh. Freeship toàn quốc.</p>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between">
+                        <a href="#allProductsSection" class="btn btn-nvidia btn-lg px-4">Mua Sắm Ngay</a>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-outline-light btn-sm" onclick="switchHeroSlide(0)">1</button>
+                            <button class="btn btn-outline-light btn-sm" onclick="switchHeroSlide(1)">2</button>
+                            <button class="btn btn-outline-light btn-sm" onclick="switchHeroSlide(2)">3</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 d-flex flex-column gap-3">
+                <div class="sub-promo-card promo-1 rounded-3 p-4 text-white flex-fill d-flex flex-column justify-content-center">
+                    <span class="badge bg-warning text-dark align-self-start mb-1">ĐỐI TÁC CHÍNH HÃNG</span>
+                    <h5 class="fw-bold mb-1">Ưu Đãi Thành Viên Mới</h5>
+                    <p class="small mb-2">Nạp Ví Nvidia nhận ngay hạn mức thanh toán siêu tốc</p>
+                    <a href="/services/settings/settings.html" class="text-nvidia fw-bold small text-decoration-none">Mở Ví Ngay →</a>
+                </div>
+                <div class="sub-promo-card promo-2 rounded-3 p-4 text-white flex-fill d-flex flex-column justify-content-center">
+                    <span class="badge bg-info text-dark align-self-start mb-1">GIẢI TRÍ NHẬN QUÀ</span>
+                    <h5 class="fw-bold mb-1">Khu Vườn Nvidia</h5>
+                    <p class="small mb-2">Trồng cây săn xu & đổi Voucher giảm giá trực tiếp</p>
+                    <a href="/services/minigame/minigame.html" class="text-nvidia fw-bold small text-decoration-none">Vào Khu Vườn →</a>
+                </div>
+            </div>
+        </div>
+
+        <section class="quick-shortcut-bar bg-surface border p-3 mb-4 shadow-sm">
+            <div class="row text-center g-2">
+                <div class="col-4 col-md-2">
+                    <a href="#flashSaleSection" class="shortcut-item">
+                        <div class="shortcut-icon">⚡</div>
+                        <span>Khung Giờ Săn Sale</span>
+                    </a>
+                </div>
+                <div class="col-4 col-md-2">
+                    <a href="/services/home/index.html?category=gpu" class="shortcut-item">
+                        <div class="shortcut-icon">🖥️</div>
+                        <span>Card Đồ Họa RTX</span>
+                    </a>
+                </div>
+                <div class="col-4 col-md-2">
+                    <a href="/services/home/index.html?category=keyboard" class="shortcut-item">
+                        <div class="shortcut-icon">⌨️</div>
+                        <span>Gaming Gear</span>
+                    </a>
+                </div>
+                <div class="col-4 col-md-2">
+                    <a href="/services/minigame/minigame.html" class="shortcut-item">
+                        <div class="shortcut-icon">🌱</div>
+                        <span>Săn Xu & Game</span>
+                    </a>
+                </div>
+                <div class="col-4 col-md-2">
+                    <a href="/services/settings/settings.html" class="shortcut-item">
+                        <div class="shortcut-icon">💳</div>
+                        <span>Nạp Ví Nvidia</span>
+                    </a>
+                </div>
+                <div class="col-4 col-md-2">
+                    <a href="/services/seller/seller-dashboard.html" class="shortcut-item">
+                        <div class="shortcut-icon">🏪</div>
+                        <span>Kênh Người Bán</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <section id="personalHistorySection" class="mb-5 d-none">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold m-0 text-nvidia">🕒 Sản Phẩm Bạn Từng Mua & Vừa Xem</h4>
+                <button class="btn btn-outline-secondary btn-sm" onclick="clearViewedHistory()">Xóa lịch sử xem</button>
+            </div>
+            <div id="personalHistoryGrid" class="row g-3"></div>
+        </section>
+
+        <section id="flashSaleSection" class="mb-5 d-none">
+            <div class="bg-surface border p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-3">
+                    <h4 class="fw-bold text-nvidia m-0">⚡ FLASH SALE</h4>
+                    <div class="d-flex align-items-center gap-1 fw-bold">
+                        <span class="badge bg-dark" id="cdHours">02</span>:
+                        <span class="badge bg-dark" id="cdMins">45</span>:
+                        <span class="badge bg-dark" id="cdSecs">19</span>
+                    </div>
+                </div>
+                <span class="small text-muted">Số lượng có hạn, ưu đãi kết thúc sau khung giờ</span>
+            </div>
+            <div id="flashSaleGrid" class="row g-3"></div>
+        </section>
+
+        <section id="bestsellerSection" class="mb-5 d-none">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold m-0">🔥 Top Sản Phẩm Bán Chạy</h4>
+            </div>
+            <div id="bestsellerGrid" class="row g-3"></div>
+        </section>
+
+        <section id="allProductsSection" class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold m-0" id="productSectionTitle">📦 Gợi Ý Hôm Nay</h4>
+                <button class="btn btn-outline-secondary btn-sm" onclick="window.location.href='/services/home/index.html'">Xem tất cả</button>
+            </div>
+            <div id="mainProductGrid" class="row g-3"></div>
+        </section>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/home/home.js"></script>
+</body>
+</html>

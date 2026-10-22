@@ -1,0 +1,63 @@
+<footer class="site-footer">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-md-4">
+                <h5>NVIDIA SALES MANAGER</h5>
+                <p class="small">Sàn thương mại điện tử công nghệ thế hệ mới. Phân phối GPU, Laptop, Gear chính hãng với hệ thống gợi ý cá nhân hóa thông minh.</p>
+            </div>
+            <div class="col-md-3">
+                <h5>Chăm sóc khách hàng</h5>
+                <a href="/services/cart_checkout/cart.html">Giỏ hàng & Thanh toán</a>
+                <a href="/services/settings/settings.html">Hồ sơ, Giao diện & Ví Nvidia</a>
+                <a href="/services/minigame/minigame.html">Khu Vườn Mini Game</a>
+            </div>
+            <div class="col-md-3">
+                <h5>Hợp tác & Quản trị</h5>
+                <a href="/services/auth/seller-register.html">Đăng ký Kênh Người Bán</a>
+                <a href="/services/seller/seller-dashboard.html">Bảng Điều Khiển Shop</a>
+                <a href="/services/settings/settings.html#jsonSeedCard">Công cụ Nạp JSON (Admin)</a>
+            </div>
+            <div class="col-md-2">
+                <h5>Thanh toán</h5>
+                <div class="d-flex flex-wrap gap-1">
+                    <span class="badge bg-secondary">Ví Nvidia</span>
+                    <span class="badge bg-secondary">QR Pay</span>
+                    <span class="badge bg-secondary">COD</span>
+                </div>
+            </div>
+        </div>
+        <hr class="border-secondary my-4">
+        <div class="text-center small">
+            &copy; 2026 Nvidia Sales Manager. Kiến trúc Microservice Flask.
+        </div>
+    </div>
+</footer>
+
+<div class="floating-widget-group">
+    <div id="globalChatWindow" class="chat-popup-window d-none">
+        <div class="chat-popup-header">
+            <span>💬 Trợ Lý AI & CSKH Nvidia</span>
+            <button type="button" class="btn-close btn-close-white" onclick="toggleChatPopup()"></button>
+        </div>
+        <div id="globalChatMessages" class="chat-popup-messages">
+            <div class="chat-msg bot">Xin chào! Mình là Trợ lý AI của Nvidia Store. Bạn cần tư vấn GPU, kiểm tra bảo hành hay tra cứu đơn hàng?</div>
+        </div>
+        <div class="chat-quick-chips">
+            <button class="btn btn-outline-secondary btn-sm" onclick="sendQuickChat('Tư vấn cấu hình GPU')">Tư vấn GPU</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="sendQuickChat('Chính sách bảo hành')">Bảo hành</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="sendQuickChat('Kiểm tra đơn hàng')">Đơn hàng</button>
+        </div>
+        <form onsubmit="handleChatSubmit(event)" class="p-2 border-top d-flex gap-1">
+            <input type="text" id="globalChatInput" class="form-control form-control-sm" placeholder="Nhập tin nhắn...">
+            <button type="submit" class="btn btn-nvidia btn-sm">Gửi</button>
+        </form>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-dark border btn-sm rounded-circle shadow" style="width:40px;height:40px;" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+        <button type="button" class="shopee-chat-btn" onclick="toggleChatPopup()">
+            <span>💬 Chat</span>
+            <span class="shopee-chat-badge">23</span>
+        </button>
+    </div>
+</div>
