@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng Bán Sản Phẩm - NVIDIA</title>
+    <link rel="stylesheet" href="../../core/global.css">
+    <style>
+        body {
+            background-color: #f4f7f6;
+        }
+        .sell-container {
+            max-width: 600px;
+            margin: 50px auto;
+            background: #fff;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .sell-container h2 {
+            text-align: center;
+            color: #76b900;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #333;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+        .submit-btn {
+            width: 100%;
+            background: #76b900;
+            color: #fff;
+            padding: 15px;
+            border: none;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .submit-btn:hover {
+            background: #5a8d00;
+        }
+    </style>
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    
+    <main class="sell-container">
+        <h2>ĐĂNG BÁN SẢN PHẨM MỚI</h2>
+        <form id="sellForm">
+            <div class="form-group">
+                <label>Tên Sản Phẩm GPU</label>
+                <input type="text" id="productName" required placeholder="Nhập tên sản phẩm...">
+            </div>
+            <div class="form-group">
+                <label>Giá Bán (VNĐ)</label>
+                <input type="number" id="productPrice" required placeholder="Nhập giá bán...">
+            </div>
+            <div class="form-group">
+                <label>Ảnh Hình Ảnh Sản Phẩm</label>
+                <input type="file" id="productImage" accept="image/*" required>
+            </div>
+            <div class="form-group">
+                <label>Mô Tả Chi Tiết</label>
+                <textarea id="productDesc" rows="5" required placeholder="Nhập mô tả sản phẩm..."></textarea>
+            </div>
+            <button type="submit" id="submitSellBtn" class="submit-btn">Xác Nhận Đăng Bán</button>
+        </form>
+    </main>
+
+    <div id="footer-placeholder"></div>
+    
+    <script src="../../core/main.js"></script>
+    <script src="sell.js"></script>
+</body>
+</html>

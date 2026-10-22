@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thanh Toán Đơn Hàng</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../../core/global.css">
+    <link rel="stylesheet" href="checkout.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    
+    <main class="checkout-container">
+        <!-- Form nhập thông tin -->
+        <div class="checkout-form-section">
+            <h2>Thông tin giao hàng</h2>
+            <form id="checkoutForm">
+                <div class="form-group">
+                    <label>Họ và tên</label>
+                    <input type="text" id="cusName" required placeholder="Nhập tên người nhận...">
+                </div>
+                <div class="form-group">
+                    <label>Số điện thoại</label>
+                    <input type="tel" id="cusPhone" required placeholder="VD: 0912345678">
+                </div>
+                <div class="form-group">
+                    <label>Địa chỉ nhận hàng</label>
+                    <textarea id="cusAddress" required placeholder="Nhập số nhà, tên đường, phường/xã, quận/huyện..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Phương thức thanh toán</label>
+                    <select id="paymentMethod">
+                        <option value="COD">Thanh toán khi nhận hàng (COD)</option>
+                        <option value="BANK">Chuyển khoản ngân hàng</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-confirm" id="confirmBtn">Xác nhận đặt hàng</button>
+            </form>
+        </div>
+
+        <!-- Tóm tắt đơn hàng -->
+        <div class="checkout-summary-section">
+            <h2>Tóm tắt đơn hàng</h2>
+            <div id="orderItems"></div>
+            <div class="order-total">
+                <span>Tổng thanh toán:</span>
+                <span id="orderTotal">0 đ</span>
+            </div>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+    
+    <script src="../../core/main.js"></script>
+    <script src="checkout.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giỏ hàng của bạn</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../../core/global.css">
+    <link rel="stylesheet" href="cart.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="cart-page-container">
+        <h2 class="cart-title">Giỏ hàng của bạn</h2>
+        <p id="cartMessage" class="cart-message"></p>
+        
+        <div id="cartItems" class="cart-items-list"></div>
+        
+        <div id="cartSummary" class="cart-summary">
+            <h3>Tổng tiền: <span id="cartTotal" class="cart-total-price">0 đ</span></h3>
+            <div class="cart-actions">
+                <button id="clearCartBtn" class="btn-clear">Xóa toàn bộ</button>
+                <button id="checkoutBtn" class="btn-checkout">Tiến hành thanh toán</button>
+            </div>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+    
+    <script src="cart.js"></script>
+    <script src="../../core/main.js"></script>
+</body>
+</html>

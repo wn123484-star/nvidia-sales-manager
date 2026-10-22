@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cài Đặt</title>
+    <link rel="icon" type="image/x-icon" href="/assets/icons/logo_Nvidia.ico">
+    <link rel="stylesheet" href="../../core/global.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <main style="padding: 50px; max-width: 600px; margin: auto;">
+        <h1 style="color: #76b900;">Cài Đặt Tài Khoản</h1>
+        
+        <div style="background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px;">
+            <h2 style="margin-top: 0;">Giao diện</h2>
+            <label style="cursor: pointer; font-size: 18px; display: flex; align-items: center;">
+                <input type="checkbox" id="darkModeToggle" style="transform: scale(1.5); margin-right: 15px;"> Bật Chế Độ Tối (Dark Mode)
+            </label>
+        </div>
+
+        <div id="partnerUpgradeBox" style="display: none; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-left: 5px solid #76b900;">
+            <h2 style="margin-top: 0; color: #333;">Đăng ký đối tác bán hàng</h2>
+            <p style="color: #666; margin-bottom: 20px;">Mở khóa tính năng đăng bán sản phẩm và quản lý gian hàng của riêng bạn trên nền tảng của chúng tôi.</p>
+            <button onclick="upgradeToSeller()" style="padding: 12px 25px; background: #76b900; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 16px;">Đăng ký ngay</button>
+        </div>
+    </main>
+    <div id="footer-placeholder"></div>
+    <script src="../../core/main.js"></script>
+    <script src="settings.js"></script>
+</body>
+</html>
