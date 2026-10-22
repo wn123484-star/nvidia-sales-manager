@@ -1,3 +1,42 @@
+let activeChatSessionId = null;
+
+function loadExternalScripts() {
+    if (!window.Swal) {
+        const s1 = document.createElement('script');
+        s1.src = 'https://cdn.jsdelivr.net/npm/sweetalert2@11';
+        document.head.appendChild(s1);
+    }
+    if (!window.Swiper) {
+        const s2 = document.createElement('script');
+        s2.src = 'https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js';
+        document.head.appendChild(s2);
+    }
+    if (!window.AOS) {
+        const s3 = document.createElement('script');
+        s3.src = 'https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js';
+        s3.onload = () => window.AOS.init({ duration: 450, once: true });
+        document.head.appendChild(s3);
+    }
+}
+
+loadExternalScripts();
+
+function notifyToast(title, icon = 'success') {
+    if (window.Swal) {
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: icon,
+            title: title,
+            showConfirmButton: false,
+            timer: 2600,
+            timerProgressBar: true
+        });
+    } else {
+        alert(title);
+    }
+}
+
 function getAuthUser() {
     try {
         return JSON.parse(localStorage.getItem('nvidia_user')) || null;
@@ -44,6 +83,22 @@ function addToCartGlobal(product) {
     }
     saveCart(cart);
     recordInterestKeyword(product.name);
+    notifyToast(`Đã thêm "${product.name}" vào giỏ hàng!`);
+}
+
+async function syncCartResetVersion() {
+    try {
+        const res = await fetch('/api/settings/cart-version');
+        if (!res.ok) return;
+        const data = await res.json();
+        const serverVer = String(data.cart_reset_version || 1);
+        const localVer = localStorage.getItem('cart_reset_version');
+        if (localVer && localVer !== serverVer) {
+            localStorage.removeItem('shopping_cart');
+            window.dispatchEvent(new Event('cartUpdated'));
+        }
+        localStorage.setItem('cart_reset_version', serverVer);
+    } catch {}
 }
 
 function getViewedProductIds() {
@@ -80,16 +135,32 @@ function formatVND(amount) {
     return Number(amount || 0).toLocaleString('vi-VN') + ' đ';
 }
 
+function getDefaultAvatarDataUri(name) {
+    const initial = (name || 'U').trim().charAt(0).toUpperCase();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#f3f4f6"/><circle cx="32" cy="24" r="12" fill="#76b900"/><path d="M12 56c3-13 37-13 40 0" fill="#76b900"/><text x="32" y="29" text-anchor="middle" fill="#fff" font-size="13" font-family="Arial" font-weight="bold">${initial}</text></svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
 function applySavedTheme() {
     const theme = localStorage.getItem('theme') || 'dark';
-    if (theme === 'dark') {
-        document.body.classList.add('dark-mode');
-    } else {
-        document.body.classList.remove('dark-mode');
-    }
+    document.body.classList.toggle('dark-mode', theme === 'dark');
 
     const bsStyle = localStorage.getItem('bs_style') || 'nvidia';
     document.body.setAttribute('data-bs-style', bsStyle);
+
+    const customAccent = localStorage.getItem('custom_accent_color');
+    if (customAccent && bsStyle === 'custom') {
+        document.documentElement.style.setProperty('--primary-accent', customAccent);
+        document.documentElement.style.setProperty('--primary-accent-hover', customAccent);
+    } else {
+        document.documentElement.style.removeProperty('--primary-accent');
+        document.documentElement.style.removeProperty('--primary-accent-hover');
+    }
+
+    const customRadius = localStorage.getItem('custom_card_radius');
+    if (customRadius !== null) {
+        document.documentElement.style.setProperty('--card-radius', `${customRadius}px`);
+    }
 }
 
 async function detectBrandIcon() {
@@ -97,12 +168,7 @@ async function detectBrandIcon() {
     const textEl = document.getElementById('brandLogoText');
     if (!iconEl || !textEl) return;
 
-    const candidates = [
-        '/assets/icons/icon.png',
-        '/assets/icons/icon.ico',
-        '/assets/icons/logo_Nvidia.ico'
-    ];
-
+    const candidates = ['/assets/icons/icon.png', '/assets/icons/icon.ico', '/assets/icons/logo_Nvidia.ico'];
     for (const url of candidates) {
         try {
             const res = await fetch(url, { method: 'HEAD' });
@@ -118,6 +184,7 @@ async function detectBrandIcon() {
 
 async function initLayout() {
     applySavedTheme();
+    await syncCartResetVersion();
 
     const headerEl = document.getElementById('header-placeholder');
     if (headerEl) {
@@ -136,6 +203,7 @@ async function initLayout() {
     renderTrendingKeywordsBar();
     highlightCurrentCategory();
     updateCartBadge();
+    await loadChatSellersDropdown();
 }
 
 function renderTrendingKeywordsBar() {
@@ -151,46 +219,44 @@ function highlightCurrentCategory() {
     const params = new URLSearchParams(window.location.search);
     const cat = params.get('category') || '';
     document.querySelectorAll('#headerCategoryBar a[data-cat]').forEach(a => {
-        if (a.getAttribute('data-cat') === cat && window.location.pathname.includes('/home/')) {
-            a.classList.add('active');
-        } else {
-            a.classList.remove('active');
-        }
+        a.classList.toggle('active', a.getAttribute('data-cat') === cat && window.location.pathname.includes('/home/'));
     });
 }
+
+function toggleUserPopover(event) {
+    if (event) event.stopPropagation();
+    document.getElementById('shopeeUserChip')?.classList.toggle('open');
+}
+
+document.addEventListener('click', () => {
+    document.getElementById('shopeeUserChip')?.classList.remove('open');
+});
 
 function setupHeaderState() {
     const user = getAuthUser();
     const guestBox = document.getElementById('guestNavActions');
     const userBox = document.getElementById('userNavActions');
-    const sellerLink = document.getElementById('sellerDashboardBtn');
-    const adminSeedLink = document.getElementById('adminQuickSeedBtn');
+    const sellerLink = document.getElementById('popoverSellerLink');
+    const adminCenterLink = document.getElementById('popoverAdminCenterLink');
+    const topAdminLink = document.getElementById('topBarAdminLink');
     const searchForm = document.getElementById('globalSearchForm');
 
     if (user) {
-        if (guestBox) guestBox.classList.add('d-none');
+        guestBox?.classList.add('d-none');
         if (userBox) {
             userBox.classList.remove('d-none');
-            document.getElementById('navUserName').textContent = user.full_name;
+            const displayLabel = user.username || user.full_name;
+            document.getElementById('navUserName').textContent = displayLabel;
             document.getElementById('navWalletBalance').textContent = formatVND(user.wallet_balance);
+            const avatarImg = document.getElementById('navUserAvatar');
+            if (avatarImg) avatarImg.src = user.avatar_url || getDefaultAvatarDataUri(displayLabel);
         }
-        if (sellerLink) {
-            if (user.role === 'seller' || user.role === 'admin') {
-                sellerLink.classList.remove('d-none');
-            } else {
-                sellerLink.classList.add('d-none');
-            }
-        }
-        if (adminSeedLink) {
-            if (user.role === 'admin') {
-                adminSeedLink.classList.remove('d-none');
-            } else {
-                adminSeedLink.classList.add('d-none');
-            }
-        }
+        sellerLink?.classList.toggle('d-none', !(user.role === 'seller' || user.role === 'admin'));
+        adminCenterLink?.classList.toggle('d-none', user.role !== 'admin');
+        topAdminLink?.classList.toggle('d-none', user.role !== 'admin');
     } else {
-        if (guestBox) guestBox.classList.remove('d-none');
-        if (userBox) userBox.classList.add('d-none');
+        guestBox?.classList.remove('d-none');
+        userBox?.classList.add('d-none');
     }
 
     if (searchForm) {
@@ -207,14 +273,86 @@ function updateCartBadge() {
     const badge = document.getElementById('navCartCount');
     if (!badge) return;
     const cart = getCart();
-    const count = cart.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-    badge.textContent = count;
+    badge.textContent = cart.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
 }
 
-function toggleChatPopup() {
+async function loadChatSellersDropdown() {
+    const sel = document.getElementById('chatSellerSelect');
+    if (!sel) return;
+    try {
+        const res = await fetch('/api/seller/list-stores');
+        const stores = await res.json();
+        sel.innerHTML = stores.map(s => `<option value="${s.id}">🏪 Gian hàng: ${s.company_name || s.full_name}</option>`).join('');
+        onChatSellerChanged();
+    } catch {}
+}
+
+async function onChatSellerChanged() {
+    const sel = document.getElementById('chatSellerSelect');
+    const sellerId = sel ? sel.value : 1;
+    const shopLink = document.getElementById('visitSelectedShopLink');
+    if (shopLink) {
+        shopLink.href = `/services/home/index.html?seller_id=${sellerId}`;
+    }
+    await fetchStoreChatHistory();
+}
+
+async function fetchStoreChatHistory() {
+    const sel = document.getElementById('chatSellerSelect');
+    const log = document.getElementById('globalChatMessages');
+    const modeBadge = document.getElementById('chatModeIndicator');
+    if (!sel || !log) return;
+
+    const user = getAuthUser();
+    const buyerId = user ? user.id : 0;
+    const sellerId = sel.value || 1;
+
+    try {
+        const res = await fetch(`/api/admin-dispute/store-chat/history?buyer_id=${buyerId}&seller_id=${sellerId}`);
+        const data = await res.json();
+        activeChatSessionId = data.session.id;
+
+        if (modeBadge) {
+            const isHuman = data.session.chat_mode === 'human';
+            modeBadge.textContent = isHuman ? '👤 Đang chat với Người thật (Chủ Shop)' : '🤖 Trợ lý AI Gian hàng';
+            modeBadge.className = `badge ${isHuman ? 'bg-info text-dark' : 'bg-dark'}`;
+        }
+
+        if (!data.messages.length) {
+            log.innerHTML = `<div class="chat-msg bot">Xin chào! Bạn đang kết nối với <strong>${data.session.seller_store_name}</strong>. Gõ câu hỏi hoặc bấm <strong>"Chỉ nói chuyện với người"</strong> nếu muốn gặp trực tiếp Chủ Shop.</div>`;
+            return;
+        }
+
+        log.innerHTML = data.messages.map(m => {
+            if (m.is_error) {
+                return `<div class="chat-msg error-box">⚠️ <strong>Lỗi API AI:</strong> ${m.message}</div>`;
+            }
+            const cls = m.sender_role === 'buyer' ? 'user' : (m.sender_role === 'seller' ? 'seller' : 'bot');
+            return `<div class="chat-msg ${cls}"><small class="d-block fw-bold opacity-75">${m.sender_name}</small>${m.message}</div>`;
+        }).join('');
+        log.scrollTop = log.scrollHeight;
+    } catch {}
+}
+
+function toggleChatPopup(forceOpen = null) {
     const win = document.getElementById('globalChatWindow');
     if (!win) return;
-    win.classList.toggle('d-none');
+    if (forceOpen === true) win.classList.remove('d-none');
+    else if (forceOpen === false) win.classList.add('d-none');
+    else win.classList.toggle('d-none');
+
+    if (!win.classList.contains('d-none')) {
+        fetchStoreChatHistory();
+    }
+}
+
+async function openChatWithSeller(sellerId) {
+    toggleChatPopup(true);
+    const sel = document.getElementById('chatSellerSelect');
+    if (sel) {
+        sel.value = String(sellerId);
+        await onChatSellerChanged();
+    }
 }
 
 function sendQuickChat(text) {
@@ -225,32 +363,37 @@ function sendQuickChat(text) {
     }
 }
 
-function handleChatSubmit(e) {
+async function handleChatSubmit(e) {
     if (e && e.preventDefault) e.preventDefault();
     const input = document.getElementById('globalChatInput');
-    const log = document.getElementById('globalChatMessages');
-    if (!input || !log) return;
+    const sel = document.getElementById('chatSellerSelect');
+    if (!input || !sel) return;
 
     const text = input.value.trim();
     if (!text) return;
-
-    log.innerHTML += `<div class="chat-msg user">${text}</div>`;
     input.value = '';
 
-    let reply = 'Cảm ơn bạn! Đội ngũ hỗ trợ Nvidia Store & AI đã ghi nhận câu hỏi và sẽ phản hồi ngay.';
-    const lower = text.toLowerCase();
-    if (lower.includes('cấu hình') || lower.includes('gpu') || lower.includes('rtx')) {
-        reply = 'Với nhu cầu Gaming & AI năm 2026, bạn có thể tham khảo dòng RTX 4070 Super hoặc RTX 5080 đang có sẵn trên Kênh Chính Hãng nhé!';
-    } else if (lower.includes('bảo hành')) {
-        reply = 'Toàn bộ GPU và Gear chính hãng tại Nvidia Store đều được bảo hành 36 tháng 1 đổi 1 trong 30 ngày đầu.';
-    } else if (lower.includes('đơn hàng') || lower.includes('vận chuyển')) {
-        reply = 'Bạn có thể bấm vào tên tài khoản trên góc phải -> mục Lịch Sử Đơn Mua để xem trạng thái giao hàng thời gian thực.';
+    const user = getAuthUser();
+    try {
+        const res = await fetch('/api/admin-dispute/store-chat/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                buyer_id: user ? user.id : 0,
+                buyer_name: user ? user.full_name : 'Khách vãng lai',
+                seller_id: Number(sel.value || 1),
+                sender_role: 'buyer',
+                message: text
+            })
+        });
+        const data = await res.json();
+        if (data.api_error) {
+            notifyToast(data.api_error, 'error');
+        }
+        await fetchStoreChatHistory();
+    } catch {
+        notifyToast('Không thể kết nối máy chủ Chat!', 'error');
     }
-
-    setTimeout(() => {
-        log.innerHTML += `<div class="chat-msg bot">${reply}</div>`;
-        log.scrollTop = log.scrollHeight;
-    }, 300);
 }
 
 function globalLogout() {

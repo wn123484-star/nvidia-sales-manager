@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trung Tâm Trọng Tài Tranh Chấp & Kiểm Soát AI Groq - Nvidia Store</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/admin_dispute/admin-center.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container-fluid px-3 px-lg-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="fw-bold text-nvidia m-0">⚖️ TRUNG TÂM GIÁM SÁT HỆ THỐNG, TRỌNG TÀI TRANH CHẤP & GROQ AI</h4>
+                <small class="text-muted">Nền tảng trung gian bảo vệ Khách hàng - Người bán - Đơn vị vận chuyển theo chuẩn đạo đức ACM & IEEE</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-nvidia btn-sm" onclick="switchAdminTab('tab-analytics', this)">📊 1. Biểu Đồ & Giám Sát</button>
+                <button class="btn btn-outline-secondary btn-sm active-tab-btn" id="defaultDisputeTabBtn" onclick="switchAdminTab('tab-disputes', this)">⚖️ 2. Tòa Án Tranh Chấp AI (3 Cột)</button>
+                <button class="btn btn-outline-secondary btn-sm" onclick="switchAdminTab('tab-ai-control', this)">🤖 3. Kiểm Soát Groq AI & Logs</button>
+                <button class="btn btn-warning btn-sm fw-bold" onclick="toggleConfigModal('apiKeyModal', true)">⚙ Cấu Hình API Keys</button>
+                <button class="btn btn-info btn-sm fw-bold" onclick="toggleConfigModal('sopRuleModal', true)">📜 Bảng SOP Đạo Đức</button>
+            </div>
+        </div>
+
+        <section id="tab-analytics" class="admin-tab-section d-none">
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-md-3">
+                    <div class="p-3 bg-surface border border-start border-4 border-nvidia">
+                        <div class="small text-muted fw-semibold">Tổng Doanh Thu Sàn</div>
+                        <div class="fs-4 fw-bold text-nvidia" id="ovTotalRevenue">0 đ</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="p-3 bg-surface border border-start border-4 border-info">
+                        <div class="small text-muted fw-semibold">Tổng Số Đơn Hàng</div>
+                        <div class="fs-4 fw-bold" id="ovTotalOrders">0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="p-3 bg-surface border border-start border-4 border-warning">
+                        <div class="small text-muted fw-semibold">Tổng Hồ Sơ Tranh Chấp</div>
+                        <div class="fs-4 fw-bold text-warning" id="ovTotalDisputes">0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="p-3 bg-surface border border-start border-4 border-danger">
+                        <div class="small text-muted fw-semibold">Trạng Thái AI Groq</div>
+                        <div class="fs-5 fw-bold" id="ovAiStatus">Đang Hoạt Động</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="bg-surface border p-3 h-100">
+                        <h6 class="fw-bold mb-3">Biểu Đồ Trạng Thái Các Vụ Tranh Chấp</h6>
+                        <canvas id="disputeStatusChart" height="210"></canvas>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="bg-surface border p-3 h-100">
+                        <h6 class="fw-bold mb-3">Tỷ Lệ Khiếu Nại Theo Bên Liên Quan</h6>
+                        <canvas id="disputePartyChart" height="210"></canvas>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="bg-surface border p-3 h-100">
+                        <h6 class="fw-bold mb-3">Phân Bố Tài Khoản Trên Hệ Thống</h6>
+                        <canvas id="userRoleChart" height="210"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-disputes" class="admin-tab-section">
+            <div class="dispute-3col-grid">
+                <div class="dispute-panel bg-surface border">
+                    <div class="panel-top-bar">
+                        <span class="fw-bold text-nvidia">1. Danh Sách Vụ Việc</span>
+                        <button class="btn btn-sm btn-outline-success py-0 px-2" onclick="seedDemoDisputes()">+ Nạp 3 Vụ Mẫu</button>
+                    </div>
+                    <div class="p-2 border-bottom d-flex gap-1">
+                        <button class="btn btn-nvidia btn-sm flex-fill" onclick="evaluateBatchDisputes()">⚡ AI Chấm Mục Chọn</button>
+                    </div>
+                    <div id="disputeListContainer" class="panel-scroll-body"></div>
+                </div>
+
+                <div class="dispute-panel bg-surface border">
+                    <div class="panel-top-bar">
+                        <span class="fw-bold text-nvidia">2. Hồ Sơ Khách Quan & Đối Chất 3 Bên</span>
+                        <span id="dStatusBadge" class="badge bg-secondary">--</span>
+                    </div>
+                    <div id="disputeCenterBody" class="panel-scroll-body d-none">
+                        <h5 class="fw-bold mb-1" id="dReasonTitle"></h5>
+                        <p class="small text-muted mb-2" id="dMetaSub"></p>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6 col-md-3">
+                                <div class="p-2 border rounded small">
+                                    <span class="text-muted d-block">Tiền tranh chấp</span>
+                                    <strong class="text-nvidia" id="dRefundAmount">0 đ</strong>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="p-2 border rounded small">
+                                    <span class="text-muted d-block">Mức hư hại</span>
+                                    <strong class="text-danger" id="dDamageRate">0%</strong>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="p-2 border rounded small">
+                                    <span class="text-muted d-block">Trễ vận chuyển</span>
+                                    <strong id="dDelayHours">0 giờ</strong>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="p-2 border rounded small">
+                                    <span class="text-muted d-block">Lịch sử lỗi Shop</span>
+                                    <strong id="dSellerHistory">0 lần</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive mb-3">
+                            <table class="table table-sm table-bordered small mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Bên liên quan</th>
+                                        <th>Lời khai & Bằng chứng ghi nhận</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="fw-bold text-info">🧑 Khách mua</td>
+                                        <td id="dBuyerEvidence"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-bold text-warning">🏪 Người bán</td>
+                                        <td id="dSellerResponse"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-bold text-success">🚚 Vận chuyển</td>
+                                        <td id="dShipperLog"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h6 class="fw-bold mb-2">💬 Phòng Đối Chất 3 Bên & Trọng Tài</h6>
+                        <div id="disputeChatBox" class="dispute-chat-log border rounded p-2 mb-2"></div>
+                        <form id="disputeChatForm" class="d-flex gap-1">
+                            <select id="chatSenderRole" class="form-select form-select-sm" style="max-width: 125px;">
+                                <option value="admin">⚖️ Admin</option>
+                                <option value="buyer">🧑 Khách</option>
+                                <option value="seller">🏪 Shop</option>
+                                <option value="shipper">🚚 Shipper</option>
+                            </select>
+                            <input type="text" id="chatMsgInput" class="form-control form-control-sm" placeholder="Nhập biên bản đối chất..." required>
+                            <button type="submit" class="btn btn-nvidia btn-sm">Gửi</button>
+                        </form>
+                    </div>
+                    <div id="disputeCenterPlaceholder" class="p-5 text-center text-muted">Hãy chọn 1 vụ tranh chấp ở cột trái (hoặc bấm "+ Nạp 3 Vụ Mẫu").</div>
+                </div>
+
+                <div class="dispute-panel bg-surface border">
+                    <div class="panel-top-bar">
+                        <span class="fw-bold text-nvidia">3. Phân Tích AI Groq & Phán Quyết Pháp Lý</span>
+                    </div>
+                    <div id="disputeRightBody" class="panel-scroll-body d-none">
+                        <button class="btn btn-nvidia w-100 mb-3 fw-bold" id="btnRunGroqDispute" onclick="evaluateSingleDispute()">🤖 Yêu Cầu Groq AI Phân Xử</button>
+
+                        <div class="p-3 border rounded mb-3">
+                            <div class="d-flex align-items-baseline gap-2 mb-2">
+                                <h2 class="fw-bold m-0" id="aiDisputeScore">--</h2>
+                                <span id="aiDisputeLevelBadge" class="badge bg-secondary">Chưa chấm</span>
+                            </div>
+                            <p class="small mb-2" id="aiDisputeRationale">Bấm nút phía trên để AI đối chiếu chứng cứ 3 bên.</p>
+                            <div class="p-2 rounded bg-dark text-nvidia small fw-semibold" id="aiDisputeActionPlan"></div>
+                        </div>
+
+                        <h6 class="fw-bold small mb-2">Hệ Thống Tiêu Chí Đạo Đức ACM & IEEE Đối Chiếu</h6>
+                        <div class="d-flex flex-column gap-2 mb-3">
+                            <div class="ethical-rule-item" id="erule1">
+                                <span class="badge bg-danger">IEEE 3</span>
+                                <div>
+                                    <strong>Quy tắc 1: Hư hỏng nặng & Thất lạc</strong>
+                                    <div class="text-muted">Hư hại >= 70% kèm video mở hộp -> Báo động đỏ, hoàn tiền ngay.</div>
+                                </div>
+                            </div>
+                            <div class="ethical-rule-item" id="erule2">
+                                <span class="badge bg-warning text-dark">ACM 1.3</span>
+                                <div>
+                                    <strong>Quy tắc 2: Trung thực Mô tả (Lỗi Shop)</strong>
+                                    <div class="text-muted">Giao sai mẫu hoặc Shop có lịch sử vi phạm lặp lại.</div>
+                                </div>
+                            </div>
+                            <div class="ethical-rule-item" id="erule3">
+                                <span class="badge bg-info text-dark">IEEE 2</span>
+                                <div>
+                                    <strong>Quy tắc 3: Trách nhiệm Vận chuyển</strong>
+                                    <div class="text-muted">Giao trễ > 24h hoặc biên bản va đập tại trạm trung chuyển.</div>
+                                </div>
+                            </div>
+                            <div class="ethical-rule-item" id="erule4">
+                                <span class="badge bg-primary">ACM 1.4</span>
+                                <div>
+                                    <strong>Quy tắc 4: Công bằng Bảo vệ Shop</strong>
+                                    <div class="text-muted">Khách không có bằng chứng video & hàng nguyên vẹn -> Bác bỏ hoàn tiền.</div>
+                                </div>
+                            </div>
+                            <div class="ethical-rule-item" id="erule5">
+                                <span class="badge bg-secondary">ACM 1.6</span>
+                                <div>
+                                    <strong>Quy tắc 5: Toàn vẹn & Minh bạch Chứng cứ</strong>
+                                    <div class="text-muted">Phán quyết dựa trên log đối chất 3 bên minh bạch.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-3 border rounded">
+                            <h6 class="fw-bold small mb-2">⚖️ Phán Quyết Cuối Cùng Của Con Người (Admin):</h6>
+                            <div class="d-grid gap-2">
+                                <button class="btn btn-danger btn-sm fw-bold" onclick="issueFinalVerdict('refund_buyer')">✅ Hoàn Tiền 100% Vào Ví Khách Hàng</button>
+                                <button class="btn btn-warning btn-sm fw-bold text-dark" onclick="issueFinalVerdict('shipper_compensate')">🚚 Yêu Cầu Đơn Vị Vận Chuyển Đền Bù</button>
+                                <button class="btn btn-secondary btn-sm fw-bold" onclick="issueFinalVerdict('reject_claim')">❌ Bác Bỏ Khiếu Nại (Bảo Vệ Shop)</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="disputeRightPlaceholder" class="p-5 text-center text-muted">Chưa chọn hồ sơ tranh chấp.</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-ai-control" class="admin-tab-section d-none">
+            <div class="row g-3">
+                <div class="col-lg-5">
+                    <div class="bg-surface border p-4 h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold text-nvidia m-0">🤖 Trung Tâm Điều Khiển Groq AI</h5>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="aiKillSwitchToggle">
+                                <label class="form-check-label fw-bold text-danger" for="aiKillSwitchToggle">KILL-SWITCH (Khóa AI)</label>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Model Groq AI sử dụng</label>
+                            <input type="text" id="cfgModelName" class="form-control form-control-sm" value="llama-3.3-70b-versatile">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">System Prompt (Hệ tư tưởng của AI toàn sàn)</label>
+                            <textarea id="cfgSystemPrompt" class="form-control form-control-sm" rows="6"></textarea>
+                        </div>
+                        <button class="btn btn-nvidia w-100" onclick="saveAiControlSettings()">💾 Lưu Cấu Hình & Hệ Tư Tưởng AI</button>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="bg-surface border p-4 h-100">
+                        <h5 class="fw-bold text-nvidia mb-3">👁️ Nhật Ký Giám Sát Con Người (Human Oversight Logs)</h5>
+                        <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
+                            <table class="table table-sm table-hover align-middle small">
+                                <thead>
+                                    <tr>
+                                        <th>Người dùng</th>
+                                        <th>Loại</th>
+                                        <th>Nội dung hỏi / Vụ việc</th>
+                                        <th>Phản hồi của AI</th>
+                                        <th>Giám sát</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="aiOversightLogsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="apiKeyModal" class="admin-modal-overlay d-none">
+        <div class="bg-surface border p-4 shadow-lg" style="width: 480px; max-width: 95vw;">
+            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                <h5 class="fw-bold text-nvidia m-0">🔑 Cấu Hình 3 Khóa Groq API (Fallback)</h5>
+                <button class="btn-close" onclick="toggleConfigModal('apiKeyModal', false)"></button>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Key Chính (Primary Key)</label>
+                <input type="password" id="modalKeyMain" class="form-control form-control-sm" placeholder="gsk_...">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Key Dự Phòng 1 (Backup 1)</label>
+                <input type="password" id="modalKeyBackup1" class="form-control form-control-sm" placeholder="gsk_...">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Key Dự Phòng 2 (Backup 2)</label>
+                <input type="password" id="modalKeyBackup2" class="form-control form-control-sm" placeholder="gsk_...">
+            </div>
+            <button class="btn btn-nvidia w-100" onclick="saveAiControlSettings(true)">Lưu Tất Cả API Keys</button>
+        </div>
+    </div>
+
+    <div id="sopRuleModal" class="admin-modal-overlay d-none">
+        <div class="bg-surface border p-4 shadow-lg" style="width: 720px; max-width: 95vw;">
+            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                <h5 class="fw-bold text-nvidia m-0">📜 Tiêu Chuẩn Thực Hành Trọng Tài (SOP - Chuẩn Đạo Đức ACM & IEEE)</h5>
+                <button class="btn-close" onclick="toggleConfigModal('sopRuleModal', false)"></button>
+            </div>
+            <table class="table table-bordered small mb-0">
+                <thead>
+                    <tr>
+                        <th>Mức điểm AI</th>
+                        <th>Phân loại</th>
+                        <th>Hành động chuẩn của Trọng tài Admin</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="fw-bold text-success">0% - 29%</td>
+                        <td>An toàn cho Shop</td>
+                        <td>Bác bỏ yêu cầu hoàn tiền vô lý. Giải ngân tiền đơn hàng cho Người bán (ACM 1.4).</td>
+                    </tr>
+                    <tr>
+                        <td class="fw-bold text-warning">30% - 69%</td>
+                        <td>Cảnh báo trung gian</td>
+                        <td>Yêu cầu Khách và Shop bổ sung thêm ảnh/video rõ nét trong khung chat 3 bên.</td>
+                    </tr>
+                    <tr>
+                        <td class="fw-bold text-danger">70% - 84%</td>
+                        <td>Nguy cơ cao</td>
+                        <td>Hàng lỗi kỹ thuật hoặc sai mẫu. Buộc Shop nhận lại hàng hoặc hoàn tiền 100% (ACM 1.3).</td>
+                    </tr>
+                    <tr>
+                        <td class="fw-bold text-danger">85% - 100%</td>
+                        <td>Báo động đỏ</td>
+                        <td>Hàng vỡ nát do vận chuyển hoặc lừa đảo. Hoàn tiền ngay lập tức về Ví Nvidia của khách (IEEE 3).</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/admin_dispute/admin-center.js"></script>
+</body>
+</html>

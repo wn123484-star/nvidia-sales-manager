@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kênh Người Bán - Nvidia Partner</title>
+    <title>Kênh Người Bán & Trợ Lý AI Phân Tích - Nvidia Partner</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/seller/seller.css">
 </head>
@@ -12,40 +12,56 @@
 
     <div class="dashboard-layout">
         <aside class="dashboard-sidebar p-3">
-            <h5 class="text-nvidia fw-bold px-2 mb-3">KÊNH NGƯỜI BÁN</h5>
+            <h6 class="text-nvidia fw-bold px-2 mb-3">KÊNH NGƯỜI BÁN</h6>
             <div class="nav flex-column nav-pills gap-1">
-                <button class="nav-link active text-start" onclick="switchSellerSection('overview', this)">📊 Tổng Quan</button>
+                <button class="nav-link active text-start" onclick="switchSellerSection('overview', this)">📊 Tổng Quan & AI</button>
                 <button class="nav-link text-start" onclick="switchSellerSection('products', this)">📦 Quản Lý Sản Phẩm</button>
-                <button class="nav-link text-start" onclick="switchSellerSection('orders', this)">🧾 Đơn Hàng Mới</button>
+                <button class="nav-link text-start" onclick="switchSellerSection('orders', this)">🧾 Đơn Hàng & Escrow</button>
+                <button class="nav-link text-start" onclick="switchSellerSection('inbox', this)">💬 Chat Khách Hàng (Người Thật / AI)</button>
                 <a href="/services/seller/sell.html" class="nav-link text-start text-nvidia fw-bold">+ Đăng Bán Sản Phẩm</a>
             </div>
         </aside>
 
-        <main class="dashboard-content p-4">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h3 class="fw-bold m-0">Bảng Điều Khiển</h3>
-                <span class="badge bg-nvidia fs-6 px-3 py-2" id="sellerStoreBadge">Cửa hàng</span>
+        <main class="dashboard-content p-3 p-lg-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold m-0">Bảng Điều Khiển Gian Hàng</h4>
+                <span class="badge bg-nvidia px-3 py-2" id="sellerStoreBadge">Cửa hàng</span>
             </div>
 
             <section id="sec-overview" class="seller-sec">
-                <div class="row g-3 mb-4">
+                <div class="row g-3 mb-3">
                     <div class="col-md-4">
-                        <div class="p-4 bg-surface border border-2 border-nvidia">
+                        <div class="p-3 bg-surface border border-2 border-nvidia">
                             <div class="stat-label mb-1">Tổng Doanh Thu</div>
-                            <div class="fs-2 fw-bold text-nvidia" id="statRevenue">0 đ</div>
+                            <div class="fs-3 fw-bold text-nvidia" id="statRevenue">0 đ</div>
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="p-4 bg-surface border border-2 border-nvidia">
+                        <div class="p-3 bg-surface border border-2 border-nvidia">
                             <div class="stat-label mb-1">Số Lượng Đơn Hàng</div>
-                            <div class="fs-2 fw-bold" id="statOrders">0</div>
+                            <div class="fs-3 fw-bold" id="statOrders">0</div>
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="p-4 bg-surface border border-2 border-nvidia">
+                        <div class="p-3 bg-surface border border-2 border-nvidia">
                             <div class="stat-label mb-1">Sản Phẩm Đang Bán</div>
-                            <div class="fs-2 fw-bold" id="statProducts">0</div>
+                            <div class="fs-3 fw-bold" id="statProducts">0</div>
                         </div>
+                    </div>
+                </div>
+
+                <div class="bg-surface border p-3 shadow-sm">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h5 class="fw-bold text-nvidia m-0">🤖 Trợ Lý Groq AI Phân Tích Chuyên Sâu Cho Người Bán</h5>
+                        <div class="d-flex gap-2">
+                            <select id="aiAnalyzeProdSelect" class="form-select form-select-sm" style="max-width: 280px;"></select>
+                            <button class="btn btn-nvidia btn-sm text-nowrap" onclick="runSellerAiAnalysis()">⚡ Phân Tích Mặt Hàng Này</button>
+                        </div>
+                    </div>
+                    <div id="sellerAiErrorBanner" class="alert alert-danger py-2 small d-none"></div>
+                    <div id="sellerAiMetricsRow" class="row g-2 mb-2 d-none"></div>
+                    <div id="sellerAiReportBox" class="p-3 border rounded small" style="white-space: pre-line; background: rgba(118,185,0,0.06);">
+                        Chọn một mặt hàng của Shop trên thanh chọn rồi bấm "Phân Tích Mặt Hàng Này" để AI tính toán tỷ lệ chuyển đổi, vòng quay tồn kho và gợi ý chiến lược giá bán.
                     </div>
                 </div>
             </section>
@@ -59,7 +75,7 @@
                     </div>
                 </div>
                 <div class="table-responsive bg-surface border p-2">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle small mb-0">
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -67,7 +83,7 @@
                                 <th>Danh Mục</th>
                                 <th>Giá Bán</th>
                                 <th>Kho / Đã bán</th>
-                                <th>Flash Sale</th>
+                                <th>Phân tích AI</th>
                                 <th>Thao Tác</th>
                             </tr>
                         </thead>
@@ -77,21 +93,49 @@
             </section>
 
             <section id="sec-orders" class="seller-sec d-none">
-                <h5 class="fw-bold mb-3">Danh Sách Đơn Đặt Hàng</h5>
+                <h5 class="fw-bold mb-3">Danh Sách Đơn Đặt Hàng & Dòng Tiền Tạm Giữ (Escrow)</h5>
                 <div class="table-responsive bg-surface border p-2">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle small mb-0">
                         <thead>
                             <tr>
                                 <th>Mã Đơn</th>
                                 <th>Khách Hàng</th>
                                 <th>Sản Phẩm</th>
                                 <th>Tổng Tiền</th>
-                                <th>Trạng Thái</th>
+                                <th>Escrow</th>
                                 <th>Duyệt Đơn</th>
                             </tr>
                         </thead>
                         <tbody id="sellerOrdersBody"></tbody>
                     </table>
+                </div>
+            </section>
+
+            <section id="sec-inbox" class="seller-sec d-none">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="bg-surface border p-3 h-100">
+                            <h6 class="fw-bold text-nvidia mb-2">Danh Sách Khách Liên Hệ</h6>
+                            <div id="sellerChatSessionsList" class="d-flex flex-column gap-2"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="bg-surface border p-3 h-100 d-flex flex-column">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-2 mb-2">
+                                <strong id="sellerActiveBuyerTitle">Chưa chọn hội thoại</strong>
+                                <div class="d-flex gap-2 align-items-center">
+                                    <span id="sellerSessionModeBadge" class="badge bg-secondary">--</span>
+                                    <button class="btn btn-sm btn-warning fw-bold py-0" onclick="toggleSessionHumanMode('human')">👤 Chuyển Sang Người Thật Trả Lời</button>
+                                    <button class="btn btn-sm btn-outline-info py-0" onclick="toggleSessionHumanMode('ai')">🤖 Bật Lại AI Tự Động</button>
+                                </div>
+                            </div>
+                            <div id="sellerInboxMessages" class="flex-fill border rounded p-2 mb-2" style="height: 290px; overflow-y: auto;"></div>
+                            <form onsubmit="sendSellerHumanReply(event)" class="d-flex gap-2">
+                                <input type="text" id="sellerReplyInput" class="form-control form-control-sm" placeholder="Nhập câu trả lời trực tiếp của Chủ Shop (hoặc gõ /ai để bật lại AI)...">
+                                <button type="submit" class="btn btn-nvidia btn-sm px-3">Gửi Trả Lời</button>
+                            </form>
+                        </div>
+                    </div>
                 </div>
             </section>
         </main>
@@ -107,52 +151,53 @@
                 <input type="hidden" id="qeId">
                 <input type="hidden" id="qeImageUrl">
                 <div class="mb-2">
-                    <label class="form-label fw-semibold">Tên sản phẩm</label>
-                    <input type="text" id="qeName" class="form-control" required>
+                    <label class="form-label small fw-semibold">Tên sản phẩm</label>
+                    <input type="text" id="qeName" class="form-control form-control-sm" required>
                 </div>
                 <div class="row g-2 mb-2">
                     <div class="col-4">
-                        <label class="form-label fw-semibold">Giá bán</label>
-                        <input type="number" id="qePrice" class="form-control" required>
+                        <label class="form-label small fw-semibold">Giá bán</label>
+                        <input type="number" id="qePrice" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-4">
-                        <label class="form-label fw-semibold">Giá gốc</label>
-                        <input type="number" id="qeOldPrice" class="form-control">
+                        <label class="form-label small fw-semibold">Giá gốc</label>
+                        <input type="number" id="qeOldPrice" class="form-control form-control-sm">
                     </div>
                     <div class="col-4">
-                        <label class="form-label fw-semibold">Tồn kho</label>
-                        <input type="number" id="qeStock" class="form-control" required>
+                        <label class="form-label small fw-semibold">Tồn kho</label>
+                        <input type="number" id="qeStock" class="form-control form-control-sm" required>
                     </div>
                 </div>
                 <div class="row g-2 mb-2">
                     <div class="col-6">
-                        <label class="form-label fw-semibold">Danh mục</label>
-                        <select id="qeCategory" class="form-select">
+                        <label class="form-label small fw-semibold">Danh mục</label>
+                        <select id="qeCategory" class="form-select form-select-sm">
                             <option value="gpu">Card đồ họa (GPU)</option>
+                            <option value="cpu">Vi xử lý (CPU)</option>
+                            <option value="mainboard">Mainboard</option>
+                            <option value="ram">RAM</option>
+                            <option value="psu">Nguồn (PSU)</option>
                             <option value="headphones">Tai nghe</option>
                             <option value="keyboard">Bàn phím</option>
                             <option value="mouse">Chuột</option>
-                            <option value="speaker">Loa</option>
-                            <option value="watch">Đồng hồ</option>
-                            <option value="bag">Balo</option>
                         </select>
                     </div>
                     <div class="col-6">
-                        <label class="form-label fw-semibold">Nhãn giảm giá</label>
-                        <input type="text" id="qeBadge" class="form-control" placeholder="VD: -20%">
+                        <label class="form-label small fw-semibold">Nhãn giảm giá</label>
+                        <input type="text" id="qeBadge" class="form-control form-control-sm">
                     </div>
                 </div>
                 <div class="form-check my-2">
                     <input type="checkbox" id="qeFlash" class="form-check-input">
-                    <label class="form-check-label fw-semibold" for="qeFlash">Đưa vào mục Flash Sale</label>
+                    <label class="form-check-label small fw-semibold" for="qeFlash">Đưa vào mục Flash Sale</label>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Mô tả chi tiết</label>
-                    <textarea id="qeDesc" class="form-control" rows="3"></textarea>
+                    <label class="form-label small fw-semibold">Mô tả chi tiết</label>
+                    <textarea id="qeDesc" class="form-control form-control-sm" rows="3"></textarea>
                 </div>
                 <div class="d-flex justify-content-end gap-2">
-                    <button type="button" class="btn btn-outline-secondary" onclick="closeQuickEditModal()">Hủy</button>
-                    <button type="submit" class="btn btn-nvidia px-4">Lưu Cập Nhật</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closeQuickEditModal()">Hủy</button>
+                    <button type="submit" class="btn btn-nvidia btn-sm px-4">Lưu Cập Nhật</button>
                 </div>
             </form>
         </div>

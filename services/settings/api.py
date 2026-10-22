@@ -3,6 +3,26 @@ from database.db_manager import query_db, execute_db
 
 bp = Blueprint("settings_service", __name__)
 
+@bp.route("/cart-version", methods=["GET"])
+def get_cart_reset_version():
+    row = query_db("SELECT cart_reset_version FROM ai_settings WHERE id = 1", one=True)
+    return jsonify({"cart_reset_version": row["cart_reset_version"] if row else 1})
+
+@bp.route("/admin/clear-all-carts", methods=["POST"])
+def admin_clear_all_carts():
+    data = request.get_json() or {}
+    user_id = data.get("user_id")
+    u = query_db("SELECT role FROM users WHERE id = ?", (user_id,), one=True)
+    if not u or u["role"] != "admin":
+        return jsonify({"error": "Chỉ Admin mới có quyền xóa giỏ hàng toàn hệ thống"}), 403
+
+    execute_db("UPDATE ai_settings SET cart_reset_version = COALESCE(cart_reset_version, 1) + 1 WHERE id = 1")
+    row = query_db("SELECT cart_reset_version FROM ai_settings WHERE id = 1", one=True)
+    return jsonify({
+        "message": "Đã phát lệnh xóa toàn bộ giỏ hàng cũ trên hệ thống!",
+        "cart_reset_version": row["cart_reset_version"]
+    })
+
 @bp.route("/profile/<int:user_id>", methods=["GET", "PUT"])
 def handle_profile(user_id):
     if request.method == "GET":
@@ -64,7 +84,7 @@ def admin_seed_json():
         return jsonify({"error": "Chỉ tài khoản Admin mới có quyền nạp dữ liệu JSON!"}), 403
 
     if not isinstance(items, list) or len(items) == 0:
-        return jsonify({"error": "Dữ liệu JSON phải là một mảng danh sách sản phẩm khác rỗng"}), 400
+        return jsonify({"error": "Dữ liệu JSON phải là một mảng danh sách sản phẩm"}), 400
 
     if clear_existing:
         execute_db("DELETE FROM products WHERE seller_id = ?", (admin_user["id"],))

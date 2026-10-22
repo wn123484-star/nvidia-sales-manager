@@ -1,9 +1,11 @@
 let sellerProductsCache = {};
+let sellerSessionsList = [];
+let selectedSellerSessionId = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     const user = getAuthUser();
     if (!user || (user.role !== 'seller' && user.role !== 'admin')) {
-        alert('Bạn cần tài khoản Người bán hoặc Admin để truy cập khu vực này!');
+        notifyToast('Bạn cần tài khoản Người bán hoặc Admin để truy cập!', 'warning');
         window.location.href = '/services/auth/auth.html';
         return;
     }
@@ -15,17 +17,11 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('sellerJsonSeedBtn')?.classList.remove('d-none');
         }
         loadDashboardData(user.id, user.role);
+        loadSellerInboxSessions(user.id, user.role);
     }
 
-    const createForm = document.getElementById('createProductForm');
-    if (createForm) {
-        createForm.addEventListener('submit', (e) => handleCreateProduct(e, user.id));
-    }
-
-    const qeForm = document.getElementById('quickEditForm');
-    if (qeForm) {
-        qeForm.addEventListener('submit', submitQuickEdit);
-    }
+    document.getElementById('createProductForm')?.addEventListener('submit', (e) => handleCreateProduct(e, user.id));
+    document.getElementById('quickEditForm')?.addEventListener('submit', submitQuickEdit);
 });
 
 function switchSellerSection(secName, btn) {
@@ -33,6 +29,10 @@ function switchSellerSection(secName, btn) {
     document.getElementById(`sec-${secName}`).classList.remove('d-none');
     document.querySelectorAll('.dashboard-sidebar .nav-link').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
+    if (secName === 'inbox') {
+        const u = getAuthUser();
+        loadSellerInboxSessions(u.id, u.role);
+    }
 }
 
 async function loadDashboardData(sellerId, role) {
@@ -53,6 +53,11 @@ async function loadDashboardData(sellerId, role) {
     const revenue = orders.reduce((sum, o) => sum + (Number(o.unit_price) * Number(o.quantity)), 0);
     document.getElementById('statRevenue').textContent = formatVND(revenue);
 
+    const aiSel = document.getElementById('aiAnalyzeProdSelect');
+    if (aiSel) {
+        aiSel.innerHTML = products.map(p => `<option value="${p.id}">#${p.id} - ${p.name}</option>`).join('');
+    }
+
     const pBody = document.getElementById('sellerProductsBody');
     pBody.innerHTML = products.map(p => `
         <tr>
@@ -61,11 +66,10 @@ async function loadDashboardData(sellerId, role) {
             <td><span class="badge bg-secondary">${p.category}</span></td>
             <td class="text-nvidia fw-bold">${formatVND(p.price)}</td>
             <td>${p.stock} / <span class="text-muted">Đã bán ${p.sold_count || 0}</span></td>
-            <td>${p.is_flash_sale ? '<span class="badge bg-danger">Flash Sale</span>' : '-'}</td>
+            <td><button class="btn btn-sm btn-outline-info py-0" onclick="quickAnalyzeItem(${p.id})">🤖 AI Phân tích</button></td>
             <td>
-                <button onclick="openQuickEditModal(${p.id})" class="btn btn-sm btn-warning fw-semibold">Sửa nhanh</button>
-                <a href="/services/product/product-detail.html?id=${p.id}" class="btn btn-sm btn-outline-info">Xem</a>
-                <button onclick="removeSellerProduct(${p.id})" class="btn btn-sm btn-outline-danger">Xóa</button>
+                <button onclick="openQuickEditModal(${p.id})" class="btn btn-sm btn-warning fw-semibold py-0">Sửa</button>
+                <button onclick="removeSellerProduct(${p.id})" class="btn btn-sm btn-outline-danger py-0">Xóa</button>
             </td>
         </tr>
     `).join('');
@@ -77,7 +81,7 @@ async function loadDashboardData(sellerId, role) {
             <td><strong>${o.customer_name}</strong><br><small class="text-muted">${o.phone} - ${o.shipping_address}</small></td>
             <td>${o.product_name} (x${o.quantity})</td>
             <td class="text-nvidia fw-bold">${formatVND(o.unit_price * o.quantity)}</td>
-            <td><span class="badge bg-info text-dark">${o.status}</span></td>
+            <td><span class="badge ${o.escrow_status === 'released' ? 'bg-success' : 'bg-warning text-dark'}">${o.escrow_status === 'released' ? 'Đã giải ngân' : 'Escrow Tạm giữ'}</span></td>
             <td>
                 <select class="form-select form-select-sm" onchange="changeOrderStatus(${o.order_id}, this.value)">
                     <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
@@ -88,6 +92,139 @@ async function loadDashboardData(sellerId, role) {
             </td>
         </tr>
     `).join('');
+}
+
+function quickAnalyzeItem(prodId) {
+    const sel = document.getElementById('aiAnalyzeProdSelect');
+    if (sel) sel.value = String(prodId);
+    document.querySelector('.dashboard-sidebar .nav-link')?.click();
+    runSellerAiAnalysis();
+}
+
+async function runSellerAiAnalysis() {
+    const prodId = document.getElementById('aiAnalyzeProdSelect')?.value;
+    const user = getAuthUser();
+    const errBanner = document.getElementById('sellerAiErrorBanner');
+    const metricsRow = document.getElementById('sellerAiMetricsRow');
+    const reportBox = document.getElementById('sellerAiReportBox');
+
+    errBanner.classList.add('d-none');
+    reportBox.textContent = '⏳ Groq AI đang phân tích dữ liệu tồn kho, tỷ lệ chuyển đổi và giá bán của mặt hàng...';
+
+    try {
+        const res = await fetch('/api/seller/ai-product-analytics', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ product_id: prodId, seller_id: user.id })
+        });
+        const data = await res.json();
+
+        if (data.metrics && data.metrics.name) {
+            metricsRow.classList.remove('d-none');
+            metricsRow.innerHTML = `
+                <div class="col-3"><div class="p-2 border rounded small">Tồn kho: <strong>${data.metrics.stock}</strong></div></div>
+                <div class="col-3"><div class="p-2 border rounded small">Đã bán: <strong>${data.metrics.sold_count}</strong></div></div>
+                <div class="col-3"><div class="p-2 border rounded small">Chuyển đổi: <strong class="text-nvidia">${data.metrics.conversion_ratio}%</strong></div></div>
+                <div class="col-3"><div class="p-2 border rounded small">Tranh chấp Shop: <strong class="text-danger">${data.metrics.shop_disputes} vụ</strong></div></div>
+            `;
+        }
+
+        if (!res.ok || data.api_error) {
+            errBanner.classList.remove('d-none');
+            errBanner.innerHTML = `⚠️ <strong>Báo lỗi API Groq:</strong> ${data.api_error || 'Không thể kết nối AI'}. Hãy kiểm tra lại Key trong Trung tâm Admin AI!`;
+            reportBox.textContent = 'Không thể sinh báo cáo AI do lỗi kết nối API.';
+            return;
+        }
+
+        reportBox.textContent = data.report;
+    } catch (e) {
+        errBanner.classList.remove('d-none');
+        errBanner.textContent = `⚠️ Lỗi mạng khi gọi API AI: ${e.message}`;
+    }
+}
+
+async function loadSellerInboxSessions(sellerId, role) {
+    const res = await fetch(`/api/admin-dispute/store-chat/sessions?seller_id=${sellerId}&role=${role}`);
+    sellerSessionsList = await res.json();
+    const box = document.getElementById('sellerChatSessionsList');
+    if (!box) return;
+
+    if (!sellerSessionsList.length) {
+        box.innerHTML = '<div class="small text-muted">Chưa có khách hàng nào nhắn tin.</div>';
+        return;
+    }
+
+    box.innerHTML = sellerSessionsList.map(s => `
+        <div class="p-2 border rounded ${s.id === selectedSellerSessionId ? 'border-nvidia' : ''}" style="cursor:pointer;" onclick="selectSellerSession(${s.id})">
+            <div class="d-flex justify-content-between align-items-center">
+                <strong class="small">🧑 ${s.buyer_name}</strong>
+                <span class="badge ${s.chat_mode === 'human' ? 'bg-warning text-dark' : 'bg-secondary'}" style="font-size:0.68rem;">
+                    ${s.chat_mode === 'human' ? '👤 Người thật' : '🤖 AI'}
+                </span>
+            </div>
+            <div class="small text-muted">${s.seller_store_name}</div>
+        </div>
+    `).join('');
+
+    if (selectedSellerSessionId) {
+        selectSellerSession(selectedSellerSessionId);
+    } else if (sellerSessionsList[0]) {
+        selectSellerSession(sellerSessionsList[0].id);
+    }
+}
+
+async function selectSellerSession(sessionId) {
+    selectedSellerSessionId = sessionId;
+    const res = await fetch(`/api/admin-dispute/store-chat/session/${sessionId}`);
+    const data = await res.json();
+
+    document.getElementById('sellerActiveBuyerTitle').textContent = `Hội thoại với: ${data.session.buyer_name} (${data.session.seller_store_name})`;
+    const badge = document.getElementById('sellerSessionModeBadge');
+    const isHuman = data.session.chat_mode === 'human';
+    badge.textContent = isHuman ? '👤 Chế độ: Người thật trực tiếp trả lời' : '🤖 Chế độ: AI đang trả lời tự động';
+    badge.className = `badge ${isHuman ? 'bg-warning text-dark' : 'bg-info text-dark'}`;
+
+    const msgBox = document.getElementById('sellerInboxMessages');
+    msgBox.innerHTML = (data.messages || []).map(m => `
+        <div class="mb-2 small">
+            <strong class="${m.sender_role === 'buyer' ? 'text-info' : 'text-nvidia'}">${m.sender_name}:</strong>
+            <span class="${m.is_error ? 'text-danger fw-bold' : ''}">${m.message}</span>
+        </div>
+    `).join('');
+    msgBox.scrollTop = msgBox.scrollHeight;
+}
+
+async function toggleSessionHumanMode(mode) {
+    if (!selectedSellerSessionId) return;
+    await fetch(`/api/admin-dispute/store-chat/session/${selectedSellerSessionId}/mode`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_mode: mode })
+    });
+    notifyToast(mode === 'human' ? 'Đã chuyển quyền sang Người thật trả lời!' : 'Đã bật lại Trợ lý AI!');
+    const u = getAuthUser();
+    loadSellerInboxSessions(u.id, u.role);
+}
+
+async function sendSellerHumanReply(e) {
+    e.preventDefault();
+    if (!selectedSellerSessionId) return;
+    const input = document.getElementById('sellerReplyInput');
+    const msg = input.value.trim();
+    if (!msg) return;
+    input.value = '';
+
+    const u = getAuthUser();
+    await fetch('/api/admin-dispute/store-chat/seller-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            session_id: selectedSellerSessionId,
+            seller_name: u.company_name || u.full_name,
+            message: msg
+        })
+    });
+    selectSellerSession(selectedSellerSessionId);
 }
 
 function openQuickEditModal(id) {
@@ -135,16 +272,15 @@ async function submitQuickEdit(e) {
         closeQuickEditModal();
         const u = getAuthUser();
         loadDashboardData(u.id, u.role);
-    } else {
-        alert('Lỗi khi cập nhật sản phẩm');
+        notifyToast('Đã cập nhật sản phẩm!');
     }
 }
 
 async function removeSellerProduct(id) {
-    if (!confirm('Xác nhận xóa sản phẩm này?')) return;
     await fetch(`/api/seller/products/${id}`, { method: 'DELETE' });
     const u = getAuthUser();
     loadDashboardData(u.id, u.role);
+    notifyToast('Đã xóa sản phẩm!');
 }
 
 async function changeOrderStatus(orderId, status) {
@@ -155,6 +291,7 @@ async function changeOrderStatus(orderId, status) {
     });
     const u = getAuthUser();
     loadDashboardData(u.id, u.role);
+    notifyToast('Đã cập nhật trạng thái đơn!');
 }
 
 async function handleCreateProduct(e, sellerId) {
@@ -196,8 +333,6 @@ async function handleCreateProduct(e, sellerId) {
 
         if (res.ok) {
             window.location.href = '/services/seller/seller-dashboard.html';
-        } else {
-            alert('Lỗi đăng sản phẩm');
         }
     } finally {
         btn.disabled = false;

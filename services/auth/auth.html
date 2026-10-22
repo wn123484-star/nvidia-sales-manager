@@ -10,9 +10,9 @@
 <body>
     <div id="header-placeholder"></div>
 
-    <main class="container py-5">
+    <main class="container py-4">
         <div class="auth-card bg-surface border rounded-3 p-4 shadow-sm mx-auto">
-            <ul class="nav nav-pills nav-fill mb-4">
+            <ul class="nav nav-pills nav-fill mb-3">
                 <li class="nav-item">
                     <button class="nav-link active" id="tabLoginBtn" onclick="switchAuthTab('login')">Đăng Nhập</button>
                 </li>
@@ -36,46 +36,42 @@
             </form>
 
             <form id="registerForm" class="d-none">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Họ và tên</label>
-                    <input type="text" id="regFullName" class="form-control" required>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Họ và tên (Từ đủ 15 tuổi trở lên theo Điều 3)</label>
+                    <input type="text" id="regFullName" class="form-control form-control-sm" required>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Email (Gmail)</label>
-                    <div class="input-group">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Email (Gmail)</label>
+                    <div class="input-group input-group-sm">
                         <input type="email" id="regEmail" class="form-control" required>
                         <button type="button" class="btn btn-outline-secondary" onclick="sendOtpCode('regEmail')">Lấy mã OTP</button>
                     </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Mã xác minh OTP (6 số)</label>
-                    <input type="text" id="regOtp" class="form-control" placeholder="Nhập mã OTP..." required>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Mã xác minh OTP (6 số)</label>
+                    <input type="text" id="regOtp" class="form-control form-control-sm" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Mật khẩu</label>
+                    <input type="password" id="regPassword" class="form-control form-control-sm" required>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Mật khẩu</label>
-                    <input type="password" id="regPassword" class="form-control" required>
+                    <label class="form-label small fw-semibold">Địa chỉ nhận hàng</label>
+                    <input type="text" id="regLocation" class="form-control form-control-sm" required>
                 </div>
-                <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label fw-semibold">Giới tính</label>
-                        <select id="regGender" class="form-select">
-                            <option value="male">Nam</option>
-                            <option value="female">Nữ</option>
-                            <option value="other">Khác</option>
-                        </select>
+
+                <div class="p-2 border rounded mb-3 small" style="background: rgba(118,185,0,0.06);">
+                    <div class="form-check">
+                        <input type="checkbox" id="regTermsCheck" class="form-check-input" required>
+                        <label class="form-check-label" for="regTermsCheck">
+                            Tôi xác nhận từ đủ 15 tuổi và đồng ý ràng buộc pháp lý với <a href="/services/legal/terms.html?audience=buyer" target="_blank" class="text-nvidia fw-bold">Bộ Điều Khoản Người Mua (24 Điều)</a> & <a href="/services/legal/terms.html?audience=ethics" target="_blank" class="text-nvidia fw-bold">Quy Tắc Đạo Đức ACM/IEEE</a> (Bấm để xem).
+                        </label>
                     </div>
-                    <div class="col-6">
-                        <label class="form-label fw-semibold">Ngày sinh</label>
-                        <input type="date" id="regDob" class="form-control">
-                    </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Địa chỉ nhận hàng</label>
-                    <input type="text" id="regLocation" class="form-control" required>
-                </div>
+
                 <button type="submit" class="btn btn-nvidia w-100 py-2">Xác Nhận Đăng Ký</button>
                 <div class="text-center mt-3">
-                    <a href="/services/auth/seller-register.html" class="text-nvidia fw-semibold text-decoration-none">Đăng ký trở thành Đối tác Bán hàng (Seller) →</a>
+                    <a href="/services/auth/seller-register.html" class="text-nvidia small fw-semibold text-decoration-none">Đăng ký trở thành Đối tác Bán hàng (Seller) →</a>
                 </div>
             </form>
         </div>

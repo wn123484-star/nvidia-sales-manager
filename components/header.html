@@ -1,70 +1,136 @@
-<div class="site-top-bar">
-    <div class="container d-flex justify-content-between align-items-center">
-        <div class="d-flex align-items-center gap-3">
-            <a href="/services/seller/seller-dashboard.html">Kênh Người Bán</a>
-            <span>|</span>
-            <a href="/services/auth/seller-register.html">Trở thành Đối tác Nvidia</a>
-            <span>|</span>
-            <a href="/services/minigame/minigame.html" class="text-nvidia fw-bold">🎮 Khu Vườn & Mini Game</a>
-        </div>
-        <div class="d-none d-md-flex align-items-center gap-3">
-            <span>🔔 Thông Báo</span>
-            <span>❓ Hỗ Trợ 24/7</span>
-            <a href="/services/settings/settings.html#jsonSeedCard" id="adminQuickSeedBtn" class="badge bg-danger text-white text-decoration-none d-none">⚡ Admin Nạp JSON</a>
+<div class="sticky-header-master">
+    <div class="site-top-bar">
+        <div class="container d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-2 gap-md-3">
+                <a href="/services/seller/seller-dashboard.html">Kênh Người Bán</a>
+                <span>|</span>
+                <a href="/services/pc_builder/pc-builder.html" class="text-nvidia fw-bold">🛠️ Build PC AI</a>
+                <span>|</span>
+                <a href="/services/compare/compare.html">📊 So Sánh GPU</a>
+                <span class="d-none d-sm-inline">|</span>
+                <a href="/services/vouchers_deals/vouchers.html" class="d-none d-sm-inline text-warning fw-bold">🎟️ Kho Voucher</a>
+            </div>
+            <div class="d-flex align-items-center gap-2 gap-md-3">
+                <a href="/services/admin_dispute/admin-center.html" id="topBarAdminLink" class="badge bg-danger text-white text-decoration-none d-none">⚖️ Admin AI & Tranh Chấp</a>
+                <a href="/services/order_tracking/tracking.html">🚚 Tra Cứu Vận Đơn & Bảo Hành</a>
+                <a href="/services/legal/terms.html" class="d-none d-md-inline">📜 Pháp Lý & Điều Khoản</a>
+            </div>
         </div>
     </div>
-</div>
 
-<header class="site-header">
-    <div class="container">
-        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
-            <a href="/services/home/index.html" class="brand-logo pt-1">
-                <img id="brandLogoImg" src="" alt="Nvidia Store" class="d-none">
-                <span id="brandLogoText">NVIDIA STORE</span>
-            </a>
-
-            <div class="flex-grow-1 mx-lg-4" style="max-width: 650px;">
-                <form id="globalSearchForm">
-                    <div class="input-group">
-                        <input type="search" id="globalSearchInput" class="form-control border-0 py-2" placeholder="Tìm kiếm GPU, bàn phím, hoặc từ khóa xu hướng...">
-                        <button class="btn btn-nvidia px-4" type="submit">Tìm</button>
-                    </div>
-                </form>
-                <div id="trendingKeywordsBar" class="trending-keywords"></div>
-            </div>
-
-            <div class="d-flex align-items-center gap-2 pt-1">
-                <div id="guestNavActions" class="d-flex gap-2">
-                    <a href="/services/auth/auth.html" class="btn btn-outline-light btn-sm">Đăng nhập / Đăng ký</a>
-                </div>
-
-                <div id="userNavActions" class="d-none d-flex align-items-center gap-2">
-                    <a href="/services/seller/seller-dashboard.html" id="sellerDashboardBtn" class="btn btn-warning btn-sm fw-bold d-none">Kênh Người Bán</a>
-                    <a href="/services/settings/settings.html" class="btn btn-outline-light btn-sm d-flex align-items-center gap-2">
-                        <span id="navUserName" class="fw-semibold">Tài khoản</span>
-                        <span class="badge bg-nvidia" id="navWalletBalance">0 đ</span>
-                    </a>
-                    <button onclick="globalLogout()" class="btn btn-danger btn-sm">Thoát</button>
-                </div>
-
-                <a href="/services/cart_checkout/cart.html" class="btn btn-nvidia btn-sm position-relative ms-1 py-2 px-3">
-                    🛒 Giỏ hàng (<span id="navCartCount">0</span>)
+    <header class="site-header">
+        <div class="container">
+            <div class="d-flex align-items-center justify-content-between gap-2 gap-md-3">
+                <a href="/services/home/index.html" class="brand-logo">
+                    <img id="brandLogoImg" src="" alt="Nvidia Store" class="d-none">
+                    <span id="brandLogoText">NVIDIA STORE</span>
                 </a>
+
+                <div class="flex-grow-1 mx-1 mx-lg-3" style="max-width: 620px;">
+                    <form id="globalSearchForm">
+                        <div class="input-group input-group-sm">
+                            <input type="search" id="globalSearchInput" class="form-control border-0 py-1" placeholder="Tìm kiếm GPU, CPU, Bàn phím hoặc từ khóa xu hướng...">
+                            <button class="btn btn-nvidia px-3" type="submit">🔍</button>
+                        </div>
+                    </form>
+                    <div id="trendingKeywordsBar" class="trending-keywords"></div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <div id="guestNavActions" class="d-flex gap-1">
+                        <a href="/services/auth/auth.html" class="btn btn-outline-light btn-sm py-1 px-2">Đăng nhập</a>
+                    </div>
+
+                    <div id="userNavActions" class="d-none">
+                        <div id="shopeeUserChip" class="shopee-user-chip" onclick="toggleUserPopover(event)">
+                            <img id="navUserAvatar" src="" alt="Avatar" class="shopee-user-avatar">
+                            <span id="navUserName" class="shopee-user-name">user</span>
+                            <div class="shopee-user-popover">
+                                <div class="px-3 py-2 border-bottom bg-light">
+                                    <div class="small text-muted">Số dư Ví Nvidia</div>
+                                    <div class="fw-bold text-nvidia" id="navWalletBalance">0 đ</div>
+                                </div>
+                                <a href="/services/settings/settings.html" class="popover-item">
+                                    <span>👤 Tài khoản & Giao diện</span>
+                                </a>
+                                <a href="/services/order_tracking/tracking.html" class="popover-item">
+                                    <span>🚚 Hành trình đơn & Bảo hành</span>
+                                </a>
+                                <a href="/services/vouchers_deals/vouchers.html" class="popover-item">
+                                    <span>🎟️ Ví Voucher của tôi</span>
+                                </a>
+                                <a href="/services/seller/seller-dashboard.html" id="popoverSellerLink" class="popover-item d-none">
+                                    <span>🏪 Kênh Người Bán & AI Shop</span>
+                                </a>
+                                <a href="/services/admin_dispute/admin-center.html" id="popoverAdminCenterLink" class="popover-item fw-bold text-danger d-none">
+                                    <span>⚖️ Quản Trị AI & Tranh Chấp</span>
+                                </a>
+                                <a href="/services/legal/terms.html" class="popover-item">
+                                    <span>📜 Điều khoản & Lịch sử sửa đổi</span>
+                                </a>
+                                <hr class="my-1">
+                                <a href="javascript:void(0)" onclick="globalLogout()" class="popover-item text-danger fw-semibold">
+                                    <span>🚪 Đăng xuất</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="/services/cart_checkout/cart.html" class="btn btn-nvidia btn-sm position-relative py-1 px-2">
+                        🛒 <span id="navCartCount">0</span>
+                    </a>
+                </div>
             </div>
         </div>
-    </div>
-</header>
+    </header>
 
-<nav id="headerCategoryBar" class="category-lower-bar">
-    <div class="container nav-cat-list">
-        <a href="/services/home/index.html" data-cat="">Tất cả sản phẩm</a>
-        <a href="/services/home/index.html?category=gpu" data-cat="gpu">Card đồ họa (GPU)</a>
-        <a href="/services/home/index.html?category=headphones" data-cat="headphones">Tai nghe</a>
-        <a href="/services/home/index.html?category=keyboard" data-cat="keyboard">Bàn phím</a>
-        <a href="/services/home/index.html?category=mouse" data-cat="mouse">Chuột</a>
-        <a href="/services/home/index.html?category=speaker" data-cat="speaker">Loa</a>
-        <a href="/services/home/index.html?category=watch" data-cat="watch">Đồng hồ</a>
-        <a href="/services/home/index.html?category=bag" data-cat="bag">Balo</a>
-        <a href="/services/minigame/minigame.html" class="ms-auto text-nvidia">🎁 Săn Xu & Voucher</a>
-    </div>
-</nav>
+    <nav id="headerCategoryBar" class="category-lower-bar">
+        <div class="container nav-cat-list">
+            <a href="/services/home/index.html" data-cat="">Tất cả</a>
+            <div class="mega-menu-trigger d-inline-block">
+                <a href="/services/home/index.html?category=gpu" data-cat="gpu">Card đồ họa (GPU) ▾</a>
+                <div class="mega-menu-dropdown">
+                    <div class="container">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <a href="/services/home/index.html?q=RTX+50" class="mega-series-card">
+                                    <span class="badge bg-nvidia mb-1">MỚI NHẤT 2026</span>
+                                    <h6 class="fw-bold mb-1">GeForce RTX 50 Series</h6>
+                                    <small class="text-muted">Kiến trúc Blackwell, 32GB GDDR7, DLSS 4</small>
+                                </a>
+                            </div>
+                            <div class="col-md-3">
+                                <a href="/services/home/index.html?q=RTX+40" class="mega-series-card">
+                                    <span class="badge bg-info text-dark mb-1">BÁN CHẠY</span>
+                                    <h6 class="fw-bold mb-1">GeForce RTX 40 Super</h6>
+                                    <small class="text-muted">RTX 4070 Super / 4060 tối ưu hiệu năng 2K</small>
+                                </a>
+                            </div>
+                            <div class="col-md-3">
+                                <a href="/services/pc_builder/pc-builder.html" class="mega-series-card">
+                                    <span class="badge bg-warning text-dark mb-1">AI BOTTLENECK</span>
+                                    <h6 class="fw-bold mb-1">Tự Build Cấu Hình PC</h6>
+                                    <small class="text-muted">Kiểm tra tương thích Nguồn & CPU tự động</small>
+                                </a>
+                            </div>
+                            <div class="col-md-3">
+                                <a href="/services/compare/compare.html" class="mega-series-card">
+                                    <span class="badge bg-secondary mb-1">BENCHMARK FPS</span>
+                                    <h6 class="fw-bold mb-1">So Sánh Hiệu Năng GPU</h6>
+                                    <small class="text-muted">Biểu đồ FPS Cyberpunk 2077, Wukong, Valorant</small>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <a href="/services/home/index.html?category=cpu" data-cat="cpu">Vi xử lý (CPU)</a>
+            <a href="/services/home/index.html?category=mainboard" data-cat="mainboard">Mainboard</a>
+            <a href="/services/home/index.html?category=ram" data-cat="ram">RAM</a>
+            <a href="/services/home/index.html?category=keyboard" data-cat="keyboard">Bàn phím</a>
+            <a href="/services/home/index.html?category=mouse" data-cat="mouse">Chuột</a>
+            <a href="/services/home/index.html?category=headphones" data-cat="headphones">Tai nghe</a>
+            <a href="/services/pc_builder/pc-builder.html" class="ms-auto text-nvidia">🛠️ Tự Build PC & AI Check</a>
+        </div>
+    </nav>
+</div>
