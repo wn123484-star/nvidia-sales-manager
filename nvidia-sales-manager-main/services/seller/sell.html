@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng Bán Sản Phẩm - Nvidia Partner</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/seller/seller.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container py-5">
+        <div class="bg-surface border p-4 shadow-sm mx-auto" style="max-width: 680px;">
+            <h3 class="fw-bold text-nvidia mb-4">Đăng Bán Sản Phẩm Mới</h3>
+            <form id="createProductForm">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Tên sản phẩm</label>
+                    <input type="text" id="prodName" class="form-control" required>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Danh mục</label>
+                        <select id="prodCategory" class="form-select">
+                            <option value="gpu">Card đồ họa (GPU)</option>
+                            <option value="headphones">Tai nghe</option>
+                            <option value="keyboard">Bàn phím</option>
+                            <option value="mouse">Chuột</option>
+                            <option value="speaker">Loa</option>
+                            <option value="watch">Đồng hồ</option>
+                            <option value="bag">Balo</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Giá bán (VNĐ)</label>
+                        <input type="number" id="prodPrice" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Giá gốc (VNĐ)</label>
+                        <input type="number" id="prodOldPrice" class="form-control" value="0">
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Số lượng kho</label>
+                        <input type="number" id="prodStock" class="form-control" value="50" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Nhãn giảm giá (Tùy chọn)</label>
+                        <input type="text" id="prodBadge" class="form-control" placeholder="VD: -25%">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Ảnh Cover Sản Phẩm (Có thể bỏ trống nếu chưa cần ảnh)</label>
+                    <input type="file" id="prodImage" class="form-control" accept="image/*">
+                </div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" id="prodFlashSale" class="form-check-input">
+                    <label class="form-check-label fw-semibold" for="prodFlashSale">Đưa vào mục Flash Sale trên Trang chủ</label>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Mô tả chi tiết</label>
+                    <textarea id="prodDesc" class="form-control" rows="4" required></textarea>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" id="submitProdBtn" class="btn btn-nvidia px-4">Xác Nhận Đăng Bán</button>
+                    <a href="/services/seller/seller-dashboard.html" class="btn btn-outline-secondary">Quay lại Dashboard</a>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/seller/seller.js"></script>
+</body>
+</html>

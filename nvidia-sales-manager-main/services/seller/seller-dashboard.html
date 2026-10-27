@@ -1,0 +1,44 @@
+<!-- Nút Phân Tích AI -->
+<div class="ai-analysis-section mb-4">
+    <button id="btn-run-ai-analysis" class="btn btn-primary">
+        <i class="bi bi-robot"></i> AI Phân Tích Hàng Hóa & Gợi Ý Kinh Doanh
+    </button>
+    <div id="ai-result-box" class="card card-body mt-3 d-none">
+        <h5><i class="bi bi-lightbulb-fill text-warning"></i> Gợi Ý Từ Groq AI</h5>
+        <div id="ai-content" style="white-space: pre-line;"></div>
+    </div>
+</div>
+
+<!-- Modal Sửa Nhanh Sản Phẩm (Quick Edit Modal) -->
+<div class="modal fade" id="quickEditModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Sửa Nhanh Sản Phẩm</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="quick-edit-form">
+          <input type="hidden" id="edit-product-id">
+          <div class="mb-3">
+            <label class="form-label">Tên sản phẩm</label>
+            <input type="text" class="form-control" id="edit-name" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Giá (VNĐ)</label>
+            <input type="number" class="form-control" id="edit-price" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Số lượng tồn kho</label>
+            <input type="number" class="form-control" id="edit-stock" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Danh mục</label>
+            <input type="text" class="form-control" id="edit-category" required>
+          </div>
+          <button type="submit" class="btn btn-success w-100">Lưu thay đổi</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
