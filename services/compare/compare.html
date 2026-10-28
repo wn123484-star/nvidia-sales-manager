@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>So Sánh Sản Phẩm & Benchmark FPS - Nvidia Store</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/compare/compare.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container">
+        <h4 class="fw-bold text-nvidia mb-3">📊 SO SÁNH CẤU HÌNH & BENCHMARK HIỆU NĂNG TRỰC QUAN</h4>
+        <div class="row g-2 mb-3">
+            <div class="col-md-4">
+                <select id="cmpSelect1" class="form-select form-select-sm" onchange="renderComparison()"></select>
+            </div>
+            <div class="col-md-4">
+                <select id="cmpSelect2" class="form-select form-select-sm" onchange="renderComparison()"></select>
+            </div>
+            <div class="col-md-4">
+                <select id="cmpSelect3" class="form-select form-select-sm" onchange="renderComparison()"></select>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-lg-7">
+                <div class="bg-surface border p-3 h-100">
+                    <h6 class="fw-bold mb-2">Bảng Đối Chiếu Thông Số & Giá Bán</h6>
+                    <div id="compareTableWrapper" class="table-responsive"></div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="bg-surface border p-3 h-100">
+                    <h6 class="fw-bold mb-2">Biểu Đồ Benchmark FPS (Cyberpunk 2077 / Black Myth: Wukong / Valorant)</h6>
+                    <canvas id="benchmarkChart" height="220"></canvas>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/compare/compare.js"></script>
+</body>
+</html>

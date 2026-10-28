@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng Nhập & Đăng Ký - Nvidia Store</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/auth/auth.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container py-4">
+        <div class="auth-card bg-surface border rounded-3 p-4 shadow-sm mx-auto">
+            <ul class="nav nav-pills nav-fill mb-3">
+                <li class="nav-item">
+                    <button class="nav-link active" id="tabLoginBtn" onclick="switchAuthTab('login')">Đăng Nhập</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="tabRegisterBtn" onclick="switchAuthTab('register')">Đăng Ký Người Mua</button>
+                </li>
+            </ul>
+
+            <div id="authAlert" class="alert d-none"></div>
+
+            <form id="loginForm">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Email</label>
+                    <input type="email" id="loginEmail" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Mật khẩu</label>
+                    <input type="password" id="loginPassword" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-nvidia w-100 py-2">Đăng Nhập</button>
+            </form>
+
+            <form id="registerForm" class="d-none">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Họ và tên (Từ đủ 15 tuổi trở lên theo Điều 3)</label>
+                    <input type="text" id="regFullName" class="form-control form-control-sm" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Email (Gmail)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="email" id="regEmail" class="form-control" required>
+                        <button type="button" class="btn btn-outline-secondary" onclick="sendOtpCode('regEmail')">Lấy mã OTP</button>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Mã xác minh OTP (6 số)</label>
+                    <input type="text" id="regOtp" class="form-control form-control-sm" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Mật khẩu</label>
+                    <input type="password" id="regPassword" class="form-control form-control-sm" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Địa chỉ nhận hàng</label>
+                    <input type="text" id="regLocation" class="form-control form-control-sm" required>
+                </div>
+
+                <div class="p-2 border rounded mb-3 small" style="background: rgba(118,185,0,0.06);">
+                    <div class="form-check">
+                        <input type="checkbox" id="regTermsCheck" class="form-check-input" required>
+                        <label class="form-check-label" for="regTermsCheck">
+                            Tôi xác nhận từ đủ 15 tuổi và đồng ý ràng buộc pháp lý với <a href="/services/legal/terms.html?audience=buyer" target="_blank" class="text-nvidia fw-bold">Bộ Điều Khoản Người Mua (24 Điều)</a> & <a href="/services/legal/terms.html?audience=ethics" target="_blank" class="text-nvidia fw-bold">Quy Tắc Đạo Đức ACM/IEEE</a> (Bấm để xem).
+                        </label>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-nvidia w-100 py-2">Xác Nhận Đăng Ký</button>
+                <div class="text-center mt-3">
+                    <a href="/services/auth/seller-register.html" class="text-nvidia small fw-semibold text-decoration-none">Đăng ký trở thành Đối tác Bán hàng (Seller) →</a>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/auth/auth.js"></script>
+</body>
+</html>

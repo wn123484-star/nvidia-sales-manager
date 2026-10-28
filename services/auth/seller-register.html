@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng Ký Người Bán - Nvidia Partner</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/auth/auth.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container py-4">
+        <div class="auth-card bg-surface border rounded-3 p-4 shadow-sm mx-auto">
+            <h4 class="fw-bold text-nvidia text-center mb-1">Đăng Ký Kênh Người Bán (KYC)</h4>
+            <p class="text-muted text-center small mb-3">Tuân thủ Điều 4, Điều 7, Điều 10 (Thuế TT40) & Cơ chế Tạm giữ Dòng tiền (Escrow)</p>
+
+            <div id="authAlert" class="alert d-none"></div>
+
+            <form id="sellerRegForm">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Họ và tên chủ shop (Đủ 18 tuổi trở lên)</label>
+                    <input type="text" id="sellerFullName" class="form-control form-control-sm" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Tên Cửa Hàng / Pháp Nhân Kinh Doanh</label>
+                    <input type="text" id="sellerCompany" class="form-control form-control-sm" placeholder="VD: GearVN, Hacom..." required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Email liên hệ (Gmail)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="email" id="sellerEmail" class="form-control" required>
+                        <button type="button" class="btn btn-outline-secondary" onclick="sendOtpCode('sellerEmail')">Gửi OTP</button>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Mã xác minh OTP</label>
+                    <input type="text" id="sellerOtp" class="form-control form-control-sm" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Mật khẩu</label>
+                    <input type="password" id="sellerPassword" class="form-control form-control-sm" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Địa chỉ kho / trụ sở chính</label>
+                    <input type="text" id="sellerLocation" class="form-control form-control-sm" required>
+                </div>
+
+                <div class="p-2 border rounded mb-3 small" style="background: rgba(118,185,0,0.06);">
+                    <div class="form-check">
+                        <input type="checkbox" id="sellerTermsCheck" class="form-check-input" required>
+                        <label class="form-check-label" for="sellerTermsCheck">
+                            Tôi cam kết tuân thủ <a href="/services/legal/terms.html?audience=seller" target="_blank" class="text-nvidia fw-bold">Điều Khoản Đối Tác Bán Hàng (Escrow, Khấu trừ thuế tại nguồn, Chống hàng giả)</a> & <a href="/services/legal/terms.html?audience=ethics" target="_blank" class="text-nvidia fw-bold">Chuẩn Đạo Đức ACM/IEEE</a>.
+                        </label>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-nvidia w-100 py-2">Kích Hoạt Gian Hàng</button>
+                <div class="text-center mt-2">
+                    <a href="/services/auth/auth.html" class="text-muted small text-decoration-none">← Quay lại Đăng nhập</a>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/auth/auth.js"></script>
+</body>
+</html>
