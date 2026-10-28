@@ -1,17 +1,54 @@
 import sqlite3
 import os
 import json
-from datetime import datetime, timedelta
+import time
+from contextlib import closing
 from werkzeug.security import generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(BASE_DIR, "database", "store.db")
 SCHEMA_PATH = os.path.join(BASE_DIR, "database", "schema.sql")
+DB_BUSY_TIMEOUT_SECONDS = 1.0
+DB_WRITE_ATTEMPTS = 4
+
+
+class DatabaseBusyError(RuntimeError):
+    """SQLite stayed busy after the bounded wait/retry window."""
+
+
+def is_database_busy(error):
+    code = getattr(error, "sqlite_errorcode", 0)
+    return code & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=DB_BUSY_TIMEOUT_SECONDS)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+def run_db_transaction(operation):
+    """Run/retry a whole DB-only operation; never commit an individual step.
+
+    BEGIN IMMEDIATE serializes writers before they read balances or stock.
+    The callback may be retried, so it must not send mail or call external APIs.
+    Every attempt owns and closes its connection, including failed attempts.
+    """
+    for attempt in range(DB_WRITE_ATTEMPTS):
+        try:
+            with closing(get_db()) as conn:
+                with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    result = operation(conn)
+                return result
+        except sqlite3.OperationalError as error:
+            if not is_database_busy(error):
+                raise
+            if attempt == DB_WRITE_ATTEMPTS - 1:
+                raise DatabaseBusyError("Cơ sở dữ liệu đang bận, vui lòng thử lại.") from error
+            time.sleep(0.05 * (2 ** attempt))
+
 
 def ensure_columns(conn):
     migrations = [
@@ -25,15 +62,20 @@ def ensure_columns(conn):
         ("orders", "discount_amount", "REAL DEFAULT 0"),
         ("orders", "escrow_status", "TEXT DEFAULT 'holding'"),
         ("orders", "tracking_code", "TEXT DEFAULT ''"),
+        # Legacy orders have no proof of a reserved balance: never infer it
+        # from total_amount, or old/unpaid orders could create new money.
+        ("orders", "escrow_amount", "REAL NOT NULL DEFAULT 0 CHECK (escrow_amount >= 0)"),
+        ("orders", "escrow_released_at", "TIMESTAMP"),
+        ("order_items", "product_name", "TEXT DEFAULT ''"),
+        ("order_items", "product_brand", "TEXT DEFAULT ''"),
         ("order_items", "serial_number", "TEXT DEFAULT ''"),
         ("order_items", "warranty_months", "INTEGER DEFAULT 36"),
         ("ai_settings", "cart_reset_version", "INTEGER DEFAULT 1")
     ]
     for table, col, col_def in migrations:
-        try:
+        columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if col not in columns:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_def}")
-        except sqlite3.OperationalError:
-            pass
 
 def seed_initial_data(conn):
     cur = conn.execute("SELECT id FROM users WHERE email = ?", ("admin@nvidia.com",))
@@ -95,21 +137,87 @@ def seed_initial_data(conn):
 
 def init_db():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    with get_db() as conn:
+    with closing(get_db()) as conn:
+        # WAL lets readers continue while one checkout owns the write lock.
+        conn.execute("PRAGMA journal_mode = WAL")
         with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
             conn.executescript(f.read())
+    def migrate_and_seed(conn):
         ensure_columns(conn)
         seed_initial_data(conn)
-        conn.commit()
+    run_db_transaction(migrate_and_seed)
 
 def query_db(query, args=(), one=False):
-    with get_db() as conn:
-        cur = conn.execute(query, args)
-        rv = [dict(row) for row in cur.fetchall()]
-        return (rv[0] if rv else None) if one else rv
+    for attempt in range(DB_WRITE_ATTEMPTS):
+        try:
+            with closing(get_db()) as conn:
+                cur = conn.execute(query, args)
+                rv = [dict(row) for row in cur.fetchall()]
+                return (rv[0] if rv else None) if one else rv
+        except sqlite3.OperationalError as error:
+            if not is_database_busy(error):
+                raise
+            if attempt == DB_WRITE_ATTEMPTS - 1:
+                raise DatabaseBusyError("Cơ sở dữ liệu đang bận, vui lòng thử lại.") from error
+            time.sleep(0.05 * (2 ** attempt))
 
 def execute_db(query, args=()):
-    with get_db() as conn:
-        cur = conn.execute(query, args)
-        conn.commit()
-        return cur.lastrowid
+    return run_db_transaction(lambda conn: conn.execute(query, args).lastrowid)
+
+
+def get_order_history(user_id, *, seller=False, limit=20, offset=0):
+    """JOIN orders, purchase lines, products and both user roles in one snapshot.
+
+    Page orders before joining their items: LIMIT on joined rows would split an
+    order across pages. A seller sees only their own lines and subtotal.
+    """
+    owner_filter = ("EXISTS (SELECT 1 FROM order_items mine "
+                    "WHERE mine.order_id = o.id AND mine.seller_id = ?)") if seller else "o.buyer_id = ?"
+    item_filter = " AND oi.seller_id = ?" if seller else ""
+    with closing(get_db()) as conn:
+        with conn:
+            conn.execute("BEGIN")
+            total = conn.execute(f"SELECT COUNT(*) FROM orders o WHERE {owner_filter}", (user_id,)).fetchone()[0]
+            rows = conn.execute(
+                f"""WITH history_orders AS (
+                    SELECT o.* FROM orders o WHERE {owner_filter}
+                    ORDER BY o.id DESC LIMIT ? OFFSET ?
+                )
+                SELECT o.*, buyer.full_name AS buyer_name,
+                       oi.id AS item_id, oi.product_id, oi.seller_id, oi.quantity,
+                       oi.unit_price, oi.serial_number, oi.warranty_months,
+                       COALESCE(NULLIF(oi.product_name, ''), p.name, '[Sản phẩm đã xóa]') AS item_product_name,
+                       COALESCE(NULLIF(oi.product_brand, ''), p.brand, '') AS item_product_brand,
+                       shop.full_name AS seller_name,
+                       COALESCE(NULLIF(shop.company_name, ''), shop.full_name, '[Shop đã xóa]') AS seller_store
+                FROM history_orders o
+                LEFT JOIN users buyer ON buyer.id = o.buyer_id
+                LEFT JOIN order_items oi ON oi.order_id = o.id {item_filter}
+                LEFT JOIN products p ON p.id = oi.product_id
+                LEFT JOIN users shop ON shop.id = oi.seller_id
+                ORDER BY o.id DESC, oi.id ASC""",
+                (user_id, limit, offset, user_id) if seller else (user_id, limit, offset)
+            ).fetchall()
+
+    item_columns = ("product_id", "seller_id", "quantity", "unit_price", "serial_number",
+                    "warranty_months", "seller_name", "seller_store")
+    joined_columns = set(item_columns) | {"item_id", "item_product_name", "item_product_brand"}
+    orders = {}
+    for row in rows:
+        order_id = row["id"]
+        if order_id not in orders:
+            orders[order_id] = {key: row[key] for key in row.keys() if key not in joined_columns}
+            orders[order_id].update(items=[], item_count=0, total_quantity=0)
+            if seller:
+                orders[order_id]["seller_subtotal"] = 0
+        order = orders[order_id]
+        if row["item_id"] is not None:
+            item = {key: row[key] for key in item_columns}
+            item.update(id=row["item_id"], product_name=row["item_product_name"], brand=row["item_product_brand"])
+            item["line_total"] = round(item["quantity"] * item["unit_price"], 2)
+            order["items"].append(item)
+            order["item_count"] += 1
+            order["total_quantity"] += item["quantity"]
+            if seller:
+                order["seller_subtotal"] = round(order["seller_subtotal"] + item["line_total"], 2)
+    return {"orders": list(orders.values()), "total_orders": total, "limit": limit, "offset": offset}

@@ -65,6 +65,10 @@ CREATE TABLE IF NOT EXISTS orders (
     discount_amount REAL DEFAULT 0,
     total_amount REAL NOT NULL,
     escrow_status TEXT DEFAULT 'holding',
+    -- Only wallet funds actually debited by the atomic checkout are releasable.
+    -- COD: not_applicable; unverified QR: pending_payment; wallet: holding/released.
+    escrow_amount REAL NOT NULL DEFAULT 0 CHECK (escrow_amount >= 0),
+    escrow_released_at TIMESTAMP,
     status TEXT DEFAULT 'pending',
     tracking_code TEXT DEFAULT '',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -78,6 +82,9 @@ CREATE TABLE IF NOT EXISTS order_items (
     seller_id INTEGER NOT NULL,
     quantity INTEGER NOT NULL,
     unit_price REAL NOT NULL,
+    -- Purchase-time snapshots keep history stable after a product is edited.
+    product_name TEXT DEFAULT '',
+    product_brand TEXT DEFAULT '',
     serial_number TEXT DEFAULT '',
     warranty_months INTEGER DEFAULT 36,
     FOREIGN KEY (order_id) REFERENCES orders(id),
@@ -207,3 +214,9 @@ CREATE TABLE IF NOT EXISTS store_chat_messages (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (session_id) REFERENCES store_chat_sessions(id)
 );
+
+-- Order-level pagination and joins for buyer/seller purchase history.
+CREATE INDEX IF NOT EXISTS idx_orders_buyer_history ON orders(buyer_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_order_items_order_history ON order_items(order_id, id);
+CREATE INDEX IF NOT EXISTS idx_order_items_seller_history ON order_items(seller_id, order_id DESC);
+CREATE INDEX IF NOT EXISTS idx_disputes_order_escrow ON disputes(order_id, status);
