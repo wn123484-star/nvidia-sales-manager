@@ -1,0 +1,27 @@
+.auth-card {
+    max-width: 500px;
+}
+
+.auth-tab-pills {
+    gap: 10px;
+}
+
+.auth-tab-pills .nav-link {
+    color: var(--text-main);
+    border: 2px solid var(--primary-accent);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-weight: 700;
+    background-color: transparent;
+    transition: all 0.18s ease;
+}
+
+.auth-tab-pills .nav-link:hover {
+    background-color: rgba(118, 185, 0, 0.12);
+}
+
+.auth-tab-pills .nav-link.active {
+    background-color: var(--primary-accent) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(118, 185, 0, 0.35);
+}

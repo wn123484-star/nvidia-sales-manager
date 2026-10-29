@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng Nhập &amp; Đăng Ký Tài Khoản - Nivida</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/auth/auth.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <main class="container py-4">
+        <div class="auth-card bg-surface border rounded-3 p-4 shadow-sm mx-auto">
+            <div class="p-3 rounded-3 mb-3 text-white" style="background: linear-gradient(135deg, rgb(23, 53, 31) 0%, rgb(78, 131, 0) 100%); border: 1px solid rgb(118, 185, 0);">
+                <span class="badge bg-warning text-dark mb-1">ƯU ĐÃI THÀNH VIÊN MỚI</span>
+                <h5 class="fw-bold m-0">🎁 Nhận Gói Thưởng 100.000 Xu &amp; Voucher 100K</h5>
+                <small class="d-block mt-1" style="opacity: 0.92;">Tạo tài khoản nhanh chóng để mua sắm và nhận ưu đãi khi xác thực định danh.</small>
+            </div>
+
+            <ul class="nav nav-pills nav-fill auth-tab-pills mb-3">
+                <li class="nav-item">
+                    <button type="button" class="nav-link active" id="tabLoginBtn" onclick="switchAuthTab('login')">🔑 Đăng Nhập</button>
+                </li>
+                <li class="nav-item">
+                    <button type="button" class="nav-link" id="tabRegisterBtn" onclick="switchAuthTab('register')">✨ Đăng Ký Tài Khoản</button>
+                </li>
+            </ul>
+
+            <div id="authAlert" class="alert d-none"></div>
+
+            <form id="loginForm">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Email hoặc Tên đăng nhập</label>
+                    <input type="text" id="loginEmail" class="form-control" placeholder="Nhập tên đăng nhập hoặc email..." required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Mật khẩu</label>
+                    <input type="password" id="loginPassword" class="form-control" placeholder="Nhập mật khẩu..." required>
+                </div>
+                <button type="submit" class="btn btn-nvidia w-100 py-2 fw-bold">Đăng Nhập</button>
+            </form>
+
+            <form id="registerForm" class="d-none">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Họ và tên</label>
+                    <input type="text" id="regFullName" class="form-control form-control-sm" placeholder="Nhập họ và tên..." required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Email đăng nhập</label>
+                    <input type="email" id="regEmail" class="form-control form-control-sm" placeholder="Nhập địa chỉ email..." required>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Giới tính</label>
+                        <select id="regGender" class="form-select form-select-sm">
+                            <option value="male">Nam</option>
+                            <option value="female">Nữ</option>
+                            <option value="other">Khác</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Ngày sinh</label>
+                        <input type="date" id="regDob" class="form-control form-control-sm" value="2005-01-01">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Mật khẩu</label>
+                    <input type="password" id="regPassword" class="form-control form-control-sm" placeholder="Tạo mật khẩu..." required>
+                </div>
+                <input type="hidden" id="regLocation" value="">
+
+                <div class="p-2 border rounded mb-3 small" style="background: rgba(118,185,0,0.06);">
+                    <div class="form-check">
+                        <input type="checkbox" id="regTermsCheck" class="form-check-input" checked required>
+                        <label class="form-check-label" for="regTermsCheck">
+                            Tôi đồng ý với <a href="/services/legal/terms.html" target="_blank" class="text-nvidia fw-bold">Điều khoản dịch vụ</a> của sàn.
+                        </label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-nvidia w-100 py-2 fw-bold">Hoàn Tất Đăng Ký</button>
+                <div class="text-center mt-3">
+                    <a href="/services/auth/seller-register.html" class="text-nvidia small fw-semibold text-decoration-none">Bạn muốn mở Gian hàng? Đăng ký Kênh Người Bán →</a>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <div id="verifyIdentityModal" class="nividax-modal-overlay d-none" role="dialog" aria-modal="true">
+        <div class="nividax-modal-card" style="width: min(480px, 95vw);">
+            <div class="text-center mb-3">
+                <div class="fs-1 mb-1">🪪</div>
+                <h5 class="fw-bold text-nvidia mb-1">Đăng Ký Thành Công!</h5>
+                <p class="small text-muted mb-0">Bạn có muốn xác minh định danh ngay để nhận <strong>100.000 Xu + Voucher 100K</strong> không? (Bạn có thể bấm <em>"Để sau"</em> để vào trải nghiệm web trước).</p>
+            </div>
+            <div class="p-3 border rounded mb-3 bg-surface">
+                <label class="form-label small fw-bold text-nvidia mb-1">Nhập mã CCCD / Định danh (Demo gõ mã bất kỳ):</label>
+                <input type="text" id="demoIdentityInput" class="form-control form-control-sm" value="CCCD09090" placeholder="VD: CCCD09090">
+                <small class="text-muted d-block mt-1" style="font-size:0.72rem;">* Đây là bước mô phỏng xác thực tài khoản chống spam nhận thưởng.</small>
+            </div>
+            <div id="verifyModalError" class="alert alert-danger py-1 small d-none"></div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary w-50 py-2 fw-semibold" onclick="skipIdentityVerification()">
+                    ⏳ Để Sau (Trải Nghiệm Trước)
+                </button>
+                <button type="button" id="btnConfirmVerifyNow" class="btn btn-nvidia w-50 py-2 fw-bold" onclick="submitIdentityVerificationNow()">
+                    ✅ Xác Minh &amp; Nhận 100K
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script src="/services/auth/auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+let allCompareProducts = [];
+let benchChartInstance = null;
+
+window.formatVND = function(val) {
+    return Number(val || 0).toLocaleString('vi-VN') + ' Xu';
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const res = await fetch('/api/compare/list');
+    allCompareProducts = await res.json();
+    const savedIds = JSON.parse(localStorage.getItem('compare_ids') || '[]');
+    const selects = ['cmpSelect1', 'cmpSelect2', 'cmpSelect3'];
+    selects.forEach((selId, idx) => {
+        const el = document.getElementById(selId);
+        if (!el) return;
+        el.innerHTML = `<option value="">-- Chọn sản phẩm ${idx + 1} --</option>` +
+            allCompareProducts.map(p => `<option value="${p.id}">${p.name} (${formatVND(p.price)})</option>`).join('');
+        if (savedIds[idx]) {
+            el.value = savedIds[idx];
+        } else if (allCompareProducts[idx]) {
+            el.value = allCompareProducts[idx].id;
+        }
+    });
+    renderComparison();
+});
+
+function computeProductIndicators(p, maxPriceInGroup, maxSoldInGroup) {
+    const price = Number(p.price || 0);
+    const oldPrice = Number(p.old_price || 0);
+    const savingXu = oldPrice > price ? (oldPrice - price) : 0;
+    const discountPct = oldPrice > price ? Math.round((savingXu / oldPrice) * 100) : 0;
+
+    const tier = (p.shop_tier || (p.is_mall ? 'mall' : 'normal')).toLowerCase();
+    const verified = Number(p.verified_tick || 0) === 1;
+    let reputationScore = tier === 'mall' ? 92 : (tier === 'favorite' ? 82 : 70);
+    if (verified) reputationScore += 6;
+    reputationScore = Math.min(100, reputationScore);
+
+    const tierLabel = tier === 'mall'
+        ? '<span class="badge bg-danger">🛡 Shop Mall</span>'
+        : (tier === 'favorite' ? '<span class="badge bg-warning text-dark">⭐ Shop Yêu Thích</span>' : '<span class="badge bg-secondary">🏪 Shop Thường</span>');
+    const tickLabel = verified
+        ? '<span class="badge bg-info text-dark ms-1">✔ Tích xanh</span>'
+        : '';
+
+    const ratingVal = Number(p.rating || 4.8);
+    const ratingScore = Math.min(100, Math.round(ratingVal * 20));
+
+    const sold = Number(p.sold_count || 0);
+    const stock = Number(p.stock || 0);
+    const popularityScore = maxSoldInGroup > 0
+        ? Math.min(100, Math.max(35, Math.round((sold / maxSoldInGroup) * 95)))
+        : 60;
+
+    let priceValueScore = 75;
+    if (maxPriceInGroup > 0) {
+        const relativeAffordability = Math.round((1 - (price / (maxPriceInGroup * 1.15))) * 55);
+        priceValueScore = Math.min(100, Math.max(45, 45 + relativeAffordability + discountPct));
+    }
+
+    const overallScore = Math.round(
+        reputationScore * 0.30 +
+        ratingScore * 0.25 +
+        priceValueScore * 0.25 +
+        popularityScore * 0.20
+    );
+
+    return {
+        price,
+        oldPrice,
+        savingXu,
+        discountPct,
+        reputationScore,
+        tierLabel,
+        tickLabel,
+        ratingVal,
+        ratingScore,
+        sold,
+        stock,
+        popularityScore,
+        priceValueScore,
+        overallScore
+    };
+}
+
+function renderComparison() {
+    const ids = ['cmpSelect1', 'cmpSelect2', 'cmpSelect3']
+        .map(id => document.getElementById(id)?.value)
+        .filter(Boolean);
+    const chosen = ids.map(id => allCompareProducts.find(p => String(p.id) === String(id))).filter(Boolean);
+    const wrap = document.getElementById('compareTableWrapper');
+    const verdictBox = document.getElementById('compareVerdictBanner');
+
+    if (!chosen.length) {
+        wrap.innerHTML = '<p class="text-muted small py-3 text-center">Hãy chọn ít nhất 1 sản phẩm ở thanh phía trên để xem bảng đối chiếu chỉ số.</p>';
+        if (verdictBox) verdictBox.innerHTML = '';
+        return;
+    }
+
+    const maxPrice = Math.max(...chosen.map(p => Number(p.price || 0)), 1);
+    const maxSold = Math.max(...chosen.map(p => Number(p.sold_count || 0)), 1);
+    const enriched = chosen.map(p => ({
+        product: p,
+        metrics: computeProductIndicators(p, maxPrice, maxSold)
+    }));
+
+    const bestChoice = [...enriched].sort((a, b) => b.metrics.overallScore - a.metrics.overallScore)[0];
+    const lowestPriceChoice = [...enriched].sort((a, b) => a.metrics.price - b.metrics.price)[0];
+
+    if (verdictBox && bestChoice) {
+        verdictBox.innerHTML = `
+            <div class="p-3 rounded-3 bg-surface border border-nvidia d-flex flex-wrap justify-content-between align-items-center gap-2 shadow-sm">
+                <div>
+                    <span class="badge bg-nvidia me-2">🏆 KẾT LUẬN ĐỐI CHIẾU CHỈ SỐ</span>
+                    <strong class="text-nvidia">${bestChoice.product.name}</strong> đạt <strong>Điểm Đáng Mua Cao Nhất (${bestChoice.metrics.overallScore}/100 điểm)</strong> nhờ độ uy tín Gian hàng (${bestChoice.metrics.reputationScore}/100) và đánh giá (${bestChoice.metrics.ratingVal}★).
+                    ${lowestPriceChoice && lowestPriceChoice.product.id !== bestChoice.product.id
+                        ? `<span class="small text-muted d-block mt-1">💡 Nếu ưu tiên tiết kiệm ngân sách: <strong>${lowestPriceChoice.product.name}</strong> có mức giá tốt nhất (${formatVND(lowestPriceChoice.metrics.price)}).</span>`
+                        : ''}
+                </div>
+            </div>
+        `;
+    }
+
+    wrap.innerHTML = `
+        <table class="table table-bordered small align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="min-width: 145px;">Chỉ số so sánh</th>
+                    ${enriched.map(e => `
+                        <th class="cmp-col-head text-nvidia">
+                            <a href="/services/product/product-detail.html?id=${e.product.id}" class="text-nvidia text-decoration-none">${e.product.name}</a>
+                        </th>
+                    `).join('')}
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <th>💰 Giá bán &amp; Tiết kiệm</th>
+                    ${enriched.map(e => `
+                        <td>
+                            <div class="fw-bold fs-6 text-nvidia">${formatVND(e.metrics.price)} <small class="text-muted">/${e.product.unit || 'Chiếc'}</small></div>
+                            ${e.metrics.savingXu > 0
+                                ? `<small class="text-success fw-semibold">Tiết kiệm: ${formatVND(e.metrics.savingXu)} (-${e.metrics.discountPct}%)</small>`
+                                : `<small class="text-muted">Giá niêm yết chuẩn</small>`}
+                        </td>
+                    `).join('')}
+                </tr>
+                <tr>
+                    <th>🏪 Gian hàng &amp; Độ uy tín</th>
+                    ${enriched.map(e => `
+                        <td>
+                            <div class="fw-bold mb-1">${e.product.company_name || 'Nivida Store'}</div>
+                            <div class="mb-1">${e.metrics.tierLabel} ${e.metrics.tickLabel}</div>
+                            <div class="small text-info fw-semibold">Điểm uy tín Shop: ${e.metrics.reputationScore}/100</div>
+                        </td>
+                    `).join('')}
+                </tr>
+                <tr>
+                    <th>⭐ Điểm đánh giá &amp; Sức mua</th>
+                    ${enriched.map(e => `
+                        <td>
+                            <div class="text-warning fw-bold">★ ${e.metrics.ratingVal.toFixed(1)} / 5.0 (${e.metrics.ratingScore}/100 điểm)</div>
+                            <div class="small text-muted">Đã bán: <strong>${e.metrics.sold} ${e.product.unit || 'Chiếc'}</strong> | Kho còn: ${e.metrics.stock}</div>
+                        </td>
+                    `).join('')}
+                </tr>
+                <tr>
+                    <th>📦 Thương hiệu &amp; Đơn vị</th>
+                    ${enriched.map(e => `
+                        <td>
+                            <span class="badge bg-secondary">${e.product.brand || 'NIVIDAX'}</span>
+                            <span class="badge bg-dark border border-secondary ms-1">Đơn vị: ${e.product.unit || 'Chiếc'}</span>
+                        </td>
+                    `).join('')}
+                </tr>
+                <tr>
+                    <th>🛡 Chính sách Bảo hành Shop</th>
+                    ${enriched.map(e => `
+                        <td><span class="text-info fw-semibold">${e.product.warranty_policy || 'Bảo hành 12 tháng tại Shop'}</span></td>
+                    `).join('')}
+                </tr>
+                <tr>
+                    <th>🏆 Điểm Đáng Mua Tổng Hợp</th>
+                    ${enriched.map(e => `
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <strong class="fs-6 ${e.metrics.overallScore >= 85 ? 'text-nvidia' : 'text-warning'}">${e.metrics.overallScore}/100</strong>
+                                <div class="progress flex-fill" style="height: 7px;">
+                                    <div class="progress-bar bg-nvidia" style="width: ${e.metrics.overallScore}%;"></div>
+                                </div>
+                            </div>
+                        </td>
+                    `).join('')}
+                </tr>
+                <tr>
+                    <th>🛒 Chọn mua nhanh</th>
+                    ${enriched.map(e => `
+                        <td>
+                            <button class="btn btn-nvidia btn-sm w-100 fw-bold" onclick="addCompareItemToCart(${e.product.id})">
+                                + Thêm vào giỏ (${e.product.unit || 'Chiếc'})
+                            </button>
+                        </td>
+                    `).join('')}
+                </tr>
+            </tbody>
+        </table>
+    `;
+
+    const palette = ['rgb(118, 185, 0)', 'rgb(14, 165, 233)', 'rgb(249, 115, 22)'];
+    const datasets = enriched.map((e, idx) => ({
+        label: e.product.name.substring(0, 24),
+        data: [
+            e.metrics.priceValueScore,
+            e.metrics.reputationScore,
+            e.metrics.ratingScore,
+            e.metrics.popularityScore
+        ],
+        backgroundColor: palette[idx % palette.length]
+    }));
+
+    if (benchChartInstance) benchChartInstance.destroy();
+    benchChartInstance = new Chart(document.getElementById('benchmarkChart'), {
+        type: 'bar',
+        data: {
+            labels: ['Tối ưu Giá (0-100)', 'Uy tín Shop (0-100)', 'Đánh giá KH (0-100)', 'Sức mua (0-100)'],
+            datasets
+        },
+        options: {
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
+            }
+        }
+    });
+}
+
+function addCompareItemToCart(prodId) {
+    const found = allCompareProducts.find(p => Number(p.id) === Number(prodId));
+    if (found) addToCartGlobal(found);
+}

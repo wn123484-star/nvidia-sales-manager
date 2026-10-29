@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xây Dựng Cấu Hình PC (Tính Năng Đang Phát Triển) - Nivida</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/pc_builder/pc-builder.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <main class="container py-4">
+        <div class="p-4 rounded-3 mb-4 text-center shadow-sm"
+             style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(118, 185, 0, 0.12)); border: 2px dashed rgb(245, 158, 11);">
+            <span class="badge bg-warning text-dark fs-6 px-3 py-2 mb-2">🚧 TÍNH NĂNG ĐANG PHÁT TRIỂN (UNDER DEVELOPMENT)</span>
+            <h4 class="fw-bold text-nvidia mb-2">HỆ THỐNG TỰ XÂY DỰNG CẤU HÌNH PC ĐANG ĐƯỢC NÂNG CẤP</h4>
+            <p class="small text-muted mx-auto mb-3" style="max-width: 680px;">
+                Chức năng ghép nối linh kiện tự động hiện đang trong giai đoạn bảo trì &amp; đồng bộ cơ sở dữ liệu nên tạm khóa thao tác. Quý khách vui lòng sử dụng tính năng <strong>So Sánh Chỉ Số Sản Phẩm</strong> hoặc mua sắm trực tiếp tại Trang chủ!
+            </p>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a href="/services/home/index.html" class="btn btn-nvidia btn-sm px-4 fw-bold">🏠 Về Trang Chủ Mua Sắm</a>
+                <a href="/services/compare/compare.html" class="btn btn-warning btn-sm px-4 fw-bold text-dark">📊 Sang Trang So Sánh Chỉ Số Sản Phẩm</a>
+            </div>
+        </div>
+
+        <div class="position-relative">
+            <div style="pointer-events: none; user-select: none; opacity: 0.38; filter: grayscale(60%) blur(1px);">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-bold text-muted m-0">🛠 XÂY DỰNG CẤU HÌNH PC (TẠM KHÓA THAO TÁC)</h5>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-secondary btn-sm" disabled>📄 Xuất Báo Giá</button>
+                        <button class="btn btn-secondary btn-sm" disabled>🛒 Thêm Toàn Bộ Vào Giỏ Hàng</button>
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-lg-7">
+                        <div class="bg-surface border p-3 shadow-sm" id="pcSlotsContainer"></div>
+                    </div>
+                    <div class="col-lg-5">
+                        <div class="bg-surface border p-3 shadow-sm mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold">Tổng Chi Phí Dự Kiến:</span>
+                                <span class="fs-3 fw-bold text-muted" id="buildTotalAmount">0 Xu</span>
+                            </div>
+                            <button class="btn btn-secondary w-100 fw-bold mb-3" disabled>
+                                🔒 Tính Năng Đang Phát Triển
+                            </button>
+                            <div class="p-3 border rounded small text-muted">
+                                Giao diện này đang được khóa để nâng cấp định kỳ.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script src="/services/pc_builder/pc-builder.js"></script>
+</body>
+</html>

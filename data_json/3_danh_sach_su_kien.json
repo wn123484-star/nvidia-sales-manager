@@ -1,0 +1,61 @@
+{
+  "events": [
+    {
+      "id": 1,
+      "event_code": "EVENT_20_10",
+      "title": "Sự Kiện 20/10 - Đại Tiệc Quà Tặng & Công Nghệ",
+      "date_label": "20/10",
+      "start_date": "2026-10-15",
+      "end_date": "2026-10-25",
+      "budget_xu": 10000000000,
+      "distributed_xu": 0,
+      "vouchers_issued": 0,
+      "bonus_multiplier": 1.5,
+      "voucher_code": "EVENT2010",
+      "voucher_discount": 40000.0,
+      "min_order_value": 100000.0,
+      "theme_color": "#ec4899",
+      "banner_slogan": "Tài trợ 10 Tỷ Xu dịp 20/10: Nhân 1.5x Xu thưởng Vòng quay & Phát hành Cây Voucher 0 Xu!",
+      "is_active": 0,
+      "updated_at": "2026-10-28 18:23:26"
+    },
+    {
+      "id": 2,
+      "event_code": "EVENT_11_11",
+      "title": "Sự Kiện 11/11 - Siêu Sale Độc Thân & Đại Tiệc Công Nghệ",
+      "date_label": "11/11",
+      "start_date": "2026-11-01",
+      "end_date": "2026-11-15",
+      "budget_xu": 15000000000,
+      "distributed_xu": 0,
+      "vouchers_issued": 0,
+      "bonus_multiplier": 2.0,
+      "voucher_code": "MEGA1111",
+      "voucher_discount": 111000.0,
+      "min_order_value": 250000.0,
+      "theme_color": "#f97316",
+      "banner_slogan": "Siêu hội 11/11 Quỹ 15 Tỷ Xu: Nhân đôi (x2.0) Xu thưởng & Săn Siêu Voucher giảm 111.000 Xu!",
+      "is_active": 1,
+      "updated_at": "2026-10-28 21:40:26"
+    },
+    {
+      "id": 3,
+      "event_code": "EVENT_20_11",
+      "title": "Sự Kiện 20/11 - Tri Ân Thầy Cô & Tiếp Sức Tri Thức",
+      "date_label": "20/11",
+      "start_date": "2026-11-16",
+      "end_date": "2026-11-25",
+      "budget_xu": 8000000000,
+      "distributed_xu": 0,
+      "vouchers_issued": 0,
+      "bonus_multiplier": 1.5,
+      "voucher_code": "TRIAN2011",
+      "voucher_discount": 50000.0,
+      "min_order_value": 100000.0,
+      "theme_color": "rgb(14, 165, 233)",
+      "banner_slogan": "Ưu đãi Laptop, Balo, Đèn bàn & Thiết bị học tập dịp 20/11!",
+      "is_active": 1,
+      "updated_at": "2026-10-28 21:40:26"
+    }
+  ]
+}

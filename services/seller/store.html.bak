@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang Gian Hàng Đối Tác - Nivida</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/home/home.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <main class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <a href="/services/home/index.html" class="btn btn-outline-secondary btn-sm">← Quay lại Toàn Sàn</a>
+            <div id="otherStoresQuickBar" class="d-flex gap-1 flex-wrap"></div>
+        </div>
+
+        <section id="storefrontHeroBox" class="mb-4">
+            <div class="bg-surface border p-4 text-center text-muted">Đang tải thông tin Gian hàng...</div>
+        </section>
+
+        <section class="bg-surface border p-3 rounded-3 shadow-sm mb-4">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold mb-1">Tìm kiếm trong Gian hàng này</label>
+                    <input type="search" id="storeSearchInput" class="form-control form-control-sm" placeholder="Nhập tên sản phẩm của Shop..." oninput="loadStorefrontData()">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold mb-1">Danh mục của Shop</label>
+                    <select id="storeCategoryFilter" class="form-select form-select-sm" onchange="loadStorefrontData()">
+                        <option value="">Tất cả danh mục của Shop</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold mb-1">Sắp xếp sản phẩm</label>
+                    <select id="storeSortSelect" class="form-select form-select-sm" onchange="loadStorefrontData()">
+                        <option value="bestseller">Bán chạy nhất</option>
+                        <option value="newest">Mới đăng nhất</option>
+                        <option value="price_asc">Giá thấp đến cao</option>
+                        <option value="price_desc">Giá cao đến thấp</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold m-0" id="storeProductsHeading">🛍 Danh Sách Sản Phẩm Của Gian Hàng</h5>
+                <span class="badge bg-nvidia" id="storeProductsCountBadge">0 sản phẩm</span>
+            </div>
+            <div id="storeProductsGrid" class="row g-3"></div>
+        </section>
+    </main>
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script src="/services/seller/store.js"></script>
+</body>
+</html>

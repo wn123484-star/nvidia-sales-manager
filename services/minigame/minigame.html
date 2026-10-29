@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vòng Quay May Mắn 20.10 &amp; Bảng Xếp Hạng | NividaX</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/minigame/minigame.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <main class="minigame-container">
+        <section class="farm-hero-card">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <span class="section-kicker">TRANG QUAY THƯỞNG ĐỘC LẬP • QUỸ 10 TỶ XU 20.10</span>
+                    <h2 class="fw-bold text-nvidia mt-1 mb-1">🎡 Vòng Quay Săn Xu &amp; Voucher Đa Ngành Hàng</h2>
+                    <p class="text-muted small mb-2">Quay trúng trực tiếp từ 1.000 Xu đến 50.000 Xu và các mã Voucher giảm giá tới 100.000 Xu.</p>
+                    <a class="btn btn-outline-nvidia btn-sm" href="/services/minigame/farm.html">🌱 Chuyển Sang Nông Trại Cây Voucher (Vốn 0 Xu)</a>
+                </div>
+                <div class="p-3 border rounded bg-surface text-end" style="min-width: 220px;">
+                    <div class="small text-muted">Số dư Ví Xu &amp; Vé quay</div>
+                    <div class="fs-4 fw-bold text-nvidia" id="page-wheel-balance">0 Xu</div>
+                    <div class="small fw-bold text-warning" id="page-wheel-tickets">Lượt quay miễn phí: 0</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card-box">
+            <div class="row g-4 align-items-center">
+                <div class="col-lg-6 wheel-stage-box">
+                    <div class="big-wheel-wrapper">
+                        <div class="big-wheel-pointer">▼</div>
+                        <div class="big-wheel-disc" id="standaloneWheelDisc">
+                            <div class="bw-slice bw-1"><span>50.000</span><small>Xu</small></div>
+                            <div class="bw-slice bw-2"><span>Voucher</span><small>GEAR50K</small></div>
+                            <div class="bw-slice bw-3"><span>20.000</span><small>Xu</small></div>
+                            <div class="bw-slice bw-4"><span>Voucher</span><small>BRAND30K</small></div>
+                            <div class="bw-slice bw-5"><span>10.000</span><small>Xu</small></div>
+                            <div class="bw-slice bw-6"><span>Voucher</span><small>START15K</small></div>
+                            <div class="bw-slice bw-7"><span>5.000</span><small>Xu</small></div>
+                            <div class="bw-slice bw-8"><span>1.000</span><small>Xu</small></div>
+                        </div>
+                        <button type="button" id="btnPageSpinWheel" class="big-wheel-center-btn">QUAY</button>
+                    </div>
+                    <p id="pageSpinResultMsg" class="mt-2 fw-bold text-nvidia text-center"></p>
+                </div>
+
+                <div class="col-lg-6">
+                    <span class="section-kicker">CƠ CẤU GIẢI THƯỞNG RÕ RÀNG</span>
+                    <h4 class="fw-bold mt-1 mb-3">🎁 Danh Sách 8 Ô Thưởng Chiến Dịch 20.10</h4>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered small align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Giải thưởng</th>
+                                    <th>Loại</th>
+                                    <th>Giá trị khấu trừ đơn hàng</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><strong>50.000 Xu</strong></td><td>Cộng Ví Xu</td><td class="text-nvidia fw-bold">Trừ thẳng 50.000 Xu</td></tr>
+                                <tr><td><strong>Mã GEAR50K</strong></td><td>Voucher</td><td class="text-info fw-bold">Giảm 50.000 Xu (Đơn từ 150K)</td></tr>
+                                <tr><td><strong>20.000 Xu</strong></td><td>Cộng Ví Xu</td><td class="text-nvidia fw-bold">Trừ thẳng 20.000 Xu</td></tr>
+                                <tr><td><strong>Mã BRAND2010</strong></td><td>Voucher 20.10</td><td class="text-warning fw-bold">Giảm 30.000 Xu Toàn Sàn</td></tr>
+                                <tr><td><strong>10.000 Xu</strong></td><td>Cộng Ví Xu</td><td class="text-nvidia fw-bold">Trừ thẳng 10.000 Xu</td></tr>
+                                <tr><td><strong>Mã VOUCHER15K</strong></td><td>Voucher</td><td class="text-info fw-bold">Giảm 15.000 Xu (Đơn từ 50K)</td></tr>
+                                <tr><td><strong>5.000 Xu &amp; 1.000 Xu</strong></td><td>Cộng Ví Xu</td><td class="text-nvidia fw-bold">Tích lũy trừ trực tiếp khi mua</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="p-3 border rounded small bg-surface">
+                        💡 <strong>Mẹo lấy thêm Lượt quay miễn phí:</strong> Bấm nút <strong>✨ Điểm danh</strong> trên thanh Header (sáng tinh tinh mỗi ngày) hoặc làm nhiệm vụ bên trang Nông Trại Cây Voucher!
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="leaderboard" class="card-box">
+            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                <div>
+                    <span class="section-kicker">BẢNG VÀNG SĂN XU</span>
+                    <h4 class="fw-bold m-0">🏆 Top 10 Thành Viên Tích Xu &amp; Chuỗi Điểm Danh</h4>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle small mb-0">
+                    <thead>
+                        <tr>
+                            <th>Hạng</th>
+                            <th>Thành viên</th>
+                            <th>Chuỗi điểm danh</th>
+                            <th>Số dư Ví Xu sở hữu</th>
+                            <th>Phần thưởng Top</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                        <tr><td colspan="5" class="text-center text-muted py-3">Đang tải bảng xếp hạng...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script src="/services/minigame/minigame.js"></script>
+</body>
+</html>

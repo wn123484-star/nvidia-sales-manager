@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xây Dựng Cấu Hình PC &amp; AI Kiểm Tra Tương Thích - Nivida</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/pc_builder/pc-builder.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <main class="container py-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="fw-bold text-nvidia m-0">🛠 XÂY DỰNG CẤU HÌNH PC &amp; TRỢ LÝ AI KIỂM TRA TƯƠNG THÍCH</h4>
+                <small class="text-muted">Chọn từng linh kiện từ kho SQLite, kiểm tra độ tương thích &amp; nghẽn cổ chai (Bottleneck) và thêm toàn bộ vào giỏ hàng</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-info btn-sm" onclick="exportBuildQuote()">📄 Xuất Báo Giá</button>
+                <button class="btn btn-nvidia btn-sm" onclick="addAllBuildToCart()">🛒 Thêm Toàn Bộ Vào Giỏ Hàng</button>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-lg-7">
+                <div class="bg-surface border p-3 shadow-sm" id="pcSlotsContainer"></div>
+            </div>
+            <div class="col-lg-5">
+                <div class="bg-surface border p-3 shadow-sm mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold">Tổng Chi Phí Dự Kiến:</span>
+                        <span class="fs-3 fw-bold text-nvidia" id="buildTotalAmount">0 Xu</span>
+                    </div>
+                    <button class="btn btn-nvidia w-100 fw-bold mb-3" id="btnAiBottleneck" onclick="runAiCompatibilityCheck()">
+                        🤖 Nhờ Trợ Lý AI Kiểm Tra Tương Thích &amp; Nghẽn Cổ Chai
+                    </button>
+                    <div id="aiBuildResultBox" class="p-3 border rounded small" style="white-space: pre-line; background: rgba(118,185,0,0.08);">
+                        Hãy chọn các linh kiện bên trái rồi bấm nút Kiểm tra AI để xem đánh giá công suất nguồn và độ tương thích.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script src="/services/pc_builder/pc-builder.js"></script>
+</body>
+</html>

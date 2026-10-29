@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sơ Đồ ERD 24 Bảng, Bảng Quan Hệ & 10 Test Case Tiêu Biểu (Chuẩn A4)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: rgb(226, 232, 240);
+            color: rgb(15, 23, 42);
+            margin: 0;
+            padding: 0;
+        }
+        .a4-page {
+            background-color: rgb(255, 255, 255);
+            width: 1120px;
+            min-height: 1580px;
+            margin: 24px auto;
+            padding: 32px 36px;
+            position: relative;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+        .erd-scale-wrapper {
+            width: 100%;
+            transform-origin: top center;
+            transition: transform 0.2s ease;
+        }
+        .erd-grid-4col {
+            display: grid;
+            grid-template-columns: repeat(4, 215px);
+            justify-content: space-between;
+            gap: 18px;
+            position: relative;
+            z-index: 10;
+        }
+        .table-card {
+            width: 215px;
+            border: 1.5px solid rgb(15, 23, 42);
+            background: rgb(255, 255, 255);
+            box-shadow: 2.5px 2.5px 0px rgb(15, 23, 42);
+            border-radius: 5px;
+            margin-bottom: 14px;
+            position: relative;
+            z-index: 10;
+            font-size: 10px;
+        }
+        .trgian-card {
+            border: 1.5px solid rgb(217, 119, 6);
+            box-shadow: 2.5px 2.5px 0px rgb(217, 119, 6);
+        }
+        .card-head {
+            padding: 4px 8px;
+            font-weight: 800;
+            font-size: 10.5px;
+            border-bottom: 1.5px solid rgb(15, 23, 42);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .db-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 3.5px 7px;
+            border-bottom: 1px dashed rgb(148, 163, 184);
+            font-size: 9.5px;
+            background: rgb(255, 255, 255);
+        }
+        .db-row:last-child {
+            border-bottom: none;
+        }
+        .doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 11.5px;
+        }
+        .doc-table th, .doc-table td {
+            border: 1px solid rgb(100, 116, 139);
+            padding: 7px 9px;
+            text-align: left;
+            vertical-align: top;
+            line-height: 1.4;
+        }
+        .doc-table th {
+            background-color: rgb(15, 23, 42);
+            color: rgb(255, 255, 255);
+            font-weight: 700;
+        }
+        .tc-badge-star {
+            background-color: rgb(254, 240, 138);
+            color: rgb(133, 77, 14);
+            border: 1px solid rgb(234, 179, 8);
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 10px;
+            display: inline-block;
+        }
+        @media print {
+            body { background: rgb(255, 255, 255); }
+            .no-print { display: none !important; }
+            .a4-page {
+                box-shadow: none;
+                margin: 0;
+                width: 100%;
+                page-break-after: always;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased flex flex-col min-h-screen">
+
+    <nav class="bg-white border-b-2 border-black px-6 py-3 sticky top-0 z-50 flex flex-wrap justify-between items-center gap-3 no-print">
+        <div>
+            <h1 class="text-lg font-extrabold uppercase tracking-wide text-slate-900">BÁO CÁO KIẾN TRÚC CSDL (24 BẢNG ERD) & KỊCH BẢN KIỂM THỬ TIÊU BIỂU</h1>
+            <p class="text-xs text-slate-500">Đã thu gọn tỷ lệ sơ đồ 40% vừa khít 100% 24 bảng trên khổ A4 • Tích hợp 10 Test Case Tiêu Biểu (Trong Bộ 60 Test Case)</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded border border-slate-300 text-xs font-semibold">
+                <span>Thu phóng Sơ đồ:</span>
+                <input type="range" id="zoomSlider" min="60" max="100" value="100" oninput="adjustErdZoom(this.value)">
+                <span id="zoomLabel">100%</span>
+            </div>
+            <button onclick="downloadImage()" class="border-2 border-black bg-white hover:bg-slate-100 text-black px-3 py-1.5 text-xs font-bold shadow-[2px_2px_0px_rgb(0,0,0)]">
+                🖼 Tải Ảnh ERD (PNG)
+            </button>
+            <button id="btnDownloadPdf" onclick="downloadPDF()" class="border-2 border-black bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 text-xs font-bold shadow-[2px_2px_0px_rgb(0,0,0)]">
+                📄 Tải Toàn Bộ PDF (Chuẩn A4 - 3 Trang)
+            </button>
+        </div>
+    </nav>
+
+    <main class="flex-1 pb-10">
+        <!-- TRANG 1: SƠ ĐỒ ERD TOÀN DIỆN 24 BẢNG (THU GỌN VỪA KHÍT A4) -->
+        <div id="page-1" class="a4-page">
+            <div class="text-center mb-4 border-b-2 border-slate-800 pb-3">
+                <h2 class="text-2xl font-black uppercase tracking-wider text-slate-900">1. SƠ ĐỒ QUAN HỆ THỰC THỂ (ERD) TOÀN HỆ THỐNG (24 BẢNG SQLITE)</h2>
+                <p class="text-xs text-slate-600 mt-1">Kiến trúc Microservice Sàn Thương Mại Điện Tử Nivida • Bao phủ 6 Phân hệ: Auth, Sản phẩm & Gian hàng, Giỏ hàng & Vận chuyển, Mini Game, Sự kiện & Trọng tài SOP</p>
+            </div>
+
+            <div id="erd-scale-box" class="erd-scale-wrapper">
+                <div id="erd-canvas" class="relative py-2">
+                    <svg id="erd-svg" xmlns="http://www.w3.org/2000/svg" class="absolute top-0 left-0 w-full h-full pointer-events-none" style="z-index: 20; overflow: visible;"></svg>
+
+                    <div class="erd-grid-4col">
+                        <!-- CỘT 1: NGƯỜI DÙNG, HỒ SƠ & HÀNH VI (6 BẢNG) -->
+                        <div class="flex flex-col">
+                            <div class="text-[10px] font-extrabold uppercase text-blue-700 mb-2 border-b border-blue-300 pb-1">I. Khối Tài Khoản & Hành Vi</div>
+
+                            <div class="table-card" id="table-users">
+                                <div class="card-head bg-blue-100"><span>1. users</span><span class="text-[8px] bg-blue-700 text-white px-1 rounded">CORE</span></div>
+                                <div class="db-row" id="users-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row"><span>username / email</span><span>unique</span></div>
+                                <div class="db-row"><span>role (user/seller/admin)</span><span>text</span></div>
+                                <div class="db-row"><span>wallet_balance (Xu)</span><span>real</span></div>
+                                <div class="db-row"><span>shop_tier (mall/fav/norm)</span><span>text</span></div>
+                                <div class="db-row"><span>verified_tick / is_verified</span><span>int</span></div>
+                                <div class="db-row"><span>spin_tickets / streak</span><span>int</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-user_addresses">
+                                <div class="card-head bg-slate-200"><span>2. user_addresses</span><span>1-N</span></div>
+                                <div class="db-row" id="user_addresses-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="user_addresses-user_id"><span class="font-bold text-blue-600">user_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>street_address (Nhóm 1)</span><span>text</span></div>
+                                <div class="db-row"><span>ward_commune (Phường/Xã)</span><span>text</span></div>
+                                <div class="db-row"><span>province_city (Tỉnh/TP)</span><span>text</span></div>
+                                <div class="db-row"><span>is_default</span><span>int</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-user_behavior_logs">
+                                <div class="card-head bg-slate-200"><span>3. user_behavior_logs</span><span>1-N</span></div>
+                                <div class="db-row" id="user_behavior_logs-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="user_behavior_logs-user_id"><span class="font-bold text-blue-600">user_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>action_type (view/claim...)</span><span>text</span></div>
+                                <div class="db-row"><span>category_tag / item_ref</span><span>text</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-farm_plots">
+                                <div class="card-head bg-emerald-100"><span>4. farm_plots</span><span>1-N</span></div>
+                                <div class="db-row" id="farm_plots-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="farm_plots-user_id"><span class="font-bold text-blue-600">user_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>plot_number (1..9)</span><span>int</span></div>
+                                <div class="db-row"><span>crop_id / ready_at</span><span>text/real</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-farm_seed_inventory">
+                                <div class="card-head bg-emerald-100"><span>5. farm_seed_inventory</span><span>1-N</span></div>
+                                <div class="db-row" id="farm_seed_inventory-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="farm_seed_inventory-user_id"><span class="font-bold text-blue-600">user_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>crop_id / quantity</span><span>text/int</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-user_missions">
+                                <div class="card-head bg-emerald-100"><span>6. user_missions</span><span>1-N</span></div>
+                                <div class="db-row" id="user_missions-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="user_missions-user_id"><span class="font-bold text-blue-600">user_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>mission_code / progress</span><span>text/int</span></div>
+                                <div class="db-row"><span>claimed (0/1)</span><span>int</span></div>
+                            </div>
+                        </div>
+
+                        <!-- CỘT 2: SẢN PHẨM, SO SÁNH 2 LUỒNG & VOUCHER (6 BẢNG) -->
+                        <div class="flex flex-col">
+                            <div class="text-[10px] font-extrabold uppercase text-orange-700 mb-2 border-b border-orange-300 pb-1">II. Sản Phẩm, So Sánh & Voucher</div>
+
+                            <div class="table-card" id="table-products">
+                                <div class="card-head bg-orange-100"><span>7. products</span><span class="text-[8px] bg-orange-600 text-white px-1 rounded">CATALOG</span></div>
+                                <div class="db-row" id="products-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="products-seller_id"><span class="font-bold text-orange-600">seller_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>name / category / brand</span><span>text</span></div>
+                                <div class="db-row"><span>price / old_price (Xu)</span><span>real</span></div>
+                                <div class="db-row"><span>unit (Chiếc/Cái/Set/Bộ)</span><span>text</span></div>
+                                <div class="db-row"><span>warranty_policy (Shop)</span><span>text</span></div>
+                                <div class="db-row"><span>stock / sold_count / rating</span><span>int/real</span></div>
+                            </div>
+
+                            <div class="table-card trgian-card" id="table-user_favorites">
+                                <div class="card-head bg-amber-100"><span>8. user_favorites</span><span class="text-[8px] bg-amber-500 px-1 rounded">LUỒNG 1</span></div>
+                                <div class="db-row" id="user_favorites-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="user_favorites-user_id"><span class="font-bold text-blue-600">user_id (FK)</span><span>int</span></div>
+                                <div class="db-row" id="user_favorites-product_id"><span class="font-bold text-orange-600">product_id (FK)</span><span>int</span></div>
+                            </div>
+
+                            <div class="table-card trgian-card" id="table-user_cart_items">
+                                <div class="card-head bg-amber-100"><span>9. user_cart_items</span><span class="text-[8px] bg-amber-500 px-1 rounded">LUỒNG 2</span></div>
+                                <div class="db-row" id="user_cart_items-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="user_cart_items-user_id"><span class="font-bold text-blue-600">user_id (FK)</span><span>int</span></div>
+                                <div class="db-row" id="user_cart_items-product_id"><span class="font-bold text-orange-600">product_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>quantity</span><span>int</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-product_reviews">
+                                <div class="card-head bg-slate-200"><span>10. product_reviews</span><span>1-N</span></div>
+                                <div class="db-row" id="product_reviews-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="product_reviews-product_id"><span class="font-bold text-orange-600">product_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>user_name / rating (1-5)</span><span>text/int</span></div>
+                                <div class="db-row"><span>comment</span><span>text</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-vouchers">
+                                <div class="card-head bg-green-100"><span>11. vouchers</span><span>UNIQUE</span></div>
+                                <div class="db-row" id="vouchers-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="vouchers-code"><span class="font-bold text-green-700">code (UNIQUE)</span><span>text</span></div>
+                                <div class="db-row"><span>discount_value / min_order</span><span>real</span></div>
+                                <div class="db-row"><span>used_count / total_limit</span><span>int</span></div>
+                            </div>
+
+                            <div class="table-card trgian-card" id="table-user_vouchers">
+                                <div class="card-head bg-amber-100"><span>12. user_vouchers</span><span>N-N</span></div>
+                                <div class="db-row" id="user_vouchers-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="user_vouchers-user_id"><span class="font-bold text-blue-600">user_id (FK)</span><span>int</span></div>
+                                <div class="db-row" id="user_vouchers-voucher_code"><span class="font-bold text-green-700">voucher_code (FK)</span><span>text</span></div>
+                            </div>
+                        </div>
+
+                        <!-- CỘT 3: ĐƠN HÀNG, VẬN CHUYỂN ETA & TRANH CHẤP (6 BẢNG) -->
+                        <div class="flex flex-col">
+                            <div class="text-[10px] font-extrabold uppercase text-purple-700 mb-2 border-b border-purple-300 pb-1">III. Đơn Hàng, Vận Chuyển & SOP</div>
+
+                            <div class="table-card" id="table-orders">
+                                <div class="card-head bg-purple-100"><span>13. orders</span><span class="text-[8px] bg-purple-700 text-white px-1 rounded">ORDER</span></div>
+                                <div class="db-row" id="orders-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="orders-buyer_id"><span class="font-bold text-purple-700">buyer_id (FK)</span><span>int</span></div>
+                                <div class="db-row" id="orders-voucher_code"><span class="font-bold text-green-700">voucher_code (FK)</span><span>text</span></div>
+                                <div class="db-row"><span>subtotal / voucher_discount</span><span>real</span></div>
+                                <div class="db-row"><span>xu_used / total_amount</span><span>real</span></div>
+                                <div class="db-row"><span>status (4 bước) / eta_ts</span><span>text/real</span></div>
+                                <div class="db-row"><span>delay_reason / compensated</span><span>text/int</span></div>
+                            </div>
+
+                            <div class="table-card trgian-card" id="table-order_items">
+                                <div class="card-head bg-amber-100"><span>14. order_items</span><span>N-N</span></div>
+                                <div class="db-row" id="order_items-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="order_items-order_id"><span class="font-bold text-purple-700">order_id (FK)</span><span>int</span></div>
+                                <div class="db-row" id="order_items-product_id"><span class="font-bold text-orange-600">product_id (FK)</span><span>int</span></div>
+                                <div class="db-row" id="order_items-seller_id"><span class="font-bold text-blue-600">seller_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>quantity / unit_price</span><span>int/real</span></div>
+                                <div class="db-row"><span>warranty_snapshot</span><span>text</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-dispute_workflows">
+                                <div class="card-head bg-rose-100"><span>15. dispute_workflows</span><span>10 SOP</span></div>
+                                <div class="db-row" id="dispute_workflows-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="dispute_workflows-workflow_code"><span class="font-bold text-rose-700">workflow_code (UK)</span><span>text</span></div>
+                                <div class="db-row"><span>title / trigger_condition</span><span>text</span></div>
+                                <div class="db-row"><span>escrow_rule / resolution</span><span>text</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-disputes">
+                                <div class="card-head bg-rose-100"><span>16. disputes</span><span>1-N</span></div>
+                                <div class="db-row" id="disputes-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="disputes-order_id"><span class="font-bold text-purple-700">order_id (FK)</span><span>int</span></div>
+                                <div class="db-row" id="disputes-workflow_code"><span class="font-bold text-rose-700">workflow_code (FK)</span><span>text</span></div>
+                                <div class="db-row"><span>buyer_id / seller_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>ai_score / status</span><span>int/text</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-dispute_messages">
+                                <div class="card-head bg-slate-200"><span>17. dispute_messages</span><span>1-N</span></div>
+                                <div class="db-row" id="dispute_messages-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="dispute_messages-dispute_id"><span class="font-bold text-rose-700">dispute_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>sender_role / message</span><span>text</span></div>
+                            </div>
+                        </div>
+
+                        <!-- CỘT 4: SỰ KIỆN, ĐIỀU KHOẢN, CHAT SHOP & QUẢN TRỊ AI (7 BẢNG) -->
+                        <div class="flex flex-col">
+                            <div class="text-[10px] font-extrabold uppercase text-teal-700 mb-2 border-b border-teal-300 pb-1">IV. Sự Kiện, Pháp Lý, Chat & AI</div>
+
+                            <div class="table-card" id="table-platform_events">
+                                <div class="card-head bg-teal-100"><span>18. platform_events</span><span>EVENT</span></div>
+                                <div class="db-row" id="platform_events-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row"><span>event_code (20/10, 11/11...)</span><span>unique</span></div>
+                                <div class="db-row"><span>start_date / end_date</span><span>text</span></div>
+                                <div class="db-row"><span>voucher_code / is_active</span><span>text/int</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-brand_campaigns">
+                                <div class="card-head bg-teal-100"><span>19. brand_campaigns</span><span>FUND</span></div>
+                                <div class="db-row" id="brand_campaigns-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row"><span>campaign_code</span><span>unique</span></div>
+                                <div class="db-row"><span>total_budget_xu / distributed</span><span>int</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-legal_clauses">
+                                <div class="card-head bg-indigo-100"><span>20. legal_clauses</span><span>LEGAL</span></div>
+                                <div class="db-row" id="legal_clauses-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row"><span>chapter / article_code</span><span>text</span></div>
+                                <div class="db-row"><span>audience (buyer/seller/all)</span><span>text</span></div>
+                                <div class="db-row"><span>version / effective_date</span><span>int/text</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-legal_clause_history">
+                                <div class="card-head bg-slate-200"><span>21. legal_clause_history</span><span>1-N</span></div>
+                                <div class="db-row" id="legal_clause_history-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="legal_clause_history-clause_id"><span class="font-bold text-indigo-700">clause_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>old_content / change_note</span><span>text</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-store_chat_sessions">
+                                <div class="card-head bg-cyan-100"><span>22. store_chat_sessions</span><span>CHAT</span></div>
+                                <div class="db-row" id="store_chat_sessions-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="store_chat_sessions-buyer_id"><span class="font-bold text-blue-600">buyer_id / seller_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>chat_mode (ai / human)</span><span>text</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-store_chat_messages">
+                                <div class="card-head bg-slate-200"><span>23. store_chat_messages</span><span>1-N</span></div>
+                                <div class="db-row" id="store_chat_messages-id"><span class="font-bold text-blue-700">id (PK)</span><span>int</span></div>
+                                <div class="db-row" id="store_chat_messages-session_id"><span class="font-bold text-cyan-700">session_id (FK)</span><span>int</span></div>
+                                <div class="db-row"><span>sender_role / message</span><span>text</span></div>
+                            </div>
+
+                            <div class="table-card" id="table-ai_settings">
+                                <div class="card-head bg-slate-300"><span>24. ai_settings & ai_logs</span><span>AI</span></div>
+                                <div class="db-row"><span>id (PK) / model_name</span><span>int/text</span></div>
+                                <div class="db-row"><span>kill_switch / oversight</span><span>int/text</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TRANG 2: BẢNG TỔNG HỢP QUAN HỆ CHI TIẾT 24 BẢNG (CHUẨN KHỔ A4 RỘNG RÕ NÉT) -->
+        <div id="page-2" class="a4-page">
+            <div class="text-center mb-4 border-b-2 border-slate-800 pb-3">
+                <h2 class="text-2xl font-black uppercase tracking-wider text-slate-900">2. BẢNG ĐẶC TẢ CHI TIẾT 24 BẢNG CƠ SỞ DỮ LIỆU & QUAN HỆ KHÓA NGOẠI</h2>
+                <p class="text-xs text-slate-600 mt-1">Thiết kế chuẩn hóa 3NF trên SQLite • Phục vụ báo cáo kiến trúc Microservice</p>
+            </div>
+
+            <table class="doc-table">
+                <thead>
+                    <tr>
+                        <th style="width: 17%;">Phân hệ Microservice</th>
+                        <th style="width: 18%;">Tên bảng SQLite (24 Bảng)</th>
+                        <th style="width: 11%;">Khóa chính (PK)</th>
+                        <th style="width: 24%;">Khóa ngoại (FK) & Loại Quan Hệ</th>
+                        <th style="width: 30%;">Vai trò nghiệp vụ trong hệ thống</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td rowspan="2" class="font-bold bg-slate-50">1. Auth, Định danh & Sổ địa chỉ<br><span class="text-[10px] text-slate-500">(services/auth, settings)</span></td>
+                        <td><strong>1. users</strong></td>
+                        <td><code>id</code></td>
+                        <td>— (Bảng gốc Trung tâm)</td>
+                        <td>Lưu tài khoản Người mua, Người bán (20 Shop), Admin; số dư Ví Xu, vé quay, trạng thái xác thực CCCD (<code>is_verified</code>) và phân hạng Shop (<code>mall/favorite/normal</code>).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>2. user_addresses</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>user_id → users(id)</code> (1-N)</td>
+                        <td>Sổ địa chỉ chuẩn mới tách 2 nhóm: Số nhà/Đường (<code>street_address</code>) và Phường/Xã (<code>ward_commune</code>) + Tỉnh/TP (<code>province_city</code>), không dùng Quận.</td>
+                    </tr>
+
+                    <tr>
+                        <td rowspan="5" class="font-bold bg-slate-50">2. Sản phẩm, So sánh 2 Luồng & Gian hàng<br><span class="text-[10px] text-slate-500">(services/home, product, compare, seller)</span></td>
+                        <td><strong>3. products</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>seller_id → users(id)</code> (1-N)</td>
+                        <td>Lưu 40+ mặt hàng đa ngành, đơn vị tính (<code>Chiếc/Cái/Set/Bộ/Hộp</code>) và chính sách bảo hành riêng của từng Shop (<code>warranty_policy</code>).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>4. user_favorites</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>user_id → users(id)</code><br><code>product_id → products(id)</code> (N-N)</td>
+                        <td><strong>Luồng 1 So sánh:</strong> Lưu các sản phẩm người dùng bấm đánh dấu <code>❤️ Ưa thích</code> để đưa vào bảng đối chiếu chỉ số.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>5. user_cart_items</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>user_id → users(id)</code><br><code>product_id → products(id)</code> (N-N)</td>
+                        <td><strong>Luồng 2 So sánh:</strong> Đồng bộ trực tiếp các sản phẩm trong <code>🛒 Giỏ hàng</code> của người dùng vào SQLite để so sánh.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>6. product_reviews</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>product_id → products(id)</code> (1-N)</td>
+                        <td>Lưu đánh giá 1-5 sao và nhận xét thực tế của khách hàng, tự động tính lại điểm trung bình của sản phẩm.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>7. user_behavior_logs</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>user_id → users(id)</code> (1-N)</td>
+                        <td>Ghi nhận tín hiệu hành vi thực tế (xem SP, lưu Voucher, trồng cây, mua hàng) phục vụ Thuật toán Đề xuất Hybrid và Dự báo Xu hướng Admin.</td>
+                    </tr>
+
+                    <tr>
+                        <td rowspan="7" class="font-bold bg-slate-50">3. Mini Game, Cây Voucher & Sự kiện<br><span class="text-[10px] text-slate-500">(services/minigame, vouchers_deals)</span></td>
+                        <td><strong>8. vouchers</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>code (UNIQUE)</code></td>
+                        <td>Danh mục mã giảm giá toàn sàn, mã khởi đầu (tối đa 3 mã), mã riêng của từng Shop và mã đền bù giao chậm (<code>HOATOC50K</code>).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>9. user_vouchers</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>user_id → users(id)</code><br><code>voucher_code → vouchers(code)</code> (N-N)</td>
+                        <td>Ví Voucher cá nhân lưu các mã người dùng đã nhận từ Trang chủ, Nông trại Cây Voucher, Vòng quay hoặc Gian hàng.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>10. farm_plots</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>user_id → users(id)</code> (1-N)</td>
+                        <td>Quản lý 9 ô đất trồng Cây Voucher (0 Xu và có phí), thời điểm gieo hạt, tưới nước (-25% tg) và thu hoạch.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>11. farm_seed_inventory</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>user_id → users(id)</code> (1-N)</td>
+                        <td>Kho lưu trữ số lượng hạt giống Cây Voucher của từng người chơi.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>12. user_missions</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>user_id → users(id)</code> (1-N)</td>
+                        <td>Theo dõi tiến độ nhiệm vụ hàng ngày (lướt web 30s, ghé thăm Shop, thu hoạch cây) để cộng Lượt quay miễn phí.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>13. platform_events</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>event_code (UNIQUE)</code></td>
+                        <td>Quản lý lịch trình, trạng thái Bật/Tắt, hệ số nhân thưởng và mã Voucher của các sự kiện (<code>20/10</code>, <code>11/11</code>, <code>20/11</code>).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>14. brand_campaigns</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>campaign_code (UNIQUE)</code></td>
+                        <td>Theo dõi ngân sách tài trợ Xu và tổng số lượng Voucher đã phát hành trong chiến dịch.</td>
+                    </tr>
+
+                    <tr>
+                        <td rowspan="2" class="font-bold bg-slate-50">4. Đơn hàng & Vận chuyển 4 Bước<br><span class="text-[10px] text-slate-500">(services/cart_checkout, order_tracking)</span></td>
+                        <td><strong>15. orders</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>buyer_id → users(id)</code><br><code>voucher_code → vouchers(code)</code> (1-N)</td>
+                        <td>Lưu đơn hàng qua 4 bước (Đặt đơn → Shop nhận đơn → Giao ĐV vận chuyển kèm ETA dự kiến → Nhận hàng), xử lý ETA âm (giao chậm) & tặng mã <code>HOATOC50K</code>.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>16. order_items</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>order_id → orders(id)</code><br><code>product_id → products(id)</code><br><code>seller_id → users(id)</code></td>
+                        <td>Chi tiết từng sản phẩm trong đơn hàng, lưu bản chụp tên sản phẩm và chính sách bảo hành riêng của Shop tại thời điểm mua.</td>
+                    </tr>
+
+                    <tr>
+                        <td rowspan="8" class="font-bold bg-slate-50">5. Trọng tài 10 SOP, Pháp lý, Chat & AI<br><span class="text-[10px] text-slate-500">(services/admin_dispute, legal)</span></td>
+                        <td><strong>17. dispute_workflows</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>workflow_code (UNIQUE)</code></td>
+                        <td>Lưu <strong>10 Quy trình SOP chuẩn</strong> xử lý toàn diện các tình huống vận hành sàn (Bom hàng, Trả hàng, Sai mẫu, Gian lận, Giao chậm, Bảo hành, Hàng giả, Thất lạc...).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>18. disputes</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>order_id → orders(id)</code><br><code>workflow_code → dispute_workflows</code></td>
+                        <td>Hồ sơ khiếu nại/tranh chấp 3 bên, lưu điểm đánh giá rủi ro của AI và phán quyết cuối cùng của Admin.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>19. dispute_messages</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>dispute_id → disputes(id)</code> (1-N)</td>
+                        <td>Lưu biên bản đối chất 3 bên (Khách mua - Chủ Shop - Đơn vị vận chuyển & Trọng tài).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>20. legal_clauses</strong></td>
+                        <td><code>id</code></td>
+                        <td>—</td>
+                        <td>Lưu các điều khoản phân loại tách biệt theo đối tượng: Người mua (<code>buyer</code>), Người bán (<code>seller</code>), Đạo đức (<code>ethics</code>) và Quy định chung (<code>all</code>).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>21. legal_clause_history</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>clause_id → legal_clauses(id)</code> (1-N)</td>
+                        <td>Lưu vết lịch sử các phiên bản sửa đổi điều khoản để đối chiếu (Highlight Diff) và áp dụng độ trễ hiệu lực 3 ngày.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>22. store_chat_sessions</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>buyer_id / seller_id → users(id)</code></td>
+                        <td>Phiên hội thoại trực tuyến giữa Người mua và từng Gian hàng (hỗ trợ chuyển đổi chế độ AI tự động và Người thật trả lời).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>23. store_chat_messages</strong></td>
+                        <td><code>id</code></td>
+                        <td><code>session_id → store_chat_sessions(id)</code></td>
+                        <td>Lưu chi tiết từng tin nhắn trao đổi giữa Khách hàng và Gian hàng.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>24. ai_settings & ai_logs</strong></td>
+                        <td><code>id</code></td>
+                        <td>—</td>
+                        <td>Lưu cấu hình 3 khóa API dự phòng (Fallback), công tắc khẩn cấp Kill-Switch và nhật ký giám sát con người (Human Oversight).</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- TRANG 3: 10 TEST CASE TIÊU BIỂU TRONG BỘ 60 KỊCH BẢN KIỂM THỬ TỰ ĐỘNG (CHUẨN A4) -->
+        <div id="page-3" class="a4-page">
+            <div class="text-center mb-4 border-b-2 border-slate-800 pb-3">
+                <h2 class="text-2xl font-black uppercase tracking-wider text-slate-900">3. BẢNG 10 KỊCH BẢN KIỂM THỬ TIÊU BIỂU (TRONG BỘ 60 TEST CASE TOÀN DIỆN)</h2>
+                <p class="text-xs text-slate-600 mt-1">Được thực thi tự động qua công cụ độc lập <code>auto_tester_gui.py</code> • Kiểm chứng toàn bộ nút bấm, luồng dữ liệu SQLite và 10 Quy trình SOP</p>
+            </div>
+
+            <table class="doc-table">
+                <thead>
+                    <tr>
+                        <th style="width: 13%;">Mã Test Case</th>
+                        <th style="width: 15%;">Phân Khối & Chức Năng</th>
+                        <th style="width: 20%;">Mục Tiêu Kiểm Thử</th>
+                        <th style="width: 24%;">Các Bước Thực Hiện Tự Động</th>
+                        <th style="width: 14%;">Dữ Liệu Đầu Vào</th>
+                        <th style="width: 14%;">Kết Quả Mong Đợi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>TC_NVX_11</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 01</span></td>
+                        <td><strong>Khối Auth</strong><br>Đăng ký nhanh</td>
+                        <td>Đăng ký tài khoản mới không cần OTP và hiển thị tùy chọn "Xác minh ngay" hoặc "Để sau".</td>
+                        <td>1. Mở tab Đăng ký.<br>2. Nhập Họ tên, Email, Mật khẩu.<br>3. Bấm "Hoàn Tất Đăng Ký".</td>
+                        <td>Email mới, Pass: <code>pass@123</code></td>
+                        <td>Tạo user thành công (HTTP 200), mở hộp thoại hỏi xác minh CCCD hoặc Để sau.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>TC_NVX_14</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 02</span></td>
+                        <td><strong>Khối Định Danh</strong><br>Xác thực CCCD</td>
+                        <td>Xác minh mã định danh Demo (<code>CCCD09090</code>) để nhận 100.000 Xu & Voucher <code>WELCOME100K</code>.</td>
+                        <td>1. Nhập mã <code>CCCD09090</code>.<br>2. Bấm nút "Xác Minh & Nhận 100K".<br>3. Kiểm tra Ví Xu trên Header.</td>
+                        <td><code>identity_code: CCCD09090</code></td>
+                        <td>Cộng +100.000 Xu vào Ví, lưu mã <code>WELCOME100K</code> và đổi trạng thái <code>is_verified = 1</code>.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>TC_NVX_25</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 03</span></td>
+                        <td><strong>Khối Tìm Kiếm</strong><br>Lọc ký tự rác</td>
+                        <td>Kiểm tra công cụ tìm kiếm thông minh chặn chuỗi ký tự rác vô nghĩa và trả về đúng 0 kết quả.</td>
+                        <td>1. Nhập chuỗi vô nghĩa vào ô tìm kiếm.<br>2. Bấm nút Tìm kiếm (🔍).<br>3. Kiểm tra số lượng trả về.</td>
+                        <td>Từ khóa: <code>asdjkasghd123</code></td>
+                        <td>Hệ thống nhận diện ký tự rác (<code>is_garbage: true</code>) và báo chính xác <strong>0 kết quả</strong>.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>TC_NVX_28</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 04</span></td>
+                        <td><strong>Khối So Sánh</strong><br>So sánh 2 Luồng</td>
+                        <td>Đánh dấu <code>❤️ Ưa thích</code> (Luồng 1) và <code>🛒 Giỏ hàng</code> (Luồng 2) nối SQLite để đối chiếu chỉ số & gợi ý SP tương tự.</td>
+                        <td>1. Bấm ❤️ Ưa thích SP.<br>2. Mở trang So sánh, tự chọn SP từ Luồng 1 & Luồng 2.<br>3. Xem bảng chỉ số & SP tương tự.</td>
+                        <td>2 SP cùng ngành từ 2 Shop khác nhau</td>
+                        <td>Chấm điểm Giá, Uy tín Shop (/100), Bảo hành, Điểm đáng mua và hiện SP tương tự.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>TC_NVX_31</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 05</span></td>
+                        <td><strong>Khối Voucher</strong><br>Giới hạn 3 mã đầu</td>
+                        <td>Lưu mã giảm giá trên Trang chủ (tối đa 3 mã khởi đầu), khóa chống bấm lặp và mở hướng săn ở Game/Shop.</td>
+                        <td>1. Bấm "Lưu mã" trên Trang chủ.<br>2. Thử bấm lưu lại mã đó.<br>3. Kiểm tra sau khi lấy đủ 3 mã.</td>
+                        <td>Mã: <code>VOUCHER15K</code>, <code>GEAR50K</code>, <code>TECH100K</code></td>
+                        <td>Khóa nút thành "✔ Đã lưu", chặn nhận trùng và chuyển các nút còn lại sang "🌱 Săn thêm".</td>
+                    </tr>
+                    <tr>
+                        <td><strong>TC_NVX_37</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 06</span></td>
+                        <td><strong>Khối Mini Game</strong><br>Trồng Cây Voucher</td>
+                        <td>Nhận giống Cây Voucher 0 Xu, gieo vào ô đất, tưới nước giảm 25% thời gian và thu hoạch Xu + Mã.</td>
+                        <td>1. Nhận giống 0 Xu.<br>2. Gieo vào ô đất số 1.<br>3. Bấm "Tưới nước (-25% tg)".</td>
+                        <td>Giống: <code>free_starter_voucher</code></td>
+                        <td>Gieo & tưới nước thành công, ghi log hành vi phục vụ dự báo xu hướng cho Admin.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>TC_NVX_43</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 07</span></td>
+                        <td><strong>Khối Người Bán</strong><br>Cá nhân hóa Shop</td>
+                        <td>Tùy chỉnh màu sắc Gian hàng, bật Tích xanh xác thực, nâng hạng <code>Shop Mall</code> và cập nhật ảnh Preview SP.</td>
+                        <td>1. Vào Kênh Người Bán -> Cá nhân hóa.<br>2. Chọn hạng Mall, bật Tích xanh.<br>3. Mở trang Gian hàng riêng kiểm tra.</td>
+                        <td><code>shop_tier: mall</code>, <code>verified_tick: 1</code></td>
+                        <td>Trang Gian hàng riêng (<code>store.html</code>) hiển thị đúng Banner màu mới, huy hiệu Mall & Tích xanh.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>TC_NVX_53</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 08</span></td>
+                        <td><strong>Khối Thanh Toán</strong><br>Trừ Voucher + Xu</td>
+                        <td>Đặt hàng với địa chỉ chuẩn mới (Không dùng Quận), áp dụng đồng thời Mã Voucher và khấu trừ Ví Xu.</td>
+                        <td>1. Nhập Số nhà/Đường, Phường/Xã, Tỉnh/TP.<br>2. Chọn Voucher + Bật trừ Ví Xu.<br>3. Bấm Xác nhận đặt hàng.</td>
+                        <td>Voucher + Ví Xu, Phương thức COD</td>
+                        <td>Trừ chính xác tiền Voucher + Ví Xu, tạo đơn ở Bước 1 (<code>pending</code> - Chờ Shop xác nhận).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>TC_NVX_56</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 09</span></td>
+                        <td><strong>Khối Vận Chuyển</strong><br>Giao chậm ETA Âm</td>
+                        <td>Quy trình 4 bước vận chuyển, chỉnh thời gian dự kiến sang số âm (<code>-24h</code>), điều tra lý do & tặng mã <code>HOATOC50K</code>.</td>
+                        <td>1. Shop nhận đơn & giao vận chuyển.<br>2. Admin chỉnh ETA <code>-24h</code>.<br>3. Bấm Điều tra & Tặng mã Hỏa Tốc.</td>
+                        <td><code>target_remaining_hours: -24</code></td>
+                        <td>Hiện cảnh báo đỏ giao trễ 24h, lưu kết luận điều tra và tặng mã <code>HOATOC50K</code> + 15.000 Xu.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>TC_NVX_60</strong><br><span class="tc-badge-star">★ TIÊU BIỂU 10</span></td>
+                        <td><strong>Khối Quản Trị</strong><br>10 SOP & Pháp Lý</td>
+                        <td>Phân tách Điều khoản theo đối tượng (Người mua / Người bán) và Trọng tài AI chấm điểm theo 10 Quy trình SOP.</td>
+                        <td>1. Lọc Điều khoản theo Buyer/Seller.<br>2. Chạy AI đối chiếu 10 SOP.<br>3. Admin ra phán quyết hoàn Xu.</td>
+                        <td>Bộ 10 SOP (<code>SOP_01</code> → <code>SOP_10</code>)</td>
+                        <td>Điều khoản lọc đúng đối tượng; AI chấm điểm chuẩn xác và hoàn Xu về Ví khách hàng.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="mt-4 p-3 bg-slate-100 border border-slate-400 rounded text-xs leading-relaxed">
+                <strong>📌 Tổng kết quy mô Bộ 60 Test Case Tự Động (Chạy trên <code>auto_tester_gui.py</code>):</strong>
+                <ul class="list-disc ml-5 mt-1 space-y-1">
+                    <li><strong>Khối 1 (TC_01 → TC_10):</strong> Kiểm thử khả năng truy cập, bố cục Header/Footer và trạng thái hoạt động của toàn bộ 10 phân trang HTML chính.</li>
+                    <li><strong>Khối 2 (TC_11 → TC_20):</strong> Kiểm thử Đăng ký không OTP, Xác thực CCCD nhận 100K Xu (hoặc Để sau), Đăng nhập, Chặn sai mật khẩu & Quản lý Ví Xu.</li>
+                    <li><strong>Khối 3 (TC_21 → TC_30):</strong> Kiểm thử Tìm kiếm thông minh (có dấu, không dấu, từ đồng nghĩa, chặn ký tự rác báo 0 kết quả), Đề xuất Hybrid & So sánh 2 luồng (Ưa thích + Giỏ hàng).</li>
+                    <li><strong>Khối 4 (TC_31 → TC_40):</strong> Kiểm thử Giới hạn 3 mã Voucher khởi đầu, Chống spam, Voucher riêng của Shop, Điểm danh Header, Trồng Cây Voucher & Vòng Quay.</li>
+                    <li><strong>Khối 5 (TC_41 → TC_50):</strong> Kiểm thử Nạp JSON 20 Gian hàng & 40 Sản phẩm, Cá nhân hóa Shop (Mall/Yêu thích/Thường, Tích xanh), Upload ảnh Preview & Radar xu hướng.</li>
+                    <li><strong>Khối 6 (TC_51 → TC_60):</strong> Kiểm thử Sổ địa chỉ mới (không dùng Quận), Khấu trừ gộp Voucher + Xu, Vận chuyển 4 bước, Mô phỏng giao chậm tặng <code>HOATOC50K</code>, Bật/Tắt Sự kiện & 10 Quy trình SOP.</li>
+                </ul>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const connections = [
+            { from: 'user_addresses-user_id', to: 'users-id', labelFrom: 'N', labelTo: '1', color: 'rgb(37, 99, 235)' },
+            { from: 'user_behavior_logs-user_id', to: 'users-id', labelFrom: 'N', labelTo: '1', color: 'rgb(71, 85, 105)' },
+            { from: 'farm_plots-user_id', to: 'users-id', labelFrom: 'N', labelTo: '1', color: 'rgb(5, 150, 105)' },
+            { from: 'products-seller_id', to: 'users-id', labelFrom: 'N', labelTo: '1', color: 'rgb(234, 88, 12)' },
+            { from: 'user_favorites-user_id', to: 'users-id', labelFrom: 'N', labelTo: '1', color: 'rgb(217, 119, 6)' },
+            { from: 'user_favorites-product_id', to: 'products-id', labelFrom: 'N', labelTo: '1', color: 'rgb(245, 158, 11)' },
+            { from: 'user_cart_items-user_id', to: 'users-id', labelFrom: 'N', labelTo: '1', color: 'rgb(14, 165, 233)' },
+            { from: 'user_cart_items-product_id', to: 'products-id', labelFrom: 'N', labelTo: '1', color: 'rgb(2, 132, 199)' },
+            { from: 'product_reviews-product_id', to: 'products-id', labelFrom: 'N', labelTo: '1', color: 'rgb(100, 116, 139)' },
+            { from: 'user_vouchers-user_id', to: 'users-id', labelFrom: 'N', labelTo: '1', color: 'rgb(16, 185, 129)' },
+            { from: 'user_vouchers-voucher_code', to: 'vouchers-code', labelFrom: 'N', labelTo: '1', color: 'rgb(22, 163, 74)' },
+            { from: 'orders-buyer_id', to: 'users-id', labelFrom: 'N', labelTo: '1', color: 'rgb(147, 51, 234)' },
+            { from: 'orders-voucher_code', to: 'vouchers-code', labelFrom: 'N', labelTo: '1', color: 'rgb(13, 148, 136)' },
+            { from: 'order_items-order_id', to: 'orders-id', labelFrom: 'N', labelTo: '1', color: 'rgb(124, 58, 237)' },
+            { from: 'order_items-product_id', to: 'products-id', labelFrom: 'N', labelTo: '1', color: 'rgb(249, 115, 22)' },
+            { from: 'disputes-order_id', to: 'orders-id', labelFrom: '1', labelTo: '1', color: 'rgb(225, 29, 72)' },
+            { from: 'disputes-workflow_code', to: 'dispute_workflows-workflow_code', labelFrom: 'N', labelTo: '1', color: 'rgb(190, 18, 60)' },
+            { from: 'dispute_messages-dispute_id', to: 'disputes-id', labelFrom: 'N', labelTo: '1', color: 'rgb(244, 63, 94)' },
+            { from: 'legal_clause_history-clause_id', to: 'legal_clauses-id', labelFrom: 'N', labelTo: '1', color: 'rgb(79, 70, 229)' },
+            { from: 'store_chat_messages-session_id', to: 'store_chat_sessions-id', labelFrom: 'N', labelTo: '1', color: 'rgb(8, 145, 178)' }
+        ];
+
+        function adjustErdZoom(val) {
+            const box = document.getElementById('erd-scale-box');
+            const lbl = document.getElementById('zoomLabel');
+            if (lbl) lbl.textContent = val + '%';
+            if (box) {
+                box.style.transform = `scale(${Number(val) / 100})`;
+            }
+        }
+
+        function createLabel(x, y, text, color) {
+            const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+
+            t.setAttribute("x", x);
+            t.setAttribute("y", y);
+            t.setAttribute("fill", color);
+            t.setAttribute("font-size", "9");
+            t.setAttribute("font-weight", "bold");
+            t.setAttribute("text-anchor", "middle");
+            t.setAttribute("dominant-baseline", "middle");
+            t.textContent = text;
+
+            rect.setAttribute("x", x - 6);
+            rect.setAttribute("y", y - 7);
+            rect.setAttribute("width", "12");
+            rect.setAttribute("height", "14");
+            rect.setAttribute("fill", "rgb(255, 255, 255)");
+            rect.setAttribute("stroke", color);
+            rect.setAttribute("stroke-width", "1");
+            rect.setAttribute("rx", "2");
+
+            group.appendChild(rect);
+            group.appendChild(t);
+            return group;
+        }
+
+        function drawLines() {
+            const svg = document.getElementById('erd-svg');
+            const canvas = document.getElementById('erd-canvas');
+            if (!svg || !canvas) return;
+            svg.innerHTML = '';
+
+            const canvasRect = canvas.getBoundingClientRect();
+
+            connections.forEach((conn, index) => {
+                const elFrom = document.getElementById(conn.from);
+                const elTo = document.getElementById(conn.to);
+                if (!elFrom || !elTo) return;
+
+                const rectFrom = elFrom.getBoundingClientRect();
+                const rectTo = elTo.getBoundingClientRect();
+
+                const startY = (rectFrom.top - canvasRect.top) + (rectFrom.height / 2);
+                const endY = (rectTo.top - canvasRect.top) + (rectTo.height / 2);
+
+                const fromCenterX = (rectFrom.left + rectFrom.right) / 2 - canvasRect.left;
+                const toCenterX = (rectTo.left + rectTo.right) / 2 - canvasRect.left;
+
+                let startX, endX;
+                if (fromCenterX <= toCenterX) {
+                    startX = rectFrom.right - canvasRect.left;
+                    endX = rectTo.left - canvasRect.left;
+                } else {
+                    startX = rectFrom.left - canvasRect.left;
+                    endX = rectTo.right - canvasRect.left;
+                }
+
+                const midX = (startX + endX) / 2 + ((index % 5) - 2) * 4;
+
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                const pathData = `M ${startX} ${startY} H ${midX} V ${endY} H ${endX}`;
+
+                path.setAttribute("d", pathData);
+                path.setAttribute("fill", "none");
+                path.setAttribute("stroke", conn.color);
+                path.setAttribute("stroke-width", "1.5");
+                path.setAttribute("stroke-dasharray", "3 2");
+
+                svg.appendChild(path);
+                svg.appendChild(createLabel(startX + (fromCenterX <= toCenterX ? 8 : -8), startY, conn.labelFrom, conn.color));
+                svg.appendChild(createLabel(endX + (fromCenterX <= toCenterX ? -8 : 8), endY, conn.labelTo, conn.color));
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => setTimeout(drawLines, 250));
+        window.addEventListener('resize', drawLines);
+
+        function downloadImage() {
+            const box = document.getElementById('erd-scale-box');
+            const prevTransform = box ? box.style.transform : '';
+            if (box) box.style.transform = 'scale(1)';
+            drawLines();
+
+            html2canvas(document.getElementById('page-1'), { scale: 2, backgroundColor: 'rgb(255, 255, 255)' }).then(canvas => {
+                if (box) box.style.transform = prevTransform;
+                const link = document.createElement('a');
+                link.download = 'ERD_24_Bang_Nivida.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+
+        async function downloadPDF() {
+            const btn = document.getElementById('btnDownloadPdf');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Đang kết xuất 3 trang A4 PDF...';
+            }
+
+            const box = document.getElementById('erd-scale-box');
+            const prevTransform = box ? box.style.transform : '';
+            if (box) box.style.transform = 'scale(1)';
+            drawLines();
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+
+                const pageIds = ['page-1', 'page-2', 'page-3'];
+                for (let i = 0; i < pageIds.length; i++) {
+                    const el = document.getElementById(pageIds[i]);
+                    if (!el) continue;
+                    const canvas = await html2canvas(el, { scale: 2, backgroundColor: 'rgb(255, 255, 255)' });
+                    const imgData = canvas.toDataURL('image/png');
+                    const margin = 6;
+                    const availW = pdfWidth - margin * 2;
+                    const availH = pdfHeight - margin * 2;
+                    const ratio = Math.min(availW / canvas.width, availH / canvas.height);
+                    const w = canvas.width * ratio;
+                    const h = canvas.height * ratio;
+
+                    if (i > 0) pdf.addPage();
+                    pdf.addImage(imgData, 'PNG', (pdfWidth - w) / 2, margin, w, h);
+                }
+
+                pdf.save('Bao_Cao_ERD_24_Bang_Va_Test_Case_A4.pdf');
+            } finally {
+                if (box) box.style.transform = prevTransform;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '📄 Tải Toàn Bộ PDF (Chuẩn A4 - 3 Trang)';
+                }
+            }
+        }
+    </script>
+</body>
+</html>

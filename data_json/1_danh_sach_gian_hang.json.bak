@@ -1,0 +1,58 @@
+{
+  "shops": [
+    {
+      "company_name": "Nivida & ASUS Flagship Mall",
+      "email": "mall_tech@nivida.vn",
+      "full_name": "Đại Diện Nivida & ASUS",
+      "shop_slogan": "Phân phối chính hãng GPU, CPU, Màn hình & Gaming Gear - Bảo hành 36 tháng",
+      "shop_theme_color": "#76b900",
+      "shop_tier": "mall",
+      "verified_tick": true
+    },
+    {
+      "company_name": "Corsair & Logitech Pro Mall",
+      "email": "gearmall@nivida.vn",
+      "full_name": "Đại Diện Gear Mall",
+      "shop_slogan": "Bàn phím cơ, Chuột Wireless 8K & Tai nghe Esports chính hãng",
+      "shop_theme_color": "#0ea5e9",
+      "shop_tier": "mall",
+      "verified_tick": true
+    },
+    {
+      "company_name": "HomeSmart Gia Dụng & Sức Khỏe",
+      "email": "homesmart@nivida.vn",
+      "full_name": "Chủ Shop HomeSmart",
+      "shop_slogan": "Thiết bị chăm sóc sức khỏe gia đình, Đèn bàn thông minh & Lọc không khí",
+      "shop_theme_color": "#10b981",
+      "shop_tier": "favorite",
+      "verified_tick": true
+    },
+    {
+      "company_name": "SmartWatch & Audio Center",
+      "email": "smartwatch@nivida.vn",
+      "full_name": "Chủ Shop SmartWatch",
+      "shop_slogan": "Đồng hồ thông minh AMOLED, Loa Bluetooth & Phụ kiện di động",
+      "shop_theme_color": "#8b5cf6",
+      "shop_tier": "favorite",
+      "verified_tick": true
+    },
+    {
+      "company_name": "Urban Balo & Phụ Kiện Laptop",
+      "email": "urbanbag@nivida.vn",
+      "full_name": "Chủ Shop Urban Studio",
+      "shop_slogan": "Balo chống sốc laptop, túi đeo chéo chống nước đa năng",
+      "shop_theme_color": "#f97316",
+      "shop_tier": "normal",
+      "verified_tick": false
+    },
+    {
+      "company_name": "GreenLife Phụ Kiện Đời Sống",
+      "email": "greenlife@nivida.vn",
+      "full_name": "Chủ Shop GreenLife",
+      "shop_slogan": "Bình giữ nhiệt hiển thị nhiệt độ LED, Quạt tích điện & Phụ kiện bàn làm việc",
+      "shop_theme_color": "#ec4899",
+      "shop_tier": "normal",
+      "verified_tick": true
+    }
+  ]
+}

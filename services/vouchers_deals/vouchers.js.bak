@@ -1,0 +1,106 @@
+window.formatVND = function(val) {
+    return Number(val || 0).toLocaleString('vi-VN') + ' Xu';
+};
+
+document.addEventListener('DOMContentLoaded', loadVouchersPage);
+
+async function loadVouchersPage() {
+    const user = getAuthUser();
+    const res = await fetch(`/api/vouchers/list?user_id=${user ? user.id : ''}`);
+    const data = await res.json();
+    const savedSet = new Set((data.saved_codes || []).map(c => String(c).toUpperCase()));
+    const claimedCnt = Number(data.user_claimed_count || 0);
+    const maxClaims = Number(data.max_user_claims || 2);
+    const poolSize = Number(data.pool_size || 5);
+    const quotaReached = claimedCnt >= maxClaims;
+
+    const grid = document.getElementById('voucherListGrid');
+    if (!grid) return;
+
+    const headerBanner = `
+        <div class="col-12">
+            <div class="p-3 border rounded-3 bg-surface d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <span class="badge bg-warning text-dark me-2">GIỚI HẠN NHẬN MÃ: TỐI ĐA ${maxClaims}/${poolSize} VOUCHER</span>
+                    <strong class="small">Mỗi tài khoản chỉ được chọn lưu tối đa ${maxClaims} mã trong ${poolSize} gói Voucher phát hành trên sàn.</strong>
+                </div>
+                <span class="badge ${quotaReached ? 'bg-danger' : 'bg-nvidia'} fs-6">
+                    Đã nhận: ${claimedCnt}/${maxClaims} mã (Tổng gói: ${poolSize})
+                </span>
+            </div>
+        </div>
+    `;
+
+    const cardsHtml = (data.vouchers || []).map(v => {
+        const used = Number(v.used_count || 0);
+        const limit = Math.max(1, Number(v.total_limit || 100));
+        const pct = Math.min(100, Math.round((used / limit) * 100));
+        const isSaved = savedSet.has(String(v.code).toUpperCase());
+        const isOut = used >= limit;
+
+        let btnText = 'Lưu mã';
+        let btnClass = 'btn-nvidia';
+        let disabledAttr = '';
+
+        if (isSaved) {
+            btnText = '✔ Đã lưu';
+            btnClass = 'btn-secondary';
+            disabledAttr = 'disabled';
+        } else if (isOut) {
+            btnText = 'Hết lượt';
+            btnClass = 'btn-outline-danger';
+            disabledAttr = 'disabled';
+        } else if (quotaReached) {
+            btnText = `Đạt giới hạn ${maxClaims}/${poolSize}`;
+            btnClass = 'btn-outline-secondary';
+            disabledAttr = 'disabled';
+        }
+
+        return `
+            <div class="col-md-6">
+                <div class="bg-surface border p-3 voucher-card d-flex justify-content-between align-items-center gap-3">
+                    <div class="flex-fill">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge bg-nvidia">${v.code}</span>
+                            <small class="text-warning fw-bold">Còn lại: ${Math.max(0, limit - used)}/${limit} mã</small>
+                        </div>
+                        <h6 class="fw-bold mb-1">${v.title}</h6>
+                        <div class="small text-muted mb-2">Giảm trực tiếp <strong>${formatVND(v.discount_value)}</strong> cho đơn tối thiểu ${formatVND(v.min_order_value)}</div>
+                        <div class="progress mb-1" style="height: 6px;">
+                            <div class="progress-bar bg-nvidia" style="width: ${pct}%"></div>
+                        </div>
+                        <small class="text-muted" style="font-size:0.72rem;">Đã nhận: ${used}/${limit} lượt | HSD: ${v.expires_at}</small>
+                    </div>
+                    <button type="button" class="btn ${btnClass} btn-sm px-3 fw-bold text-nowrap" ${disabledAttr} onclick="claimVoucher('${v.code}', this)">
+                        ${btnText}
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    grid.innerHTML = headerBanner + cardsHtml;
+}
+
+async function claimVoucher(code, btnEl) {
+    const user = getAuthUser();
+    if (!user) {
+        showNividaXPopup('Vui lòng đăng nhập tài khoản để lưu Voucher!', 'Cần Đăng Nhập', '🎟', () => {
+            window.location.href = '/services/auth/auth.html';
+        });
+        return;
+    }
+    if (btnEl) btnEl.disabled = true;
+    const res = await fetch('/api/vouchers/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id, voucher_code: code })
+    });
+    const data = await res.json();
+    if (res.ok) {
+        notifyToast(data.message, 'success');
+    } else {
+        showNividaXPopup(data.error || 'Không thể lưu Voucher', 'Giới Hạn Voucher', '⚠️');
+    }
+    await loadVouchersPage();
+}

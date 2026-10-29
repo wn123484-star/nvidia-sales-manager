@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>So Sánh Sản Phẩm Theo Chỉ Số Giá Cả, Uy Tín &amp; Đánh Giá - Nivida</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/compare/compare.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <main class="container py-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="fw-bold text-nvidia m-0">📊 SO SÁNH SẢN PHẨM THEO CHỈ SỐ GIÁ CẢ, UY TÍN SHOP &amp; CHẤT LƯỢNG</h4>
+                <small class="text-muted">Đối chiếu trực quan mức giá, phần trăm tiết kiệm, độ uy tín của Gian hàng (Shop Mall / Tích xanh), lượt bán, chế độ bảo hành và điểm đáng mua</small>
+            </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold text-nvidia mb-1">Sản phẩm so sánh 1</label>
+                <select id="cmpSelect1" class="form-select form-select-sm" onchange="renderComparison()"></select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold text-info mb-1">Sản phẩm so sánh 2</label>
+                <select id="cmpSelect2" class="form-select form-select-sm" onchange="renderComparison()"></select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold text-warning mb-1">Sản phẩm so sánh 3</label>
+                <select id="cmpSelect3" class="form-select form-select-sm" onchange="renderComparison()"></select>
+            </div>
+        </div>
+
+        <div id="compareVerdictBanner" class="mb-3"></div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-lg-7">
+                <div class="bg-surface border p-3 h-100 shadow-sm">
+                    <h6 class="fw-bold text-nvidia mb-2">📋 Bảng Đối Chiếu Chỉ Số Chi Tiết (Giá Cả • Uy Tín Shop • Bảo Hành)</h6>
+                    <div id="compareTableWrapper" class="table-responsive"></div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="bg-surface border p-3 h-100 shadow-sm">
+                    <h6 class="fw-bold text-nvidia mb-1">📈 Biểu Đồ Chấm Điểm 4 Chỉ Số Cốt Lõi (Thang 100 Điểm)</h6>
+                    <small class="text-muted d-block mb-3">So sánh: Chỉ số Tối ưu Giá • Điểm Uy tín Shop • Điểm Đánh giá • Sức mua thị trường</small>
+                    <canvas id="benchmarkChart" height="250"></canvas>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script src="/services/compare/compare.js"></script>
+</body>
+</html>

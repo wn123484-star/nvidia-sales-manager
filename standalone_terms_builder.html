@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trình Phân Tích & Hóa HTML Điều Khoản Pháp Lý - Nvidia Store</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { background-color: #f4f6f9; color: #1f2937; font-family: system-ui, -apple-system, sans-serif; }
+        .nvidia-header { background: #0b0b0b; color: #fff; border-bottom: 3px solid #76b900; }
+        .text-nvidia { color: #76b900 !important; }
+        .btn-nvidia { background-color: #76b900; color: #fff; font-weight: 600; border: none; }
+        .btn-nvidia:hover { background-color: #5a8d00; color: #fff; }
+        .clause-card { border-left: 4px solid #76b900; background: #fff; }
+        del.diff-del { background-color: #fee2e2; color: #991b1b; padding: 1px 4px; border-radius: 3px; }
+        ins.diff-ins { background-color: #dcfce7; color: #166534; text-decoration: none; font-weight: 600; padding: 1px 4px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <header class="nvidia-header py-3 mb-4">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h4 class="m-0 fw-bold text-nvidia">⚖️ BỘ CÔNG CỤ PHÂN TÍCH CẤU TRÚC & HÓA HTML ĐIỀU KHOẢN</h4>
+                <small class="text-secondary">Đặt file này tại thư mục gốc (cùng cấp app.py) hoặc mở qua http://127.0.0.1:8000/standalone_terms_builder.html</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="http://127.0.0.1:8000/services/legal/terms.html" class="btn btn-outline-light btn-sm">Mở Trang Điều Khoản Trên Hệ Thống →</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container pb-5">
+        <div class="row g-3 mb-4">
+            <div class="col-lg-5">
+                <div class="bg-white border rounded p-3 shadow-sm h-100">
+                    <h6 class="fw-bold mb-2">1. Chọn File Word (.docx) hoặc (.txt)</h6>
+                    <input type="file" id="docFilesInput" class="form-control form-control-sm mb-2" accept=".docx,.txt" multiple>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button class="btn btn-nvidia btn-sm" onclick="parseUploadedFiles()">🔍 Phân Tích Tài Liệu Đã Chọn</button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="loadBuiltInLegalDocs()">⚡ Tải Điều Khoản Hiện Có Từ SQL</button>
+                    </div>
+                    <label class="form-label small fw-semibold">Hoặc dán trực tiếp văn bản vào đây:</label>
+                    <textarea id="rawTextInput" class="form-control form-control-sm mb-2" rows="5" placeholder="Dán nội dung Điều 1, Điều 2, Nguyên tắc 1..."></textarea>
+                    <button class="btn btn-dark btn-sm w-100" onclick="parseRawText()">Phân Tích Văn Bản Trong Khung</button>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="bg-white border rounded p-3 shadow-sm h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <h6 class="fw-bold mb-2">2. Thống Kê Cấu Trúc & Thiết Lập Hiệu Lực Minh Bạch</h6>
+                        <div class="row g-2 mb-3">
+                            <div class="col-4">
+                                <div class="p-2 border rounded bg-light text-center">
+                                    <div class="small text-muted">Tổng Chương / Nhóm</div>
+                                    <strong class="fs-4 text-nvidia" id="statChapters">0</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="p-2 border rounded bg-light text-center">
+                                    <div class="small text-muted">Tổng Số Điều Khoản</div>
+                                    <strong class="fs-4 text-primary" id="statArticles">0</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="p-2 border rounded bg-light text-center">
+                                    <div class="small text-muted">Số Trang Phân Chia</div>
+                                    <strong class="fs-4 text-success" id="statPages">0</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Đối tượng áp dụng</label>
+                                <select id="targetAudienceSelect" class="form-select form-select-sm" onchange="renderParsedPreview()">
+                                    <option value="all">Tất cả (Mua, Bán, Đạo đức AI)</option>
+                                    <option value="buyer">Chỉ Điều khoản Người Mua</option>
+                                    <option value="seller">Chỉ Điều khoản Người Bán</option>
+                                    <option value="ethics">Bộ Quy tắc Đạo đức ACM & IEEE</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Số điều khoản / trang</label>
+                                <select id="pageSizeSelect" class="form-select form-select-sm" onchange="currentPage=1; renderParsedPreview()">
+                                    <option value="4">4 điều khoản / trang</option>
+                                    <option value="6" selected>6 điều khoản / trang</option>
+                                    <option value="10">10 điều khoản / trang</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Số ngày chờ hiệu lực</label>
+                                <input type="number" id="delayDaysInput" class="form-control form-control-sm" value="3" min="0" onchange="updateEffectiveDateBanner()">
+                            </div>
+                        </div>
+
+                        <div id="effectiveBanner" class="alert alert-warning py-2 small mb-3"></div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-nvidia btn-sm flex-fill" onclick="exportStandaloneHtml()">📥 Tải Về File HTML Đã Hóa Cấu Trúc</button>
+                        <button class="btn btn-outline-primary btn-sm" onclick="exportJsonFile()">📥 Tải File JSON</button>
+                        <button class="btn btn-danger btn-sm" onclick="pushDirectlyToServerSql()">🚀 Đẩy Thẳng Vào SQLite Server</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white border rounded p-3 shadow-sm">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 border-bottom pb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <h5 class="fw-bold m-0">3. Bản Xem Trước Phân Trang & Chỉnh Sửa Từng Điều Khoản</h5>
+                    <span class="badge bg-secondary" id="currentPageIndicator">Trang 1</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <input type="search" id="searchClauseInput" class="form-control form-control-sm" placeholder="Tìm nhanh điều khoản..." oninput="currentPage=1; renderParsedPreview()">
+                </div>
+            </div>
+
+            <div id="chapterFilterPills" class="d-flex flex-wrap gap-1 mb-3"></div>
+            <div id="clausesPreviewContainer" class="d-flex flex-column gap-3"></div>
+            <div id="paginationControls" class="d-flex justify-content-center gap-1 mt-4"></div>
+        </div>
+    </main>
+
+    <script>
+        let structuredClauses = [];
+        let selectedChapter = '';
+        let currentPage = 1;
+
+        function getApiBase() {
+            return window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
+        }
+
+        function computeEffectiveTimestamps(delayDays) {
+            const now = new Date();
+            const eff = new Date(now.getTime() + delayDays * 86400000);
+            const fmt = d => d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+            return { updatedStr: fmt(now), effectiveStr: fmt(eff), delayDays };
+        }
+
+        function updateEffectiveDateBanner() {
+            const delay = parseInt(document.getElementById('delayDaysInput').value) || 0;
+            const info = computeEffectiveTimestamps(delay);
+            document.getElementById('effectiveBanner').innerHTML =
+                `🕒 <strong>Cơ chế Minh bạch Hiệu lực:</strong> Chỉnh sửa lúc <strong>${info.updatedStr}</strong> sẽ có hiệu lực sau <strong>${info.delayDays} ngày</strong> (vào <strong>${info.effectiveStr}</strong>).`;
+        }
+
+        function parseTextToStructuredClauses(rawText) {
+            const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            let currentChapter = 'I. QUY ĐỊNH CHUNG';
+            let currentItem = null;
+            const results = [];
+
+            const chapterRegex = /^([IVX]+\.\s+.+|1\.\s*Bộ Quy tắc Đạo đức ACM.+|2\.\s*Bộ Quy tắc Đạo đức IEEE.+|\d+\s+Nguyên tắc.+|\d+\s+Quy tắc.+)$/i;
+            const articleRegex = /^(Điều\s+\d+\.?|Nguyên tắc\s+\d+:?|1\.\d+\s+|2\.\d+\s+|3\.\d+\s+)(.*)$/i;
+
+            for (const line of lines) {
+                if (chapterRegex.test(line)) {
+                    currentChapter = line;
+                    continue;
+                }
+                const match = line.match(articleRegex);
+                if (match) {
+                    if (currentItem) results.push(currentItem);
+                    const code = match[1].replace(/[:.]$/, '').trim();
+                    const title = match[2].trim() || code;
+                    let audience = 'all';
+                    const lower = (currentChapter + ' ' + title).toLowerCase();
+                    if (lower.includes('người bán') || lower.includes('đối tác') || lower.includes('thuế')) audience = 'seller';
+                    else if (lower.includes('người mua')) audience = 'buyer';
+                    else if (lower.includes('acm') || lower.includes('ieee') || lower.includes('đạo đức') || lower.includes('nguyên tắc')) audience = 'ethics';
+
+                    currentItem = {
+                        chapter: currentChapter,
+                        code: code,
+                        title: title,
+                        audience: audience,
+                        content: '',
+                        version: 1,
+                        updated_at: computeEffectiveTimestamps(3).updatedStr,
+                        effective_date: computeEffectiveTimestamps(3).effectiveStr,
+                        history: []
+                    };
+                } else if (currentItem) {
+                    currentItem.content += (currentItem.content ? '\n' : '') + line;
+                }
+            }
+            if (currentItem) results.push(currentItem);
+            return results;
+        }
+
+        async function parseUploadedFiles() {
+            const input = document.getElementById('docFilesInput');
+            if (!input.files.length) return Swal.fire('Chưa chọn tệp', 'Vui lòng chọn file .docx hoặc .txt!', 'warning');
+            let combinedText = '';
+            for (const file of input.files) {
+                if (file.name.endsWith('.docx')) {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const res = await mammoth.extractRawText({ arrayBuffer });
+                    combinedText += '\n' + res.value;
+                } else {
+                    combinedText += '\n' + (await file.text());
+                }
+            }
+            structuredClauses = parseTextToStructuredClauses(combinedText);
+            currentPage = 1;
+            selectedChapter = '';
+            renderParsedPreview();
+            Swal.fire('Thành công!', `Đã bóc tách được ${structuredClauses.length} điều khoản/nguyên tắc.`, 'success');
+        }
+
+        function parseRawText() {
+            const raw = document.getElementById('rawTextInput').value.trim();
+            if (!raw) return Swal.fire('Trống', 'Hãy dán văn bản vào khung!', 'warning');
+            structuredClauses = parseTextToStructuredClauses(raw);
+            currentPage = 1;
+            selectedChapter = '';
+            renderParsedPreview();
+        }
+
+        async function loadBuiltInLegalDocs() {
+            try {
+                const res = await fetch(`${getApiBase()}/api/legal/clauses`);
+                if (res.ok) {
+                    const data = await res.json();
+                    structuredClauses = data.clauses.map(c => ({
+                        id: c.id,
+                        chapter: c.chapter,
+                        code: c.article_code,
+                        title: c.title,
+                        audience: c.audience,
+                        content: c.content,
+                        version: c.version,
+                        updated_at: c.updated_at,
+                        effective_date: c.effective_date,
+                        history: c.history || []
+                    }));
+                    renderParsedPreview();
+                    return;
+                }
+            } catch {}
+            Swal.fire('Chưa bật Server', 'Hãy chạy python app.py để tải điều khoản từ SQLite.', 'info');
+        }
+
+        function getFilteredClauses() {
+            const aud = document.getElementById('targetAudienceSelect').value;
+            const q = document.getElementById('searchClauseInput').value.trim().toLowerCase();
+            return structuredClauses.map((c, idx) => ({ ...c, _idx: idx })).filter(c => {
+                if (aud !== 'all' && c.audience !== aud && c.audience !== 'all') return false;
+                if (selectedChapter && c.chapter !== selectedChapter) return false;
+                if (q && !(c.code.toLowerCase().includes(q) || c.title.toLowerCase().includes(q) || c.content.toLowerCase().includes(q))) return false;
+                return true;
+            });
+        }
+
+        function renderParsedPreview() {
+            updateEffectiveDateBanner();
+            const chapters = [...new Set(structuredClauses.map(c => c.chapter))];
+            const filtered = getFilteredClauses();
+            const pageSize = parseInt(document.getElementById('pageSizeSelect').value) || 6;
+            const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            document.getElementById('statChapters').textContent = chapters.length;
+            document.getElementById('statArticles').textContent = structuredClauses.length;
+            document.getElementById('statPages').textContent = totalPages;
+            document.getElementById('currentPageIndicator').textContent = `Trang ${currentPage} / ${totalPages}`;
+
+            const pillsBox = document.getElementById('chapterFilterPills');
+            pillsBox.innerHTML = `<button class="btn btn-sm ${!selectedChapter ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="selectedChapter=''; currentPage=1; renderParsedPreview()">Tất cả Chương</button>` +
+                chapters.map(ch => `<button class="btn btn-sm ${selectedChapter === ch ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="selectedChapter='${ch.replace(/'/g, "\\'")}'; currentPage=1; renderParsedPreview()">${ch}</button>`).join('');
+
+            const pageSlice = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+            const container = document.getElementById('clausesPreviewContainer');
+
+            if (!pageSlice.length) {
+                container.innerHTML = `<div class="p-4 text-center text-muted border rounded">Chưa có dữ liệu. Hãy chọn file .docx rồi bấm Phân Tích.</div>`;
+                document.getElementById('paginationControls').innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = pageSlice.map(c => `
+                <div class="clause-card border rounded p-3 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="badge bg-dark">${c.chapter}</span>
+                        <small class="text-muted">Hiệu lực: <strong class="text-danger">${c.effective_date}</strong></small>
+                    </div>
+                    <h6 class="fw-bold text-nvidia mb-1">${c.code}: ${c.title}</h6>
+                    <div class="small" style="white-space: pre-line;">${c.content}</div>
+                </div>
+            `).join('');
+
+            let pagHtml = '';
+            for (let i = 1; i <= totalPages; i++) {
+                pagHtml += `<button class="btn btn-sm ${i === currentPage ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="currentPage=${i}; renderParsedPreview()">${i}</button>`;
+            }
+            document.getElementById('paginationControls').innerHTML = pagHtml;
+        }
+
+        function exportStandaloneHtml() {
+            const htmlDoc = `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Bộ Điều Khoản Nvidia Store</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"></head><body class="bg-light py-4"><div class="container"><h3 class="fw-bold" style="color:#76b900;">BỘ ĐIỀU KHOẢN & QUY TẮC ĐẠO ĐỨC ACM/IEEE</h3>${structuredClauses.map(c => `<div class="bg-white border-start border-4 p-3 mb-3 rounded shadow-sm" style="border-color:#76b900!important;"><small class="text-muted">${c.chapter} | Hiệu lực: ${c.effective_date}</small><h5 class="fw-bold mt-1">${c.code}: ${c.title}</h5><div style="white-space:pre-line;">${c.content}</div></div>`).join('')}</div></body></html>`;
+            const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'Dieu_Khoan_Nvidia_Store_Export.html';
+            a.click();
+        }
+
+        function exportJsonFile() {
+            const blob = new Blob([JSON.stringify(structuredClauses, null, 2)], { type: 'application/json;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'legal_clauses_export.json';
+            a.click();
+        }
+
+        async function pushDirectlyToServerSql() {
+            if (!structuredClauses.length) return Swal.fire('Trống', 'Chưa có điều khoản nào để đẩy lên Server!', 'warning');
+            const delayDays = parseInt(document.getElementById('delayDaysInput').value) || 3;
+            try {
+                const res = await fetch(`${getApiBase()}/api/legal/import-bulk`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ clauses: structuredClauses, delay_days: delayDays })
+                });
+                const data = await res.json();
+                Swal.fire('Đã nạp vào SQLite!', data.message, 'success');
+            } catch {
+                Swal.fire('Lỗi kết nối', 'Hãy chắc chắn rằng bạn đang chạy lệnh python app.py ở cổng 8000!', 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateEffectiveDateBanner();
+            loadBuiltInLegalDocs();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng Bán Sản Phẩm &amp; Chính Sách Bảo Hành Của Shop - Nivida Partner</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/seller/seller.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <main class="container py-4">
+        <div class="bg-surface border p-4 shadow-sm mx-auto" style="max-width: 720px;">
+            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                <div>
+                    <h4 class="fw-bold text-nvidia m-0">📦 Đăng Bán Sản Phẩm Mới</h4>
+                    <small class="text-muted">Tùy chỉnh đơn vị tính (Chiếc, Cái, Set, Bộ...) và chế độ bảo hành riêng của Gian hàng</small>
+                </div>
+                <span class="badge bg-nvidia">Kênh Người Bán</span>
+            </div>
+            <form id="createProductForm">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold">Tên sản phẩm</label>
+                        <input type="text" id="prodName" class="form-control" placeholder="Nhập tên sản phẩm..." required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Thương hiệu</label>
+                        <input type="text" id="prodBrand" class="form-control" value="SONY" required>
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Ngành hàng</label>
+                        <select id="prodCategory" class="form-select">
+                            <option value="gpu">Card đồ họa &amp; Linh kiện (GPU)</option>
+                            <option value="keyboard">Bàn phím (Keyboard)</option>
+                            <option value="mouse">Chuột (Mouse)</option>
+                            <option value="headphones">Tai nghe (Headphones)</option>
+                            <option value="watch">Đồng hồ &amp; Sức khỏe (Watch)</option>
+                            <option value="speaker">Gia dụng &amp; Đèn Loa (Speaker)</option>
+                            <option value="bag">Balo &amp; Túi (Bag)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold text-nvidia">Đơn vị tính</label>
+                        <select id="prodUnit" class="form-select border-nvidia">
+                            <option value="Chiếc">Chiếc</option>
+                            <option value="Cái">Cái</option>
+                            <option value="Set">Set</option>
+                            <option value="Bộ">Bộ</option>
+                            <option value="Combo">Combo</option>
+                            <option value="Hộp">Hộp</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold text-nvidia">Chính sách Bảo hành của Shop</label>
+                        <input type="text" id="prodWarranty" class="form-control border-nvidia" value="Bảo hành 12 tháng tại Shop" placeholder="VD: Bảo hành 6 tháng / Đổi mới 7 ngày..." required>
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Giá bán (Xu)</label>
+                        <input type="number" id="prodPrice" class="form-control" placeholder="VD: 890000" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Giá gốc (Xu)</label>
+                        <input type="number" id="prodOldPrice" class="form-control" value="1190000">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Số lượng tồn kho</label>
+                        <input type="number" id="prodStock" class="form-control" value="50" required>
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Nhãn giảm giá</label>
+                        <input type="text" id="prodBadge" class="form-control" placeholder="VD: -25%">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Nhóm khách hàng</label>
+                        <select id="prodTargetGender" class="form-select">
+                            <option value="all">Tất cả</option>
+                            <option value="male">Nam</option>
+                            <option value="female">Nữ</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Ảnh sản phẩm</label>
+                        <input type="file" id="prodImage" class="form-control" accept="image/*">
+                    </div>
+                </div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" id="prodFlashSale" class="form-check-input" checked>
+                    <label class="form-check-label fw-semibold" for="prodFlashSale">Đưa vào mục Ưu đãi Flash Sale trên Trang chủ</label>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Mô tả chi tiết sản phẩm</label>
+                    <textarea id="prodDesc" class="form-control" rows="3" placeholder="Nêu rõ thông tin sản phẩm và chế độ bảo hành của Shop..." required></textarea>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" id="submitProdBtn" class="btn btn-nvidia px-4 fw-bold">Xác Nhận Đăng Bán</button>
+                    <a href="/services/seller/seller-dashboard.html" class="btn btn-outline-secondary">Quay lại Dashboard</a>
+                </div>
+            </form>
+        </div>
+    </main>
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script src="/services/seller/seller.js"></script>
+</body>
+</html>
