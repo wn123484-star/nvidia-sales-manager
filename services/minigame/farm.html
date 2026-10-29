@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sự Kiện Nông Trại | NVIDIA Store</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/minigame/minigame.css">
+</head>
+<body class="minigame-page">
+    <div id="header-placeholder"></div>
+
+    <main class="minigame-container">
+        <section class="farm-banner" aria-labelledby="farm-title">
+            <div class="farm-banner-copy">
+                <span class="farm-eyebrow">SỰ KIỆN NÔNG TRẠI MINI</span>
+                <h1 id="farm-title">Khu vườn vui vẻ</h1>
+                <p>Gieo hạt, chăm cây và thu hoạch Xu. Khu vườn của bạn luôn chờ được chăm sóc!</p>
+                <a class="leaderboard-farm-link" href="/services/minigame/minigame.html#leaderboard">🏆 Xem bảng xếp hạng <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="farm-banner-scene" aria-hidden="true">
+                <span class="farm-cloud farm-cloud-one">☁️</span>
+                <span class="farm-cloud farm-cloud-two">☁️</span>
+                <span class="farm-sun">☀️</span>
+                <span class="farm-hill farm-hill-back"></span>
+                <span class="farm-hill farm-hill-front"></span>
+                <span class="farm-banner-crop">🌻</span>
+            </div>
+            <div class="farm-wallet">
+                <span class="farm-wallet-icon" aria-hidden="true">🪙</span>
+                <span><small>Số dư của bạn</small><strong id="farm-wallet-balance">Đang tải...</strong></span>
+            </div>
+        </section>
+
+        <div id="farm-login-prompt" class="farm-login-prompt" hidden>
+            Bạn cần đăng nhập để lưu tiến trình khu vườn.
+            <a href="/services/auth/auth.html?next=%2Fservices%2Fminigame%2Ffarm.html">Đăng nhập ngay</a>
+        </div>
+        <p id="farm-message" class="farm-message" role="status" aria-live="polite"></p>
+
+        <section class="card-box shop-section" aria-labelledby="shop-title">
+            <div class="section-heading">
+                <div>
+                    <span class="section-kicker">GIEO MẦM MAY MẮN</span>
+                    <h2 id="shop-title">Quầy hạt giống</h2>
+                </div>
+                <span class="section-aside">Mua hạt bằng Xu trong ví</span>
+            </div>
+            <div class="shop-items-grid" id="shop-items">
+                <p class="farm-loading">Đang chuẩn bị quầy hạt giống...</p>
+            </div>
+        </section>
+
+        <section id="garden" class="card-box garden-section" aria-labelledby="garden-title">
+            <div class="garden-header">
+                <div>
+                    <span class="section-kicker">GÓC NHỎ CỦA BẠN</span>
+                    <h2 id="garden-title">Khu vườn của bạn</h2>
+                    <p>Chọn hạt giống trong kho để trồng. Tưới cây một lần để rút ngắn thời gian lớn.</p>
+                </div>
+                <span class="garden-count" id="garden-count">🌱 9 ô đất</span>
+            </div>
+            <div class="garden-landscape">
+                <span class="landscape-deco landscape-flower-one" aria-hidden="true">🌼</span>
+                <span class="landscape-deco landscape-flower-two" aria-hidden="true">🌷</span>
+                <span class="landscape-deco landscape-bush-one" aria-hidden="true">🌿</span>
+                <div class="garden-grid" id="garden-grid" aria-live="polite">
+                    <p class="farm-loading">Đang tải khu vườn...</p>
+                </div>
+            </div>
+            <p class="garden-note"><span aria-hidden="true">💧</span> Mỗi cây được tưới một lần để giảm 25% thời gian phát triển.</p>
+        </section>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/minigame/minigame.js"></script>
+</body>
+</html>

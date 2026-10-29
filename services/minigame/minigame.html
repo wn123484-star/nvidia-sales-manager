@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng Xếp Hạng Mini Game | NVIDIA Store</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/minigame/minigame.css">
+</head>
+<body class="minigame-page">
+    <div id="header-placeholder"></div>
+
+    <main class="minigame-container">
+        <section class="farm-banner leaderboard-banner" aria-labelledby="leaderboard-page-title">
+            <div class="farm-banner-copy">
+                <span class="farm-eyebrow">MINI GAME NVIDIA STORE</span>
+                <h1 id="leaderboard-page-title">Bảng xếp hạng</h1>
+                <p>Điểm danh mỗi ngày, giữ chuỗi liên tiếp và cùng bạn bè chinh phục thứ hạng cao.</p>
+                <a class="leaderboard-farm-link" href="/services/minigame/farm.html">🌱 Ghé thăm sự kiện nông trại <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="farm-banner-scene leaderboard-banner-scene" aria-hidden="true">
+                <span class="farm-cloud farm-cloud-one">☁️</span>
+                <span class="farm-sun">☀️</span>
+                <span class="farm-hill farm-hill-back"></span>
+                <span class="farm-hill farm-hill-front"></span>
+                <span class="farm-banner-crop">🏆</span>
+            </div>
+        </section>
+
+        <section id="leaderboard" class="card-box leaderboard-section">
+            <div class="section-heading leaderboard-heading">
+                <div>
+                    <span class="section-kicker">CÙNG THI ĐUA NÀO</span>
+                    <h2>Bảng xếp hạng điểm danh</h2>
+                    <p>Top 10 người có chuỗi điểm danh liên tiếp cao nhất.</p>
+                </div>
+                <span class="leaderboard-trophy" aria-hidden="true">🏆</span>
+            </div>
+            <div class="leaderboard-scroll">
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>Hạng</th>
+                            <th>Người dùng</th>
+                            <th>Chuỗi liên tiếp</th>
+                            <th>Phần thưởng</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                        <tr><td colspan="4" class="leaderboard-empty">Đang tải bảng xếp hạng...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/minigame/minigame.js"></script>
+</body>
+</html>
