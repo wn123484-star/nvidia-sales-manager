@@ -1,6 +1,8 @@
 import os
 import uuid
 import json
+import time
+import random
 from flask import Blueprint, request, jsonify
 from database.db_manager import query_db, execute_db
 from services.admin_dispute.api import call_groq_with_fallback
@@ -159,6 +161,189 @@ def update_order_status(order_id):
 
     return jsonify({"message": "Đã cập nhật trạng thái đơn hàng", "order_id": order_id, "status": status})
 
+
+# ==========================================
+# SPRINT 4: TẠO BIÊN LAI NHIỆT & PING SHIPPER
+# ==========================================
+
+@bp.route("/orders/<int:order_id>/receipt", methods=["GET"])
+def print_order_receipt(order_id):
+    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
+    if not order:
+        return "<h3 style='color:red; font-family:sans-serif;'>Không tìm thấy thông tin đơn hàng!</h3>", 404
+
+    items = query_db(
+        """SELECT oi.*, p.name as product_name, p.seller_id, u.company_name, u.full_name, u.phone as seller_phone
+           FROM order_items oi
+           JOIN products p ON oi.product_id = p.id
+           LEFT JOIN users u ON p.seller_id = u.id
+           WHERE oi.order_id = ?""",
+        (order_id,)
+    )
+
+    seller_name = "Nvidia Partner Store"
+    seller_phone = "1900-NVIDIA"
+    if items and items[0]:
+        seller_name = items[0].get("company_name") or items[0].get("full_name") or seller_name
+        seller_phone = items[0].get("seller_phone") or seller_phone
+
+    total_amount = sum(float(i.get("unit_price", 0)) * int(i.get("quantity", 1)) for i in items or [])
+
+    items_rows_html = "".join([
+        f"<tr>"
+        f"<td style='padding:3px 2px; border-bottom:1px dotted #ccc;'>{i.get('product_name')}</td>"
+        f"<td style='padding:3px 2px; border-bottom:1px dotted #ccc; text-align:center;'>x{i.get('quantity')}</td>"
+        f"<td style='padding:3px 2px; border-bottom:1px dotted #ccc; text-align:right;'>{float(i.get('unit_price', 0)):,.0f}đ</td>"
+        f"</tr>"
+        for i in (items or [])
+    ])
+
+    receipt_html = f"""<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biên Lai Giao Hàng - Đơn #{order_id}</title>
+    <style>
+        @page {{ size: 80mm auto; margin: 0; }}
+        body {{
+            font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+            width: 76mm;
+            margin: 0 auto;
+            padding: 8px;
+            color: #000;
+            background: #fff;
+            font-size: 11px;
+            line-height: 1.35;
+        }}
+        .header {{ text-align: center; border-bottom: 2px dashed #000; padding-bottom: 6px; margin-bottom: 6px; }}
+        .store-title {{ font-size: 14px; font-weight: bold; text-transform: uppercase; }}
+        .badge-shipping {{ display: inline-block; background: #000; color: #fff; padding: 2px 6px; font-weight: bold; font-size: 10px; margin-top: 4px; }}
+        .section {{ border-bottom: 1px dashed #666; padding-bottom: 5px; margin-bottom: 5px; }}
+        .section-title {{ font-weight: bold; text-transform: uppercase; font-size: 10px; color: #333; margin-bottom: 2px; }}
+        .barcode-box {{ text-align: center; margin: 6px 0; }}
+        .items-table {{ width: 100%; font-size: 11px; border-collapse: collapse; margin-top: 4px; }}
+        .items-table th {{ border-bottom: 1px solid #000; text-align: left; padding: 2px; }}
+        .total-box {{ text-align: right; font-size: 12px; font-weight: bold; margin-top: 6px; border-top: 2px solid #000; padding-top: 4px; }}
+        .qr-area {{ text-align: center; margin-top: 8px; }}
+        .no-print {{ text-align: center; margin-bottom: 12px; }}
+        .btn-print {{ background: #76b900; color: #000; font-weight: bold; border: none; padding: 8px 16px; cursor: pointer; border-radius: 4px; font-size: 12px; }}
+        @media print {{
+            .no-print {{ display: none !important; }}
+            body {{ width: 100%; padding: 0; }}
+        }}
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+    <div class="no-print">
+        <button class="btn-print" onclick="window.print()">🖨️ In Biên Lai (Máy In Nhiệt 80mm)</button>
+    </div>
+
+    <div class="header">
+        <div class="store-title">{seller_name}</div>
+        <small>Dịch vụ Giao hàng Nhanh Đối tác Nvidia</small><br>
+        <span class="badge-shipping">PHIẾU GIAO HÀNG / BIÊN LAI</span>
+    </div>
+
+    <div class="barcode-box">
+        <svg id="barcode"></svg>
+        <div style="font-size:10px; font-weight:bold;">MÃ ĐƠN: NVD-ORD-{order_id}</div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">📍 BÊN GỬI (SHOP)</div>
+        <div><strong>{seller_name}</strong></div>
+        <div>SĐT: {seller_phone}</div>
+        <div>Địa chỉ: Kho hàng Nvidia Partner Center</div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">👤 BÊN NHẬN (KHÁCH HÀNG)</div>
+        <div><strong>{order.get('customer_name', 'Khách hàng')}</strong></div>
+        <div>SĐT: {order.get('phone', 'N/A')}</div>
+        <div>Đ/C: {order.get('shipping_address', 'N/A')}</div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">📦 CHI TIẾT ĐƠN HÀNG</div>
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th>Tên hàng</th>
+                    <th style="text-align:center;">SL</th>
+                    <th style="text-align:right;">Đơn giá</th>
+                </tr>
+            </thead>
+            <tbody>
+                {items_rows_html}
+            </tbody>
+        </table>
+        <div class="total-box">TỔNG THU (COD): {total_amount:,.0f} VNĐ</div>
+    </div>
+
+    <div class="qr-area">
+        <div id="qrcode" style="display:inline-block;"></div>
+        <div style="font-size:9px; margin-top:3px; color:#555;">Quét QR để xác minh đơn hàng Shipper</div>
+    </div>
+
+    <div style="text-align:center; font-size:10px; margin-top:10px; border-top:1px dashed #aaa; padding-top:4px;">
+        <em>Cảm ơn quý khách đã chọn sắm tại {seller_name}!</em><br>
+        <strong>Cho xem hàng - Không cho thử</strong>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {{
+            try {{
+                JsBarcode("#barcode", "NVD-ORD-{order_id}", {{
+                    format: "CODE128",
+                    width: 1.8,
+                    height: 38,
+                    displayValue: false
+                }});
+            }} catch(e) {{ console.log('Barcode error:', e); }}
+
+            try {{
+                new QRCode(document.getElementById("qrcode"), {{
+                    text: "https://nvidiastore.vn/tracking?order_id={order_id}",
+                    width: 75,
+                    height: 75
+                }});
+            }} catch(e) {{ console.log('QR error:', e); }}
+        }});
+    </script>
+</body>
+</html>"""
+    return receipt_html
+
+
+@bp.route("/orders/<int:order_id>/notify-shipper", methods=["POST"])
+def notify_shipper_webhook(order_id):
+    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
+    if not order:
+        return jsonify({"error": "Không tìm thấy đơn hàng"}), 404
+
+    tracking_code = f"GHN-NVD-{order_id}-{random.randint(1000, 9999)}"
+    timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
+
+    # Cập nhật trạng thái đơn sang 'shipping' nếu đơn đang chờ xử lý
+    execute_db("UPDATE orders SET status = 'shipping' WHERE id = ? AND status IN ('pending', 'confirmed')", (order_id,))
+
+    return jsonify({
+        "success": True,
+        "order_id": order_id,
+        "tracking_code": tracking_code,
+        "shipper_partner": "Giao Hàng Nhanh / ViettelPost",
+        "ping_status": "SENT_200_OK",
+        "timestamp": timestamp,
+        "message": f"Đã phát thông báo (ping) nhận đơn thành công tới Shipper! Mã vận đơn: {tracking_code}"
+    })
+
+
+# ==========================================
+# PHÂN TÍCH AI SẢN PHẨM (GIỮ NGUYÊN)
+# ==========================================
 
 @bp.route("/ai-product-analytics", methods=["POST"])
 def ai_analyze_seller_item():

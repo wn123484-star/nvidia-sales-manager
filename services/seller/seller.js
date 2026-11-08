@@ -97,11 +97,47 @@ async function loadDashboardData(sellerId, role) {
                             <option value="confirmed" ${o.status === 'confirmed' ? 'selected' : ''}>Đã xác nhận</option>
                         </select>
                     </td>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <button onclick="printOrderReceipt(${o.order_id})" class="btn btn-sm btn-outline-success py-0 fw-semibold" title="In biên lai máy nhiệt 80mm">🖨️ In Biên Lai</button>
+                            <button onclick="notifyShipperPartner(${o.order_id})" class="btn btn-sm btn-outline-primary py-0 fw-semibold" title="Phát tín hiệu Webhook tới Shipper">🚚 Shipper</button>
+                        </div>
+                    </td>
                 </tr>
             `).join('');
         }
     } catch (err) {
         console.error('Lỗi tải dữ liệu Dashboard:', err);
+    }
+}
+
+// SPRINT 4: HÀM IN BIÊN LAI VÀ THÔNG BÁO SHIPPER
+async function printOrderReceipt(orderId) {
+    await notifyShipperPartner(orderId, true);
+    const printWin = window.open(`/api/seller/orders/${orderId}/receipt`, '_blank', 'width=420,height=650');
+    if (printWin) {
+        printWin.focus();
+    }
+}
+
+async function notifyShipperPartner(orderId, silent = false) {
+    try {
+        const res = await fetch(`/api/seller/orders/${orderId}/notify-shipper`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            if (!silent && typeof notifyToast === 'function') {
+                notifyToast(`🚚 [Shipper Webhook] ${data.message}`, 'success');
+            } else if (!silent) {
+                alert(`🚚 [Shipper Webhook] ${data.message}`);
+            }
+            const u = getAuthUser();
+            if (u) loadDashboardData(u.id, u.role);
+        }
+    } catch (e) {
+        console.error('Lỗi thông báo Shipper:', e);
     }
 }
 
