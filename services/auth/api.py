@@ -166,7 +166,7 @@ def login():
     return jsonify({"message": "Đăng nhập thành công", "user": user})
 
 
-@bp.route("/logout", methods=["POST"])
+@bp.route("/logout", methods=["GET", "POST"])
 def logout():
     session.clear()
     return jsonify({"message": "Đăng xuất thành công"})

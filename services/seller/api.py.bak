@@ -22,6 +22,8 @@ def ensure_seller_product_columns():
         cur.execute("ALTER TABLE products ADD COLUMN target_gender TEXT DEFAULT 'all'")
     if "sponsor_tag" not in cols:
         cur.execute("ALTER TABLE products ADD COLUMN sponsor_tag TEXT DEFAULT ''")
+    if "warranty_policy" not in cols:
+        cur.execute("ALTER TABLE products ADD COLUMN warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop'")
 
     cur.execute("PRAGMA table_info(users)")
     u_cols = {r["name"] for r in cur.fetchall()}
@@ -30,7 +32,7 @@ def ensure_seller_product_columns():
     if "shop_theme_color" not in u_cols:
         cur.execute("ALTER TABLE users ADD COLUMN shop_theme_color TEXT DEFAULT 'rgb(118, 185, 0)'")
     if "shop_slogan" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN shop_slogan TEXT DEFAULT 'Gian hàng chính hãng bảo vệ bởi Escrow'")
+        cur.execute("ALTER TABLE users ADD COLUMN shop_slogan TEXT DEFAULT 'Gian hàng chính hãng bảo hành uy tín tại Shop'")
     if "verified_tick" not in u_cols:
         cur.execute("ALTER TABLE users ADD COLUMN verified_tick INTEGER DEFAULT 0")
     conn.commit()
@@ -41,7 +43,7 @@ def ensure_seller_product_columns():
 def list_seller_stores():
     ensure_seller_product_columns()
     rows = query_db(
-        """SELECT id, full_name, company_name, role, is_mall,
+        """SELECT id, full_name, company_name, email, role, is_mall,
                   COALESCE(shop_tier, 'normal') as shop_tier,
                   COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
                   COALESCE(shop_slogan, '') as shop_slogan,
@@ -60,7 +62,7 @@ def get_public_storefront(seller_id):
         """SELECT id, username, full_name, company_name, role, is_mall,
                   COALESCE(shop_tier, 'normal') as shop_tier,
                   COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                  COALESCE(shop_slogan, 'Gian hàng phân phối chính hãng bảo vệ 100% bởi Escrow') as shop_slogan,
+                  COALESCE(shop_slogan, 'Gian hàng phân phối chính hãng bảo hành uy tín tại Shop') as shop_slogan,
                   COALESCE(verified_tick, 0) as verified_tick,
                   created_at
            FROM users WHERE id = ?""",
@@ -68,7 +70,7 @@ def get_public_storefront(seller_id):
         one=True
     )
     if not shop:
-        return jsonify({"error": "Không tìm thấy Gian hàng này"}), 404
+        return jsonify({"error": f"Không tìm thấy Gian hàng ID={seller_id}"}), 404
 
     category = request.args.get("category", "").strip()
     q = request.args.get("q", "").strip()
@@ -139,24 +141,43 @@ def get_public_storefront(seller_id):
 def handle_store_customization():
     ensure_seller_product_columns()
     if request.method == "GET":
-        seller_id = request.args.get("seller_id", "1")
-        row = query_db(
+        seller_id = request.args.get("seller_id", "").strip()
+        if seller_id and seller_id.isdigit():
+            row = query_db(
+                """SELECT id, full_name, company_name, role, is_mall,
+                          COALESCE(shop_tier, 'normal') as shop_tier,
+                          COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
+                          COALESCE(shop_slogan, 'Gian hàng uy tín bảo hành tại Shop') as shop_slogan,
+                          COALESCE(verified_tick, 0) as verified_tick
+                   FROM users WHERE id = ?""",
+                (int(seller_id),),
+                one=True
+            )
+            if row:
+                return jsonify(row)
+        fallback = query_db(
             """SELECT id, full_name, company_name, role, is_mall,
                       COALESCE(shop_tier, 'normal') as shop_tier,
                       COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                      COALESCE(shop_slogan, 'Gian hàng uy tín bảo vệ 100% bởi Escrow') as shop_slogan,
+                      COALESCE(shop_slogan, 'Gian hàng uy tín bảo hành tại Shop') as shop_slogan,
                       COALESCE(verified_tick, 0) as verified_tick
-               FROM users WHERE id = ?""",
-            (seller_id,),
+               FROM users WHERE role IN ('seller', 'admin') ORDER BY id ASC LIMIT 1""",
             one=True
         )
-        return jsonify(row or {})
+        if not fallback:
+            return jsonify({"error": "Không tìm thấy Gian hàng nào"}), 404
+        return jsonify(fallback)
 
     data = request.get_json() or {}
     seller_id = data.get("seller_id")
-    if not seller_id:
-        return jsonify({"error": "Thiếu seller_id"}), 400
+    if not seller_id or not str(seller_id).isdigit():
+        return jsonify({"error": "Thiếu seller_id hợp lệ"}), 400
 
+    target_user = query_db("SELECT id FROM users WHERE id = ?", (int(seller_id),), one=True)
+    if not target_user:
+        return jsonify({"error": f"Không tìm thấy Gian hàng có ID={seller_id} trong cơ sở dữ liệu"}), 404
+
+    actual_sid = target_user["id"]
     company_name = data.get("company_name", "").strip()
     shop_tier = data.get("shop_tier", "normal").strip().lower()
     if shop_tier not in ("normal", "favorite", "mall"):
@@ -175,13 +196,13 @@ def handle_store_customization():
                verified_tick = ?,
                is_mall = ?
            WHERE id = ?""",
-        (company_name, shop_tier, shop_theme_color, shop_slogan, verified_tick, is_mall, seller_id)
+        (company_name, shop_tier, shop_theme_color, shop_slogan, verified_tick, is_mall, actual_sid)
     )
     updated = query_db(
         """SELECT id, username, full_name, email, role, company_name, phone, address, wallet_balance,
                   shop_tier, shop_theme_color, shop_slogan, verified_tick, is_mall
            FROM users WHERE id = ?""",
-        (seller_id,),
+        (actual_sid,),
         one=True
     )
     return jsonify({
@@ -208,15 +229,6 @@ def upload_product_image():
 @bp.route("/products", methods=["GET", "POST"])
 def handle_seller_products():
     ensure_seller_product_columns()
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("PRAGMA table_info(products)")
-    p_cols = {r["name"] for r in cur.fetchall()}
-    if "warranty_policy" not in p_cols:
-        cur.execute("ALTER TABLE products ADD COLUMN warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop'")
-    conn.commit()
-    conn.close()
-
     if request.method == "GET":
         seller_id = request.args.get("seller_id")
         role = request.args.get("role", "seller")
@@ -229,13 +241,23 @@ def handle_seller_products():
         return jsonify(rows)
 
     data = request.get_json() or {}
+    name = str(data.get("name", "")).strip()
+    if not name:
+        return jsonify({"error": "Tên sản phẩm không được để trống"}), 400
+
+    req_sid = int(data.get("seller_id", 1))
+    seller_row = query_db("SELECT id FROM users WHERE id = ?", (req_sid,), one=True)
+    if not seller_row:
+        fallback_s = query_db("SELECT id FROM users WHERE role IN ('seller', 'admin') ORDER BY id ASC LIMIT 1", one=True)
+        req_sid = fallback_s["id"] if fallback_s else 1
+
     pid = execute_db(
         """INSERT INTO products
            (seller_id, name, category, brand, price, old_price, discount_badge, stock, image_url, description, is_flash_sale, unit, target_gender, sponsor_tag, warranty_policy)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
-            int(data.get("seller_id", 1)),
-            data.get("name", "").strip(),
+            req_sid,
+            name,
             data.get("category", "gpu"),
             data.get("brand", "NVIDIA").strip(),
             float(data.get("price", 0)),
@@ -251,7 +273,12 @@ def handle_seller_products():
             data.get("warranty_policy", "Bảo hành 12 tháng tại Shop").strip() or "Bảo hành 12 tháng tại Shop"
         )
     )
-    return jsonify({"message": "Đã đăng bán sản phẩm kèm chính sách bảo hành của Shop!", "product_id": pid})
+    created_prod = query_db("SELECT * FROM products WHERE id = ?", (pid,), one=True)
+    return jsonify({
+        "message": "Đã đăng bán sản phẩm kèm chính sách bảo hành của Shop!",
+        "product_id": pid,
+        "product": created_prod
+    })
 
 
 @bp.route("/products/<int:product_id>", methods=["DELETE"])
@@ -269,21 +296,23 @@ def get_seller_orders():
     if role == "admin":
         rows = query_db(
             """SELECT oi.id as item_id, oi.order_id, oi.quantity, oi.unit_price,
-                      p.name as product_name, COALESCE(p.unit, 'Chiếc') as unit,
+                      COALESCE(p.name, oi.product_name_snapshot, 'Sản phẩm') as product_name,
+                      COALESCE(p.unit, 'Chiếc') as unit,
                       o.customer_name, o.phone, o.shipping_address, o.status, o.escrow_status, o.created_at
                FROM order_items oi
                JOIN orders o ON oi.order_id = o.id
-               JOIN products p ON oi.product_id = p.id
+               LEFT JOIN products p ON oi.product_id = p.id
                ORDER BY o.id DESC"""
         )
     else:
         rows = query_db(
             """SELECT oi.id as item_id, oi.order_id, oi.quantity, oi.unit_price,
-                      p.name as product_name, COALESCE(p.unit, 'Chiếc') as unit,
+                      COALESCE(p.name, oi.product_name_snapshot, 'Sản phẩm') as product_name,
+                      COALESCE(p.unit, 'Chiếc') as unit,
                       o.customer_name, o.phone, o.shipping_address, o.status, o.escrow_status, o.created_at
                FROM order_items oi
                JOIN orders o ON oi.order_id = o.id
-               JOIN products p ON oi.product_id = p.id
+               LEFT JOIN products p ON oi.product_id = p.id
                WHERE oi.seller_id = ?
                ORDER BY o.id DESC""",
             (seller_id,)
@@ -362,7 +391,7 @@ def ai_analyze_seller_item():
     if product_id:
         p = query_db("SELECT * FROM products WHERE id = ?", (product_id,), one=True)
         if not p:
-            return jsonify({"error": "Không tìm thấy mặt hàng"}), 404
+            return jsonify({"error": f"Không tìm thấy mặt hàng ID={product_id}"}), 404
         disputes_cnt = query_db("SELECT COUNT(*) as c FROM disputes WHERE seller_id = ?", (p["seller_id"],), one=True)["c"]
         item_metrics = {
             "name": p["name"],

@@ -5,7 +5,7 @@ from database.db_manager import get_db, query_db, execute_db, ensure_admin_accou
 
 bp = Blueprint("auth_service", __name__)
 
-WELCOME_BONUS_XU = 100000
+VERIFY_BONUS_XU = 100000
 WELCOME_SPIN_TICKETS = 3
 
 
@@ -22,11 +22,16 @@ def ensure_auth_schema():
         cur.execute("ALTER TABLE users ADD COLUMN spin_tickets INTEGER DEFAULT 3")
     if "browse_seconds" not in cols:
         cur.execute("ALTER TABLE users ADD COLUMN browse_seconds INTEGER DEFAULT 0")
+    if "is_verified" not in cols:
+        cur.execute("ALTER TABLE users ADD COLUMN is_verified INTEGER DEFAULT 0")
+    if "identity_code" not in cols:
+        cur.execute("ALTER TABLE users ADD COLUMN identity_code TEXT DEFAULT ''")
+
     cur.execute("SELECT id FROM vouchers WHERE code = 'WELCOME100K'")
     if not cur.fetchone():
         cur.execute(
             """INSERT INTO vouchers (code, title, discount_value, min_order_value, total_limit, used_count, expires_at)
-               VALUES ('WELCOME100K', 'Voucher Tân Thủ Giảm 100.000 Xu Toàn Sàn', 100000, 200000, 99999, 0, '31/12/2026')"""
+               VALUES ('WELCOME100K', 'Voucher Xác Thực Tài Khoản Giảm 100.000 Xu', 100000, 200000, 99999, 0, '31/12/2026')"""
         )
     conn.commit()
     ensure_admin_account(conn)
@@ -36,7 +41,7 @@ def ensure_auth_schema():
 @bp.route("/send-otp", methods=["POST"])
 def send_otp():
     return jsonify({
-        "message": "Hệ thống đã tắt yêu cầu OTP. Bạn có thể đăng ký trực tiếp ngay!",
+        "message": "Hệ thống không yêu cầu OTP. Bạn có thể đăng ký trực tiếp!",
         "dev_otp": "000000"
     })
 
@@ -65,8 +70,8 @@ def register():
     pw_hash = generate_password_hash(password)
     user_id = execute_db(
         """INSERT INTO users
-           (username, full_name, email, password_hash, role, company_name, address, gender, dob, wallet_balance, spin_tickets)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           (username, full_name, email, password_hash, role, company_name, address, gender, dob, wallet_balance, spin_tickets, is_verified, identity_code)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, '')""",
         (
             username,
             full_name,
@@ -77,17 +82,13 @@ def register():
             location,
             gender if gender in ("male", "female", "other") else "other",
             dob,
-            WELCOME_BONUS_XU,
             WELCOME_SPIN_TICKETS
         )
     )
-    execute_db(
-        "INSERT OR IGNORE INTO user_vouchers (user_id, voucher_code) VALUES (?, 'WELCOME100K')",
-        (user_id,)
-    )
     user = query_db(
         """SELECT id, username, full_name, email, role, company_name, phone, address,
-                  wallet_balance, gender, dob, spin_tickets
+                  wallet_balance, gender, dob, spin_tickets, COALESCE(is_verified, 0) as is_verified,
+                  COALESCE(identity_code, '') as identity_code
            FROM users WHERE id = ?""",
         (user_id,),
         one=True
@@ -95,8 +96,53 @@ def register():
     session.clear()
     session["user_id"] = user["id"]
     return jsonify({
-        "message": "Đăng ký thành công! Bạn đã được tặng 100.000 Xu + Voucher WELCOME100K (100.000 Xu) & 3 Lượt quay!",
+        "message": "Tạo tài khoản thành công! Bạn có thể xác minh định danh ngay để nhận 100.000 Xu + Voucher 100K hoặc bấm Để sau.",
         "user": user
+    })
+
+
+@bp.route("/verify-identity", methods=["POST"])
+def verify_identity():
+    ensure_auth_schema()
+    data = request.get_json() or {}
+    user_id = data.get("user_id") or session.get("user_id")
+    identity_code = str(data.get("identity_code", "")).strip().upper()
+
+    if not user_id:
+        return jsonify({"error": "Vui lòng đăng nhập tài khoản trước khi xác minh!"}), 401
+    if len(identity_code) < 4:
+        return jsonify({"error": "Vui lòng nhập mã định danh hợp lệ (VD: CCCD09090)!"}), 400
+
+    u = query_db("SELECT * FROM users WHERE id = ?", (user_id,), one=True)
+    if not u:
+        return jsonify({"error": "Không tìm thấy tài khoản!"}), 404
+
+    if int(u.get("is_verified") or 0) == 1:
+        return jsonify({"error": "Tài khoản của bạn đã xác minh và nhận gói thưởng 100.000 Xu trước đó rồi!"}), 400
+
+    execute_db(
+        """UPDATE users
+           SET is_verified = 1,
+               identity_code = ?,
+               wallet_balance = COALESCE(wallet_balance, 0) + ?
+           WHERE id = ?""",
+        (identity_code, VERIFY_BONUS_XU, user_id)
+    )
+    execute_db(
+        "INSERT OR IGNORE INTO user_vouchers (user_id, voucher_code) VALUES (?, 'WELCOME100K')",
+        (user_id,)
+    )
+    updated_user = query_db(
+        """SELECT id, username, full_name, email, role, company_name, phone, address,
+                  wallet_balance, gender, dob, spin_tickets, COALESCE(is_verified, 0) as is_verified,
+                  COALESCE(identity_code, '') as identity_code
+           FROM users WHERE id = ?""",
+        (user_id,),
+        one=True
+    )
+    return jsonify({
+        "message": f"Xác minh mã [{identity_code}] thành công! Bạn đã nhận +100.000 Xu vào Ví và Voucher WELCOME100K (Giảm 100.000 Xu)!",
+        "user": updated_user
     })
 
 
@@ -120,7 +166,7 @@ def login():
     return jsonify({"message": "Đăng nhập thành công", "user": user})
 
 
-@bp.route("/logout", methods=["POST"])
+@bp.route("/logout", methods=["GET", "POST"])
 def logout():
     session.clear()
     return jsonify({"message": "Đăng xuất thành công"})

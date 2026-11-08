@@ -89,6 +89,10 @@ def ensure_columns(conn):
         cur.execute("ALTER TABLE orders ADD COLUMN late_compensated INTEGER DEFAULT 0")
     if "compensation_note" not in o_cols:
         cur.execute("ALTER TABLE orders ADD COLUMN compensation_note TEXT DEFAULT ''")
+    if "tracking_code" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN tracking_code TEXT DEFAULT ''")
+    if "carrier_name" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN carrier_name TEXT DEFAULT 'Giao Hàng Nhanh (GHN)'")
 
     cur.execute("PRAGMA table_info(order_items)")
     oi_cols = {r["name"] for r in cur.fetchall()}
@@ -100,17 +104,45 @@ def ensure_columns(conn):
     cur.execute("PRAGMA table_info(disputes)")
     d_cols = {r["name"] for r in cur.fetchall()}
     if "workflow_code" not in d_cols:
-        cur.execute("ALTER TABLE disputes ADD COLUMN workflow_code TEXT DEFAULT 'SOP_SAI_MAU'")
+        cur.execute("ALTER TABLE disputes ADD COLUMN workflow_code TEXT DEFAULT 'SOP_03_SAI_MAU'")
 
     cur.execute(
         """CREATE TABLE IF NOT EXISTS user_favorites (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
             product_id INTEGER NOT NULL,
+            initial_price REAL DEFAULT 0,
+            target_discount_pct INTEGER DEFAULT 5,
+            notify_enabled INTEGER DEFAULT 1,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(user_id, product_id),
             FOREIGN KEY (user_id) REFERENCES users(id),
             FOREIGN KEY (product_id) REFERENCES products(id)
+        )"""
+    )
+    cur.execute("PRAGMA table_info(user_favorites)")
+    fav_cols = {r["name"] for r in cur.fetchall()}
+    if "initial_price" not in fav_cols:
+        cur.execute("ALTER TABLE user_favorites ADD COLUMN initial_price REAL DEFAULT 0")
+    if "target_discount_pct" not in fav_cols:
+        cur.execute("ALTER TABLE user_favorites ADD COLUMN target_discount_pct INTEGER DEFAULT 5")
+    if "notify_enabled" not in fav_cols:
+        cur.execute("ALTER TABLE user_favorites ADD COLUMN notify_enabled INTEGER DEFAULT 1")
+
+    cur.execute(
+        """CREATE TABLE IF NOT EXISTS user_notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER DEFAULT 0,
+            order_id INTEGER DEFAULT 0,
+            notif_type TEXT DEFAULT 'wishlist_sale',
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            discount_pct REAL DEFAULT 0,
+            link_url TEXT DEFAULT '/services/home/index.html',
+            is_read INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id)
         )"""
     )
 
@@ -369,10 +401,28 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
             product_id INTEGER NOT NULL,
+            initial_price REAL DEFAULT 0,
+            target_discount_pct INTEGER DEFAULT 5,
+            notify_enabled INTEGER DEFAULT 1,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(user_id, product_id),
             FOREIGN KEY (user_id) REFERENCES users(id),
             FOREIGN KEY (product_id) REFERENCES products(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS user_notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER DEFAULT 0,
+            order_id INTEGER DEFAULT 0,
+            notif_type TEXT DEFAULT 'wishlist_sale',
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            discount_pct REAL DEFAULT 0,
+            link_url TEXT DEFAULT '/services/home/index.html',
+            is_read INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id)
         );
 
         CREATE TABLE IF NOT EXISTS user_cart_items (
@@ -432,6 +482,8 @@ def init_db():
             transfer_confirmed INTEGER DEFAULT 0,
             status TEXT DEFAULT 'pending',
             escrow_status TEXT DEFAULT 'holding',
+            tracking_code TEXT DEFAULT '',
+            carrier_name TEXT DEFAULT 'Giao Hàng Nhanh (GHN)',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (buyer_id) REFERENCES users(id)
         );
@@ -518,7 +570,7 @@ def init_db():
             buyer_id INTEGER DEFAULT 1,
             seller_id INTEGER DEFAULT 1,
             accused_party TEXT DEFAULT 'seller',
-            workflow_code TEXT DEFAULT 'SOP_SAI_MAU',
+            workflow_code TEXT DEFAULT 'SOP_03_SAI_MAU',
             reason TEXT NOT NULL,
             description TEXT DEFAULT '',
             refund_amount REAL DEFAULT 0,

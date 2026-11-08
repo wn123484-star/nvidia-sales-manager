@@ -15,9 +15,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const badge = document.getElementById('sellerStoreBadge');
     if (badge) {
-        if (user.role === 'admin') {
-            document.getElementById('sellerJsonSeedBtn')?.classList.remove('d-none');
-        }
         loadStoreBranding(user.id);
         loadDashboardData(user.id, user.role);
         loadMarketTrendsRadar();
@@ -247,27 +244,110 @@ async function loadDashboardData(sellerId, role) {
     const oBody = document.getElementById('sellerOrdersBody');
     oBody.innerHTML = orders.map(o => {
         const st = o.status || 'pending';
+        const tCode = o.tracking_code || '';
+        const carrier = o.carrier_name || 'Giao Hàng Nhanh (GHN)';
+        const trackingBadge = tCode
+            ? `<span class="badge bg-nvidia d-block mb-1">🏷️ ${tCode}</span><small class="text-muted">${carrier}</small>`
+            : `<span class="badge bg-secondary">Chưa gắn mã VĐ</span>`;
+
         let actionBtns = '';
         if (st === 'pending') {
-            actionBtns = `<button class="btn btn-warning btn-sm fw-bold text-dark py-0" onclick="sellerConfirmOrderStep(${o.order_id})">1. Xác nhận nhận đơn</button>`;
+            actionBtns = `<button class="btn btn-warning btn-sm fw-bold text-dark py-0 mb-1" onclick="sellerConfirmOrderStep(${o.order_id})">1. Xác nhận nhận đơn</button>`;
         } else if (st === 'confirmed') {
-            actionBtns = `<button class="btn btn-info btn-sm fw-bold text-dark py-0" onclick="sellerHandoverCarrierStep(${o.order_id})">2. Giao cho ĐV vận chuyển</button>`;
+            actionBtns = `<button class="btn btn-info btn-sm fw-bold text-dark py-0 mb-1" onclick="openTrackingCodeModal(${o.order_id}, '${tCode}', '${carrier}')">2. Gắn Mã VĐ &amp; Giao Hàng</button>`;
         } else if (st === 'shipping') {
-            actionBtns = `<span class="badge bg-info text-dark">🚚 Đang giao cho khách</span>`;
+            actionBtns = `<button class="btn btn-outline-info btn-sm py-0 mb-1" onclick="openTrackingCodeModal(${o.order_id}, '${tCode}', '${carrier}')">✏️ Sửa Mã VĐ</button>`;
         } else {
-            actionBtns = `<span class="badge bg-success">✅ Hoàn thành</span>`;
+            actionBtns = `<span class="badge bg-success mb-1 d-inline-block">✅ Hoàn thành</span>`;
         }
+
+        const extraTools = `
+            <div class="d-flex gap-1 flex-wrap mt-1">
+                <a href="/api/seller/orders/${o.order_id}/receipt" target="_blank" class="btn btn-outline-secondary btn-sm py-0 px-2" title="In phiếu gửi hàng">🖨️ In Phiếu</a>
+                <button type="button" class="btn btn-outline-nvidia btn-sm py-0 px-2" onclick="pingShipperPartner(${o.order_id})" title="Báo Shipper đến lấy hàng">📡 Báo Shipper</button>
+            </div>
+        `;
+
         return `
             <tr>
-                <td>Đơn số ${o.order_id}</td>
+                <td><strong>Đơn #${o.order_id}</strong></td>
                 <td><strong>${o.customer_name}</strong><br><small class="text-muted">${o.phone} - ${o.shipping_address}</small></td>
                 <td>${o.product_name} <span class="badge bg-secondary">x${o.quantity} ${o.unit || 'Chiếc'}</span></td>
                 <td class="text-nvidia fw-bold">${formatVND(o.unit_price * o.quantity)}</td>
-                <td><span class="badge ${o.escrow_status === 'released' ? 'bg-success' : 'bg-warning text-dark'}">${o.escrow_status === 'released' ? 'Đã nhận tiền' : 'Chờ khách nhận hàng'}</span></td>
-                <td>${actionBtns}</td>
+                <td>${trackingBadge}</td>
+                <td><span class="badge ${o.escrow_status === 'released' ? 'bg-success' : 'bg-warning text-dark'}">${o.escrow_status === 'released' ? 'Đã giải ngân' : st.toUpperCase()}</span></td>
+                <td>${actionBtns}${extraTools}</td>
             </tr>
         `;
     }).join('');
+}
+
+function openTrackingCodeModal(orderId, currentCode = '', currentCarrier = 'Giao Hàng Nhanh (GHN)') {
+    document.getElementById('tcOrderId').value = orderId;
+    const carrierSel = document.getElementById('tcCarrierName');
+    if (carrierSel && currentCarrier) {
+        carrierSel.value = currentCarrier;
+    }
+    const codeInput = document.getElementById('tcCodeInput');
+    if (currentCode) {
+        codeInput.value = currentCode;
+    } else {
+        autoGenerateTrackingCodePreview();
+    }
+    document.getElementById('trackingCodeModal').classList.remove('d-none');
+}
+
+function closeTrackingCodeModal() {
+    document.getElementById('trackingCodeModal').classList.add('d-none');
+}
+
+function autoGenerateTrackingCodePreview() {
+    const orderId = document.getElementById('tcOrderId').value || '1';
+    const carrier = document.getElementById('tcCarrierName').value || 'GHN';
+    let prefix = 'GHN';
+    if (carrier.includes('Viettel')) prefix = 'VTP';
+    else if (carrier.includes('Gtel')) prefix = 'GTP';
+    else if (carrier.includes('J&T')) prefix = 'JNT';
+    const randNum = Math.floor(1000 + Math.random() * 9000);
+    document.getElementById('tcCodeInput').value = `${prefix}-NVD-${orderId}-${randNum}`;
+}
+
+async function submitTrackingCodeForm(e) {
+    e.preventDefault();
+    const orderId = document.getElementById('tcOrderId').value;
+    const trackingCode = document.getElementById('tcCodeInput').value.trim().toUpperCase();
+    const carrierName = document.getElementById('tcCarrierName').value;
+
+    const res = await fetch(`/api/seller/orders/${orderId}/tracking-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tracking_code: trackingCode, carrier_name: carrierName })
+    });
+    const data = await res.json();
+    if (res.ok) {
+        closeTrackingCodeModal();
+        showNividaXPopup(data.message, '🚚 Đã Gắn Mã Vận Chuyển & Giao Hàng', '🏷️');
+        const u = getAuthUser();
+        loadDashboardData(u.id, u.role);
+        if (typeof refreshHeaderNotifications === 'function') refreshHeaderNotifications();
+    } else {
+        alert(data.error || 'Lỗi lưu mã vận chuyển');
+    }
+}
+
+async function pingShipperPartner(orderId) {
+    const res = await fetch(`/api/seller/orders/${orderId}/notify-shipper`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+    });
+    const data = await res.json();
+    if (res.ok) {
+        notifyToast(data.message, 'success');
+        const u = getAuthUser();
+        loadDashboardData(u.id, u.role);
+        if (typeof refreshHeaderNotifications === 'function') refreshHeaderNotifications();
+    }
 }
 
 async function sellerConfirmOrderStep(orderId) {
@@ -281,17 +361,7 @@ async function sellerConfirmOrderStep(orderId) {
 }
 
 async function sellerHandoverCarrierStep(orderId) {
-    const res = await fetch(`/api/tracking/handover-carrier/${orderId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ estimated_hours: 24 })
-    });
-    const data = await res.json();
-    if (res.ok) {
-        showNividaXPopup(data.message, '🚚 Đã Giao Cho Đơn Vị Vận Chuyển', '📦');
-        const u = getAuthUser();
-        loadDashboardData(u.id, u.role);
-    }
+    openTrackingCodeModal(orderId);
 }
 
 function quickAnalyzeItem(prodId) {
@@ -486,12 +556,14 @@ async function submitQuickEdit(e) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
+        const data = await res.json();
         if (res.ok) {
             closeQuickEditModal();
             const u = getAuthUser();
             loadDashboardData(u.id, u.role);
             loadMarketTrendsRadar();
-            notifyToast('Đã cập nhật thông tin & hình ảnh sản phẩm thành công!');
+            notifyToast(data.message || 'Đã cập nhật sản phẩm thành công!');
+            if (typeof refreshHeaderNotifications === 'function') refreshHeaderNotifications();
         }
     } finally {
         if (submitBtn) submitBtn.disabled = false;

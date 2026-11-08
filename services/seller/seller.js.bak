@@ -28,6 +28,59 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('storeBrandingForm')?.addEventListener('submit', (e) => submitStoreBranding(e, user.id));
 });
 
+function previewDirectImageUrl(url, imgId, placeholderId) {
+    const imgEl = document.getElementById(imgId);
+    const phEl = document.getElementById(placeholderId);
+    if (!imgEl) return;
+    const clean = (url || '').trim();
+    if (!clean) {
+        imgEl.style.display = 'none';
+        if (phEl) phEl.style.display = 'inline';
+        return;
+    }
+    imgEl.onload = () => {
+        imgEl.style.display = 'inline-block';
+        if (phEl) phEl.style.display = 'none';
+    };
+    imgEl.onerror = () => {
+        imgEl.style.display = 'none';
+        if (phEl) phEl.style.display = 'inline';
+    };
+    imgEl.src = clean;
+}
+
+function previewCreateProductImage(fileInput) {
+    const imgEl = document.getElementById('createImgPreview');
+    const phEl = document.getElementById('createImgPlaceholder');
+    if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        if (imgEl) {
+            imgEl.src = e.target.result;
+            imgEl.style.display = 'inline-block';
+        }
+        if (phEl) phEl.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+}
+
+function previewEditProductImage(fileInput) {
+    const imgEl = document.getElementById('qeImgPreview');
+    const phEl = document.getElementById('qeImgPlaceholder');
+    if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        if (imgEl) {
+            imgEl.src = e.target.result;
+            imgEl.style.display = 'inline-block';
+        }
+        if (phEl) phEl.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+}
+
 function switchSellerSection(secName, btn) {
     document.querySelectorAll('.seller-sec').forEach(el => el.classList.add('d-none'));
     document.getElementById(`sec-${secName}`)?.classList.remove('d-none');
@@ -167,22 +220,29 @@ async function loadDashboardData(sellerId, role) {
     }
 
     const pBody = document.getElementById('sellerProductsBody');
-    pBody.innerHTML = products.map(p => `
-        <tr>
-            <td>SP-${p.id}</td>
-            <td class="fw-semibold">${p.name}</td>
-            <td><span class="badge bg-secondary">${p.category}</span></td>
-            <td><span class="badge bg-info text-dark fw-bold">${p.unit || 'Chiếc'}</span></td>
-            <td><span class="badge bg-dark border">${p.warranty_policy || 'Bảo hành 12 tháng tại Shop'}</span></td>
-            <td class="text-nvidia fw-bold">${formatVND(p.price)}</td>
-            <td>${p.stock} / <span class="text-muted">Đã bán ${p.sold_count || 0} ${p.unit || 'Chiếc'}</span></td>
-            <td><button class="btn btn-sm btn-outline-info py-0" onclick="quickAnalyzeItem(${p.id})">🤖 AI Phân tích</button></td>
-            <td>
-                <button onclick="openQuickEditModal(${p.id})" class="btn btn-sm btn-warning fw-semibold py-0">Sửa</button>
-                <button onclick="removeSellerProduct(${p.id})" class="btn btn-sm btn-outline-danger py-0">Xóa</button>
-            </td>
-        </tr>
-    `).join('');
+    pBody.innerHTML = products.map(p => {
+        const imgUrl = getProductImageUrl(p);
+        const fbUrl = getProductImageUrl(p, true);
+        return `
+            <tr>
+                <td>SP-${p.id}</td>
+                <td>
+                    <img src="${imgUrl}" alt="${p.name}" style="width:42px;height:42px;object-fit:contain;border-radius:6px;background:rgb(22,27,36);" onerror="this.onerror=null;this.src='${fbUrl}'">
+                </td>
+                <td class="fw-semibold">${p.name}</td>
+                <td><span class="badge bg-secondary">${p.category}</span></td>
+                <td><span class="badge bg-info text-dark fw-bold">${p.unit || 'Chiếc'}</span></td>
+                <td><span class="badge bg-dark border">${p.warranty_policy || 'Bảo hành 12 tháng tại Shop'}</span></td>
+                <td class="text-nvidia fw-bold">${formatVND(p.price)}</td>
+                <td>${p.stock} / <span class="text-muted">Đã bán ${p.sold_count || 0} ${p.unit || 'Chiếc'}</span></td>
+                <td><button class="btn btn-sm btn-outline-info py-0" onclick="quickAnalyzeItem(${p.id})">🤖 AI Phân tích</button></td>
+                <td>
+                    <button onclick="openQuickEditModal(${p.id})" class="btn btn-sm btn-warning fw-semibold py-0">✏️ Sửa &amp; Ảnh</button>
+                    <button onclick="removeSellerProduct(${p.id})" class="btn btn-sm btn-outline-danger py-0">Xóa</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
 
     const oBody = document.getElementById('sellerOrdersBody');
     oBody.innerHTML = orders.map(o => {
@@ -357,6 +417,17 @@ function openQuickEditModal(id) {
     if (!p) return;
     document.getElementById('qeId').value = p.id;
     document.getElementById('qeImageUrl').value = p.image_url || '';
+    const fileInput = document.getElementById('qeImageFile');
+    if (fileInput) fileInput.value = '';
+
+    const imgPreview = document.getElementById('qeImgPreview');
+    const phEl = document.getElementById('qeImgPlaceholder');
+    if (imgPreview) {
+        imgPreview.src = getProductImageUrl(p);
+        imgPreview.style.display = 'inline-block';
+    }
+    if (phEl) phEl.style.display = 'none';
+
     document.getElementById('qeName').value = p.name;
     document.getElementById('qePrice').value = p.price;
     document.getElementById('qeOldPrice').value = p.old_price || 0;
@@ -365,6 +436,9 @@ function openQuickEditModal(id) {
     document.getElementById('qeUnit').value = p.unit || 'Chiếc';
     document.getElementById('qeTargetGender').value = p.target_gender || 'all';
     document.getElementById('qeBadge').value = p.discount_badge || '';
+    if (document.getElementById('qeWarranty')) {
+        document.getElementById('qeWarranty').value = p.warranty_policy || 'Bảo hành 12 tháng tại Shop';
+    }
     document.getElementById('qeFlash').checked = Number(p.is_flash_sale) === 1;
     document.getElementById('qeDesc').value = p.description || '';
     document.getElementById('quickEditModal').classList.remove('d-none');
@@ -377,30 +451,50 @@ function closeQuickEditModal() {
 async function submitQuickEdit(e) {
     e.preventDefault();
     const id = document.getElementById('qeId').value;
-    const payload = {
-        name: document.getElementById('qeName').value.trim(),
-        price: Number(document.getElementById('qePrice').value),
-        old_price: Number(document.getElementById('qeOldPrice').value),
-        stock: Number(document.getElementById('qeStock').value),
-        category: document.getElementById('qeCategory').value,
-        unit: document.getElementById('qeUnit').value,
-        target_gender: document.getElementById('qeTargetGender').value,
-        discount_badge: document.getElementById('qeBadge').value.trim(),
-        is_flash_sale: document.getElementById('qeFlash').checked ? 1 : 0,
-        description: document.getElementById('qeDesc').value.trim(),
-        image_url: document.getElementById('qeImageUrl').value
-    };
-    const res = await fetch(`/api/products/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-    });
-    if (res.ok) {
-        closeQuickEditModal();
-        const u = getAuthUser();
-        loadDashboardData(u.id, u.role);
-        loadMarketTrendsRadar();
-        notifyToast('Đã cập nhật sản phẩm & đơn vị tính!');
+    const submitBtn = document.getElementById('qeSubmitBtn');
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+        let finalImageUrl = document.getElementById('qeImageUrl').value.trim();
+        const fileInput = document.getElementById('qeImageFile');
+        if (fileInput && fileInput.files && fileInput.files.length > 0) {
+            const fd = new FormData();
+            fd.append('file', fileInput.files[0]);
+            const upRes = await fetch('/api/seller/upload-image', { method: 'POST', body: fd });
+            if (upRes.ok) {
+                const upData = await upRes.json();
+                finalImageUrl = upData.image_url;
+            }
+        }
+
+        const payload = {
+            name: document.getElementById('qeName').value.trim(),
+            price: Number(document.getElementById('qePrice').value),
+            old_price: Number(document.getElementById('qeOldPrice').value),
+            stock: Number(document.getElementById('qeStock').value),
+            category: document.getElementById('qeCategory').value,
+            unit: document.getElementById('qeUnit').value,
+            target_gender: document.getElementById('qeTargetGender').value,
+            discount_badge: document.getElementById('qeBadge').value.trim(),
+            warranty_policy: document.getElementById('qeWarranty')?.value.trim() || 'Bảo hành 12 tháng tại Shop',
+            is_flash_sale: document.getElementById('qeFlash').checked ? 1 : 0,
+            description: document.getElementById('qeDesc').value.trim(),
+            image_url: finalImageUrl
+        };
+        const res = await fetch(`/api/products/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            closeQuickEditModal();
+            const u = getAuthUser();
+            loadDashboardData(u.id, u.role);
+            loadMarketTrendsRadar();
+            notifyToast('Đã cập nhật thông tin & hình ảnh sản phẩm thành công!');
+        }
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
 }
 
@@ -427,7 +521,7 @@ async function handleCreateProduct(e, sellerId) {
     const btn = document.getElementById('submitProdBtn');
     btn.disabled = true;
     try {
-        let imageUrl = '';
+        let imageUrl = document.getElementById('prodImageUrlDirect')?.value.trim() || '';
         const fileInput = document.getElementById('prodImage');
         if (fileInput && fileInput.files.length > 0) {
             const fd = new FormData();

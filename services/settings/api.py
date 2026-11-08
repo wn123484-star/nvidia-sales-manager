@@ -28,6 +28,11 @@ def capture_server_request_start():
 def capture_server_request_log(response):
     global SERVER_LOG_COUNTER
     try:
+        if request.path.endswith((".js", ".css", ".html")):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+
         if request.path.startswith("/api/settings/server-logs"):
             return response
         t0 = getattr(g, "_req_start_time", None)
@@ -91,6 +96,66 @@ def clear_captured_server_logs():
     with open(SERVER_LOG_FILE, "w", encoding="utf-8") as lf:
         lf.write("")
     return jsonify({"message": "Đã làm mới bộ đệm nhật ký máy chủ", "last_log_id": 0})
+
+
+@bp.route("/cat-assistant/init", methods=["GET"])
+def init_cat_assistant_state():
+    from cat_assistant_engine import (
+        CAT_BREEDS_PRESETS, TRAIT_TYPES, EYE_COLOR_TYPES,
+        TAIL_STYLE_TYPES, SIT_FAMILY, LOAF_FAMILY, SPLOOT_FAMILY,
+        SLEEP_FAMILY, DANCE_FAMILY, RUN_FAMILY, JUMP_FAMILY,
+        EAT_FAMILY, DRINK_FAMILY, MONEY_FAMILY, SPECIAL_BEHAVIOR_FAMILY,
+        recycle_desktop_cat_files
+    )
+    copied = recycle_desktop_cat_files()
+    ai_row = query_db("SELECT key_main, key_backup1, key_backup2, kill_switch, model_name FROM ai_settings WHERE id = 1", one=True) or {}
+    has_groq_key = bool((ai_row.get("key_main") or "").strip() or (ai_row.get("key_backup1") or "").strip() or os.environ.get("GROQ_API_KEY"))
+    return jsonify({
+        "recycled_files": copied,
+        "breeds": CAT_BREEDS_PRESETS,
+        "traits": TRAIT_TYPES,
+        "eye_colors": EYE_COLOR_TYPES,
+        "tail_styles": TAIL_STYLE_TYPES,
+        "state_families": {
+            "sit": SIT_FAMILY[:20],
+            "loaf": LOAF_FAMILY[:16],
+            "sploot": SPLOOT_FAMILY[:16],
+            "sleep": SLEEP_FAMILY[:16],
+            "dance": DANCE_FAMILY[:12],
+            "run": RUN_FAMILY[:12],
+            "jump": JUMP_FAMILY[:14],
+            "eat": EAT_FAMILY[:12],
+            "drink": DRINK_FAMILY[:12],
+            "money": MONEY_FAMILY[:8],
+            "special": SPECIAL_BEHAVIOR_FAMILY[:12]
+        },
+        "groq_ready": has_groq_key and int(ai_row.get("kill_switch") or 0) == 0,
+        "model_name": ai_row.get("model_name") or "llama-3.3-70b-versatile"
+    })
+
+
+@bp.route("/cat-assistant/command", methods=["POST"])
+def execute_cat_assistant_command():
+    from cat_assistant_engine import process_cat_assistant_command
+    data = request.get_json(silent=True) or {}
+    res = process_cat_assistant_command(data)
+    return jsonify(res)
+
+
+@bp.route("/cat-assistant/groq-key", methods=["POST"])
+def save_cat_assistant_groq_key():
+    data = request.get_json(silent=True) or {}
+    api_key = str(data.get("api_key") or "").strip()
+    if not api_key:
+        return jsonify({"error": "Vui lòng nhập khóa Groq API Key (bắt đầu bằng gsk_...)"}), 400
+    execute_db(
+        "UPDATE ai_settings SET key_main = ?, kill_switch = 0, updated_at = CURRENT_TIMESTAMP WHERE id = 1",
+        (api_key,)
+    )
+    return jsonify({
+        "message": "Đã kích hoạt khóa Groq AI cho Mèo Trợ Lý thành công!",
+        "groq_ready": True
+    })
 
 
 DEFAULT_20_SHOPS = [

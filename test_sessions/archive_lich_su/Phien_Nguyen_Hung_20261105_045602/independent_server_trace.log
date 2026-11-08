@@ -1,0 +1,488 @@
+=== BAO CAO LOG DOC LAP (INDEPENDENT QA TRACE LOG) ===
+Nguoi kiem thu (Tester) : Nguyễn Hưng (Thu muc: Nguyen_Hung)
+Che do chay (Mode)      : Tu dong hoan toan
+Ma phien (Session ID)   : Phien_Nguyen_Hung_20261105_045602
+Thoi gian bat dau       : 04:56:02 05/11/2026
+So phien cu da luu tru  : 1 phien (Da chuyen vao test_sessions/archive_lich_su/)
+==============================================================================
+
+[04:56:06.582] [TC_FUNC_01 - BƯỚC 1] Mở trang Đăng ký (/services/auth/auth.html) & Kiểm tra nút Đăng ký
+  + URL / Endpoint     : http://127.0.0.1:8000/services/auth/auth.html
+  + Quan sát Giao diện : Trang Đăng ký mở thành công (6926 bytes), hiển thị nút '✨ Đăng Ký Tài Khoản'.
+  + Mã phản hồi API    : HTTP 200 (6.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_01] 127.0.0.1 - - [05/Nov/2026 04:56:05] "GET /services/auth/auth.html HTTP/1.1" 200 (1.1 ms)
+--------------------------------------------------------------------------
+[04:56:06.585] [TC_FUNC_01 - BƯỚC 2] Điền thông tin & Bấm nút 'Hoàn Tất Đăng Ký'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/register
+  + Quan sát Giao diện : Tạo User ID=49 thành công, khởi tạo is_verified=0 và bật Modal chọn 'Xác minh ngay' hoặc 'Để sau'.
+  + Mã phản hồi API    : HTTP 200 (715.1 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_01] 127.0.0.1 - - [05/Nov/2026 04:56:06] "POST /api/auth/register HTTP/1.1" 200 (705.5 ms)
+--------------------------------------------------------------------------
+[04:56:07.299] [TC_FUNC_02 - BƯỚC 1] Kiểm tra trạng thái tài khoản trước khi xác thực CCCD
+  + URL / Endpoint     : http://127.0.0.1:8000/api/settings/profile/49
+  + Quan sát Giao diện : Trạng thái ban đầu: is_verified=0, số dư Ví = 0 Xu.
+  + Mã phản hồi API    : HTTP 200 (13.1 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_02] 127.0.0.1 - - [05/Nov/2026 04:56:06] "GET /api/settings/profile/49 HTTP/1.1" 200 (8.0 ms)
+--------------------------------------------------------------------------
+[04:56:07.299] [TC_FUNC_02 - BƯỚC 2] Nhập mã 'CCCD09090' & Bấm nút '✅ Xác Minh & Nhận 100K'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/verify-identity
+  + Quan sát Giao diện : Cập nhật is_verified=1, cộng Ví = 100000.0 Xu & cấp mã WELCOME100K.
+  + Mã phản hồi API    : HTTP 200 (493.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_02] 127.0.0.1 - - [05/Nov/2026 04:56:07] "POST /api/auth/verify-identity HTTP/1.1" 200 (476.1 ms)
+--------------------------------------------------------------------------
+[04:56:08.055] [TC_FUNC_03 - BƯỚC 1] Bấm nút 'Thoát' trên thanh Header để đăng xuất phiên hiện tại
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/logout
+  + Quan sát Giao diện : Đã xóa Session đăng nhập thành công (HTTP 200).
+  + Mã phản hồi API    : HTTP 200 (7.1 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_03] 127.0.0.1 - - [05/Nov/2026 04:56:07] "POST /api/auth/logout HTTP/1.1" 200 (0.2 ms)
+--------------------------------------------------------------------------
+[04:56:08.056] [TC_FUNC_03 - BƯỚC 2] Nhập Email/Mật khẩu & Bấm nút 'Đăng Nhập'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/login
+  + Quan sát Giao diện : Đăng nhập thành công tài khoản qa_tester_936568@nivida.vn, khôi phục Ví = 100000.0 Xu.
+  + Mã phản hồi API    : HTTP 200 (606.5 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_03] 127.0.0.1 - - [05/Nov/2026 04:56:07] "POST /api/auth/login HTTP/1.1" 200 (582.6 ms)
+--------------------------------------------------------------------------
+[04:56:08.257] [TC_FUNC_04 - BƯỚC 1] Mở trang Hồ sơ (/services/settings/settings.html), sửa SĐT & bấm 'Lưu Hồ Sơ'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/settings/profile/49
+  + Quan sát Giao diện : Lưu thành công SĐT '0912345678' và địa chỉ mặc định vào SQLite.
+  + Mã phản hồi API    : HTTP 200 (33.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_04] 127.0.0.1 - - [05/Nov/2026 04:56:08] "PUT /api/settings/profile/49 HTTP/1.1" 200 (28.2 ms)
+--------------------------------------------------------------------------
+[04:56:08.257] [TC_FUNC_04 - BƯỚC 2] Bấm nút '+ Nạp 500.000 Xu' tại khung Ví Xu cá nhân
+  + URL / Endpoint     : http://127.0.0.1:8000/api/settings/wallet/topup
+  + Quan sát Giao diện : Số dư Ví tăng chính xác từ 100.000 Xu lên 600000.0 Xu.
+  + Mã phản hồi API    : HTTP 200 (43.4 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_04] 127.0.0.1 - - [05/Nov/2026 04:56:08] "POST /api/settings/wallet/topup HTTP/1.1" 200 (22.7 ms)
+--------------------------------------------------------------------------
+[04:56:08.808] [TC_FUNC_05 - BƯỚC 1] Mở Trang chủ (/services/home/index.html) kiểm tra Banner, Catbar & Khung đề xuất
+  + URL / Endpoint     : http://127.0.0.1:8000/services/home/index.html
+  + Quan sát Giao diện : Giao diện Trang chủ hiển thị đầy đủ (14416 bytes).
+  + Mã phản hồi API    : HTTP 200 (8.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_05] 127.0.0.1 - - [05/Nov/2026 04:56:08] "GET /services/home/index.html HTTP/1.1" 200 (0.7 ms)
+--------------------------------------------------------------------------
+[04:56:08.808] [TC_FUNC_05 - BƯỚC 2] Gọi thuật toán Đề xuất Hybrid kết hợp lọc đa dạng hóa MMR
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?user_id=49
+  + Quan sát Giao diện : Trả về 8 SP đề xuất trải đều trên 4 ngành hàng khác nhau (Tối đa 2 SP/ngành).
+  + Mã phản hồi API    : HTTP 200 (402.7 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_05] 127.0.0.1 - - [05/Nov/2026 04:56:08] "GET /api/home/products?user_id=49&viewed_ids=589,588 HTTP/1.1" 200 (393.2 ms)
+--------------------------------------------------------------------------
+[04:56:09.889] [TC_FUNC_06 - BƯỚC 1] Nhập từ khóa 'RTX 4070' vào ô tìm kiếm & bấm nút 🔍
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?q=RTX%204070
+  + Quan sát Giao diện : Khớp chính xác 43 mẫu Card đồ họa RTX 4070 từ các Shop khác nhau.
+  + Mã phản hồi API    : HTTP 200 (437.3 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_06] 127.0.0.1 - - [05/Nov/2026 04:56:09] "GET /api/home/products?q=RTX%204070 HTTP/1.1" 200 (424.4 ms)
+--------------------------------------------------------------------------
+[04:56:09.889] [TC_FUNC_06 - BƯỚC 2] Nhập từ khóa tiếng Việt không dấu 'ban phim co' & bấm nút 🔍
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?q=ban%20phim%20co
+  + Quan sát Giao diện : Bộ khử dấu NFD tự động so khớp và trả về 56 mẫu Bàn phím cơ.
+  + Mã phản hồi API    : HTTP 200 (447.6 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_06] 127.0.0.1 - - [05/Nov/2026 04:56:09] "GET /api/home/products?q=ban%20phim%20co HTTP/1.1" 200 (438.3 ms)
+--------------------------------------------------------------------------
+[04:56:10.915] [TC_FUNC_07 - BƯỚC 1] Gõ nhu cầu sử dụng 'dau moi' vào thanh tìm kiếm
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?q=dau%20moi
+  + Quan sát Giao diện : Tự động suy luận ngữ nghĩa và trả về 25 sản phẩm Máy massage / Chăm sóc sức khỏe.
+  + Mã phản hồi API    : HTTP 200 (436.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_07] 127.0.0.1 - - [05/Nov/2026 04:56:10] "GET /api/home/products?q=dau%20moi HTTP/1.1" 200 (427.9 ms)
+--------------------------------------------------------------------------
+[04:56:10.916] [TC_FUNC_07 - BƯỚC 2] Gõ chuỗi ký tự rác vô nghĩa 'asdjkasghd123_rac_999' & bấm Tìm kiếm
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?q=asdjkasghd123_rac_999
+  + Quan sát Giao diện : Nhận diện ký tự rác (is_garbage=True) và trả về chính xác 0 kết quả (0 kết quả).
+  + Mã phản hồi API    : HTTP 200 (407.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_07] 127.0.0.1 - - [05/Nov/2026 04:56:10] "GET /api/home/products?q=asdjkasghd123_rac_999 HTTP/1.1" 200 (401.1 ms)
+--------------------------------------------------------------------------
+[04:56:11.508] [TC_FUNC_08 - BƯỚC 1] Chọn lọc '🛡 Shop Mall', khoảng giá 300K - 20M Xu & sắp xếp Giá thấp đến cao
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?shop_tier=mall&min_price=300000&max_price=20000000&sort_by=price_asc
+  + Quan sát Giao diện : Trả về 297 sản phẩm thuộc Shop Mall.
+  + Mã phản hồi API    : HTTP 200 (382.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_08] 127.0.0.1 - - [05/Nov/2026 04:56:11] "GET /api/home/products?shop_tier=mall&min_price=300000&max_price=20000000&sort_by=price_asc HTTP/1.1" 200 (375.7 ms)
+--------------------------------------------------------------------------
+[04:56:11.509] [TC_FUNC_08 - BƯỚC 2] Kiểm chứng thứ tự mảng giá và thuộc tính shop_tier của từng sản phẩm
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?shop_tier=mall&min_price=300000&max_price=20000000&sort_by=price_asc
+  + Quan sát Giao diện : 100% SP đúng hạng Mall (True) và mảng giá sắp xếp tăng dần chuẩn xác (True).
+  + Mã phản hồi API    : HTTP 200 (382.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_08] 127.0.0.1 - - [05/Nov/2026 04:56:11] "GET /api/home/products?shop_tier=mall&min_price=300000&max_price=20000000&sort_by=price_asc HTTP/1.1" 200 (375.7 ms)
+--------------------------------------------------------------------------
+[04:56:11.823] [TC_FUNC_09 - BƯỚC 1] Bấm nút '❤️ Wishlist' trên sản phẩm ID=589
+  + URL / Endpoint     : http://127.0.0.1:8000/api/compare/favorites/toggle
+  + Quan sát Giao diện : Lưu SP ID=589 vào bảng user_favorites thành công (Danh sách: [589]).
+  + Mã phản hồi API    : HTTP 200 (74.7 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_09] 127.0.0.1 - - [05/Nov/2026 04:56:11] "POST /api/compare/favorites/toggle HTTP/1.1" 200 (66.2 ms)
+--------------------------------------------------------------------------
+[04:56:11.823] [TC_FUNC_09 - BƯỚC 2] Chọn ngưỡng báo giảm giá '≥ 15%' tại thanh cài đặt Wishlist
+  + URL / Endpoint     : http://127.0.0.1:8000/api/compare/wishlist-settings
+  + Quan sát Giao diện : Hệ thống lưu ngưỡng target_discount_pct=15%: 🔔 Đã cập nhật nhận thông báo khi sản phẩm Yêu thích giảm giá từ 15% trở lên!
+  + Mã phản hồi API    : HTTP 200 (32.6 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_09] 127.0.0.1 - - [05/Nov/2026 04:56:11] "POST /api/compare/wishlist-settings HTTP/1.1" 200 (22.3 ms)
+--------------------------------------------------------------------------
+[04:56:12.139] [TC_FUNC_10 - BƯỚC 1] Bấm '+ Giỏ hàng' thêm sản phẩm ID=588 và đồng bộ vào SQLite
+  + URL / Endpoint     : http://127.0.0.1:8000/api/compare/cart/sync
+  + Quan sát Giao diện : Đồng bộ thành công vào bảng user_cart_items (synced=True).
+  + Mã phản hồi API    : HTTP 200 (42.5 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_10] 127.0.0.1 - - [05/Nov/2026 04:56:11] "POST /api/compare/cart/sync HTTP/1.1" 200 (26.1 ms)
+--------------------------------------------------------------------------
+[04:56:12.139] [TC_FUNC_10 - BƯỚC 2] Mở trang So sánh (/services/compare/compare.html) kiểm tra 2 Luồng dữ liệu
+  + URL / Endpoint     : http://127.0.0.1:8000/api/compare/list?user_id=49
+  + Quan sát Giao diện : Luồng 1 (Wishlist) có 1 SP, Luồng 2 (Giỏ hàng) có 1 SP & Catalog có 569 SP tương tự.
+  + Mã phản hồi API    : HTTP 200 (46.3 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_10] 127.0.0.1 - - [05/Nov/2026 04:56:11] "GET /api/compare/list?user_id=49 HTTP/1.1" 200 (38.9 ms)
+--------------------------------------------------------------------------
+[04:56:12.439] [TC_FUNC_11 - BƯỚC 1] Giảm giá -20% cho sản phẩm ID=589 đang nằm trong Wishlist của người dùng
+  + URL / Endpoint     : http://127.0.0.1:8000/api/compare/wishlist-simulate-drop
+  + Quan sát Giao diện : Giá giảm -20% (Từ 380000.0 xuống 304000.0 Xu).
+  + Mã phản hồi API    : HTTP 200 (83.3 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_11] 127.0.0.1 - - [05/Nov/2026 04:56:12] "POST /api/compare/wishlist-simulate-drop HTTP/1.1" 200 (77.5 ms)
+--------------------------------------------------------------------------
+[04:56:12.440] [TC_FUNC_11 - BƯỚC 2] Bấm vào biểu tượng Chuông thông báo '🔔' trên thanh Header
+  + URL / Endpoint     : http://127.0.0.1:8000/api/compare/notifications?user_id=49
+  + Quan sát Giao diện : Chuông báo sáng với 2 thông báo mới (Tổng 2 thông báo trong khay).
+  + Mã phản hồi API    : HTTP 200 (21.7 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_11] 127.0.0.1 - - [05/Nov/2026 04:56:12] "GET /api/compare/notifications?user_id=49 HTTP/1.1" 200 (13.2 ms)
+--------------------------------------------------------------------------
+[04:56:12.757] [TC_FUNC_12 - BƯỚC 1] Bấm nút '✨ Điểm danh' thu gọn trên thanh Header
+  + URL / Endpoint     : http://127.0.0.1:8000/api/minigame/checkin
+  + Quan sát Giao diện : Điểm danh thành công: Chuỗi 1 ngày, Ví = 603000 Xu.
+  + Mã phản hồi API    : HTTP 200 (27.3 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_12] 127.0.0.1 - - [05/Nov/2026 04:56:12] "POST /api/minigame/checkin HTTP/1.1" 200 (19.8 ms)
+--------------------------------------------------------------------------
+[04:56:12.758] [TC_FUNC_12 - BƯỚC 2] Hoàn thành 30 giây xem sản phẩm & nhận thưởng nhiệm vụ browse_30s
+  + URL / Endpoint     : http://127.0.0.1:8000/api/minigame/missions/claim
+  + Quan sát Giao diện : Nhận thưởng nhiệm vụ thành công, tổng Lượt quay hiện có: 6 vé.
+  + Mã phản hồi API    : HTTP 200 (33.3 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_12] 127.0.0.1 - - [05/Nov/2026 04:56:12] "POST /api/minigame/missions/claim HTTP/1.1" 200 (24.4 ms)
+--------------------------------------------------------------------------
+[04:56:13.217] [TC_FUNC_13 - BƯỚC 1] Bấm 'Lưu mã' VOUCHER15K trên dải Voucher Trang chủ
+  + URL / Endpoint     : http://127.0.0.1:8000/api/vouchers/claim
+  + Quan sát Giao diện : Lưu thành công mã thứ nhất VOUCHER15K vào Ví user_vouchers.
+  + Mã phản hồi API    : HTTP 200 (79.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_13] 127.0.0.1 - - [05/Nov/2026 04:56:12] "POST /api/vouchers/claim HTTP/1.1" 200 (73.4 ms)
+--------------------------------------------------------------------------
+[04:56:13.218] [TC_FUNC_13 - BƯỚC 2] Lưu tiếp mã GEAR50K và TECH100K để đạt mốc 3/3 mã khởi đầu
+  + URL / Endpoint     : http://127.0.0.1:8000/api/vouchers/claim
+  + Quan sát Giao diện : Đã lưu đủ 3/3 mã khởi đầu (['GEAR50K', 'TECH100K', 'VOUCHER15K', 'WELCOME100K']).
+  + Mã phản hồi API    : HTTP 200 (87.4 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_13] 127.0.0.1 - - [05/Nov/2026 04:56:13] "POST /api/vouchers/claim HTTP/1.1" 200 (66.9 ms)
+--------------------------------------------------------------------------
+[04:56:13.500] [TC_FUNC_14 - BƯỚC 1] Thử bấm lưu mã thứ 4 (EVENT2010) ngoài Trang chủ sau khi đã đủ 3/3 mã
+  + URL / Endpoint     : http://127.0.0.1:8000/api/vouchers/claim
+  + Quan sát Giao diện : Hệ thống chặn đúng hạn mức 3 mã (HTTP 400, redirect_game=True) và hướng dẫn sang Game/Shop.
+  + Mã phản hồi API    : HTTP 400 (22.5 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_FUNC_14] 127.0.0.1 - - [05/Nov/2026 04:56:13] "POST /api/vouchers/claim HTTP/1.1" 400 (11.4 ms)
+--------------------------------------------------------------------------
+[04:56:13.500] [TC_FUNC_14 - BƯỚC 2] Mở Trang Gian hàng riêng (seller_id=10) & bấm 'Lưu Mã Shop'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/vouchers/claim-shop
+  + Quan sát Giao diện : Lưu thành công mã độc quyền của Shop [SHOP10V25K] vào Ví người dùng.
+  + Mã phản hồi API    : HTTP 200 (71.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_14] 127.0.0.1 - - [05/Nov/2026 04:56:13] "POST /api/vouchers/claim-shop HTTP/1.1" 200 (64.4 ms)
+--------------------------------------------------------------------------
+[04:56:13.764] [TC_FUNC_15 - BƯỚC 1] Chọn giống Cây Khởi Nghiệp (0 Xu, 30s) & bấm '🌱 Gieo Cây' vào ô đất số 2
+  + URL / Endpoint     : http://127.0.0.1:8000/api/minigame/farm/plant
+  + Quan sát Giao diện : Gieo cây thành công vào ô số 2: Đã gieo Cây Voucher Khởi Nghiệp (0 Xu)! Thu hoạch sẽ nhận 2,000 Xu + Mã VOUCHER15K.
+  + Mã phản hồi API    : HTTP 200 (37.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_15] 127.0.0.1 - - [05/Nov/2026 04:56:13] "POST /api/minigame/farm/plant HTTP/1.1" 200 (20.5 ms)
+--------------------------------------------------------------------------
+[04:56:13.764] [TC_FUNC_15 - BƯỚC 2] Bấm nút '💧 Tưới Nước Giảm 25% Thời Gian' trên ô đất số 2
+  + URL / Endpoint     : http://127.0.0.1:8000/api/minigame/farm/water
+  + Quan sát Giao diện : Thời gian chờ thu hoạch giảm 25% (Từ 30s xuống còn 23s).
+  + Mã phản hồi API    : HTTP 200 (28.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_15] 127.0.0.1 - - [05/Nov/2026 04:56:13] "POST /api/minigame/farm/water HTTP/1.1" 200 (21.9 ms)
+--------------------------------------------------------------------------
+[04:56:14.017] [TC_FUNC_16 - BƯỚC 1] Mở trang Vòng quay (/services/minigame/minigame.html) kiểm tra đĩa quay 8 ô
+  + URL / Endpoint     : http://127.0.0.1:8000/services/minigame/minigame.html
+  + Quan sát Giao diện : Tải trang Vòng quay độc lập thành công (6691 bytes).
+  + Mã phản hồi API    : HTTP 200 (9.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_16] 127.0.0.1 - - [05/Nov/2026 04:56:13] "GET /services/minigame/minigame.html HTTP/1.1" 200 (1.7 ms)
+--------------------------------------------------------------------------
+[04:56:14.018] [TC_FUNC_16 - BƯỚC 2] Bấm nút 'QUAY' ở tâm vòng quay may mắn
+  + URL / Endpoint     : http://127.0.0.1:8000/api/minigame/spin
+  + Quan sát Giao diện : Trúng thưởng [20.000 Xu] (Ô số 2), Ví mới: 628000 Xu.
+  + Mã phản hồi API    : HTTP 200 (40.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_16] 127.0.0.1 - - [05/Nov/2026 04:56:13] "POST /api/minigame/spin HTTP/1.1" 200 (27.0 ms)
+--------------------------------------------------------------------------
+[04:56:14.247] [TC_FUNC_17 - BƯỚC 1] Đọc tệp data_json/1_danh_sach_gian_hang.json trong Trung tâm Admin
+  + URL / Endpoint     : http://127.0.0.1:8000/api/settings/json-file/shops?reset=1
+  + Quan sát Giao diện : Đọc thành công tệp data_json/1_danh_sach_gian_hang.json.
+  + Mã phản hồi API    : HTTP 200 (26.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_17] 127.0.0.1 - - [05/Nov/2026 04:56:14] "GET /api/settings/json-file/shops?reset=1 HTTP/1.1" 200 (20.1 ms)
+--------------------------------------------------------------------------
+[04:56:14.248] [TC_FUNC_17 - BƯỚC 2] Kiểm đếm danh sách Gian hàng đang hoạt động trong SQLite
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/list-stores
+  + Quan sát Giao diện : Hệ thống có đầy đủ 27 Gian hàng (Shop Mall, Yêu Thích, Thường) trong SQLite.
+  + Mã phản hồi API    : HTTP 200 (24.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_17] 127.0.0.1 - - [05/Nov/2026 04:56:14] "GET /api/seller/list-stores HTTP/1.1" 200 (8.3 ms)
+--------------------------------------------------------------------------
+[04:56:14.471] [TC_FUNC_18 - BƯỚC 1] Cập nhật màu sắc, nâng hạng Shop Mall & bật Tích xanh cho Shop ID=10
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/store-customization
+  + Quan sát Giao diện : Đã lưu shop_tier='mall', verified_tick=1.
+  + Mã phản hồi API    : HTTP 200 (29.6 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_18] 127.0.0.1 - - [05/Nov/2026 04:56:14] "PUT /api/seller/store-customization HTTP/1.1" 200 (23.9 ms)
+--------------------------------------------------------------------------
+[04:56:14.472] [TC_FUNC_18 - BƯỚC 2] Mở Trang Gian hàng độc lập (/services/seller/store.html?seller_id=10)
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/storefront/10
+  + Quan sát Giao diện : Trang riêng của Shop hiển thị 8 SP, tổng bán 373 và điểm 4.96★.
+  + Mã phản hồi API    : HTTP 200 (25.5 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_18] 127.0.0.1 - - [05/Nov/2026 04:56:14] "GET /api/seller/storefront/10 HTTP/1.1" 200 (17.5 ms)
+--------------------------------------------------------------------------
+[04:56:14.877] [TC_FUNC_19 - BƯỚC 1] Đăng sản phẩm mới với đơn vị tính 'Set' và 'Bảo hành 18 tháng tại Shop'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/products
+  + Quan sát Giao diện : Tạo thành công SP-590 với đơn vị 'Set'.
+  + Mã phản hồi API    : HTTP 200 (40.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_19] 127.0.0.1 - - [05/Nov/2026 04:56:14] "POST /api/seller/products HTTP/1.1" 200 (29.4 ms)
+--------------------------------------------------------------------------
+[04:56:14.877] [TC_FUNC_19 - BƯỚC 2] Mở Modal Sửa nhanh SP-590, hạ giá xuống 1.650.000 Xu & nâng bảo hành 24 tháng
+  + URL / Endpoint     : http://127.0.0.1:8000/api/products/590
+  + Quan sát Giao diện : Giá trong SQLite cập nhật thành 1650000.0 Xu, bắn 1 thông báo giảm giá Wishlist.
+  + Mã phản hồi API    : HTTP 200 (87.6 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_19] 127.0.0.1 - - [05/Nov/2026 04:56:14] "PUT /api/products/590 HTTP/1.1" 200 (65.1 ms)
+--------------------------------------------------------------------------
+[04:56:15.369] [TC_FUNC_20 - BƯỚC 1] Khách gửi đánh giá 5 sao tại trang Chi tiết sản phẩm SP-590
+  + URL / Endpoint     : http://127.0.0.1:8000/api/products/590/reviews
+  + Quan sát Giao diện : Lưu đánh giá thành công, điểm trung bình mới: 5.0★.
+  + Mã phản hồi API    : HTTP 200 (65.0 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_20] 127.0.0.1 - - [05/Nov/2026 04:56:14] "POST /api/products/590/reviews HTTP/1.1" 200 (41.5 ms)
+--------------------------------------------------------------------------
+[04:56:15.369] [TC_FUNC_20 - BƯỚC 2] Chủ Shop bấm nút '🤖 Phân Tích Mặt Hàng Này' trong Kênh Người Bán
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/ai-product-analytics
+  + Quan sát Giao diện : AI trả về báo cáo phân tích tồn kho & tỷ lệ chuyển đổi (0.0%).
+  + Mã phản hồi API    : HTTP 200 (215.1 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_20] 127.0.0.1 - - [05/Nov/2026 04:56:15] "POST /api/seller/ai-product-analytics HTTP/1.1" 200 (207.6 ms)
+--------------------------------------------------------------------------
+[04:56:15.727] [TC_FUNC_21 - BƯỚC 1] Lưu địa chỉ nhận hàng 2 nhóm (Số nhà/Đường + Phường/Xã/Tỉnh) vào Sổ địa chỉ
+  + URL / Endpoint     : http://127.0.0.1:8000/api/orders/addresses
+  + Quan sát Giao diện : Lưu thành công vào bảng user_addresses (Tổng: 1 địa chỉ).
+  + Mã phản hồi API    : HTTP 200 (32.5 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_21] 127.0.0.1 - - [05/Nov/2026 04:56:15] "POST /api/orders/addresses HTTP/1.1" 200 (26.3 ms)
+--------------------------------------------------------------------------
+[04:56:15.727] [TC_FUNC_21 - BƯỚC 2] Áp mã VOUCHER15K (-15K Xu) + Bật trừ Ví Xu & bấm '🛒 Xác Nhận Đặt Hàng'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/orders/checkout
+  + Quan sát Giao diện : Tạo Đơn #9 (pending): Tiền hàng 550000 - Voucher 15000 - Xu 535000 = Cần thu 0 Xu.
+  + Mã phản hồi API    : HTTP 200 (142.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_21] 127.0.0.1 - - [05/Nov/2026 04:56:15] "POST /api/orders/checkout HTTP/1.1" 200 (127.4 ms)
+--------------------------------------------------------------------------
+[04:56:16.052] [TC_FUNC_22 - BƯỚC 1] Shop bấm nút '1. Xác nhận nhận đơn' cho Đơn hàng #9
+  + URL / Endpoint     : http://127.0.0.1:8000/api/tracking/shop-confirm/9
+  + Quan sát Giao diện : Đơn #9 chuyển sang trạng thái 'confirmed' kèm thời gian xác nhận.
+  + Mã phản hồi API    : HTTP 200 (49.0 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_22] 127.0.0.1 - - [05/Nov/2026 04:56:15] "POST /api/tracking/shop-confirm/9 HTTP/1.1" 200 (24.3 ms)
+--------------------------------------------------------------------------
+[04:56:16.052] [TC_FUNC_22 - BƯỚC 2] Shop gắn Mã vận chuyển 'GHN-NVD-9-8899' (Giao Hàng Nhanh) & bàn giao vận chuyển
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/orders/9/tracking-code
+  + Quan sát Giao diện : Đơn chuyển sang 'shipping', lưu mã vận đơn [GHN-NVD-9-8899] và gửi thông báo 🔔 cho khách.
+  + Mã phản hồi API    : HTTP 200 (63.6 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_22] 127.0.0.1 - - [05/Nov/2026 04:56:15] "POST /api/seller/orders/9/tracking-code HTTP/1.1" 200 (45.2 ms)
+--------------------------------------------------------------------------
+[04:56:16.322] [TC_FUNC_23 - BƯỚC 1] Shop bấm nút '🖨️ In Phiếu' xuất biên lai nhiệt 80mm cho Đơn #9
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/orders/9/receipt
+  + Quan sát Giao diện : Xuất biên lai HTML có mã vạch Barcode & QR Code (5435 bytes).
+  + Mã phản hồi API    : HTTP 200 (32.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_23] 127.0.0.1 - - [05/Nov/2026 04:56:16] "GET /api/seller/orders/9/receipt HTTP/1.1" 200 (14.2 ms)
+--------------------------------------------------------------------------
+[04:56:16.323] [TC_FUNC_23 - BƯỚC 2] Khách nhập Mã vận đơn 'GHN-NVD-9-8899' vào ô Tra cứu hành trình đơn hàng
+  + URL / Endpoint     : http://127.0.0.1:8000/api/tracking/lookup?q=GHN-NVD-9-8899
+  + Quan sát Giao diện : Tìm thấy chính xác Đơn #9 qua mã vận đơn GHN-NVD-9-8899, hiển thị ETA dự kiến +24h.
+  + Mã phản hồi API    : HTTP 200 (16.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_23] 127.0.0.1 - - [05/Nov/2026 04:56:16] "GET /api/tracking/lookup?q=GHN-NVD-9-8899 HTTP/1.1" 200 (9.0 ms)
+--------------------------------------------------------------------------
+[04:56:16.653] [TC_FUNC_24 - BƯỚC 1] Admin bấm nút '⏱ Chỉnh âm -24h (Giao chậm)' cho Đơn #9
+  + URL / Endpoint     : http://127.0.0.1:8000/api/tracking/admin-adjust-eta/9
+  + Quan sát Giao diện : Thời gian dự kiến chuyển về -24 giờ, bật cảnh báo đỏ Giao hàng chậm trễ.
+  + Mã phản hồi API    : HTTP 200 (46.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_24] 127.0.0.1 - - [05/Nov/2026 04:56:16] "POST /api/tracking/admin-adjust-eta/9 HTTP/1.1" 200 (23.3 ms)
+--------------------------------------------------------------------------
+[04:56:16.654] [TC_FUNC_24 - BƯỚC 2] Chọn lý do trễ & bấm nút '🔍 Điều Tra Lý Do & Tặng Voucher Ship Hỏa Tốc'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/tracking/investigate-delay/9
+  + Quan sát Giao diện : Đã lưu kết luận điều tra và tặng mã HOATOC50K (Ship Hỏa Tốc 50K) + 15.000 Xu vào Ví khách.
+  + Mã phản hồi API    : HTTP 200 (73.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_24] 127.0.0.1 - - [05/Nov/2026 04:56:16] "POST /api/tracking/investigate-delay/9 HTTP/1.1" 200 (66.7 ms)
+--------------------------------------------------------------------------
+[04:56:16.972] [TC_FUNC_25 - BƯỚC 1] Khách bấm nút '✅ Đã Nhận Được Hàng' trên thẻ Đơn #9
+  + URL / Endpoint     : http://127.0.0.1:8000/api/tracking/confirm-escrow/9
+  + Quan sát Giao diện : Xác nhận nhận hàng thành công: Cảm ơn bạn đã xác nhận nhận được hàng! Đơn hàng số 9 đã hoàn tất.
+  + Mã phản hồi API    : HTTP 200 (27.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_25] 127.0.0.1 - - [05/Nov/2026 04:56:16] "POST /api/tracking/confirm-escrow/9 HTTP/1.1" 200 (21.9 ms)
+--------------------------------------------------------------------------
+[04:56:16.972] [TC_FUNC_25 - BƯỚC 2] Truy vấn lại trạng thái đơn hàng và trạng thái thanh toán trong SQLite
+  + URL / Endpoint     : http://127.0.0.1:8000/api/tracking/lookup?q=9
+  + Quan sát Giao diện : Đơn #9 chuyển sang status='completed', escrow_status='released'.
+  + Mã phản hồi API    : HTTP 200 (62.5 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_25] 127.0.0.1 - - [05/Nov/2026 04:56:16] "GET /api/tracking/lookup?q=9 HTTP/1.1" 200 (38.4 ms)
+--------------------------------------------------------------------------
+[04:56:17.303] [TC_FUNC_26 - BƯỚC 1] Mở trang Điều khoản (/services/legal/terms.html) & lọc riêng đối tượng Người Mua
+  + URL / Endpoint     : http://127.0.0.1:8000/api/legal/clauses?audience=buyer
+  + Quan sát Giao diện : Lọc chính xác 10 điều khoản dành riêng cho Người mua (audience='buyer').
+  + Mã phản hồi API    : HTTP 200 (39.5 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_26] 127.0.0.1 - - [05/Nov/2026 04:56:17] "GET /api/legal/clauses?audience=buyer HTTP/1.1" 200 (34.1 ms)
+--------------------------------------------------------------------------
+[04:56:17.303] [TC_FUNC_26 - BƯỚC 2] Admin sửa Điều khoản ID=33 & kiểm tra phát Thông báo Pháp lý Đặc biệt
+  + URL / Endpoint     : http://127.0.0.1:8000/api/legal/clauses/33
+  + Quan sát Giao diện : Nâng lên bản v4, lưu lịch sử Diff và bắn Thông báo Đặc biệt tới 15 tài khoản.
+  + Mã phản hồi API    : HTTP 200 (61.1 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_26] 127.0.0.1 - - [05/Nov/2026 04:56:17] "PUT /api/legal/clauses/33 HTTP/1.1" 200 (53.3 ms)
+--------------------------------------------------------------------------
+[04:56:17.639] [TC_FUNC_27 - BƯỚC 1] Admin bấm nút '▶ Bật Sự Kiện Này' cho chiến dịch Siêu Sale 11/11
+  + URL / Endpoint     : http://127.0.0.1:8000/api/settings/admin/events/toggle
+  + Quan sát Giao diện : Kích hoạt thành công: Sự kiện [Sự Kiện 11/11 - Siêu Sale Độc Thân & Đại Tiệc Công Nghệ] (11/11): ĐÃ BẬT thành công!
+  + Mã phản hồi API    : HTTP 200 (34.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_27] 127.0.0.1 - - [05/Nov/2026 04:56:17] "POST /api/settings/admin/events/toggle HTTP/1.1" 200 (28.9 ms)
+--------------------------------------------------------------------------
+[04:56:17.640] [TC_FUNC_27 - BƯỚC 2] Mở Tab 1 Trung tâm Admin xem Thống kê Voucher, Cây trồng & Dự báo xu hướng
+  + URL / Endpoint     : http://127.0.0.1:8000/api/admin-dispute/overview
+  + Quan sát Giao diện : Tổng hợp 12 mã Voucher, 4 giống cây & 11 nhóm ngành dự báo.
+  + Mã phản hồi API    : HTTP 200 (118.4 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_27] 127.0.0.1 - - [05/Nov/2026 04:56:17] "GET /api/admin-dispute/overview HTTP/1.1" 200 (111.5 ms)
+--------------------------------------------------------------------------
+[04:56:18.868] [TC_FUNC_28 - BƯỚC 1] Mở Tab Quy trình SOP trong Admin kiểm tra Bộ 10 Quy trình chuẩn (SOP_01 -> SOP_10)
+  + URL / Endpoint     : http://127.0.0.1:8000/api/admin-dispute/workflows
+  + Quan sát Giao diện : Bảng dispute_workflows lưu đầy đủ 10/10 Quy trình SOP chuẩn.
+  + Mã phản hồi API    : HTTP 200 (44.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_28] 127.0.0.1 - - [05/Nov/2026 04:56:18] "GET /api/admin-dispute/workflows HTTP/1.1" 200 (26.9 ms)
+--------------------------------------------------------------------------
+[04:56:18.869] [TC_FUNC_28 - BƯỚC 2] Bấm nút '🤖 Chạy AI Đối Chiếu Điều Khoản & SOP' cho hồ sơ tranh chấp #41
+  + URL / Endpoint     : http://127.0.0.1:8000/api/admin-dispute/disputes/41/evaluate-ai
+  + Quan sát Giao diện : AI chấm điểm rủi ro 84% (Vi Phạm Nghĩa Vụ Shop (SOP_06_BAO_HANH_SHOP)) & hoàn Xu cho khách.
+  + Mã phản hồi API    : HTTP 200 (383.0 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_28] 127.0.0.1 - - [05/Nov/2026 04:56:18] "POST /api/admin-dispute/disputes/41/evaluate-ai HTTP/1.1" 200 (374.6 ms)
+--------------------------------------------------------------------------
+[04:56:19.524] [TC_NFUNC_29 - BƯỚC 1] Đo thời gian xử lý thuật toán Weighted Hybrid Recommendation trên toàn bộ Catalog
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?user_id=49
+  + Quan sát Giao diện : Thời gian xử lý thực tế: 406.2 ms (Đạt chuẩn hiệu năng).
+  + Mã phản hồi API    : HTTP 200 (406.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_29] 127.0.0.1 - - [05/Nov/2026 04:56:19] "GET /api/home/products?user_id=49 HTTP/1.1" 200 (398.1 ms)
+--------------------------------------------------------------------------
+[04:56:19.525] [TC_NFUNC_29 - BƯỚC 2] Đo thời gian phản hồi API quét tài nguyên tĩnh (Logo & Banners)
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/site-assets
+  + Quan sát Giao diện : Thời gian phản hồi: 9.2 ms | Độ trễ trung bình đạt 207.7 ms.
+  + Mã phản hồi API    : HTTP 200 (9.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_29] 127.0.0.1 - - [05/Nov/2026 04:56:19] "GET /api/home/site-assets HTTP/1.1" 200 (1.1 ms)
+--------------------------------------------------------------------------
+[04:56:20.267] [TC_NFUNC_30 - BƯỚC 1] Đo độ trễ khử dấu Unicode NFD và quét từ điển đồng nghĩa trên 40 sản phẩm
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?q=dong%20ho%20thong%20minh
+  + Quan sát Giao diện : Độ trễ tìm kiếm thông minh: 469.9 ms (Trả về 50 SP).
+  + Mã phản hồi API    : HTTP 200 (469.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_30] 127.0.0.1 - - [05/Nov/2026 04:56:20] "GET /api/home/products?q=dong%20ho%20thong%20minh HTTP/1.1" 200 (463.9 ms)
+--------------------------------------------------------------------------
+[04:56:20.268] [TC_NFUNC_30 - BƯỚC 2] Đo độ trễ truy vấn kết hợp 2 bảng SQL user_favorites & user_cart_items
+  + URL / Endpoint     : http://127.0.0.1:8000/api/compare/list?user_id=49
+  + Quan sát Giao diện : Độ trễ truy vấn 2 luồng So sánh: 44.3 ms.
+  + Mã phản hồi API    : HTTP 200 (44.3 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_30] 127.0.0.1 - - [05/Nov/2026 04:56:20] "GET /api/compare/list?user_id=49 HTTP/1.1" 200 (37.6 ms)
+--------------------------------------------------------------------------
+[04:56:20.623] [TC_NFUNC_31 - BƯỚC 1] Đo thời gian thực thi các truy vấn SQL GROUP BY tổng hợp 16 chỉ số Admin
+  + URL / Endpoint     : http://127.0.0.1:8000/api/admin-dispute/overview
+  + Quan sát Giao diện : Thời gian tổng hợp toàn sàn: 114.6 ms.
+  + Mã phản hồi API    : HTTP 200 (114.6 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_31] 127.0.0.1 - - [05/Nov/2026 04:56:20] "GET /api/admin-dispute/overview HTTP/1.1" 200 (109.2 ms)
+--------------------------------------------------------------------------
+[04:56:20.624] [TC_NFUNC_31 - BƯỚC 2] Đo thời gian phân tích Radar xu hướng cho Kênh Người Bán
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/market-trends
+  + Quan sát Giao diện : Thời gian phản hồi Radar xu hướng: 28.5 ms.
+  + Mã phản hồi API    : HTTP 200 (28.5 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_31] 127.0.0.1 - - [05/Nov/2026 04:56:20] "GET /api/seller/market-trends HTTP/1.1" 200 (12.6 ms)
+--------------------------------------------------------------------------
+[04:56:21.784] [TC_NFUNC_32 - BƯỚC 1] Gửi yêu cầu đăng nhập với mật khẩu sai để kiểm tra cơ chế băm mật khẩu Werkzeug
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/login
+  + Quan sát Giao diện : Server chặn chính xác bằng mã HTTP 401: Sai Email/Tên đăng nhập hoặc Mật khẩu
+  + Mã phản hồi API    : HTTP 401 (581.0 ms) -> HTTP 401
+  + Dòng Log Server    : [TC_NFUNC_32] 127.0.0.1 - - [05/Nov/2026 04:56:21] "POST /api/auth/login HTTP/1.1" 401 (575.0 ms)
+--------------------------------------------------------------------------
+[04:56:21.786] [TC_NFUNC_32 - BƯỚC 2] Gửi yêu cầu đăng nhập với Email không tồn tại trong hệ thống
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/login
+  + Quan sát Giao diện : Server từ chối truy cập với mã HTTP 401 (Không tiết lộ thông tin nhạy cảm).
+  + Mã phản hồi API    : HTTP 401 (321.0 ms) -> HTTP 401
+  + Dòng Log Server    : [TC_NFUNC_32] 127.0.0.1 - - [05/Nov/2026 04:56:21] "POST /api/auth/login HTTP/1.1" 401 (297.9 ms)
+--------------------------------------------------------------------------
+[04:56:22.819] [TC_NFUNC_33 - BƯỚC 1] Gửi lặp yêu cầu xác minh CCCD09090 trên tài khoản đã nhận thưởng 100.000 Xu
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/verify-identity
+  + Quan sát Giao diện : Chặn thành công bằng HTTP 400: Tài khoản của bạn đã xác minh và nhận gói thưởng 100.000 Xu trước đó rồi!
+  + Mã phản hồi API    : HTTP 400 (397.6 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_33] 127.0.0.1 - - [05/Nov/2026 04:56:22] "POST /api/auth/verify-identity HTTP/1.1" 400 (378.2 ms)
+--------------------------------------------------------------------------
+[04:56:22.819] [TC_NFUNC_33 - BƯỚC 2] Gửi mã định danh không hợp lệ (< 4 ký tự) để kiểm tra bộ lọc đầu vào
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/verify-identity
+  + Quan sát Giao diện : Chặn mã ngắn bằng HTTP 400: Vui lòng nhập mã định danh hợp lệ (VD: CCCD09090)!
+  + Mã phản hồi API    : HTTP 400 (421.5 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_33] 127.0.0.1 - - [05/Nov/2026 04:56:22] "POST /api/auth/verify-identity HTTP/1.1" 400 (415.0 ms)
+--------------------------------------------------------------------------
+[04:56:23.082] [TC_NFUNC_34 - BƯỚC 1] Gửi request nhận lại mã VOUCHER15K đã có trong Ví user_vouchers
+  + URL / Endpoint     : http://127.0.0.1:8000/api/vouchers/claim
+  + Quan sát Giao diện : Ràng buộc UNIQUE chặn trùng với mã HTTP 400: Mã VOUCHER15K đã có trong Ví Voucher của bạn rồi!
+  + Mã phản hồi API    : HTTP 400 (19.5 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_34] 127.0.0.1 - - [05/Nov/2026 04:56:22] "POST /api/vouchers/claim HTTP/1.1" 400 (14.1 ms)
+--------------------------------------------------------------------------
+[04:56:23.082] [TC_NFUNC_34 - BƯỚC 2] Gửi request nhận lại mã giảm giá độc quyền của Shop lần thứ 2
+  + URL / Endpoint     : http://127.0.0.1:8000/api/vouchers/claim-shop
+  + Quan sát Giao diện : Chặn nhận trùng mã Shop với HTTP 400: Bạn đã lưu mã SHOP10V25K của Nivida Mall trong Ví rồi!
+  + Mã phản hồi API    : HTTP 400 (15.7 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_34] 127.0.0.1 - - [05/Nov/2026 04:56:22] "POST /api/vouchers/claim-shop HTTP/1.1" 400 (8.9 ms)
+--------------------------------------------------------------------------
+[04:56:23.305] [TC_NFUNC_35 - BƯỚC 1] Gửi request điểm danh lần thứ 2 trong cùng một ngày
+  + URL / Endpoint     : http://127.0.0.1:8000/api/minigame/checkin
+  + Quan sát Giao diện : Chặn điểm danh lặp bằng HTTP 400: Hôm nay bạn đã điểm danh rồi!
+  + Mã phản hồi API    : HTTP 400 (18.4 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_35] 127.0.0.1 - - [05/Nov/2026 04:56:23] "POST /api/minigame/checkin HTTP/1.1" 400 (4.0 ms)
+--------------------------------------------------------------------------
+[04:56:23.305] [TC_NFUNC_35 - BƯỚC 2] Gửi request tưới nước lần thứ 2 vào ô đất số 2 đã tưới
+  + URL / Endpoint     : http://127.0.0.1:8000/api/minigame/farm/water
+  + Quan sát Giao diện : Chặn tưới nước lặp bằng HTTP 400: Cây Voucher này đã được tưới nước rồi
+  + Mã phản hồi API    : HTTP 400 (11.7 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_35] 127.0.0.1 - - [05/Nov/2026 04:56:23] "POST /api/minigame/farm/water HTTP/1.1" 400 (5.2 ms)
+--------------------------------------------------------------------------
+[04:56:23.502] [TC_NFUNC_36 - BƯỚC 1] Gửi yêu cầu đặt hàng với danh sách sản phẩm rỗng (items=[])
+  + URL / Endpoint     : http://127.0.0.1:8000/api/orders/checkout
+  + Quan sát Giao diện : Chặn giỏ hàng trống bằng HTTP 400: Giỏ hàng đang trống!
+  + Mã phản hồi API    : HTTP 400 (10.9 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_36] 127.0.0.1 - - [05/Nov/2026 04:56:23] "POST /api/orders/checkout HTTP/1.1" 400 (3.4 ms)
+--------------------------------------------------------------------------
+[04:56:23.502] [TC_NFUNC_36 - BƯỚC 2] Gửi yêu cầu đặt hàng Chuyển khoản nhưng chưa bấm xác nhận đã chuyển (transfer_confirmed=False)
+  + URL / Endpoint     : http://127.0.0.1:8000/api/orders/checkout
+  + Quan sát Giao diện : Chặn thanh toán chưa xác nhận bằng HTTP 400: Vui lòng bấm nút 'Xác nhận đã chuyển khoản' trước khi hoàn tất đơn hàng!
+  + Mã phản hồi API    : HTTP 400 (8.7 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_36] 127.0.0.1 - - [05/Nov/2026 04:56:23] "POST /api/orders/checkout HTTP/1.1" 400 (2.9 ms)
+--------------------------------------------------------------------------
+[04:56:23.710] [TC_NFUNC_37 - BƯỚC 1] Gửi lệnh PUT sửa Gian hàng với seller_id=999999 không tồn tại trong SQLite
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/store-customization
+  + Quan sát Giao diện : Server kiểm tra khóa chính và trả về đúng HTTP 404: Không tìm thấy Gian hàng có ID=999999 trong cơ sở dữ liệu
+  + Mã phản hồi API    : HTTP 404 (10.0 ms) -> HTTP 404
+  + Dòng Log Server    : [TC_NFUNC_37] 127.0.0.1 - - [05/Nov/2026 04:56:23] "PUT /api/seller/store-customization HTTP/1.1" 404 (4.6 ms)
+--------------------------------------------------------------------------
+[04:56:23.711] [TC_NFUNC_37 - BƯỚC 2] Gửi lệnh PUT sửa Sản phẩm với product_id=999999 không tồn tại trong SQLite
+  + URL / Endpoint     : http://127.0.0.1:8000/api/products/999999
+  + Quan sát Giao diện : Server từ chối cập nhật ảo và trả về đúng HTTP 404: Không tìm thấy sản phẩm ID=999999 để cập nhật
+  + Mã phản hồi API    : HTTP 404 (14.6 ms) -> HTTP 404
+  + Dòng Log Server    : [TC_NFUNC_37] 127.0.0.1 - - [05/Nov/2026 04:56:23] "PUT /api/products/999999 HTTP/1.1" 404 (7.9 ms)
+--------------------------------------------------------------------------
+[04:56:24.041] [TC_NFUNC_38 - BƯỚC 1] Kiểm tra bảng mã CSS toàn cục (/core/global.css) hỗ trợ biến màu Dark/Light Mode
+  + URL / Endpoint     : http://127.0.0.1:8000/core/global.css
+  + Quan sát Giao diện : Tệp global.css (11681 bytes) định nghĩa đầy đủ [data-theme='dark'] và .header-notif-btn.
+  + Mã phản hồi API    : HTTP 200 (29.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_38] 127.0.0.1 - - [05/Nov/2026 04:56:23] "GET /core/global.css HTTP/1.1" 200 (1.3 ms)
+--------------------------------------------------------------------------
+[04:56:24.041] [TC_NFUNC_38 - BƯỚC 2] Kiểm tra tệp điều khiển trung tâm (/core/main.js) hỗ trợ chuyển đổi Sáng/Tối & Khay thông báo
+  + URL / Endpoint     : http://127.0.0.1:8000/core/main.js
+  + Quan sát Giao diện : Tệp main.js (49375 bytes) tích hợp toggleQuickThemeMode() và refreshHeaderNotifications().
+  + Mã phản hồi API    : HTTP 200 (26.5 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_38] 127.0.0.1 - - [05/Nov/2026 04:56:23] "GET /core/main.js HTTP/1.1" 200 (1.2 ms)
+--------------------------------------------------------------------------
+[04:56:24.301] [TC_NFUNC_39 - BƯỚC 1] Mở trang Build PC (/services/pc_builder/pc-builder.html) kiểm tra trạng thái khóa thao tác
+  + URL / Endpoint     : http://127.0.0.1:8000/services/pc_builder/pc-builder.html
+  + Quan sát Giao diện : Trang hiển thị nhãn '🚧 TÍNH NĂNG ĐANG PHÁT TRIỂN' và khóa vùng chọn linh kiện (is_locked=True).
+  + Mã phản hồi API    : HTTP 200 (24.7 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_39] 127.0.0.1 - - [05/Nov/2026 04:56:24] "GET /services/pc_builder/pc-builder.html HTTP/1.1" 200 (1.2 ms)
+--------------------------------------------------------------------------
+[04:56:24.302] [TC_NFUNC_39 - BƯỚC 2] Kiểm tra nút điều hướng người dùng sang trang So sánh sản phẩm hoạt động ổn định
+  + URL / Endpoint     : http://127.0.0.1:8000/services/compare/compare.html
+  + Quan sát Giao diện : Trang So sánh & Wishlist mở thành công (HTTP 200).
+  + Mã phản hồi API    : HTTP 200 (8.3 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_39] 127.0.0.1 - - [05/Nov/2026 04:56:24] "GET /services/compare/compare.html HTTP/1.1" 200 (1.2 ms)
+--------------------------------------------------------------------------
+[04:56:24.555] [TC_NFUNC_40 - BƯỚC 1] Truy vấn bộ đệm Nhật ký Máy chủ Web (/api/settings/server-logs)
+  + URL / Endpoint     : http://127.0.0.1:8000/api/settings/server-logs?limit=50
+  + Quan sát Giao diện : Máy chủ Flask ghi nhận 50 bản ghi HTTP thực tế trong logs/web_server.log.
+  + Mã phản hồi API    : HTTP 200 (16.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_40] 127.0.0.1 - - [05/Nov/2026 04:56:24] "GET /api/settings/server-logs?limit=50 HTTP/1.1" 200 (16.9 ms)
+--------------------------------------------------------------------------
+[04:56:24.556] [TC_NFUNC_40 - BƯỚC 2] Kiểm tra tệp Log Báo cáo Độc lập (independent_server_trace.log) của phiên kiểm thử hiện tại
+  + URL / Endpoint     : C:\Users\Nguyen Han K4\Downloads\Nvdia\test_sessions\active_session\Phien_Nguyen_Hung_20261105_045602\independent_server_trace.log
+  + Quan sát Giao diện : Tệp Log độc lập của Nguyễn Hưng đã ghi 46,491 bytes kèm bộ ảnh chụp từng bước.
+  + Mã phản hồi API    : HTTP 200 (1.0 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_40] 127.0.0.1 - - [05/Nov/2026 04:56:24] "GET /api/settings/server-logs?limit=50 HTTP/1.1" 200 (16.9 ms)
+--------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
 from database.db_manager import get_db, query_db, execute_db
+from services.compare.api import trigger_wishlist_price_drop_notifications
 
 bp = Blueprint("product_service", __name__)
 
@@ -101,6 +102,16 @@ def update_product(product_id):
     if not new_name:
         return jsonify({"error": "Tên sản phẩm không được để trống"}), 400
 
+    old_db_price = float(existing.get("price") or 0)
+    new_price = float(data.get("price", old_db_price))
+    new_old_price = float(data.get("old_price", existing.get("old_price") or 0))
+    if new_price < old_db_price and new_old_price <= new_price:
+        new_old_price = old_db_price
+
+    image_url = str(data.get("image_url", "")).strip()
+    if not image_url:
+        image_url = existing.get("image_url") or "/assets/icons/icon.png"
+
     execute_db(
         """UPDATE products
            SET name = ?, price = ?, old_price = ?, discount_badge = ?, stock = ?,
@@ -108,8 +119,8 @@ def update_product(product_id):
            WHERE id = ?""",
         (
             new_name,
-            float(data.get("price", existing["price"])),
-            float(data.get("old_price", existing.get("old_price") or 0)),
+            new_price,
+            new_old_price,
             str(data.get("discount_badge", existing.get("discount_badge") or "")),
             int(data.get("stock", existing.get("stock") or 0)),
             str(data.get("category", existing.get("category") or "gpu")),
@@ -118,13 +129,17 @@ def update_product(product_id):
             str(data.get("warranty_policy", existing.get("warranty_policy") or "Bảo hành 12 tháng tại Shop")),
             int(data.get("is_flash_sale", existing.get("is_flash_sale") or 0)),
             str(data.get("description", existing.get("description") or "")),
-            str(data.get("image_url", existing.get("image_url") or "")),
+            image_url,
             product_id
         )
     )
+    notified_cnt = trigger_wishlist_price_drop_notifications(
+        product_id, max(old_db_price, new_old_price), new_price, new_name
+    )
     updated_prod = query_db("SELECT * FROM products WHERE id = ?", (product_id,), one=True)
     return jsonify({
-        "message": "Cập nhật sản phẩm & hình ảnh thành công",
+        "message": f"Cập nhật sản phẩm thành công!{f' (Đã gửi {notified_cnt} thông báo giảm giá Wishlist)' if notified_cnt > 0 else ''}",
+        "notified_wishlisters": notified_cnt,
         "product": updated_prod
     })
 

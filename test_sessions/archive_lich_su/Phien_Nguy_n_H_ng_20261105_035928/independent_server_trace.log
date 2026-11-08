@@ -1,0 +1,44 @@
+=== BÁO CÁO LOG ĐỘC LẬP (INDEPENDENT QA TRACE LOG) ===
+Người kiểm thử (Tester) : Nguyễn Hưng
+Chế độ chạy (Mode)      : Bán tự động (Có giám sát từng bước)
+Mã phiên (Session ID)   : Phien_Nguy_n_H_ng_20261105_035928
+Thời gian bắt đầu       : 03:59:28 05/11/2026
+Số phiên cũ đã lưu trữ  : 0 phiên (Đã chuyển vào test_sessions/archive_lich_su/)
+==============================================================================
+
+[03:59:31.570] [TC_FUNC_01 - BƯỚC 1] Mở trang Đăng ký (/services/auth/auth.html) & Kiểm tra nút Đăng ký
+  + URL / Endpoint     : http://127.0.0.1:8000/services/auth/auth.html
+  + Quan sát Giao diện : Trang Đăng ký mở thành công (6926 bytes), hiển thị nút '✨ Đăng Ký Tài Khoản'.
+  + Mã phản hồi API    : HTTP 200 (97.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_01] 127.0.0.1 - - [05/Nov/2026 03:59:30] "GET /services/auth/auth.html HTTP/1.1" 200 (91.1 ms)
+--------------------------------------------------------------------------
+[03:59:31.573] [TC_FUNC_01 - BƯỚC 2] Điền thông tin & Bấm nút 'Hoàn Tất Đăng Ký'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/register
+  + Quan sát Giao diện : Tạo User ID=46 thành công, khởi tạo is_verified=0 và bật Modal chọn 'Xác minh ngay' hoặc 'Để sau'.
+  + Mã phản hồi API    : HTTP 200 (582.0 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_01] 127.0.0.1 - - [05/Nov/2026 03:59:31] "POST /api/auth/register HTTP/1.1" 200 (572.8 ms)
+--------------------------------------------------------------------------
+[03:59:51.570] [TC_FUNC_02 - BƯỚC 1] Kiểm tra trạng thái tài khoản trước khi xác thực CCCD
+  + URL / Endpoint     : http://127.0.0.1:8000/api/settings/profile/46
+  + Quan sát Giao diện : Trạng thái ban đầu: is_verified=0, số dư Ví = 0 Xu.
+  + Mã phản hồi API    : HTTP 200 (43.3 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_02] 127.0.0.1 - - [05/Nov/2026 03:59:50] "GET /api/settings/profile/46 HTTP/1.1" 200 (22.0 ms)
+--------------------------------------------------------------------------
+[03:59:51.571] [TC_FUNC_02 - BƯỚC 2] Nhập mã 'CCCD09090' & Bấm nút '✅ Xác Minh & Nhận 100K'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/verify-identity
+  + Quan sát Giao diện : Cập nhật is_verified=1, cộng Ví = 100000.0 Xu & cấp mã WELCOME100K.
+  + Mã phản hồi API    : HTTP 200 (432.9 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_02] 127.0.0.1 - - [05/Nov/2026 03:59:51] "POST /api/auth/verify-identity HTTP/1.1" 200 (418.9 ms)
+--------------------------------------------------------------------------
+[04:00:41.045] [TC_FUNC_03 - BƯỚC 1] Bấm nút 'Thoát' trên thanh Header để đăng xuất phiên hiện tại
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/logout
+  + Quan sát Giao diện : Đã xóa Session đăng nhập thành công (HTTP 200).
+  + Mã phản hồi API    : HTTP 200 (13.4 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_03] 127.0.0.1 - - [05/Nov/2026 04:00:39] "POST /api/auth/logout HTTP/1.1" 200 (0.3 ms)
+--------------------------------------------------------------------------
+[04:00:41.046] [TC_FUNC_03 - BƯỚC 2] Nhập Email/Mật khẩu & Bấm nút 'Đăng Nhập'
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/login
+  + Quan sát Giao diện : Đăng nhập thành công tài khoản qa_tester_597032@nivida.vn, khôi phục Ví = 100000.0 Xu.
+  + Mã phản hồi API    : HTTP 200 (807.0 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_FUNC_03] 127.0.0.1 - - [05/Nov/2026 04:00:40] "POST /api/auth/login HTTP/1.1" 200 (791.1 ms)
+--------------------------------------------------------------------------

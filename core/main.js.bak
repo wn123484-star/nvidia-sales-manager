@@ -1,6 +1,19 @@
 let popupCloseCallback = null;
 let placeholderRotationTimer = null;
 
+const ALL_PLATFORM_CATEGORIES = [
+    { key: 'gpu', label: 'Card đồ họa (GPU)', keywords: ['gpu', 'rtx', 'card', 'vga', 'do hoa'] },
+    { key: 'watch', label: 'Đồng hồ & Sức khỏe', keywords: ['dong ho', 'watch', 'massage', 'suc khoe', 'binh giu nhiet'] },
+    { key: 'keyboard', label: 'Bàn phím', keywords: ['ban phim', 'keyboard', 'phim co', 'switch'] },
+    { key: 'mouse', label: 'Chuột', keywords: ['chuot', 'mouse', 'wireless', 'dpi'] },
+    { key: 'headphones', label: 'Tai nghe', keywords: ['tai nghe', 'headphone', 'anc', 'bluetooth'] },
+    { key: 'speaker', label: 'Đèn & Gia dụng', keywords: ['den', 'loa', 'speaker', 'gia dung', 'loc khong khi'] },
+    { key: 'bag', label: 'Balo & Phụ kiện', keywords: ['balo', 'tui', 'bag', 'laptop'] },
+    { key: 'cpu', label: 'Vi xử lý (CPU)', keywords: ['cpu', 'core i', 'ryzen', 'vi xu ly'] },
+    { key: 'mainboard', label: 'Mainboard', keywords: ['mainboard', 'bo mach', 'z790', 'b650'] },
+    { key: 'ram', label: 'RAM', keywords: ['ram', 'ddr5', 'ddr4', 'bo nho'] }
+];
+
 function getAuthUser() {
     try {
         const raw = localStorage.getItem('auth_user') || localStorage.getItem('user');
@@ -30,6 +43,23 @@ function formatVND(val) {
     return Number(val || 0).toLocaleString('vi-VN') + ' Xu';
 }
 
+function trackCategoryInterest(catKey, weight = 2) {
+    if (!catKey) return;
+    try {
+        const scores = JSON.parse(localStorage.getItem('nivida_cat_scores') || '{}');
+        scores[catKey] = Number(scores[catKey] || 0) + Number(weight);
+        localStorage.setItem('nivida_cat_scores', JSON.stringify(scores));
+    } catch {}
+}
+
+function getCategoryInterestScores() {
+    try {
+        return JSON.parse(localStorage.getItem('nivida_cat_scores') || '{}');
+    } catch {
+        return {};
+    }
+}
+
 function getFavoriteIds() {
     try {
         return JSON.parse(localStorage.getItem('favorite_ids') || '[]').map(Number).filter(Boolean);
@@ -55,8 +85,7 @@ async function syncUserFavoritesFromSql() {
         const res = await fetch(`/api/compare/favorites?user_id=${user.id}`);
         if (res.ok) {
             const data = await res.json();
-            const merged = [...new Set([...(data.favorite_ids || []), ...getFavoriteIds()])];
-            saveFavoriteIds(merged);
+            saveFavoriteIds(data.favorite_ids || []);
         }
     } catch {}
 }
@@ -65,32 +94,38 @@ async function toggleFavoriteGlobal(productOrId, btnEl = null) {
     const pid = typeof productOrId === 'object' ? Number(productOrId.id) : Number(productOrId);
     if (!pid) return;
 
+    sessionStorage.removeItem('compare_bar_dismissed');
     let current = getFavoriteIds();
     const wasFav = current.includes(pid);
     if (wasFav) {
         current = current.filter(x => x !== pid);
     } else {
         current.unshift(pid);
+        if (typeof productOrId === 'object' && productOrId.category) {
+            trackCategoryInterest(productOrId.category, 4);
+        }
     }
     saveFavoriteIds(current);
 
+    const prefPct = Number(localStorage.getItem('wishlist_target_pct') || 10);
     const user = getAuthUser();
     if (user && user.id) {
         try {
             const res = await fetch('/api/compare/favorites/toggle', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ user_id: user.id, product_id: pid })
+                body: JSON.stringify({ user_id: user.id, product_id: pid, target_discount_pct: prefPct })
             });
             if (res.ok) {
                 const data = await res.json();
                 saveFavoriteIds(data.favorite_ids || current);
                 notifyToast(data.message, data.is_favorite ? 'success' : 'info');
+                await refreshHeaderNotifications();
             }
         } catch {}
     } else {
         notifyToast(
-            wasFav ? 'Đã bỏ khỏi danh sách Ưa thích' : '❤️ Đã đánh dấu Ưa thích (Sẵn sàng đưa vào So sánh)!',
+            wasFav ? 'Đã bỏ khỏi danh sách Yêu thích (Wishlist)' : `❤️ Đã lưu vào Wishlist & Bật báo khi giảm ≥ ${prefPct}%!`,
             wasFav ? 'info' : 'success'
         );
     }
@@ -102,6 +137,34 @@ async function toggleFavoriteGlobal(productOrId, btnEl = null) {
     if (typeof renderFloatingCompareBar === 'function') {
         renderFloatingCompareBar();
     }
+}
+
+async function clearCompareSelectionGlobal() {
+    localStorage.removeItem('favorite_ids');
+    localStorage.removeItem('compare_ids');
+    sessionStorage.setItem('compare_bar_dismissed', '1');
+
+    const bar = document.getElementById('floatingCompareBar');
+    if (bar) {
+        bar.classList.add('d-none');
+    }
+
+    const user = getAuthUser();
+    if (user && user.id) {
+        try {
+            await fetch('/api/compare/favorites/clear', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: user.id })
+            });
+        } catch {}
+    }
+
+    document.querySelectorAll('button[title*="Ưa thích"], button[title*="Wishlist"]').forEach(btn => {
+        btn.classList.remove('btn-danger');
+        btn.classList.add('btn-outline-danger');
+    });
+    notifyToast('Đã xóa danh sách chờ so sánh & ẩn thanh so sánh!', 'info');
 }
 
 function getCart() {
@@ -132,6 +195,10 @@ function saveCart(cart) {
 
 function addToCartGlobal(product) {
     if (!product || !product.id) return;
+    sessionStorage.removeItem('compare_bar_dismissed');
+    if (product.category) {
+        trackCategoryInterest(product.category, 5);
+    }
     const cart = getCart();
     const existing = cart.find(i => Number(i.id) === Number(product.id));
     if (existing) {
@@ -208,6 +275,13 @@ function addSearchHistoryKeyword(kw) {
     let list = getSearchHistoryKeywords().filter(x => x.toLowerCase() !== clean.toLowerCase());
     list.unshift(clean);
     localStorage.setItem('nivida_search_history', JSON.stringify(list.slice(0, 8)));
+
+    const lowerKw = clean.toLowerCase();
+    ALL_PLATFORM_CATEGORIES.forEach(c => {
+        if (c.keywords.some(k => lowerKw.includes(k))) {
+            trackCategoryInterest(c.key, 3);
+        }
+    });
 }
 
 function clearSearchHistoryKeywords() {
@@ -249,6 +323,64 @@ function toggleQuickThemeMode() {
     notifyToast(`Đã chuyển sang giao diện ${next === 'light' ? 'Sáng (Light Mode)' : 'Tối (Dark Mode)'}!`, 'info');
 }
 
+function renderDynamicCategoryBar(serverTrendingCats = []) {
+    const barContainer = document.getElementById('dynamicCategoryNavLinks');
+    if (!barContainer) return;
+
+    const urlCat = new URLSearchParams(window.location.search).get('category') || '';
+    if (urlCat) {
+        trackCategoryInterest(urlCat, 3);
+    }
+
+    const interestScores = getCategoryInterestScores();
+    const cartItems = getCart();
+    cartItems.forEach(it => {
+        if (it.category) {
+            interestScores[it.category] = Number(interestScores[it.category] || 0) + 4;
+        }
+    });
+
+    (serverTrendingCats || []).forEach((cKey, idx) => {
+        interestScores[cKey] = Number(interestScores[cKey] || 0) + Math.max(2, 8 - idx);
+    });
+
+    const scoredCats = ALL_PLATFORM_CATEGORIES.map((cat, defaultIdx) => {
+        const score = Number(interestScores[cat.key] || 0);
+        return {
+            ...cat,
+            score,
+            defaultIdx
+        };
+    });
+
+    scoredCats.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.defaultIdx - b.defaultIdx;
+    });
+
+    const primaryCats = scoredCats.slice(0, 5);
+    const secondaryCats = scoredCats.slice(5);
+
+    const allActiveClass = !urlCat && window.location.pathname.includes('/home/') ? 'cat-active' : '';
+    let html = `<a href="/services/home/index.html" class="${allActiveClass}">Tất cả</a>`;
+
+    primaryCats.forEach((c, idx) => {
+        const isCurrent = urlCat === c.key;
+        const hotIcon = (c.score > 0 && idx < 3) ? '🔥 ' : '';
+        html += `<a href="/services/home/index.html?category=${c.key}" class="cat-priority ${isCurrent ? 'cat-active' : ''}" title="Danh mục xu hướng & bạn quan tâm">${hotIcon}${c.label}</a>`;
+    });
+
+    if (secondaryCats.length > 0) {
+        html += `<span class="cat-divider-dot">|</span>`;
+        secondaryCats.forEach(c => {
+            const isCurrent = urlCat === c.key;
+            html += `<a href="/services/home/index.html?category=${c.key}" class="cat-secondary ${isCurrent ? 'cat-active' : ''}" title="Danh mục phụ">${c.label}</a>`;
+        });
+    }
+
+    barContainer.innerHTML = html;
+}
+
 function renderGlobalHeaderAndFooter() {
     const headerHolder = document.getElementById('header-placeholder');
     if (headerHolder) {
@@ -259,13 +391,13 @@ function renderGlobalHeaderAndFooter() {
                     <div class="d-flex align-items-center gap-3">
                         <a href="/services/seller/seller-dashboard.html">🏪 Kênh Người Bán</a>
                         <a href="/services/pc_builder/pc-builder.html">🛠 Build Cấu Hình PC <span class="badge bg-secondary" style="font-size:0.6rem;">Đang phát triển</span></a>
-                        <a href="/services/compare/compare.html">📊 So Sánh Chỉ Số SP</a>
+                        <a href="/services/compare/compare.html">📊 So Sánh &amp; Wishlist</a>
                         <a href="/services/vouchers_deals/vouchers.html">🎟 Kho Voucher</a>
                         <a href="/services/minigame/farm.html" class="text-nvidia fw-bold">🌱 Nông Trại Voucher</a>
                         <a href="/services/minigame/minigame.html" class="text-warning fw-bold">🎡 Vòng Quay</a>
                     </div>
                     <div class="d-flex align-items-center gap-3">
-                        <a href="/services/order_tracking/tracking.html">🚚 Tra Cứu Đơn Hàng</a>
+                        <a href="/services/order_tracking/tracking.html">🚚 Tra Cứu Mã Vận Đơn</a>
                         <a href="/services/legal/terms.html">📜 Điều Khoản Dịch Vụ</a>
                         <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" style="font-size:0.7rem;" onclick="toggleQuickThemeMode()">🌓 Sáng/Tối</button>
                     </div>
@@ -294,6 +426,11 @@ function renderGlobalHeaderAndFooter() {
                     </div>
 
                     <div class="nividax-actions-box">
+                        <button type="button" id="headerNotifBellBtn" class="header-notif-btn" onclick="toggleGlobalNotifDrawer()" title="Thông báo Giảm giá Wishlist, Mã vận đơn &amp; Pháp lý">
+                            <span>🔔</span>
+                            <span id="headerNotifCount" class="badge bg-danger rounded-pill" style="font-size:0.65rem;">0</span>
+                        </button>
+
                         <button type="button" id="headerCompactCheckinBtn" class="btn-checkin-sparkle d-none" onclick="triggerHeaderCheckin()" title="Điểm danh nhận Xu &amp; Lượt quay">
                             <span class="sparkle-dot"></span>
                             <span id="headerCheckinLabel">✨ Điểm danh</span>
@@ -317,26 +454,49 @@ function renderGlobalHeaderAndFooter() {
             </div>
 
             <div class="nividax-catbar">
-                <div class="container d-flex justify-content-between align-items-center gap-1 overflow-auto">
-                    <div class="d-flex gap-1">
-                        <a href="/services/home/index.html">Tất cả</a>
-                        <a href="/services/home/index.html?category=gpu">Card đồ họa (GPU)</a>
-                        <a href="/services/home/index.html?category=cpu">Vi xử lý (CPU)</a>
-                        <a href="/services/home/index.html?category=mainboard">Mainboard</a>
-                        <a href="/services/home/index.html?category=ram">RAM</a>
-                        <a href="/services/home/index.html?category=keyboard">Bàn phím</a>
-                        <a href="/services/home/index.html?category=mouse">Chuột</a>
-                        <a href="/services/home/index.html?category=headphones">Tai nghe</a>
-                        <a href="/services/home/index.html?category=watch">Đồng hồ &amp; Sức khỏe</a>
-                        <a href="/services/home/index.html?category=speaker">Đèn &amp; Gia dụng</a>
-                        <a href="/services/home/index.html?category=bag">Balo &amp; Phụ kiện</a>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <a href="/services/compare/compare.html" class="text-nvidia fw-semibold">📊 So Sánh Chỉ Số Sản Phẩm</a>
+                <div class="container d-flex justify-content-between align-items-center gap-2 overflow-auto">
+                    <div id="dynamicCategoryNavLinks" class="d-flex align-items-center gap-1"></div>
+                    <div class="d-flex gap-2 flex-shrink-0">
+                        <a href="/services/compare/compare.html" class="text-nvidia fw-semibold">📊 So Sánh &amp; Wishlist</a>
                     </div>
                 </div>
             </div>
-        </header>`;
+        </header>
+
+        <div id="globalNotifDrawer" class="notif-drawer-panel d-none">
+            <div class="p-2 px-3 bg-dark text-white d-flex justify-content-between align-items-center border-bottom">
+                <div>
+                    <strong class="small text-nvidia d-block">🔔 Trung Tâm Thông Báo Tự Động</strong>
+                    <small class="text-secondary" style="font-size:0.7rem;">Cảnh báo Giảm giá Wishlist • Mã Vận Đơn • Điều Khoản Pháp Lý</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white btn-sm" onclick="toggleGlobalNotifDrawer(false)"></button>
+            </div>
+            <div class="p-2 border-bottom bg-surface small">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                    <span class="fw-bold text-nvidia">❤️ Báo khi Wishlist giảm từ:</span>
+                    <div class="d-flex gap-1">
+                        <select id="headerWishlistPctSelect" class="form-select form-select-sm py-0" style="width:95px;" onchange="saveWishlistThresholdSetting(this.value)">
+                            <option value="5">≥ 5%</option>
+                            <option value="10" selected>≥ 10%</option>
+                            <option value="15">≥ 15%</option>
+                            <option value="20">≥ 20%</option>
+                            <option value="30">≥ 30%</option>
+                        </select>
+                        <button type="button" class="btn btn-warning btn-sm py-0 fw-bold text-dark" onclick="simulateHeaderWishlistDrop()" title="Mô phỏng Shop giảm giá món bạn yêu thích để kiểm thử thông báo">
+                            ⚡ Test Giảm Giá
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div id="globalNotifListBox" class="p-2 flex-fill" style="overflow-y:auto; max-height: 330px; font-size:0.8rem;">
+                <div class="text-center text-muted py-3">Đang tải thông báo...</div>
+            </div>
+            <div class="p-2 border-top d-flex justify-content-between align-items-center bg-surface small">
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="markAllHeaderNotifsRead()">✔ Đánh dấu đã đọc hết</button>
+                <a href="/services/compare/compare.html" class="btn btn-nvidia btn-sm py-0">Xem toàn bộ Wishlist →</a>
+            </div>
+        </div>`;
+        renderDynamicCategoryBar();
     }
 
     const footerHolder = document.getElementById('footer-placeholder');
@@ -347,22 +507,22 @@ function renderGlobalHeaderAndFooter() {
                 <div class="row g-3">
                     <div class="col-md-5">
                         <h6 class="fw-bold text-nvidia mb-2">Nivida - Sàn Thương Mại Công Nghệ &amp; Đa Ngành Hàng</h6>
-                        <p class="text-muted mb-1">Mua sắm trực tuyến đa dạng ngành hàng, áp dụng trực tiếp Xu và Mã giảm giá khi thanh toán, bảo hành theo chính sách từng Shop.</p>
+                        <p class="text-muted mb-1">Mua sắm trực tuyến đa dạng ngành hàng, áp dụng trực tiếp Xu và Mã giảm giá khi thanh toán, tích hợp Mèo Lỏng Trợ Lý AI hỗ trợ tìm đồ &amp; bỏ giỏ hàng.</p>
                     </div>
                     <div class="col-md-4">
                         <h6 class="fw-bold mb-2">Tiện Ích Mua Sắm</h6>
                         <div class="d-flex flex-column gap-1">
                             <a href="/services/minigame/farm.html" class="text-decoration-none text-muted">🌱 Nông Trại Cây Voucher (Vốn 0 Xu)</a>
                             <a href="/services/minigame/minigame.html" class="text-decoration-none text-muted">🎡 Vòng Quay May Mắn</a>
-                            <a href="/services/order_tracking/tracking.html" class="text-decoration-none text-muted">🚚 Tra Cứu Hành Trình Đơn Hàng</a>
+                            <a href="/services/order_tracking/tracking.html" class="text-decoration-none text-muted">🚚 Tra Cứu Mã Vận Đơn &amp; Hành Trình</a>
                             <a href="/services/vouchers_deals/vouchers.html" class="text-decoration-none text-muted">🎟 Săn Mã Giảm Giá Toàn Sàn</a>
                         </div>
                     </div>
                     <div class="col-md-3">
                         <h6 class="fw-bold mb-2">Cam Kết Dịch Vụ</h6>
                         <div class="p-2 border rounded">
-                            <div class="fw-bold text-nvidia">Giao Nhanh &amp; Đúng Hẹn</div>
-                            <small class="text-muted">Tặng ngay Voucher Ship Hỏa Tốc cho đơn tiếp theo nếu giao hàng chậm hơn dự kiến.</small>
+                            <div class="fw-bold text-nvidia">Giao Nhanh &amp; Mèo Trợ Lý AI</div>
+                            <small class="text-muted">Bấm vào Mèo Lỏng ở góc dưới màn hình để nhờ tìm đồ, bỏ giỏ hàng hoặc đổi chế độ Sáng/Tối.</small>
                         </div>
                     </div>
                 </div>
@@ -408,6 +568,163 @@ function renderGlobalHeaderAndFooter() {
         <div id="nividaxToastContainer" class="nividax-toast-container"></div>`;
         document.body.appendChild(popupWrap);
     }
+}
+
+async function refreshHeaderNotifications() {
+    const user = getAuthUser();
+    const countEl = document.getElementById('headerNotifCount');
+    const bellBtn = document.getElementById('headerNotifBellBtn');
+    const listBox = document.getElementById('globalNotifListBox');
+    if (!countEl || !bellBtn) return;
+
+    const savedPct = localStorage.getItem('wishlist_target_pct') || '10';
+    const pctSel = document.getElementById('headerWishlistPctSelect');
+    if (pctSel) pctSel.value = savedPct;
+
+    if (!user || !user.id) {
+        countEl.textContent = '0';
+        bellBtn.classList.remove('has-unread');
+        if (listBox) {
+            listBox.innerHTML = '<div class="text-center text-muted py-3">Hãy đăng nhập và bấm ❤️ Yêu thích sản phẩm để nhận thông báo giảm giá &amp; cập nhật điều khoản!</div>';
+        }
+        return;
+    }
+
+    try {
+        const res = await fetch(`/api/compare/notifications?user_id=${user.id}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const unread = Number(data.unread_count || 0);
+        const notifs = data.notifications || [];
+        countEl.textContent = String(unread);
+        bellBtn.classList.toggle('has-unread', unread > 0);
+
+        const unreadLegal = notifs.find(n => n.notif_type === 'legal_update' && Number(n.is_read || 0) === 0);
+        if (unreadLegal) {
+            const seenLegalKey = `seen_legal_notif_${unreadLegal.id}`;
+            if (!sessionStorage.getItem(seenLegalKey)) {
+                sessionStorage.setItem(seenLegalKey, '1');
+                notifyToast(`${unreadLegal.title}: ${unreadLegal.message.substring(0, 95)}...`, 'warning');
+            }
+        }
+
+        if (listBox) {
+            if (!notifs.length) {
+                listBox.innerHTML = `
+                    <div class="text-center text-muted py-3">
+                        Chưa có thông báo mới.<br>
+                        <small>Hệ thống sẽ tự động báo 🔔 khi sản phẩm Wishlist giảm giá, khi đơn có Mã vận chuyển hoặc khi Sàn cập nhật Điều khoản Pháp lý!</small>
+                    </div>
+                `;
+            } else {
+                listBox.innerHTML = notifs.map(n => {
+                    const isUnread = Number(n.is_read || 0) === 0;
+                    const nType = n.notif_type || 'wishlist_sale';
+                    let borderColor = 'rgb(236, 72, 153)';
+                    let typeBadge = '<span class="badge bg-danger" style="font-size:0.6rem;">🔥 GIẢM GIÁ WISHLIST</span>';
+                    let bgStyle = isUnread ? 'rgba(118,185,0,0.12)' : 'transparent';
+
+                    if (nType === 'legal_update') {
+                        borderColor = 'rgb(245, 158, 11)';
+                        typeBadge = '<span class="badge bg-warning text-dark fw-bold" style="font-size:0.62rem;">⚖️ THÔNG BÁO PHÁP LÝ ĐẶC BIỆT</span>';
+                        bgStyle = isUnread ? 'rgba(245, 158, 11, 0.16)' : 'rgba(245, 158, 11, 0.05)';
+                    } else if (nType === 'shipping_code') {
+                        borderColor = 'rgb(14, 165, 233)';
+                        typeBadge = '<span class="badge bg-info text-dark" style="font-size:0.6rem;">🚚 MÃ VẬN ĐƠN</span>';
+                    }
+
+                    return `
+                        <a href="${n.link_url || '/services/home/index.html'}"
+                           onclick="markSingleNotifRead(${n.id})"
+                           class="d-block p-2 mb-2 border rounded text-decoration-none text-reset"
+                           style="background:${bgStyle}; border-left: 4px solid ${borderColor} !important;">
+                            <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                                ${typeBadge}
+                                ${isUnread ? '<span class="badge bg-nvidia" style="font-size:0.6rem;">MỚI</span>' : '<small class="text-muted" style="font-size:0.62rem;">Đã xem</small>'}
+                            </div>
+                            <strong class="small text-nvidia d-block mb-1">${n.title}</strong>
+                            <div class="small text-muted">${n.message}</div>
+                        </a>
+                    `;
+                }).join('');
+            }
+        }
+    } catch {}
+}
+
+function toggleGlobalNotifDrawer(forceState = null) {
+    const drawer = document.getElementById('globalNotifDrawer');
+    if (!drawer) return;
+    const willOpen = forceState !== null ? forceState : drawer.classList.contains('d-none');
+    drawer.classList.toggle('d-none', !willOpen);
+    if (willOpen) {
+        refreshHeaderNotifications();
+    }
+}
+
+async function saveWishlistThresholdSetting(pctVal) {
+    localStorage.setItem('wishlist_target_pct', String(pctVal));
+    const user = getAuthUser();
+    if (!user || !user.id) {
+        notifyToast(`Đã lưu ngưỡng báo giảm giá ≥ ${pctVal}%!`, 'info');
+        return;
+    }
+    const res = await fetch('/api/compare/wishlist-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id, target_discount_pct: Number(pctVal), notify_enabled: true })
+    });
+    const data = await res.json();
+    if (res.ok) {
+        notifyToast(data.message, 'success');
+    }
+}
+
+async function simulateHeaderWishlistDrop(productId = null) {
+    const user = getAuthUser();
+    if (!user || !user.id) {
+        showNividaXPopup('Vui lòng đăng nhập tài khoản để kích hoạt thông báo giảm giá Wishlist!', 'Cần Đăng Nhập', '🔔');
+        return;
+    }
+    const pct = Number(localStorage.getItem('wishlist_target_pct') || 15);
+    const dropPct = Math.max(10, pct + 5);
+    const res = await fetch('/api/compare/wishlist-simulate-drop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id, product_id: productId, drop_pct: dropPct })
+    });
+    const data = await res.json();
+    if (res.ok) {
+        await refreshHeaderNotifications();
+        showNividaXPopup(data.message, '🔥 Cảnh Báo Giảm Giá Wishlist!', '🔔');
+        if (typeof loadStreamsAndInitCompare === 'function') {
+            loadStreamsAndInitCompare(true);
+        }
+    } else {
+        alert(data.error || 'Lỗi mô phỏng giảm giá');
+    }
+}
+
+async function markSingleNotifRead(notifId) {
+    const user = getAuthUser();
+    if (!user || !user.id) return;
+    await fetch('/api/compare/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id, notif_id: notifId })
+    }).catch(() => {});
+}
+
+async function markAllHeaderNotifsRead() {
+    const user = getAuthUser();
+    if (!user || !user.id) return;
+    await fetch('/api/compare/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id })
+    });
+    await refreshHeaderNotifications();
+    notifyToast('Đã đánh dấu đọc toàn bộ thông báo!', 'info');
 }
 
 function renderSearchHistoryLinks(recommendedItems = []) {
@@ -467,6 +784,7 @@ async function initSmartSearchBar() {
     }
 
     let recProducts = [];
+    let activeTrendCats = [];
     try {
         const user = getAuthUser();
         const uid = user && user.id ? user.id : '';
@@ -475,9 +793,14 @@ async function initSmartSearchBar() {
         if (res.ok) {
             const data = await res.json();
             recProducts = data.recommended_products || data.products || [];
+            activeTrendCats = (data.algorithm_metadata && data.algorithm_metadata.active_categories) || [];
+            recProducts.slice(0, 4).forEach(p => {
+                if (p.category) activeTrendCats.push(p.category);
+            });
         }
     } catch {}
 
+    renderDynamicCategoryBar(activeTrendCats);
     renderSearchHistoryLinks(recProducts);
 
     const historyList = getSearchHistoryKeywords();
@@ -585,6 +908,7 @@ function submitGlobalSearch(e) {
 async function setupHeaderState() {
     saveCart(getCart());
     await syncUserFavoritesFromSql();
+    await refreshHeaderNotifications();
     try {
         const assetRes = await fetch('/api/home/site-assets');
         if (assetRes.ok) {
@@ -780,10 +1104,22 @@ async function submitGlobalChatMessage(e) {
     await loadGlobalSellerChatMessages();
 }
 
+function ensureLiquidCatWidgetLoaded() {
+    if (document.getElementById('nividaCatWidgetScript')) return;
+    const s = document.createElement('script');
+    s.id = 'nividaCatWidgetScript';
+    s.src = '/core/cat_widget.js';
+    document.body.appendChild(s);
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     applySavedTheme();
     renderGlobalHeaderAndFooter();
+    ensureLiquidCatWidgetLoaded();
     await setupHeaderState();
     await initSmartSearchBar();
     await initGlobalStoreChat();
+    if (typeof renderFloatingCompareBar === 'function') {
+        renderFloatingCompareBar();
+    }
 });

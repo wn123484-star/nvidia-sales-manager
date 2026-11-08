@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kênh Người Bán, Cá Nhân Hóa Shop &amp; Quản Lý Đơn Hàng - Nivida Partner</title>
+    <title>Kênh Người Bán, Mã Vận Đơn, In Biên Lai &amp; AI Phân Tích - Nivida Partner</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/seller/seller.css">
 </head>
@@ -16,7 +16,7 @@
                 <button class="nav-link active text-start" onclick="switchSellerSection('overview', this)">📊 Tổng Quan &amp; Radar Xu Hướng</button>
                 <button class="nav-link text-start" onclick="switchSellerSection('branding', this)">🎨 Cá Nhân Hóa &amp; Phân Hạng Shop</button>
                 <button class="nav-link text-start" onclick="switchSellerSection('products', this)">📦 Sản Phẩm &amp; Chế Độ Bảo Hành</button>
-                <button class="nav-link text-start" onclick="switchSellerSection('orders', this)">🚚 Xác Nhận Đơn &amp; Giao Vận Chuyển</button>
+                <button class="nav-link text-start" onclick="switchSellerSection('orders', this)">🚚 Đơn Hàng, Mã Vận Đơn &amp; In Phiếu</button>
                 <button class="nav-link text-start" onclick="switchSellerSection('inbox', this)">💬 Chat Khách Hàng (Người/AI)</button>
                 <a href="/services/seller/sell.html" class="nav-link text-start text-nvidia fw-bold">+ Đăng Bán Sản Phẩm</a>
             </div>
@@ -83,7 +83,7 @@
                     <div id="sellerAiErrorBanner" class="alert alert-danger py-2 small d-none"></div>
                     <div id="sellerAiMetricsRow" class="row g-2 mb-2 d-none"></div>
                     <div id="sellerAiReportBox" class="p-3 border rounded small" style="white-space: pre-line; background: rgba(118,185,0,0.06);">
-                        Chọn sản phẩm của Shop rồi bấm "Phân Tích Mặt Hàng Này" để nhận gợi ý đóng gói theo Chiếc/Cái/Set/Bộ và chiến lược giá Xu.
+                        Chọn sản phẩm của Shop rồi bấm "Phân Tích Mặt Hàng Này" để nhận gợi ý đóng gói theo Chiếc/Cái/Set/Bộ và chiến lược giảm giá kích hoạt thông báo Wishlist.
                     </div>
                 </div>
             </section>
@@ -131,8 +131,11 @@
             </section>
 
             <section id="sec-products" class="seller-sec d-none">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold m-0">Danh Sách Sản Phẩm, Hình Ảnh, Đơn Vị Tính &amp; Chính Sách Bảo Hành</h5>
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <div>
+                        <h5 class="fw-bold m-0">Danh Sách Sản Phẩm, Hình Ảnh, Đơn Vị Tính &amp; Chính Sách Bảo Hành</h5>
+                        <small class="text-muted">💡 Khi bạn giảm giá sản phẩm tại mục Sửa, hệ thống sẽ tự động bắn thông báo 🔔 tới những khách hàng đã lưu sản phẩm vào Wishlist!</small>
+                    </div>
                     <div class="d-flex gap-2">
                         <a href="/services/seller/sell.html" class="btn btn-nvidia btn-sm">+ Thêm sản phẩm mới</a>
                     </div>
@@ -159,10 +162,10 @@
             </section>
 
             <section id="sec-orders" class="seller-sec d-none">
-                <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <div>
-                        <h5 class="fw-bold m-0">🚚 Quản Lý Đơn Hàng &amp; Bàn Giao Đơn Vị Vận Chuyển</h5>
-                        <small class="text-muted">Thực hiện tuần tự: 1. Xác nhận nhận đơn -> 2. Bấm giao cho ĐV vận chuyển (Hệ thống sẽ tự tính thời gian dự kiến giao hàng)</small>
+                        <h5 class="fw-bold m-0">🚚 Quản Lý Đơn Hàng, Gắn Mã Vận Chuyển &amp; In Biên Lai Giao Hàng</h5>
+                        <small class="text-muted">Thực hiện tuần tự: 1. Xác nhận nhận đơn -> 2. Gắn Mã vận chuyển &amp; Giao cho ĐV vận chuyển -> In phiếu gửi (Barcode/QR)</small>
                     </div>
                     <a href="/services/order_tracking/tracking.html" class="btn btn-outline-info btn-sm">Mở Trang Tra Cứu Vận Chuyển →</a>
                 </div>
@@ -174,8 +177,9 @@
                                 <th>Khách Hàng &amp; Địa Chỉ</th>
                                 <th>Sản Phẩm &amp; Đơn Vị</th>
                                 <th>Tổng Tiền (Xu)</th>
-                                <th>Thanh Toán</th>
-                                <th>Thao Tác Xử Lý Đơn</th>
+                                <th>Mã Vận Chuyển &amp; ĐVVC</th>
+                                <th>Trạng Thái</th>
+                                <th>Thao Tác Xử Lý &amp; In Phiếu</th>
                             </tr>
                         </thead>
                         <tbody id="sellerOrdersBody"></tbody>
@@ -213,6 +217,39 @@
         </main>
     </div>
 
+    <div id="trackingCodeModal" class="custom-modal-backdrop d-none">
+        <div class="bg-surface border p-4 shadow-lg" style="width: 480px; max-width: 95vw;">
+            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                <h5 class="fw-bold text-nvidia m-0">🏷️ Gắn Mã Vận Chuyển &amp; Bàn Giao Shipper</h5>
+                <button type="button" class="btn-close" onclick="closeTrackingCodeModal()"></button>
+            </div>
+            <form id="trackingCodeForm" onsubmit="submitTrackingCodeForm(event)">
+                <input type="hidden" id="tcOrderId">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Đơn vị vận chuyển (Carrier)</label>
+                    <select id="tcCarrierName" class="form-select form-select-sm" onchange="autoGenerateTrackingCodePreview()">
+                        <option value="Giao Hàng Nhanh (GHN)">🚚 Giao Hàng Nhanh (GHN)</option>
+                        <option value="ViettelPost">📦 ViettelPost</option>
+                        <option value="GtelPost Express">⚡ GtelPost Express</option>
+                        <option value="J&T Express">🚀 J&amp;T Express</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Mã vận chuyển (Tracking Code)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="tcCodeInput" class="form-control fw-bold text-nvidia" placeholder="VD: GHN-NVD-102-8899" required>
+                        <button type="button" class="btn btn-outline-warning fw-bold" onclick="autoGenerateTrackingCodePreview()">🎲 Tự sinh mã</button>
+                    </div>
+                    <small class="text-muted d-block mt-1">Khi lưu mã vận chuyển, khách hàng sẽ nhận được thông báo 🔔 kèm mã vận đơn để tra cứu hành trình.</small>
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closeTrackingCodeModal()">Hủy</button>
+                    <button type="submit" class="btn btn-nvidia btn-sm px-4 fw-bold">💾 Lưu Mã Vận Đơn &amp; Giao Hàng</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="quickEditModal" class="custom-modal-backdrop d-none">
         <div class="bg-surface border p-4 shadow-lg" style="width: 620px; max-width: 95vw; max-height: 92vh; overflow-y: auto;">
             <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
@@ -227,7 +264,7 @@
                 </div>
                 <div class="row g-2 mb-2">
                     <div class="col-4">
-                        <label class="form-label small fw-semibold">Giá bán (Xu)</label>
+                        <label class="form-label small fw-semibold">Giá bán mới (Xu)</label>
                         <input type="number" id="qePrice" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-4">
@@ -250,6 +287,9 @@
                             <option value="keyboard">Bàn phím</option>
                             <option value="mouse">Chuột</option>
                             <option value="gpu">Card đồ họa (GPU)</option>
+                            <option value="cpu">Vi xử lý (CPU)</option>
+                            <option value="mainboard">Mainboard</option>
+                            <option value="ram">RAM</option>
                         </select>
                     </div>
                     <div class="col-4">
@@ -311,7 +351,7 @@
                 </div>
                 <div class="d-flex justify-content-end gap-2">
                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closeQuickEditModal()">Hủy</button>
-                    <button type="submit" id="qeSubmitBtn" class="btn btn-nvidia btn-sm px-4 fw-bold">💾 Lưu Cập Nhật</button>
+                    <button type="submit" id="qeSubmitBtn" class="btn btn-nvidia btn-sm px-4 fw-bold">💾 Lưu &amp; Bắn Thông Báo Giảm Giá</button>
                 </div>
             </form>
         </div>

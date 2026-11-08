@@ -15,6 +15,8 @@ def ensure_product_detail_schema():
         cur.execute("ALTER TABLE products ADD COLUMN target_gender TEXT DEFAULT 'all'")
     if "sponsor_tag" not in p_cols:
         cur.execute("ALTER TABLE products ADD COLUMN sponsor_tag TEXT DEFAULT ''")
+    if "warranty_policy" not in p_cols:
+        cur.execute("ALTER TABLE products ADD COLUMN warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop'")
 
     cur.execute("PRAGMA table_info(users)")
     u_cols = {r["name"] for r in cur.fetchall()}
@@ -51,7 +53,7 @@ def get_product_detail(product_id):
                   COALESCE(u.is_mall, 0) as is_mall,
                   COALESCE(u.shop_tier, 'normal') as shop_tier,
                   COALESCE(u.shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                  COALESCE(u.shop_slogan, 'Gian hàng chính hãng bảo vệ 100% bởi Escrow') as shop_slogan,
+                  COALESCE(u.shop_slogan, 'Gian hàng chính hãng bảo hành uy tín tại Shop') as shop_slogan,
                   COALESCE(u.verified_tick, 0) as verified_tick
            FROM products p
            LEFT JOIN users u ON p.seller_id = u.id
@@ -60,7 +62,7 @@ def get_product_detail(product_id):
         one=True
     )
     if not product:
-        return jsonify({"error": "Không tìm thấy sản phẩm"}), 404
+        return jsonify({"error": f"Không tìm thấy sản phẩm ID={product_id} trong cơ sở dữ liệu"}), 404
 
     user_id = request.args.get("user_id", "").strip()
     if user_id and user_id.isdigit():
@@ -75,7 +77,8 @@ def get_product_detail(product_id):
     )
     related_shop_products = query_db(
         """SELECT id, name, price, old_price, category, brand, rating, sold_count, stock, image_url,
-                  COALESCE(unit, 'Chiếc') as unit, discount_badge
+                  COALESCE(unit, 'Chiếc') as unit, discount_badge,
+                  COALESCE(warranty_policy, 'Bảo hành 12 tháng tại Shop') as warranty_policy
            FROM products
            WHERE seller_id = ? AND id != ?
            ORDER BY sold_count DESC LIMIT 4""",
@@ -89,42 +92,50 @@ def get_product_detail(product_id):
 @bp.route("/<int:product_id>", methods=["PUT"])
 def update_product(product_id):
     ensure_product_detail_schema()
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("PRAGMA table_info(products)")
-    p_cols = {r["name"] for r in cur.fetchall()}
-    if "warranty_policy" not in p_cols:
-        cur.execute("ALTER TABLE products ADD COLUMN warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop'")
-    conn.commit()
-    conn.close()
+    existing = query_db("SELECT * FROM products WHERE id = ?", (product_id,), one=True)
+    if not existing:
+        return jsonify({"error": f"Không tìm thấy sản phẩm ID={product_id} để cập nhật"}), 404
 
     data = request.get_json() or {}
+    new_name = str(data.get("name") or existing["name"]).strip()
+    if not new_name:
+        return jsonify({"error": "Tên sản phẩm không được để trống"}), 400
+
     execute_db(
         """UPDATE products
            SET name = ?, price = ?, old_price = ?, discount_badge = ?, stock = ?,
                category = ?, unit = ?, target_gender = ?, warranty_policy = ?, is_flash_sale = ?, description = ?, image_url = ?
            WHERE id = ?""",
         (
-            data.get("name"),
-            float(data.get("price", 0)),
-            float(data.get("old_price", 0)),
-            data.get("discount_badge", ""),
-            int(data.get("stock", 0)),
-            data.get("category", "gpu"),
-            data.get("unit", "Chiếc"),
-            data.get("target_gender", "all"),
-            data.get("warranty_policy", "Bảo hành 12 tháng tại Shop"),
-            int(data.get("is_flash_sale", 0)),
-            data.get("description", ""),
-            data.get("image_url", ""),
+            new_name,
+            float(data.get("price", existing["price"])),
+            float(data.get("old_price", existing.get("old_price") or 0)),
+            str(data.get("discount_badge", existing.get("discount_badge") or "")),
+            int(data.get("stock", existing.get("stock") or 0)),
+            str(data.get("category", existing.get("category") or "gpu")),
+            str(data.get("unit", existing.get("unit") or "Chiếc")),
+            str(data.get("target_gender", existing.get("target_gender") or "all")),
+            str(data.get("warranty_policy", existing.get("warranty_policy") or "Bảo hành 12 tháng tại Shop")),
+            int(data.get("is_flash_sale", existing.get("is_flash_sale") or 0)),
+            str(data.get("description", existing.get("description") or "")),
+            str(data.get("image_url", existing.get("image_url") or "")),
             product_id
         )
     )
-    return jsonify({"message": "Cập nhật sản phẩm & hình ảnh thành công"})
+    updated_prod = query_db("SELECT * FROM products WHERE id = ?", (product_id,), one=True)
+    return jsonify({
+        "message": "Cập nhật sản phẩm & hình ảnh thành công",
+        "product": updated_prod
+    })
 
 
 @bp.route("/<int:product_id>/reviews", methods=["POST"])
 def add_product_review(product_id):
+    ensure_product_detail_schema()
+    existing = query_db("SELECT id FROM products WHERE id = ?", (product_id,), one=True)
+    if not existing:
+        return jsonify({"error": f"Không tìm thấy sản phẩm ID={product_id} để đánh giá"}), 404
+
     data = request.get_json() or {}
     user_name = data.get("user_name", "Khách hàng").strip()
     rating = max(1, min(5, int(data.get("rating", 5))))
@@ -135,7 +146,11 @@ def add_product_review(product_id):
         "INSERT INTO product_reviews (product_id, user_name, rating, comment) VALUES (?, ?, ?, ?)",
         (product_id, user_name, rating, comment)
     )
-    avg_row = query_db("SELECT AVG(rating) as avg_r FROM product_reviews WHERE product_id = ?", (product_id,), one=True)
-    if avg_row and avg_row["avg_r"]:
-        execute_db("UPDATE products SET rating = ? WHERE id = ?", (round(avg_row["avg_r"], 1), product_id))
-    return jsonify({"message": "Đã gửi đánh giá sản phẩm!"})
+    avg_row = query_db("SELECT AVG(rating) as avg_r, COUNT(*) as cnt FROM product_reviews WHERE product_id = ?", (product_id,), one=True)
+    new_rating = round(avg_row["avg_r"], 1) if (avg_row and avg_row["avg_r"]) else float(rating)
+    execute_db("UPDATE products SET rating = ? WHERE id = ?", (new_rating, product_id))
+    return jsonify({
+        "message": "Đã gửi đánh giá sản phẩm!",
+        "new_rating": new_rating,
+        "total_reviews": avg_row["cnt"] if avg_row else 1
+    })

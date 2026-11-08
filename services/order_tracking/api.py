@@ -1,3 +1,4 @@
+import random
 from datetime import datetime, timedelta
 from flask import Blueprint, request, jsonify
 from database.db_manager import get_db, query_db, execute_db
@@ -26,6 +27,10 @@ def ensure_tracking_schema():
         cur.execute("ALTER TABLE orders ADD COLUMN late_compensated INTEGER DEFAULT 0")
     if "compensation_note" not in o_cols:
         cur.execute("ALTER TABLE orders ADD COLUMN compensation_note TEXT DEFAULT ''")
+    if "tracking_code" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN tracking_code TEXT DEFAULT ''")
+    if "carrier_name" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN carrier_name TEXT DEFAULT 'Giao Hàng Nhanh (GHN)'")
 
     cur.execute("PRAGMA table_info(order_items)")
     oi_cols = {r["name"] for r in cur.fetchall()}
@@ -73,6 +78,12 @@ def enrich_order_tracking(o):
         base_eta = now_ts + 24 * 3600
         execute_db("UPDATE orders SET eta_timestamp = ? WHERE id = ?", (base_eta, o["id"]))
 
+    if o.get("status") in ("shipping", "completed") and not (o.get("tracking_code") or "").strip():
+        auto_code = f"GHN-NVD-{o['id']}-{1000 + (int(o['id']) * 137) % 8999}"
+        execute_db("UPDATE orders SET tracking_code = ? WHERE id = ?", (auto_code, o["id"]))
+        o["tracking_code"] = auto_code
+
+    o["carrier_name"] = o.get("carrier_name") or "Giao Hàng Nhanh (GHN)"
     effective_eta = base_eta + (offset_h * 3600) if base_eta > 0 else 0
     remaining_hours = round((effective_eta - now_ts) / 3600, 1) if effective_eta > 0 else 24.0
     eta_str = datetime.fromtimestamp(effective_eta).strftime("%H:%M %d/%m/%Y") if effective_eta > 0 else "Chưa bàn giao vận chuyển"
@@ -91,9 +102,12 @@ def lookup_order_or_warranty():
     if not q:
         orders = query_db("SELECT * FROM orders ORDER BY id DESC LIMIT 8")
     elif q.isdigit():
-        orders = query_db("SELECT * FROM orders WHERE id = ? OR phone LIKE ? ORDER BY id DESC", (int(q), f"%{q}%"))
+        orders = query_db("SELECT * FROM orders WHERE id = ? OR phone LIKE ? OR tracking_code LIKE ? ORDER BY id DESC", (int(q), f"%{q}%", f"%{q}%"))
     else:
-        orders = query_db("SELECT * FROM orders WHERE phone LIKE ? OR customer_name LIKE ? ORDER BY id DESC", (f"%{q}%", f"%{q}%"))
+        orders = query_db(
+            "SELECT * FROM orders WHERE UPPER(tracking_code) LIKE UPPER(?) OR phone LIKE ? OR customer_name LIKE ? ORDER BY id DESC",
+            (f"%{q}%", f"%{q}%", f"%{q}%")
+        )
 
     enriched = [enrich_order_tracking(o) for o in orders]
     return jsonify({"orders": enriched})
@@ -125,6 +139,11 @@ def shop_handover_to_carrier(order_id):
 
     data = request.get_json(silent=True) or {}
     estimated_hours = float(data.get("estimated_hours", 24))
+    tracking_code = str(data.get("tracking_code", "")).strip().upper()
+    carrier_name = str(data.get("carrier_name", "")).strip() or order.get("carrier_name") or "Giao Hàng Nhanh (GHN)"
+    if not tracking_code:
+        tracking_code = order.get("tracking_code") or f"GHN-NVD-{order_id}-{random.randint(1000, 9999)}"
+
     now_dt = datetime.now()
     now_str = now_dt.strftime("%H:%M %d/%m/%Y")
     eta_dt = now_dt + timedelta(hours=estimated_hours)
@@ -138,12 +157,32 @@ def shop_handover_to_carrier(order_id):
                confirmed_at = ?,
                shipped_at = ?,
                eta_timestamp = ?,
-               eta_offset_hours = 0
+               eta_offset_hours = 0,
+               tracking_code = ?,
+               carrier_name = ?
            WHERE id = ?""",
-        (confirmed_at, now_str, eta_ts, order_id)
+        (confirmed_at, now_str, eta_ts, tracking_code, carrier_name, order_id)
     )
+
+    buyer_id = order.get("buyer_id")
+    if buyer_id:
+        execute_db(
+            """INSERT INTO user_notifications
+               (user_id, order_id, notif_type, title, message, link_url, is_read)
+               VALUES (?, ?, 'shipping_code', ?, ?, ?, 0)""",
+            (
+                buyer_id,
+                order_id,
+                f"🚚 Đơn #{order_id} đã có Mã vận chuyển: {tracking_code}",
+                f"Đơn hàng #{order_id} đã được giao cho {carrier_name} (Mã vận đơn: {tracking_code}). Dự kiến giao trước {eta_str}.",
+                f"/services/order_tracking/tracking.html?q={tracking_code}"
+            )
+        )
+
     return jsonify({
-        "message": f"Đã bàn giao đơn hàng số {order_id} cho đơn vị vận chuyển! Thời gian dự kiến nhận hàng: {eta_str} (Khoảng {int(estimated_hours)} giờ nữa)."
+        "tracking_code": tracking_code,
+        "carrier_name": carrier_name,
+        "message": f"Đã bàn giao đơn số {order_id} cho {carrier_name} (Mã vận đơn: {tracking_code})! Thời gian dự kiến nhận hàng: {eta_str}."
     })
 
 

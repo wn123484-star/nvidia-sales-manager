@@ -132,7 +132,7 @@
 
             <section id="sec-products" class="seller-sec d-none">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold m-0">Danh Sách Sản Phẩm, Đơn Vị Tính &amp; Chính Sách Bảo Hành Của Shop</h5>
+                    <h5 class="fw-bold m-0">Danh Sách Sản Phẩm, Hình Ảnh, Đơn Vị Tính &amp; Chính Sách Bảo Hành</h5>
                     <div class="d-flex gap-2">
                         <a href="/services/seller/sell.html" class="btn btn-nvidia btn-sm">+ Thêm sản phẩm mới</a>
                     </div>
@@ -142,6 +142,7 @@
                         <thead>
                             <tr>
                                 <th>Mã SP</th>
+                                <th>Ảnh</th>
                                 <th>Tên Sản Phẩm</th>
                                 <th>Ngành Hàng</th>
                                 <th>Đơn Vị Tính</th>
@@ -213,14 +214,13 @@
     </div>
 
     <div id="quickEditModal" class="custom-modal-backdrop d-none">
-        <div class="bg-surface border p-4 shadow-lg" style="width: 580px; max-width: 95vw;">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="fw-bold text-nvidia m-0">Chỉnh Sửa Sản Phẩm &amp; Đơn Vị Tính</h5>
+        <div class="bg-surface border p-4 shadow-lg" style="width: 620px; max-width: 95vw; max-height: 92vh; overflow-y: auto;">
+            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                <h5 class="fw-bold text-nvidia m-0">✏️ Chỉnh Sửa Sản Phẩm &amp; Cập Nhật Hình Ảnh</h5>
                 <button type="button" class="btn-close" onclick="closeQuickEditModal()"></button>
             </div>
             <form id="quickEditForm">
                 <input type="hidden" id="qeId">
-                <input type="hidden" id="qeImageUrl">
                 <div class="mb-2">
                     <label class="form-label small fw-semibold">Tên sản phẩm</label>
                     <input type="text" id="qeName" class="form-control form-control-sm" required>
@@ -273,24 +273,45 @@
                     </div>
                 </div>
                 <div class="row g-2 mb-2 align-items-center">
-                    <div class="col-6">
+                    <div class="col-4">
                         <label class="form-label small fw-semibold">Nhãn giảm giá</label>
                         <input type="text" id="qeBadge" class="form-control form-control-sm">
                     </div>
-                    <div class="col-6 pt-3">
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold text-nvidia">Bảo hành của Shop</label>
+                        <input type="text" id="qeWarranty" class="form-control form-control-sm" value="Bảo hành 12 tháng tại Shop">
+                    </div>
+                    <div class="col-4 pt-3">
                         <div class="form-check">
                             <input type="checkbox" id="qeFlash" class="form-check-input">
-                            <label class="form-check-label small fw-semibold" for="qeFlash">Đưa vào Flash Sale</label>
+                            <label class="form-check-label small fw-semibold" for="qeFlash">Flash Sale</label>
                         </div>
                     </div>
                 </div>
+
+                <div class="p-2 border rounded mb-2" style="background: rgba(118,185,0,0.06);">
+                    <label class="form-label small fw-bold text-nvidia mb-1">🖼 Thay Đổi Ảnh Sản Phẩm &amp; Xem Trước (Preview):</label>
+                    <div class="row g-2 align-items-center">
+                        <div class="col-8">
+                            <input type="file" id="qeImageFile" class="form-control form-control-sm mb-1" accept="image/*" onchange="previewEditProductImage(this)">
+                            <input type="text" id="qeImageUrl" class="form-control form-control-sm" placeholder="Hoặc nhập/sửa link ảnh trực tiếp..." oninput="previewDirectImageUrl(this.value, 'qeImgPreview', 'qeImgPlaceholder')">
+                        </div>
+                        <div class="col-4 text-center">
+                            <div class="border rounded p-1 bg-surface d-flex align-items-center justify-content-center" style="height: 86px;">
+                                <img id="qeImgPreview" src="" alt="Preview" style="max-height: 76px; max-width: 100%; object-fit: contain; display: none;">
+                                <span id="qeImgPlaceholder" class="small text-muted" style="font-size:0.7rem;">Chưa có ảnh</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="mb-3">
                     <label class="form-label small fw-semibold">Mô tả chi tiết</label>
                     <textarea id="qeDesc" class="form-control form-control-sm" rows="3"></textarea>
                 </div>
                 <div class="d-flex justify-content-end gap-2">
                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closeQuickEditModal()">Hủy</button>
-                    <button type="submit" class="btn btn-nvidia btn-sm px-4">Lưu Cập Nhật</button>
+                    <button type="submit" id="qeSubmitBtn" class="btn btn-nvidia btn-sm px-4 fw-bold">💾 Lưu Cập Nhật</button>
                 </div>
             </form>
         </div>

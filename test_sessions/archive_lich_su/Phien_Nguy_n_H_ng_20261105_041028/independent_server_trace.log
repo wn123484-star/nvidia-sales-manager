@@ -1,0 +1,140 @@
+=== BÁO CÁO LOG ĐỘC LẬP (INDEPENDENT QA TRACE LOG) ===
+Người kiểm thử (Tester) : Nguyễn Hưng
+Chế độ chạy (Mode)      : Tự động hoàn toàn
+Mã phiên (Session ID)   : Phien_Nguy_n_H_ng_20261105_041028
+Thời gian bắt đầu       : 04:10:28 05/11/2026
+Số phiên cũ đã lưu trữ  : 1 phiên (Đã chuyển vào test_sessions/archive_lich_su/)
+==============================================================================
+
+[04:10:30.458] [TC_NFUNC_29 - BƯỚC 1] Đo thời gian xử lý thuật toán Weighted Hybrid Recommendation trên toàn bộ Catalog
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?user_id=1
+  + Quan sát Giao diện : Thời gian xử lý thực tế: 377.5 ms (Ngưỡng yêu cầu SLA < 300 ms).
+  + Mã phản hồi API    : HTTP 200 (377.5 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_29] 127.0.0.1 - - [05/Nov/2026 04:10:29] "GET /api/home/products?user_id=1 HTTP/1.1" 200 (370.3 ms)
+--------------------------------------------------------------------------
+[04:10:30.462] [TC_NFUNC_29 - BƯỚC 2] Đo thời gian phản hồi API quét tài nguyên tĩnh (Logo & Banners)
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/site-assets
+  + Quan sát Giao diện : Thời gian phản hồi: 17.6 ms | Độ trễ trung bình đạt 197.6 ms.
+  + Mã phản hồi API    : HTTP 200 (17.6 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_29] 127.0.0.1 - - [05/Nov/2026 04:10:29] "GET /api/home/site-assets HTTP/1.1" 200 (0.9 ms)
+--------------------------------------------------------------------------
+[04:10:32.128] [TC_NFUNC_30 - BƯỚC 1] Đo độ trễ khử dấu Unicode NFD và quét từ điển đồng nghĩa trên 40 sản phẩm
+  + URL / Endpoint     : http://127.0.0.1:8000/api/home/products?q=dong%20ho%20thong%20minh
+  + Quan sát Giao diện : Độ trễ tìm kiếm thông minh: 1463.8 ms (Trả về 38 SP).
+  + Mã phản hồi API    : HTTP 200 (1463.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_30] 127.0.0.1 - - [05/Nov/2026 04:10:32] "GET /api/home/products?q=dong%20ho%20thong%20minh HTTP/1.1" 200 (1451.3 ms)
+--------------------------------------------------------------------------
+[04:10:32.129] [TC_NFUNC_30 - BƯỚC 2] Đo độ trễ truy vấn kết hợp 2 bảng SQL user_favorites & user_cart_items
+  + URL / Endpoint     : http://127.0.0.1:8000/api/compare/list?user_id=1
+  + Quan sát Giao diện : Độ trễ truy vấn 2 luồng So sánh: 61.6 ms (Đạt chuẩn < 250 ms).
+  + Mã phản hồi API    : HTTP 200 (61.6 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_30] 127.0.0.1 - - [05/Nov/2026 04:10:32] "GET /api/compare/list?user_id=1 HTTP/1.1" 200 (52.3 ms)
+--------------------------------------------------------------------------
+[04:10:32.784] [TC_NFUNC_31 - BƯỚC 1] Đo thời gian thực thi các truy vấn SQL GROUP BY tổng hợp 16 chỉ số Admin
+  + URL / Endpoint     : http://127.0.0.1:8000/api/admin-dispute/overview
+  + Quan sát Giao diện : Thời gian tổng hợp toàn sàn: 171.2 ms.
+  + Mã phản hồi API    : HTTP 200 (171.2 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_31] 127.0.0.1 - - [05/Nov/2026 04:10:32] "GET /api/admin-dispute/overview HTTP/1.1" 200 (161.1 ms)
+--------------------------------------------------------------------------
+[04:10:32.784] [TC_NFUNC_31 - BƯỚC 2] Đo thời gian phân tích Radar xu hướng cho Kênh Người Bán
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/market-trends
+  + Quan sát Giao diện : Thời gian phản hồi Radar xu hướng: 41.4 ms.
+  + Mã phản hồi API    : HTTP 200 (41.4 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_31] 127.0.0.1 - - [05/Nov/2026 04:10:32] "GET /api/seller/market-trends HTTP/1.1" 200 (20.6 ms)
+--------------------------------------------------------------------------
+[04:10:34.506] [TC_NFUNC_32 - BƯỚC 1] Gửi yêu cầu đăng nhập với mật khẩu sai để kiểm tra cơ chế băm mật khẩu Werkzeug
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/login
+  + Quan sát Giao diện : Server chặn chính xác bằng mã HTTP 401: Sai Email/Tên đăng nhập hoặc Mật khẩu
+  + Mã phản hồi API    : HTTP 401 (391.5 ms) -> HTTP 401
+  + Dòng Log Server    : [TC_NFUNC_32] 127.0.0.1 - - [05/Nov/2026 04:10:33] "POST /api/auth/login HTTP/1.1" 401 (367.9 ms)
+--------------------------------------------------------------------------
+[04:10:34.507] [TC_NFUNC_32 - BƯỚC 2] Gửi yêu cầu đăng nhập với Email không tồn tại trong hệ thống
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/login
+  + Quan sát Giao diện : Server từ chối truy cập với mã HTTP 401 (Không tiết lộ thông tin nhạy cảm).
+  + Mã phản hồi API    : HTTP 401 (871.2 ms) -> HTTP 401
+  + Dòng Log Server    : [TC_NFUNC_32] 127.0.0.1 - - [05/Nov/2026 04:10:34] "POST /api/auth/login HTTP/1.1" 401 (862.1 ms)
+--------------------------------------------------------------------------
+[04:10:35.323] [TC_NFUNC_33 - BƯỚC 1] Gửi lặp yêu cầu xác minh CCCD09090 trên tài khoản đã nhận thưởng 100.000 Xu
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/verify-identity
+  + Quan sát Giao diện : Chặn thành công bằng HTTP 404: Không tìm thấy tài khoản!
+  + Mã phản hồi API    : HTTP 404 (384.4 ms) -> HTTP 404
+  + Dòng Log Server    : [TC_NFUNC_33] 127.0.0.1 - - [05/Nov/2026 04:10:34] "POST /api/auth/verify-identity HTTP/1.1" 404 (376.1 ms)
+--------------------------------------------------------------------------
+[04:10:35.325] [TC_NFUNC_33 - BƯỚC 2] Gửi mã định danh không hợp lệ (< 4 ký tự) để kiểm tra bộ lọc đầu vào
+  + URL / Endpoint     : http://127.0.0.1:8000/api/auth/verify-identity
+  + Quan sát Giao diện : Chặn mã ngắn bằng HTTP 400: Vui lòng nhập mã định danh hợp lệ (VD: CCCD09090)!
+  + Mã phản hồi API    : HTTP 400 (404.4 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_33] 127.0.0.1 - - [05/Nov/2026 04:10:35] "POST /api/auth/verify-identity HTTP/1.1" 400 (388.3 ms)
+--------------------------------------------------------------------------
+[04:10:36.536] [TC_NFUNC_34 - BƯỚC 1] Gửi request nhận lại mã VOUCHER15K đã có trong Ví user_vouchers
+  + URL / Endpoint     : http://127.0.0.1:8000/api/vouchers/claim
+  + Quan sát Giao diện : Ràng buộc UNIQUE chặn trùng với mã HTTP 200: 
+  + Mã phản hồi API    : HTTP 200 (572.4 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_34] 127.0.0.1 - - [05/Nov/2026 04:10:35] "POST /api/vouchers/claim HTTP/1.1" 200 (553.6 ms)
+--------------------------------------------------------------------------
+[04:10:36.537] [TC_NFUNC_34 - BƯỚC 2] Gửi request nhận lại mã giảm giá độc quyền của Shop lần thứ 2
+  + URL / Endpoint     : http://127.0.0.1:8000/api/vouchers/claim-shop
+  + Quan sát Giao diện : Chặn nhận trùng mã Shop với HTTP 200: 
+  + Mã phản hồi API    : HTTP 200 (141.3 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_34] 127.0.0.1 - - [05/Nov/2026 04:10:36] "POST /api/vouchers/claim-shop HTTP/1.1" 200 (130.4 ms)
+--------------------------------------------------------------------------
+[04:10:37.057] [TC_NFUNC_35 - BƯỚC 1] Gửi request điểm danh lần thứ 2 trong cùng một ngày
+  + URL / Endpoint     : http://127.0.0.1:8000/api/minigame/checkin
+  + Quan sát Giao diện : Chặn điểm danh lặp bằng HTTP 404: User không tồn tại
+  + Mã phản hồi API    : HTTP 404 (13.8 ms) -> HTTP 404
+  + Dòng Log Server    : [TC_NFUNC_35] 127.0.0.1 - - [05/Nov/2026 04:10:36] "POST /api/minigame/checkin HTTP/1.1" 404 (6.4 ms)
+--------------------------------------------------------------------------
+[04:10:37.058] [TC_NFUNC_35 - BƯỚC 2] Gửi request tưới nước lần thứ 2 vào ô đất số 2 đã tưới
+  + URL / Endpoint     : http://127.0.0.1:8000/api/minigame/farm/water
+  + Quan sát Giao diện : Chặn tưới nước lặp bằng HTTP 400: Cây Voucher này đã được tưới nước rồi
+  + Mã phản hồi API    : HTTP 400 (24.2 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_35] 127.0.0.1 - - [05/Nov/2026 04:10:36] "POST /api/minigame/farm/water HTTP/1.1" 400 (6.3 ms)
+--------------------------------------------------------------------------
+[04:10:37.567] [TC_NFUNC_36 - BƯỚC 1] Gửi yêu cầu đặt hàng với danh sách sản phẩm rỗng (items=[])
+  + URL / Endpoint     : http://127.0.0.1:8000/api/orders/checkout
+  + Quan sát Giao diện : Chặn giỏ hàng trống bằng HTTP 400: Giỏ hàng đang trống!
+  + Mã phản hồi API    : HTTP 400 (22.5 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_36] 127.0.0.1 - - [05/Nov/2026 04:10:37] "POST /api/orders/checkout HTTP/1.1" 400 (12.0 ms)
+--------------------------------------------------------------------------
+[04:10:37.568] [TC_NFUNC_36 - BƯỚC 2] Gửi yêu cầu đặt hàng Chuyển khoản nhưng chưa bấm xác nhận đã chuyển (transfer_confirmed=False)
+  + URL / Endpoint     : http://127.0.0.1:8000/api/orders/checkout
+  + Quan sát Giao diện : Chặn thanh toán chưa xác nhận bằng HTTP 400: Vui lòng bấm nút 'Xác nhận đã chuyển khoản' trước khi hoàn tất đơn hàng!
+  + Mã phản hồi API    : HTTP 400 (38.8 ms) -> HTTP 400
+  + Dòng Log Server    : [TC_NFUNC_36] 127.0.0.1 - - [05/Nov/2026 04:10:37] "POST /api/orders/checkout HTTP/1.1" 400 (19.1 ms)
+--------------------------------------------------------------------------
+[04:10:38.132] [TC_NFUNC_37 - BƯỚC 1] Gửi lệnh PUT sửa Gian hàng với seller_id=999999 không tồn tại trong SQLite
+  + URL / Endpoint     : http://127.0.0.1:8000/api/seller/store-customization
+  + Quan sát Giao diện : Server kiểm tra khóa chính và trả về đúng HTTP 404: Không tìm thấy Gian hàng có ID=999999 trong cơ sở dữ liệu
+  + Mã phản hồi API    : HTTP 404 (17.5 ms) -> HTTP 404
+  + Dòng Log Server    : [TC_NFUNC_37] 127.0.0.1 - - [05/Nov/2026 04:10:37] "PUT /api/seller/store-customization HTTP/1.1" 404 (9.8 ms)
+--------------------------------------------------------------------------
+[04:10:38.134] [TC_NFUNC_37 - BƯỚC 2] Gửi lệnh PUT sửa Sản phẩm với product_id=999999 không tồn tại trong SQLite
+  + URL / Endpoint     : http://127.0.0.1:8000/api/products/999999
+  + Quan sát Giao diện : Server từ chối cập nhật ảo và trả về đúng HTTP 404: Không tìm thấy sản phẩm ID=999999 để cập nhật
+  + Mã phản hồi API    : HTTP 404 (40.4 ms) -> HTTP 404
+  + Dòng Log Server    : [TC_NFUNC_37] 127.0.0.1 - - [05/Nov/2026 04:10:37] "PUT /api/products/999999 HTTP/1.1" 404 (14.6 ms)
+--------------------------------------------------------------------------
+[04:10:38.687] [TC_NFUNC_38 - BƯỚC 1] Kiểm tra bảng mã CSS toàn cục (/core/global.css) hỗ trợ biến màu Dark/Light Mode
+  + URL / Endpoint     : http://127.0.0.1:8000/core/global.css
+  + Quan sát Giao diện : Tệp global.css (11681 bytes) định nghĩa đầy đủ [data-theme='dark'] và .header-notif-btn.
+  + Mã phản hồi API    : HTTP 200 (14.8 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_38] 127.0.0.1 - - [05/Nov/2026 04:10:38] "GET /core/global.css HTTP/1.1" 200 (1.9 ms)
+--------------------------------------------------------------------------
+[04:10:38.689] [TC_NFUNC_38 - BƯỚC 2] Kiểm tra tệp điều khiển trung tâm (/core/main.js) hỗ trợ chuyển đổi Sáng/Tối & Khay thông báo
+  + URL / Endpoint     : http://127.0.0.1:8000/core/main.js
+  + Quan sát Giao diện : Tệp main.js (49375 bytes) tích hợp toggleQuickThemeMode() và refreshHeaderNotifications().
+  + Mã phản hồi API    : HTTP 200 (20.1 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_38] 127.0.0.1 - - [05/Nov/2026 04:10:38] "GET /core/main.js HTTP/1.1" 200 (2.3 ms)
+--------------------------------------------------------------------------
+[04:10:39.241] [TC_NFUNC_39 - BƯỚC 1] Mở trang Build PC (/services/pc_builder/pc-builder.html) kiểm tra trạng thái khóa thao tác
+  + URL / Endpoint     : http://127.0.0.1:8000/services/pc_builder/pc-builder.html
+  + Quan sát Giao diện : Trang hiển thị nhãn '🚧 TÍNH NĂNG ĐANG PHÁT TRIỂN' và khóa vùng chọn linh kiện (is_locked=True).
+  + Mã phản hồi API    : HTTP 200 (66.0 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_39] 127.0.0.1 - - [05/Nov/2026 04:10:38] "GET /services/pc_builder/pc-builder.html HTTP/1.1" 200 (6.9 ms)
+--------------------------------------------------------------------------
+[04:10:39.243] [TC_NFUNC_39 - BƯỚC 2] Kiểm tra nút điều hướng người dùng sang trang So sánh sản phẩm hoạt động ổn định
+  + URL / Endpoint     : http://127.0.0.1:8000/services/compare/compare.html
+  + Quan sát Giao diện : Trang So sánh & Wishlist mở thành công (HTTP 200).
+  + Mã phản hồi API    : HTTP 200 (21.1 ms) -> HTTP 200
+  + Dòng Log Server    : [TC_NFUNC_39] 127.0.0.1 - - [05/Nov/2026 04:10:38] "GET /services/compare/compare.html HTTP/1.1" 200 (3.6 ms)
+--------------------------------------------------------------------------

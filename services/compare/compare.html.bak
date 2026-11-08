@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>So Sánh Sản Phẩm Theo Chỉ Số Giá Cả, Uy Tín &amp; Đánh Giá - Nivida</title>
+    <title>So Sánh Sản Phẩm Từ Ưa Thích &amp; Giỏ Hàng - Nivida</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/compare/compare.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -13,29 +13,51 @@
     <main class="container py-3">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
-                <h4 class="fw-bold text-nvidia m-0">📊 SO SÁNH SẢN PHẨM THEO CHỈ SỐ GIÁ CẢ, UY TÍN SHOP &amp; CHẤT LƯỢNG</h4>
-                <small class="text-muted">Đối chiếu trực quan mức giá, phần trăm tiết kiệm, độ uy tín của Gian hàng (Shop Mall / Tích xanh), lượt bán, chế độ bảo hành và điểm đáng mua</small>
+                <h4 class="fw-bold text-nvidia m-0">📊 SO SÁNH SẢN PHẨM THEO CHỈ SỐ (TỪ ƯA THÍCH &amp; GIỎ HÀNG)</h4>
+                <small class="text-muted">Chỉ các sản phẩm bạn đã đánh dấu <strong>❤️ Ưa thích</strong> (Luồng 1) hoặc đang có trong <strong>🛒 Giỏ hàng</strong> (Luồng 2) mới được đưa vào so sánh. Hãy tự chọn sản phẩm bạn muốn đối chiếu!</small>
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearCompareSlots()">🔄 Làm mới ô chọn</button>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <div class="bg-surface border p-3 rounded-3 h-100 shadow-sm" style="border-left: 4px solid rgb(236, 72, 153) !important;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong class="small" style="color: rgb(236, 72, 153);">❤️ LUỒNG 1: SẢN PHẨM BẠN ĐÃ ĐÁNH DẤU ƯA THÍCH (<span id="favStreamCount">0</span>)</strong>
+                        <a href="/services/home/index.html" class="small text-nvidia text-decoration-none">+ Chọn thêm ở Trang chủ</a>
+                    </div>
+                    <div id="favStreamList" class="d-flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="bg-surface border p-3 rounded-3 h-100 shadow-sm" style="border-left: 4px solid rgb(14, 165, 233) !important;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong class="small text-info">🛒 LUỒNG 2: SẢN PHẨM TRONG GIỎ HÀNG CỦA BẠN (<span id="cartStreamCount">0</span>)</strong>
+                        <a href="/services/cart_checkout/cart.html" class="small text-info text-decoration-none">Xem Giỏ hàng →</a>
+                    </div>
+                    <div id="cartStreamList" class="d-flex flex-wrap gap-2"></div>
+                </div>
             </div>
         </div>
 
         <div class="row g-2 mb-3">
             <div class="col-md-4">
-                <label class="form-label small fw-bold text-nvidia mb-1">Sản phẩm so sánh 1</label>
+                <label class="form-label small fw-bold text-nvidia mb-1">Ô So Sánh 1 (Tự chọn từ Ưa thích / Giỏ hàng)</label>
                 <select id="cmpSelect1" class="form-select form-select-sm" onchange="renderComparison()"></select>
             </div>
             <div class="col-md-4">
-                <label class="form-label small fw-bold text-info mb-1">Sản phẩm so sánh 2</label>
+                <label class="form-label small fw-bold text-info mb-1">Ô So Sánh 2 (Tự chọn từ Ưa thích / Giỏ hàng)</label>
                 <select id="cmpSelect2" class="form-select form-select-sm" onchange="renderComparison()"></select>
             </div>
             <div class="col-md-4">
-                <label class="form-label small fw-bold text-warning mb-1">Sản phẩm so sánh 3</label>
+                <label class="form-label small fw-bold text-warning mb-1">Ô So Sánh 3 (Tự chọn từ Ưa thích / Giỏ hàng)</label>
                 <select id="cmpSelect3" class="form-select form-select-sm" onchange="renderComparison()"></select>
             </div>
         </div>
 
         <div id="compareVerdictBanner" class="mb-3"></div>
 
-        <div class="row g-3 mb-3">
+        <div class="row g-3 mb-4">
             <div class="col-lg-7">
                 <div class="bg-surface border p-3 h-100 shadow-sm">
                     <h6 class="fw-bold text-nvidia mb-2">📋 Bảng Đối Chiếu Chỉ Số Chi Tiết (Giá Cả • Uy Tín Shop • Bảo Hành)</h6>
@@ -50,6 +72,19 @@
                 </div>
             </div>
         </div>
+
+        <section id="similarProductsSection" class="d-none">
+            <div class="bg-surface border p-3 rounded-3 shadow-sm">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 border-bottom pb-2">
+                    <div>
+                        <span class="badge bg-info text-dark me-1">SẢN PHẨM TƯƠNG TỰ</span>
+                        <strong class="fs-6">🔍 Gợi Ý Các Sản Phẩm Tương Tự Cùng Ngành Hàng &amp; Phân Khúc Giá</strong>
+                    </div>
+                    <small class="text-muted">Bấm <strong>❤️ Ưa thích</strong> hoặc <strong>+ Giỏ hàng</strong> để đưa ngay sản phẩm tương tự lên bảng so sánh!</small>
+                </div>
+                <div id="similarProductsGrid" class="row g-3"></div>
+            </div>
+        </section>
     </main>
     <div id="footer-placeholder"></div>
     <script src="/core/main.js"></script>

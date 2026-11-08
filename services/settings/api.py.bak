@@ -1,13 +1,157 @@
 import os
+import time
 import json
-from flask import Blueprint, request, jsonify, session
+from datetime import datetime
+from flask import Blueprint, request, jsonify, session, g
 from werkzeug.security import generate_password_hash
 from database.db_manager import get_db, query_db, execute_db
+from services.settings import api as _self_ref
 
 bp = Blueprint("settings_service", __name__)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_JSON_DIR = os.path.join(BASE_DIR, "data_json")
+LOGS_DIR = os.path.join(BASE_DIR, "logs")
+SERVER_LOG_FILE = os.path.join(LOGS_DIR, "web_server.log")
+
+SERVER_LOG_BUFFER = []
+SERVER_LOG_COUNTER = 0
+
+
+@bp.before_app_request
+def capture_server_request_start():
+    g._req_start_time = time.perf_counter()
+    g._tc_id = request.headers.get("X-Test-Case-Id", "").strip()
+
+
+@bp.after_app_request
+def capture_server_request_log(response):
+    global SERVER_LOG_COUNTER
+    try:
+        if request.path.startswith("/api/settings/server-logs"):
+            return response
+        t0 = getattr(g, "_req_start_time", None)
+        elapsed_ms = round((time.perf_counter() - t0) * 1000, 1) if t0 else 0.0
+        tc_id = getattr(g, "_tc_id", "") or request.args.get("_tc_id", "")
+        ts_str = datetime.now().strftime("%d/%b/%Y %H:%M:%S")
+        full_path = request.full_path.rstrip("?")
+        status_code = response.status_code
+        remote_ip = request.remote_addr or "127.0.0.1"
+
+        log_line = f'{remote_ip} - - [{ts_str}] "{request.method} {full_path} HTTP/1.1" {status_code} ({elapsed_ms} ms)'
+        if tc_id:
+            log_line = f"[{tc_id}] " + log_line
+
+        SERVER_LOG_COUNTER += 1
+        entry = {
+            "log_id": SERVER_LOG_COUNTER,
+            "tc_id": tc_id,
+            "timestamp": ts_str,
+            "method": request.method,
+            "path": full_path,
+            "status_code": status_code,
+            "elapsed_ms": elapsed_ms,
+            "log_line": log_line
+        }
+        SERVER_LOG_BUFFER.append(entry)
+        if len(SERVER_LOG_BUFFER) > 2500:
+            del SERVER_LOG_BUFFER[:500]
+
+        os.makedirs(LOGS_DIR, exist_ok=True)
+        with open(SERVER_LOG_FILE, "a", encoding="utf-8") as lf:
+            lf.write(log_line + "\n")
+    except Exception:
+        pass
+    return response
+
+
+@bp.route("/server-logs", methods=["GET"])
+def get_captured_server_logs():
+    tc_id = request.args.get("tc_id", "").strip()
+    since_id = int(request.args.get("since_id", "0") or 0)
+    limit = min(500, int(request.args.get("limit", "200") or 200))
+
+    filtered = [
+        item for item in SERVER_LOG_BUFFER
+        if item["log_id"] > since_id and (not tc_id or item["tc_id"] == tc_id)
+    ]
+    return jsonify({
+        "logs": filtered[-limit:],
+        "last_log_id": SERVER_LOG_COUNTER,
+        "log_file": "logs/web_server.log"
+    })
+
+
+@bp.route("/server-logs/clear", methods=["POST"])
+def clear_captured_server_logs():
+    global SERVER_LOG_COUNTER
+    SERVER_LOG_BUFFER.clear()
+    SERVER_LOG_COUNTER = 0
+    os.makedirs(LOGS_DIR, exist_ok=True)
+    with open(SERVER_LOG_FILE, "w", encoding="utf-8") as lf:
+        lf.write("")
+    return jsonify({"message": "Đã làm mới bộ đệm nhật ký máy chủ", "last_log_id": 0})
+
+
+@bp.route("/cat-assistant/init", methods=["GET"])
+def init_cat_assistant_state():
+    from cat_assistant_engine import (
+        CAT_BREEDS_PRESETS, TRAIT_TYPES, EYE_COLOR_TYPES,
+        TAIL_STYLE_TYPES, SIT_FAMILY, LOAF_FAMILY, SPLOOT_FAMILY,
+        SLEEP_FAMILY, DANCE_FAMILY, RUN_FAMILY, JUMP_FAMILY,
+        EAT_FAMILY, DRINK_FAMILY, MONEY_FAMILY, SPECIAL_BEHAVIOR_FAMILY,
+        recycle_desktop_cat_files
+    )
+    copied = recycle_desktop_cat_files()
+    ai_row = query_db("SELECT key_main, key_backup1, key_backup2, kill_switch, model_name FROM ai_settings WHERE id = 1", one=True) or {}
+    has_groq_key = bool((ai_row.get("key_main") or "").strip() or (ai_row.get("key_backup1") or "").strip() or os.environ.get("GROQ_API_KEY"))
+    return jsonify({
+        "recycled_files": copied,
+        "breeds": CAT_BREEDS_PRESETS,
+        "traits": TRAIT_TYPES,
+        "eye_colors": EYE_COLOR_TYPES,
+        "tail_styles": TAIL_STYLE_TYPES,
+        "state_families": {
+            "sit": SIT_FAMILY[:20],
+            "loaf": LOAF_FAMILY[:16],
+            "sploot": SPLOOT_FAMILY[:16],
+            "sleep": SLEEP_FAMILY[:16],
+            "dance": DANCE_FAMILY[:12],
+            "run": RUN_FAMILY[:12],
+            "jump": JUMP_FAMILY[:14],
+            "eat": EAT_FAMILY[:12],
+            "drink": DRINK_FAMILY[:12],
+            "money": MONEY_FAMILY[:8],
+            "special": SPECIAL_BEHAVIOR_FAMILY[:12]
+        },
+        "groq_ready": has_groq_key and int(ai_row.get("kill_switch") or 0) == 0,
+        "model_name": ai_row.get("model_name") or "llama-3.3-70b-versatile"
+    })
+
+
+@bp.route("/cat-assistant/command", methods=["POST"])
+def execute_cat_assistant_command():
+    from cat_assistant_engine import process_cat_assistant_command
+    data = request.get_json(silent=True) or {}
+    res = process_cat_assistant_command(data)
+    return jsonify(res)
+
+
+@bp.route("/cat-assistant/groq-key", methods=["POST"])
+def save_cat_assistant_groq_key():
+    data = request.get_json(silent=True) or {}
+    api_key = str(data.get("api_key") or "").strip()
+    if not api_key:
+        return jsonify({"error": "Vui lòng nhập khóa Groq API Key (bắt đầu bằng gsk_...)"}), 400
+    execute_db(
+        "UPDATE ai_settings SET key_main = ?, kill_switch = 0, updated_at = CURRENT_TIMESTAMP WHERE id = 1",
+        (api_key,)
+    )
+    return jsonify({
+        "message": "Đã kích hoạt khóa Groq AI cho Mèo Trợ Lý thành công!",
+        "groq_ready": True
+    })
+
 
 DEFAULT_20_SHOPS = [
     {
@@ -1210,6 +1354,8 @@ def handle_profile(user_id):
             (user_id,),
             one=True
         )
+        if not user:
+            return jsonify({"error": "Không tìm thấy người dùng"}), 404
         orders = query_db("SELECT * FROM orders WHERE buyer_id = ? ORDER BY id DESC", (user_id,))
         return jsonify({"user": user, "orders": orders})
 
@@ -1238,6 +1384,8 @@ def topup_wallet():
     data = request.get_json() or {}
     user_id = data.get("user_id")
     amount = float(data.get("amount", 0))
+    if amount <= 0:
+        return jsonify({"error": "Số Xu nạp phải lớn hơn 0"}), 400
     execute_db("UPDATE users SET wallet_balance = wallet_balance + ? WHERE id = ?", (amount, user_id))
     user = query_db(
         "SELECT id, username, full_name, email, role, company_name, phone, address, wallet_balance FROM users WHERE id = ?",

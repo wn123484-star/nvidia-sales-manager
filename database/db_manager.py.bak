@@ -45,6 +45,10 @@ def ensure_columns(conn):
         cur.execute("ALTER TABLE users ADD COLUMN shop_slogan TEXT DEFAULT 'Cam kết sản phẩm đúng mô tả & hỗ trợ đổi trả nhanh chóng'")
     if "verified_tick" not in u_cols:
         cur.execute("ALTER TABLE users ADD COLUMN verified_tick INTEGER DEFAULT 0")
+    if "is_verified" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN is_verified INTEGER DEFAULT 0")
+    if "identity_code" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN identity_code TEXT DEFAULT ''")
 
     cur.execute("PRAGMA table_info(products)")
     p_cols = {r["name"] for r in cur.fetchall()}
@@ -97,6 +101,31 @@ def ensure_columns(conn):
     d_cols = {r["name"] for r in cur.fetchall()}
     if "workflow_code" not in d_cols:
         cur.execute("ALTER TABLE disputes ADD COLUMN workflow_code TEXT DEFAULT 'SOP_SAI_MAU'")
+
+    cur.execute(
+        """CREATE TABLE IF NOT EXISTS user_favorites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, product_id),
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        )"""
+    )
+
+    cur.execute(
+        """CREATE TABLE IF NOT EXISTS user_cart_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            quantity INTEGER DEFAULT 1,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, product_id),
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        )"""
+    )
 
     cur.execute(
         """CREATE TABLE IF NOT EXISTS platform_events (
@@ -185,7 +214,7 @@ def seed_default_events(conn):
                 "EVENT2010",
                 40000,
                 100000,
-                "#ec4899",
+                "rgb(236, 72, 153)",
                 "Tài trợ 10 Tỷ Xu dịp 20/10: Nhân 1.5x Xu thưởng Vòng quay & Phát hành Cây Voucher 0 Xu!",
                 1
             ),
@@ -202,7 +231,7 @@ def seed_default_events(conn):
                 "MEGA1111",
                 111000,
                 250000,
-                "#f97316",
+                "rgb(249, 115, 22)",
                 "Siêu hội 11/11 Quỹ 15 Tỷ Xu: Nhân đôi (x2.0) Xu thưởng & Săn Siêu Voucher giảm 111.000 Xu!",
                 0
             ),
@@ -219,7 +248,7 @@ def seed_default_events(conn):
                 "TRIAN2011",
                 50000,
                 120000,
-                "#0ea5e9",
+                "rgb(14, 165, 233)",
                 "Chào mừng Ngày Nhà Giáo Việt Nam 20/11: Ưu đãi Laptop, Balo, Đèn bàn & Thiết bị học tập!",
                 0
             )
@@ -293,6 +322,8 @@ def init_db():
             shop_theme_color TEXT DEFAULT 'rgb(118, 185, 0)',
             shop_slogan TEXT DEFAULT '',
             verified_tick INTEGER DEFAULT 0,
+            is_verified INTEGER DEFAULT 0,
+            identity_code TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
 
@@ -329,8 +360,30 @@ def init_db():
             unit TEXT DEFAULT 'Chiếc',
             target_gender TEXT DEFAULT 'all',
             sponsor_tag TEXT DEFAULT '',
+            warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (seller_id) REFERENCES users(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS user_favorites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, product_id),
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS user_cart_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            quantity INTEGER DEFAULT 1,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, product_id),
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (product_id) REFERENCES products(id)
         );
 
         CREATE TABLE IF NOT EXISTS product_reviews (
@@ -377,7 +430,7 @@ def init_db():
             xu_used REAL DEFAULT 0,
             total_amount REAL NOT NULL,
             transfer_confirmed INTEGER DEFAULT 0,
-            status TEXT DEFAULT 'confirmed',
+            status TEXT DEFAULT 'pending',
             escrow_status TEXT DEFAULT 'holding',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (buyer_id) REFERENCES users(id)
@@ -390,6 +443,8 @@ def init_db():
             seller_id INTEGER DEFAULT 1,
             quantity INTEGER DEFAULT 1,
             unit_price REAL NOT NULL,
+            product_name_snapshot TEXT DEFAULT '',
+            warranty_snapshot TEXT DEFAULT 'Bảo hành tại Shop',
             FOREIGN KEY (order_id) REFERENCES orders(id),
             FOREIGN KEY (product_id) REFERENCES products(id),
             FOREIGN KEY (seller_id) REFERENCES users(id)

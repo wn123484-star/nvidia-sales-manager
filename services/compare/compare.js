@@ -9,6 +9,9 @@ window.formatVND = function(val) {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    const savedPct = localStorage.getItem('wishlist_target_pct') || '10';
+    const sel = document.getElementById('compareWishlistPctSelect');
+    if (sel) sel.value = savedPct;
     loadStreamsAndInitCompare(true);
 });
 
@@ -50,14 +53,19 @@ function renderTwoStreamPills() {
 
     if (favBox) {
         if (!favStreamProducts.length) {
-            favBox.innerHTML = `<span class="small text-muted">Bạn chưa đánh dấu ❤️ Ưa thích sản phẩm nào. Hãy bấm nút ❤️ trên sản phẩm ở Trang chủ hoặc mục Sản phẩm tương tự bên dưới!</span>`;
+            favBox.innerHTML = `<span class="small text-muted">Bạn chưa đánh dấu ❤️ Yêu thích (Wishlist) sản phẩm nào. Hãy bấm nút ❤️ trên sản phẩm ở Trang chủ để đưa vào đây và nhận thông báo khi giảm giá!</span>`;
         } else {
             favBox.innerHTML = favStreamProducts.map(p => `
-                <button type="button" class="btn btn-sm btn-outline-nvidia py-1 px-2 d-inline-flex align-items-center gap-1"
-                        onclick="assignProductToEmptySlot(${p.id})" title="Bấm để đưa vào ô so sánh trống">
-                    <span>❤️ ${p.name.substring(0, 26)}...</span>
-                    <span class="badge bg-nvidia">+ Đưa vào so sánh</span>
-                </button>
+                <div class="d-inline-flex align-items-center gap-1 border rounded p-1 bg-surface">
+                    <button type="button" class="btn btn-sm btn-outline-nvidia py-0 px-2"
+                            onclick="assignProductToEmptySlot(${p.id})" title="Bấm để đưa vào ô so sánh trống">
+                        ❤️ ${p.name.substring(0, 24)}... (${formatVND(p.price)})
+                    </button>
+                    <button type="button" class="btn btn-sm btn-warning py-0 px-2 fw-bold text-dark"
+                            onclick="simulateHeaderWishlistDrop(${p.id})" title="Mô phỏng giảm giá món này & bắn thông báo về Chuông">
+                        🔔 Test giảm giá
+                    </button>
+                </div>
             `).join('');
         }
     }
@@ -80,7 +88,7 @@ function renderTwoStreamPills() {
 function populateStreamDropdowns(prevSelectedIds = ['', '', '']) {
     const selects = ['cmpSelect1', 'cmpSelect2', 'cmpSelect3'];
     const favGroupHtml = favStreamProducts.length
-        ? `<optgroup label="❤️ Luồng 1: Sản phẩm đã đánh dấu Ưa thích">${favStreamProducts.map(p => `<option value="${p.id}">❤️ ${p.name} (${formatVND(p.price)})</option>`).join('')}</optgroup>`
+        ? `<optgroup label="❤️ Luồng 1: Sản phẩm trong Wishlist">${favStreamProducts.map(p => `<option value="${p.id}">❤️ ${p.name} (${formatVND(p.price)})</option>`).join('')}</optgroup>`
         : '';
     const cartGroupHtml = cartStreamProducts.length
         ? `<optgroup label="🛒 Luồng 2: Sản phẩm trong Giỏ hàng">${cartStreamProducts.map(p => `<option value="${p.id}">🛒 ${p.name} (${formatVND(p.price)})</option>`).join('')}</optgroup>`
@@ -89,7 +97,7 @@ function populateStreamDropdowns(prevSelectedIds = ['', '', '']) {
     selects.forEach((selId, idx) => {
         const el = document.getElementById(selId);
         if (!el) return;
-        el.innerHTML = `<option value="">-- Tự chọn sản phẩm ${idx + 1} (Từ Ưa thích / Giỏ hàng) --</option>` + favGroupHtml + cartGroupHtml;
+        el.innerHTML = `<option value="">-- Tự chọn sản phẩm ${idx + 1} (Từ Wishlist / Giỏ hàng) --</option>` + favGroupHtml + cartGroupHtml;
         const wanted = String(prevSelectedIds[idx] || '');
         if (wanted && eligibleCompareMap[Number(wanted)]) {
             el.value = wanted;
@@ -202,7 +210,7 @@ function renderComparison() {
             <div class="p-4 text-center text-muted">
                 <div class="fs-2 mb-2">📊</div>
                 <h6 class="fw-bold mb-1">Chưa có sản phẩm nào được chọn để so sánh</h6>
-                <p class="small mb-0">Vui lòng bấm chọn sản phẩm từ <strong>Luồng 1 (❤️ Ưa thích)</strong> hoặc <strong>Luồng 2 (🛒 Giỏ hàng)</strong> ở phía trên để bắt đầu đối chiếu các chỉ số!</p>
+                <p class="small mb-0">Vui lòng bấm chọn sản phẩm từ <strong>Luồng 1 (❤️ Wishlist)</strong> hoặc <strong>Luồng 2 (🛒 Giỏ hàng)</strong> ở phía trên để bắt đầu đối chiếu các chỉ số!</p>
             </div>
         `;
         return;
@@ -246,7 +254,7 @@ function renderComparison() {
                         return `
                             <th class="cmp-col-head">
                                 <div class="mb-1">
-                                    ${inFav ? '<span class="badge bg-danger me-1">❤️ Từ Ưa thích</span>' : ''}
+                                    ${inFav ? '<span class="badge bg-danger me-1">❤️ Từ Wishlist</span>' : ''}
                                     ${inCart ? '<span class="badge bg-info text-dark">🛒 Từ Giỏ hàng</span>' : ''}
                                 </div>
                                 <a href="/services/product/product-detail.html?id=${e.product.id}" class="text-nvidia text-decoration-none fw-bold">${e.product.name}</a>
@@ -410,7 +418,7 @@ function renderSimilarProductsForComparison(chosenList) {
                     <div class="d-flex gap-1">
                         <button type="button" class="btn ${isFav ? 'btn-danger' : 'btn-outline-danger'} btn-sm py-1 px-2"
                                 onclick="markFavoriteAndPutCompare(${p.id})">
-                            ❤️ Ưa thích
+                            ❤️ Wishlist
                         </button>
                         <button type="button" class="btn btn-nvidia btn-sm py-1 flex-fill"
                                 onclick="addCartAndPutCompare(${p.id})">

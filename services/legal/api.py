@@ -12,6 +12,64 @@ def get_timestamps(delay_days=3):
     return now.strftime("%H:%M %d/%m/%Y"), eff.strftime("%H:%M %d/%m/%Y")
 
 
+def ensure_legal_notification_table():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute(
+        """CREATE TABLE IF NOT EXISTS user_notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER DEFAULT 0,
+            order_id INTEGER DEFAULT 0,
+            notif_type TEXT DEFAULT 'wishlist_sale',
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            discount_pct REAL DEFAULT 0,
+            link_url TEXT DEFAULT '/services/home/index.html',
+            is_read INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )"""
+    )
+    conn.commit()
+    conn.close()
+
+
+def broadcast_legal_update_notification(article_code, title, audience, version, effective_date, change_note=""):
+    ensure_legal_notification_table()
+    aud = (audience or "all").strip().lower()
+    if aud == "buyer":
+        users = query_db("SELECT id FROM users WHERE role = 'user' OR role = 'admin'")
+        aud_label = "Người Mua Hàng"
+    elif aud == "seller":
+        users = query_db("SELECT id FROM users WHERE role IN ('seller', 'admin')")
+        aud_label = "Chủ Gian Hàng (Seller)"
+    else:
+        users = query_db("SELECT id FROM users")
+        aud_label = "Toàn bộ Thành viên & Đối tác"
+
+    notif_title = f"⚖️ [THÔNG BÁO ĐẶC BIỆT] Cập nhật {article_code} (Bản v{version})"
+    note_part = f" Lý do: {change_note}." if change_note else ""
+    notif_msg = (
+        f"Sàn Nivida vừa ban hành cập nhật điều khoản \"{article_code}: {title}\" dành cho {aud_label}.{note_part} "
+        f"Có hiệu lực từ: {effective_date}. Bấm để xem chi tiết nội dung thay đổi (Highlight Diff)!"
+    )
+    link_url = f"/services/legal/terms.html?audience={aud if aud in ('buyer', 'seller', 'ethics') else 'all'}"
+
+    conn = get_db()
+    cur = conn.cursor()
+    for u in users:
+        cur.execute(
+            """INSERT INTO user_notifications
+               (user_id, product_id, order_id, notif_type, title, message, discount_pct, link_url, is_read)
+               VALUES (?, 0, 0, 'legal_update', ?, ?, 0, ?, 0)""",
+            (u["id"], notif_title, notif_msg, link_url)
+        )
+    conn.commit()
+    conn.close()
+    return len(users)
+
+
 def classify_clause_audience(chapter, article_code, title, content):
     combined = f"{chapter} {article_code} {title} {content}".lower()
 
@@ -74,7 +132,7 @@ def ensure_legal_clauses_classified():
             ("III. QUY ĐỊNH DÀNH CHO NGƯỜI BÁN (GIAN HÀNG)", "Điều 4", "Điều kiện Mở Gian hàng & Phân hạng Shop", "seller",
              "Người bán được phép tùy chỉnh màu sắc thương hiệu, khẩu hiệu, chính sách bảo hành riêng của Shop và đăng ký nâng hạng lên Shop Yêu Thích hoặc Shop Mall chính hãng."),
             ("III. QUY ĐỊNH DÀNH CHO NGƯỜI BÁN (GIAN HÀNG)", "Điều 7", "Nghĩa vụ Đóng gói Đúng Định lượng & Bàn giao Vận chuyển của Người Bán", "seller",
-             "Người bán phải xác nhận nhận đơn, đóng gói đúng phân loại đơn vị tính (Chiếc, Cái, Set, Bộ, Hộp) và bàn giao cho đơn vị vận chuyển đúng thời hạn cam kết."),
+             "Người bán phải xác nhận nhận đơn, đóng gói đúng phân loại đơn vị tính (Chiếc, Cái, Set, Bộ, Hộp) và bàn giao cho đơn vị vận chuyển kèm Mã vận đơn đúng thời hạn cam kết."),
             ("III. QUY ĐỊNH DÀNH CHO NGƯỜI BÁN (GIAN HÀNG)", "Điều 9", "Bảo vệ Người Bán trước hành vi Bom hàng COD & Tráo hàng", "seller",
              "Nền tảng bảo vệ quyền lợi hợp pháp của Người bán: hỗ trợ 100% phí hoàn kho nếu khách bom hàng COD và từ chối hoàn tiền nếu người mua gian lận tráo hàng khác mã Serial."),
             ("IV. BỘ QUY TẮC ĐẠO ĐỨC AI & MINH BẠCH (ACM / IEEE)", "Nguyên tắc 1", "Công bằng, Minh bạch và Không thiên vị (ACM 1.4)", "ethics",
@@ -104,24 +162,6 @@ def ensure_legal_clauses_classified():
                 "UPDATE legal_clauses SET title = ?, content = ?, audience = ? WHERE id = ?",
                 (new_title, new_content, final_aud, r["id"])
             )
-
-    cur.execute("SELECT COUNT(*) as c FROM legal_clauses WHERE audience = 'buyer'")
-    if cur.fetchone()["c"] == 0:
-        cur.execute(
-            """INSERT INTO legal_clauses (doc_group, chapter, article_code, title, audience, content, version, updated_at, effective_date)
-               VALUES ('terms', 'III. QUYỀN VÀ NGHĨA VỤ CỦA NGƯỜI MUA', 'Điều B1', 'Quyền lợi Bảo vệ Người Mua & Đổi trả 7 ngày', 'buyer',
-               'Người mua được kiểm tra hàng trước khi nhận, áp dụng đồng thời Voucher + Ví Xu và được tặng Voucher Ship Hỏa Tốc nếu đơn giao trễ hẹn.', 1, ?, ?)""",
-            (now_str, eff_str)
-        )
-
-    cur.execute("SELECT COUNT(*) as c FROM legal_clauses WHERE audience = 'seller'")
-    if cur.fetchone()["c"] == 0:
-        cur.execute(
-            """INSERT INTO legal_clauses (doc_group, chapter, article_code, title, audience, content, version, updated_at, effective_date)
-               VALUES ('terms', 'III. QUYỀN VÀ NGHĨA VỤ CỦA NGƯỜI BÁN', 'Điều S1', 'Quyền lợi Cá nhân hóa Gian hàng & Bảo vệ Người Bán', 'seller',
-               'Người bán được tự quyết định chính sách bảo hành riêng cho từng sản phẩm, tùy chỉnh giao diện Shop Mall/Yêu thích và được bảo vệ khi khách bom hàng COD.', 1, ?, ?)""",
-            (now_str, eff_str)
-        )
 
     conn.commit()
     conn.close()
@@ -201,7 +241,14 @@ def create_clause():
             eff_str
         )
     )
-    return jsonify({"message": f"Đã thêm điều khoản mới (Có hiệu lực từ {eff_str})", "id": cid})
+    notified_users = broadcast_legal_update_notification(
+        article_code, title, audience, 1, eff_str, data.get("change_note", "Ban hành điều khoản mới")
+    )
+    return jsonify({
+        "message": f"Đã thêm {article_code} (Có hiệu lực từ {eff_str}) & Phát thông báo đặc biệt tới {notified_users} tài khoản!",
+        "id": cid,
+        "notified_users": notified_users
+    })
 
 
 @bp.route("/clauses/<int:clause_id>", methods=["PUT", "DELETE"])
@@ -218,6 +265,7 @@ def modify_clause(clause_id):
 
     delay_days = int(data.get("delay_days", 3))
     now_str, eff_str = get_timestamps(delay_days)
+    change_note = data.get("change_note", "Cập nhật nội dung điều khoản").strip() or "Cập nhật nội dung điều khoản"
 
     execute_db(
         """INSERT INTO legal_clause_history (clause_id, version, old_title, old_content, modified_by, modified_at, effective_date, change_note)
@@ -230,11 +278,15 @@ def modify_clause(clause_id):
             data.get("modified_by", "Quản trị viên"),
             now_str,
             eff_str,
-            data.get("change_note", "Cập nhật nội dung điều khoản")
+            change_note
         )
     )
 
     new_ver = int(old["version"]) + 1
+    new_code = data.get("article_code", old["article_code"]).strip()
+    new_title = data.get("title", old["title"]).strip()
+    new_aud = data.get("audience", old["audience"]).strip().lower()
+
     execute_db(
         """UPDATE legal_clauses
            SET chapter = ?, article_code = ?, title = ?, audience = ?, content = ?,
@@ -242,9 +294,9 @@ def modify_clause(clause_id):
            WHERE id = ?""",
         (
             data.get("chapter", old["chapter"]).strip(),
-            data.get("article_code", old["article_code"]).strip(),
-            data.get("title", old["title"]).strip(),
-            data.get("audience", old["audience"]),
+            new_code,
+            new_title,
+            new_aud,
             data.get("content", old["content"]).strip(),
             new_ver,
             now_str,
@@ -252,7 +304,14 @@ def modify_clause(clause_id):
             clause_id
         )
     )
-    return jsonify({"message": f"Đã lưu phiên bản v{new_ver}. Bắt đầu có hiệu lực vào {eff_str} (sau {delay_days} ngày)."})
+    notified_users = broadcast_legal_update_notification(
+        new_code, new_title, new_aud, new_ver, eff_str, change_note
+    )
+    return jsonify({
+        "message": f"Đã lưu phiên bản v{new_ver} (Hiệu lực vào {eff_str}) & Gửi thông báo pháp lý đặc biệt tới {notified_users} tài khoản!",
+        "version": new_ver,
+        "notified_users": notified_users
+    })
 
 
 @bp.route("/import-bulk", methods=["POST"])
@@ -294,4 +353,10 @@ def import_bulk_clauses():
         )
         count += 1
 
-    return jsonify({"message": f"Đã nạp thành công {count} điều khoản (Tự động phân tách rõ Người Mua, Người Bán & Quy tắc Đạo đức)!"})
+    notified_users = broadcast_legal_update_notification(
+        f"Bộ {count} Điều khoản", "Cập nhật Bộ Điều Khoản Dịch Vụ Toàn Sàn", "all", 1, eff_str, "Đồng bộ văn bản pháp lý mới"
+    )
+    return jsonify({
+        "message": f"Đã nạp thành công {count} điều khoản & Phát thông báo đặc biệt tới {notified_users} người dùng!",
+        "notified_users": notified_users
+    })

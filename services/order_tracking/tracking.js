@@ -3,7 +3,10 @@ window.formatVND = function(val) {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    fetchTracking('');
+    const urlQ = new URLSearchParams(window.location.search).get('q') || '';
+    const inp = document.getElementById('trackQueryInput');
+    if (inp && urlQ) inp.value = urlQ;
+    fetchTracking(urlQ);
 });
 
 function searchTracking(e) {
@@ -38,7 +41,7 @@ async function fetchTracking(q) {
     const isAdminOrSeller = Boolean(user && (user.role === 'admin' || user.role === 'seller'));
 
     if (!data.orders || !data.orders.length) {
-        box.innerHTML = '<div class="bg-surface border p-4 text-center text-muted">Chưa có đơn hàng nào khớp tra cứu.</div>';
+        box.innerHTML = '<div class="bg-surface border p-4 text-center text-muted">Chưa có đơn hàng hoặc mã vận chuyển nào khớp tra cứu.</div>';
         return;
     }
 
@@ -48,6 +51,13 @@ async function fetchTracking(q) {
         const badgeInfo = getStatusBadgeInfo(st, isDelayed);
         const payLabel = o.payment_method === 'bank_transfer' ? 'Chuyển khoản trước' : 'Thanh toán khi nhận hàng (COD)';
         const remHours = Number(o.remaining_hours || 0);
+        const tCode = o.tracking_code || '';
+        const carrier = o.carrier_name || 'Giao Hàng Nhanh (GHN)';
+
+        const trackingCodeHtml = tCode
+            ? `<span class="badge bg-dark border border-nvidia text-nvidia px-2 py-1">🏷️ Mã vận đơn: <strong>${tCode}</strong> (${carrier})</span>
+               <a href="/api/seller/orders/${o.id}/receipt" target="_blank" class="btn btn-outline-info btn-sm py-0 px-2">🖨️ Phiếu vận đơn</a>`
+            : `<span class="badge bg-secondary">🏷️ Chưa cấp mã vận chuyển</span>`;
 
         let etaBoxHtml = '';
         if (st === 'shipping') {
@@ -109,7 +119,7 @@ async function fetchTracking(q) {
         } else if (st === 'confirmed') {
             workflowActionButtons = `
                 <button type="button" class="btn btn-info btn-sm fw-bold text-dark" onclick="shopHandoverCarrier(${o.id})">
-                    🚚 Bước tiếp: Shop Bấm Giao Cho Đơn Vị Vận Chuyển
+                    🚚 Bước tiếp: Gắn Mã Vận Đơn &amp; Giao ĐV Vận Chuyển
                 </button>
             `;
         } else if (st === 'shipping') {
@@ -122,13 +132,20 @@ async function fetchTracking(q) {
 
         const adminSimulationPanel = (st === 'shipping' || isAdminOrSeller) && st !== 'completed' ? `
             <div class="mt-2 pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-                <span class="text-muted fw-semibold">🛠 Công cụ mô phỏng vận chuyển &amp; kiểm thử giao chậm (Admin / Shop):</span>
+                <div class="d-flex align-items-center gap-1 flex-wrap">
+                    <span class="text-muted fw-semibold">🏷️ Cấp/Sửa Mã vận chuyển:</span>
+                    <input type="text" id="inlineTrackCode_${o.id}" class="form-control form-control-sm" style="width:165px;" value="${tCode || (`GHN-NVD-${o.id}-8899`)}" placeholder="Nhập mã vận đơn...">
+                    <select id="inlineCarrier_${o.id}" class="form-select form-select-sm" style="width:170px;">
+                        <option value="Giao Hàng Nhanh (GHN)" ${carrier.includes('GHN') ? 'selected' : ''}>Giao Hàng Nhanh (GHN)</option>
+                        <option value="ViettelPost" ${carrier.includes('Viettel') ? 'selected' : ''}>ViettelPost</option>
+                        <option value="GtelPost Express" ${carrier.includes('Gtel') ? 'selected' : ''}>GtelPost Express</option>
+                    </select>
+                    <button type="button" class="btn btn-outline-nvidia btn-sm py-0" onclick="saveInlineTrackingCode(${o.id})">Lưu mã VĐ</button>
+                </div>
                 <div class="d-flex flex-wrap gap-1">
-                    ${st === 'pending' ? `<button type="button" class="btn btn-outline-warning btn-sm py-0" onclick="shopConfirmOrder(${o.id})">1. Shop nhận đơn</button>` : ''}
-                    ${st === 'confirmed' ? `<button type="button" class="btn btn-outline-info btn-sm py-0" onclick="shopHandoverCarrier(${o.id})">2. Giao ĐV vận chuyển (+24h)</button>` : ''}
-                    <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="adminSetEtaOffset(${o.id}, -6)">⏱ Chỉnh âm -6 giờ (Trễ nhẹ)</button>
-                    <button type="button" class="btn btn-danger btn-sm py-0" onclick="adminSetEtaOffset(${o.id}, -24)">⏱ Chỉnh âm -24 giờ (Giao chậm)</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="adminSetEtaOffset(${o.id}, 24)">🔄 Đặt lại đúng hẹn (+24h)</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="adminSetEtaOffset(${o.id}, -6)">⏱ Chỉnh âm -6h</button>
+                    <button type="button" class="btn btn-danger btn-sm py-0" onclick="adminSetEtaOffset(${o.id}, -24)">⏱ Chỉnh âm -24h (Giao chậm)</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="adminSetEtaOffset(${o.id}, 24)">🔄 Đúng hẹn (+24h)</button>
                 </div>
             </div>
         ` : '';
@@ -141,7 +158,8 @@ async function fetchTracking(q) {
                         <span class="ms-2 small text-muted">Người nhận: <strong>${o.customer_name}</strong> (${o.phone})</span>
                         <div class="small text-info">📍 Địa chỉ nhận hàng: ${o.shipping_address} | ${payLabel}</div>
                     </div>
-                    <div class="d-flex gap-2 align-items-center">
+                    <div class="d-flex gap-2 align-items-center flex-wrap">
+                        ${trackingCodeHtml}
                         <span class="badge ${badgeInfo.cls} px-3 py-2">${badgeInfo.text}</span>
                     </div>
                 </div>
@@ -153,7 +171,7 @@ async function fetchTracking(q) {
                         ${o.confirmed_at ? `<div class="text-muted" style="font-size:0.68rem;">${o.confirmed_at}</div>` : ''}
                     </div>
                     <div class="timeline-step ${['shipping', 'completed'].includes(st) ? 'done' : ''}">
-                        3. Đã giao ĐV vận chuyển
+                        3. Đã giao ĐV vận chuyển ${tCode ? `(${tCode})` : ''}
                         ${o.shipped_at ? `<div class="text-muted" style="font-size:0.68rem;">${o.shipped_at}</div>` : ''}
                     </div>
                     <div class="timeline-step ${st === 'completed' ? 'done' : ''}">4. Đã nhận được hàng</div>
@@ -193,6 +211,24 @@ async function fetchTracking(q) {
     }).join('');
 }
 
+async function saveInlineTrackingCode(orderId) {
+    const codeEl = document.getElementById(`inlineTrackCode_${orderId}`);
+    const carrierEl = document.getElementById(`inlineCarrier_${orderId}`);
+    const trackingCode = codeEl ? codeEl.value.trim().toUpperCase() : '';
+    const carrierName = carrierEl ? carrierEl.value : 'Giao Hàng Nhanh (GHN)';
+    const res = await fetch(`/api/seller/orders/${orderId}/tracking-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tracking_code: trackingCode, carrier_name: carrierName })
+    });
+    const data = await res.json();
+    if (res.ok) {
+        notifyToast(data.message, 'success');
+        if (typeof refreshHeaderNotifications === 'function') refreshHeaderNotifications();
+        fetchTracking(document.getElementById('trackQueryInput').value.trim());
+    }
+}
+
 async function shopConfirmOrder(orderId) {
     const res = await fetch(`/api/tracking/shop-confirm/${orderId}`, { method: 'POST' });
     const data = await res.json();
@@ -205,14 +241,21 @@ async function shopConfirmOrder(orderId) {
 }
 
 async function shopHandoverCarrier(orderId) {
+    const codeEl = document.getElementById(`inlineTrackCode_${orderId}`);
+    const carrierEl = document.getElementById(`inlineCarrier_${orderId}`);
     const res = await fetch(`/api/tracking/handover-carrier/${orderId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ estimated_hours: 24 })
+        body: JSON.stringify({
+            estimated_hours: 24,
+            tracking_code: codeEl ? codeEl.value.trim() : '',
+            carrier_name: carrierEl ? carrierEl.value : 'Giao Hàng Nhanh (GHN)'
+        })
     });
     const data = await res.json();
     if (res.ok) {
-        showNividaXPopup(data.message, '🚚 Đã Giao Cho Đơn Vị Vận Chuyển', '📦');
+        showNividaXPopup(data.message, '🚚 Đã Cấp Mã Vận Đơn & Giao Vận Chuyển', '📦');
+        if (typeof refreshHeaderNotifications === 'function') refreshHeaderNotifications();
     } else {
         alert(data.error || 'Lỗi bàn giao vận chuyển');
     }
