@@ -191,29 +191,45 @@ function saveCart(cart) {
     }
 }
 
-function addToCartGlobal(product) {
-    if (!product || !product.id) return;
-    if (product.category) {
-        trackCategoryInterest(product.category, 5);
-    }
-    const cart = getCart();
-    const existing = cart.find(i => Number(i.id) === Number(product.id));
-    if (existing) {
-        existing.quantity = Number(existing.quantity || 1) + 1;
-    } else {
-        cart.push({
-            id: product.id,
-            name: product.name,
-            price: Number(product.price || 0),
-            image_url: product.image_url || '',
-            category: product.category || 'gpu',
-            unit: product.unit || 'Chiếc',
-            warranty_policy: product.warranty_policy || 'Bảo hành 12 tháng tại Shop',
-            quantity: 1
-        });
-    }
-    saveCart(cart);
-    notifyToast(`🛒 Đã thêm "${product.name}" vào Giỏ hàng!`, 'success');
+function addToCartGlobal(product, options = {}) {
+    try {
+        if (!product || !product.id) return;
+        if (product.category) {
+            trackCategoryInterest(product.category, 5);
+        }
+        const isCatSuggested = Boolean(
+            (options && options.catSuggested) ||
+            product.cat_suggested ||
+            product.suggested_by === 'cat_ai'
+        );
+        const recLabel = (options && options.recommendLabel) || product.recommend_label || (isCatSuggested ? '🐱 Mèo AI Đề Xuất' : '');
+
+        const cart = getCart();
+        const existing = cart.find(i => Number(i.id) === Number(product.id));
+        if (existing) {
+            existing.quantity = Number(existing.quantity || 1) + 1;
+            if (isCatSuggested) {
+                existing.cat_suggested = true;
+                existing.recommend_label = recLabel;
+            }
+        } else {
+            cart.push({
+                id: product.id,
+                name: product.name,
+                price: Number(product.price || 0),
+                image_url: product.image_url || '',
+                category: product.category || 'gpu',
+                unit: product.unit || 'Chiếc',
+                warranty_policy: product.warranty_policy || 'Bảo hành 12 tháng tại Shop',
+                cat_suggested: isCatSuggested,
+                recommend_label: recLabel,
+                quantity: 1
+            });
+        }
+        saveCart(cart);
+        const prefix = isCatSuggested ? '🐱 [Mèo AI Đề Xuất] ' : '🛒 ';
+        notifyToast(`${prefix}Đã thêm "${product.name}" vào Giỏ hàng!`, 'success');
+    } catch (err) {}
 }
 
 function getProductImageUrl(p, isFallback = false) {

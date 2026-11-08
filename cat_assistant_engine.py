@@ -233,194 +233,186 @@ def call_groq_for_cat_assistant(user_msg, context_summary):
 
 
 def process_cat_assistant_command(data):
-    user_msg = str(data.get("message") or "").strip()
-    user_id = data.get("user_id")
-    msg_norm = strip_accents_cat(user_msg)
+    try:
+        user_msg = str((data or {}).get("message") or "").strip()
+        msg_norm = strip_accents_cat(user_msg)
 
-    if not user_msg:
-        return {
-            "action_type": "IDLE_CHAT",
-            "cat_state": random.choice(SIT_FAMILY[:6]),
-            "cat_expr": "uwu",
-            "bubble_text": "Meow~ Bạn muốn Mèo tìm đồ, bỏ giỏ hàng hay đổi giao diện Sáng/Tối nè? 🐾",
-            "groq_used": False
-        }
-
-    if any(k in msg_norm for k in ["giao dien toi", "che do toi", "dark mode", "nen toi", "mau toi", "ban dem", "tat den"]):
-        ctx = "Đã chuyển giao diện web sang chế độ Tối (Dark Mode)."
-        ai_txt = call_groq_for_cat_assistant(user_msg, ctx)
-        return {
-            "action_type": "SET_THEME",
-            "theme_mode": "dark",
-            "cat_state": "ai_magic_cape_spin",
-            "cat_expr": "cyber_visor_glow",
-            "particle": "sparkle",
-            "bubble_text": ai_txt or "Meow~ Úm ba la! Mèo đã bật Giao diện Tối (Dark Mode) dịu mắt cho bạn rồi nè! 🌙✨",
-            "groq_used": bool(ai_txt)
-        }
-
-    if any(k in msg_norm for k in ["giao dien sang", "che do sang", "light mode", "nen sang", "mau sang", "bat den"]):
-        ctx = "Đã chuyển giao diện web sang chế độ Sáng (Light Mode)."
-        ai_txt = call_groq_for_cat_assistant(user_msg, ctx)
-        return {
-            "action_type": "SET_THEME",
-            "theme_mode": "light",
-            "cat_state": "sun_bask",
-            "cat_expr": "sparkle_bliss_squint",
-            "particle": "star",
-            "bubble_text": ai_txt or "Nyan~ Mèo đã bật Giao diện Sáng (Light Mode) rực rỡ nắng ấm rồi nha! ☀️🐾",
-            "groq_used": bool(ai_txt)
-        }
-
-    for preset_key, kw_list, label_name in [
-        ("cyberpunk", ["cyberpunk", "mau hong", "neon"], "Cyberpunk Pink"),
-        ("shopee", ["shopee", "mau cam"], "Cam Năng Động"),
-        ("ocean", ["ocean", "xanh duong", "dai duong"], "Xanh Đại Dương"),
-        ("nvidia", ["nvidia", "nivida", "xanh la", "mac dinh"], "Xanh Nivida")
-    ]:
-        if any(k in msg_norm for k in kw_list) and any(w in msg_norm for w in ["mau", "theme", "giao dien", "doi", "chuyen"]):
+        if not user_msg:
             return {
-                "action_type": "SET_STYLE_PRESET",
-                "style_preset": preset_key,
-                "cat_state": "dance_cyberpunk_neon_wave",
-                "cat_expr": "starry_hyped_grin",
-                "particle": "sparkle",
-                "bubble_text": f"Meow~ Đã đổi tông màu chủ đạo sang [{label_name}] cực chất luôn! 🎨🐾",
+                "action_type": "IDLE_CHAT",
+                "cat_state": "sit_paw_wave_hi",
+                "cat_expr": "uwu",
+                "bubble_text": "Meow~ Bạn muốn Mèo trèo lên thanh tìm kiếm săn đồ bỏ vào Giỏ hàng hay đổi giao diện Sáng/Tối nè? 🐾",
                 "groq_used": False
             }
 
-    if any(k in msg_norm for k in ["bo gio", "bo vao gio", "them vao gio", "bo ro", "them gio", "mua giup", "mua cho", "dat mua", "lay cho"]):
-        matched_prods, _ = find_matching_products_for_cat(user_msg, limit=2)
-        chosen = matched_prods[0] if matched_prods else None
-        if chosen:
-            price_fmt = f"{int(float(chosen.get('price') or 0)):,} Xu"
-            ctx = f"Đã bỏ sản phẩm '{chosen['name']}' (Giá {price_fmt}) vào giỏ hàng."
+        if any(k in msg_norm for k in ["giao dien toi", "che do toi", "dark mode", "nen toi", "mau toi", "ban dem", "tat den"]):
+            ctx = "Đã chuyển giao diện web sang chế độ Tối (Dark Mode)."
             ai_txt = call_groq_for_cat_assistant(user_msg, ctx)
             return {
-                "action_type": "ADD_TO_CART",
-                "product": chosen,
-                "cat_state": "carrying",
-                "cat_expr": "money_eyes",
-                "particle": "heart",
-                "bubble_text": ai_txt or f"Meow! Mèo đã tha ngay [{chosen['name'][:36]}...] ({price_fmt}) bỏ vào Giỏ hàng cho bạn rồi nhé! 🛒🐾",
+                "action_type": "SET_THEME",
+                "theme_mode": "dark",
+                "cat_state": "ai_magic_cape_spin",
+                "cat_expr": "cyber_visor_glow",
+                "particle": "sparkle",
+                "bubble_text": ai_txt or "Meow~ Úm ba la! Mèo đã bật Giao diện Tối (Dark Mode) dịu mắt cho bạn rồi nè! 🌙✨",
                 "groq_used": bool(ai_txt)
             }
 
-    if any(k in msg_norm for k in ["tim", "kiem", "co mon", "goi y", "tu van", "xem do", "rtx", "ban phim", "chuot", "tai nghe", "dong ho", "massage", "balo", "den", "ram", "cpu"]):
-        matched_prods, tokens = find_matching_products_for_cat(user_msg, limit=4)
-        kw_display = " ".join(tokens) if tokens else user_msg[:24]
-        names_preview = ", ".join([p["name"][:28] for p in matched_prods[:2]])
-        ctx = f"Tìm thấy {len(matched_prods)} sản phẩm khớp '{kw_display}': {names_preview}."
-        ai_txt = call_groq_for_cat_assistant(user_msg, ctx)
-        return {
-            "action_type": "SEARCH_PRODUCTS",
-            "search_query": kw_display,
-            "products": matched_prods,
-            "cat_state": "ai_detective_magnifying_sniff",
-            "cat_expr": "matrix_code_eyes",
-            "particle": "idea_bulb",
-            "bubble_text": ai_txt or f"Meow~ Thám tử Mèo tìm thấy {len(matched_prods)} món khớp '{kw_display}' (Nổi bật: {names_preview})! Bấm chọn ở khay dưới nhé! 🔍🐾",
-            "groq_used": bool(ai_txt)
-        }
-
-    if any(k in msg_norm for k in ["diem danh", "checkin", "nhan xu"]):
-        return {
-            "action_type": "TRIGGER_CHECKIN",
-            "cat_state": "money_happy_dance",
-            "cat_expr": "gold_coin_eyes",
-            "particle": "star",
-            "bubble_text": "Meow~ Mèo đang bấm Điểm danh hàng ngày săn Xu và Lượt quay cho bạn đây! 🪙✨",
-            "groq_used": False
-        }
-
-    if any(k in msg_norm for k in ["voucher", "ma giam gia", "san ma"]):
-        return {
-            "action_type": "NAVIGATE_PAGE",
-            "target_url": "/services/vouchers_deals/vouchers.html",
-            "cat_state": "run_cheetah_sprint",
-            "cat_expr": "starry_hyped_grin",
-            "particle": "sparkle",
-            "bubble_text": "Nyan~ Đi theo Mèo sang Kho Voucher & Nông Trại săn mã giảm giá nha! 🎟️🐾",
-            "groq_used": False
-        }
-
-    for nav_kws, nav_url, nav_label in [
-        (["nong trai", "trong cay", "tuoi cay"], "/services/minigame/farm.html", "Nông Trại Cây Voucher"),
-        (["vong quay", "quay thuong"], "/services/minigame/minigame.html", "Vòng Quay May Mắn"),
-        (["so sanh", "wishlist", "yeu thich"], "/services/compare/compare.html", "Trang So Sánh & Wishlist"),
-        (["gio hang", "thanh toan"], "/services/cart_checkout/cart.html", "Giỏ Hàng"),
-        (["van don", "tracking", "don hang"], "/services/order_tracking/tracking.html", "Tra Cứu Vận Đơn"),
-        (["kenh nguoi ban", "seller", "gian hang"], "/services/seller/seller-dashboard.html", "Kênh Người Bán"),
-        (["trang chu", "ve nha"], "/services/home/index.html", "Trang Chủ")
-    ]:
-        if any(k in msg_norm for k in nav_kws) and any(w in msg_norm for w in ["mo", "vao", "di", "sang", "trang", "xem"]):
+        if any(k in msg_norm for k in ["giao dien sang", "che do sang", "light mode", "nen sang", "mau sang", "bat den"]):
+            ctx = "Đã chuyển giao diện web sang chế độ Sáng (Light Mode)."
+            ai_txt = call_groq_for_cat_assistant(user_msg, ctx)
             return {
-                "action_type": "NAVIGATE_PAGE",
-                "target_url": nav_url,
-                "cat_state": "run_rocket_zoom",
-                "cat_expr": "pure_joy_beam",
-                "particle": "dust",
-                "bubble_text": f"Meow~ Bám chắc nhé! Mèo dẫn bạn sang [{nav_label}] ngay đây! 🚀🐾",
+                "action_type": "SET_THEME",
+                "theme_mode": "light",
+                "cat_state": "sun_bask",
+                "cat_expr": "sparkle_bliss_squint",
+                "particle": "star",
+                "bubble_text": ai_txt or "Nyan~ Mèo đã bật Giao diện Sáng (Light Mode) rực rỡ nắng ấm rồi nha! ☀️🐾",
+                "groq_used": bool(ai_txt)
+            }
+
+        for preset_key, kw_list, label_name in [
+            ("cyberpunk", ["cyberpunk", "mau hong", "neon"], "Cyberpunk Pink"),
+            ("shopee", ["shopee", "mau cam"], "Cam Năng Động"),
+            ("ocean", ["ocean", "xanh duong", "dai duong"], "Xanh Đại Dương"),
+            ("nvidia", ["nvidia", "nivida", "xanh la", "mac dinh"], "Xanh Nivida")
+        ]:
+            if any(k in msg_norm for k in kw_list) and any(w in msg_norm for w in ["mau", "theme", "giao dien", "doi", "chuyen"]):
+                return {
+                    "action_type": "SET_STYLE_PRESET",
+                    "style_preset": preset_key,
+                    "cat_state": "dance_cyberpunk_neon_wave",
+                    "cat_expr": "starry_hyped_grin",
+                    "particle": "sparkle",
+                    "bubble_text": f"Meow~ Đã đổi tông màu chủ đạo sang [{label_name}] cực chất luôn! 🎨🐾",
+                    "groq_used": False
+                }
+
+        if any(k in msg_norm for k in ["diem danh", "checkin", "nhan xu"]):
+            return {
+                "action_type": "TRIGGER_CHECKIN",
+                "cat_state": "money_happy_dance",
+                "cat_expr": "gold_coin_eyes",
+                "particle": "star",
+                "bubble_text": "Meow~ Mèo đang nhảy lên bấm Điểm danh hàng ngày săn Xu và Lượt quay cho bạn đây! 🪙✨",
                 "groq_used": False
             }
 
-    if any(k in msg_norm for k in ["tra sua", "boba", "uong sua"]):
+        for nav_kws, nav_url, nav_label in [
+            (["voucher", "ma giam gia", "san ma"], "/services/vouchers_deals/vouchers.html", "Kho Voucher"),
+            (["nong trai", "trong cay", "tuoi cay"], "/services/minigame/farm.html", "Nông Trại Cây Voucher"),
+            (["vong quay", "quay thuong"], "/services/minigame/minigame.html", "Vòng Quay May Mắn"),
+            (["so sanh", "wishlist", "yeu thich"], "/services/compare/compare.html", "Trang So Sánh & Wishlist"),
+            (["xem gio hang", "mo gio hang", "thanh toan"], "/services/cart_checkout/cart.html", "Giỏ Hàng"),
+            (["van don", "tracking", "don hang"], "/services/order_tracking/tracking.html", "Tra Cứu Vận Đơn"),
+            (["kenh nguoi ban", "seller", "gian hang"], "/services/seller/seller-dashboard.html", "Kênh Người Bán"),
+            (["quan tri", "admin"], "/services/admin_dispute/admin-center.html", "Trung Tâm Quản Trị Admin")
+        ]:
+            if any(k in msg_norm for k in nav_kws) and any(w in msg_norm for w in ["mo", "vao", "di", "sang", "trang", "xem", "toi"]):
+                return {
+                    "action_type": "NAVIGATE_PAGE",
+                    "target_url": nav_url,
+                    "cat_state": "run_rocket_zoom",
+                    "cat_expr": "pure_joy_beam",
+                    "particle": "dust",
+                    "bubble_text": f"Meow~ Bám chắc nhé! Mèo dẫn bạn sang [{nav_label}] ngay đây! 🚀🐾",
+                    "groq_used": False
+                }
+
+        if any(k in msg_norm for k in ["tra sua", "boba", "uong sua"]):
+            return {
+                "action_type": "DO_TRICK",
+                "cat_state": "drink_boba_tea",
+                "cat_expr": "boba_chew_bliss",
+                "particle": "heart",
+                "bubble_text": "Nyam nyam~ Trà sữa trân châu đường đen ngon bá cháy luôn chủ nhân ơi! 🧋😻",
+                "groq_used": False
+            }
+
+        if any(k in msg_norm for k in ["an ca", "cho an", "doi bung"]):
+            return {
+                "action_type": "DO_TRICK",
+                "cat_state": "eat_chef_kiss_savor",
+                "cat_expr": "eat_starry_feast",
+                "particle": "crumb",
+                "bubble_text": "Meow măm măm~ Cá hồi tươi chuẩn 5 sao Michelin, cảm ơn chủ nhân nha! 🐟💖",
+                "groq_used": False
+            }
+
+        if any(k in msg_norm for k in ["lon vong", "nhao lon", "backflip", "nhay cao"]):
+            return {
+                "action_type": "DO_TRICK",
+                "cat_state": "double_flip",
+                "cat_expr": "starry_hyped_grin",
+                "particle": "star",
+                "bubble_text": "Hựaaa! Xem Mèo biểu diễn cú nhảy lộn 2 vòng trên không (Double Flip) nè! 🤸‍♂️✨",
+                "groq_used": False
+            }
+
+        if any(k in msg_norm for k in ["nhay mua", "dance", "quay"]):
+            return {
+                "action_type": "DO_TRICK",
+                "cat_state": "dance_cyberpunk_neon_wave",
+                "cat_expr": "rich_sunglasses_gold",
+                "particle": "music",
+                "bubble_text": "Meow xập xình~ Lên nhạc đi chủ nhân ơi, Mèo quẩy điệu Cyberpunk Neon nè! 🎵🕶️",
+                "groq_used": False
+            }
+
+        if any(k in msg_norm for k in ["ngu", "nam", "banh mi", "loaf", "tan chay", "sploot"]):
+            st_choice = "loaf_purr_toast" if ("banh mi" in msg_norm or "loaf" in msg_norm) else ("sploot_melted_cheese" if "tan chay" in msg_norm else "sleep_bubble_snore")
+            return {
+                "action_type": "DO_TRICK",
+                "cat_state": st_choice,
+                "cat_expr": "sleepy_drool_bubble",
+                "particle": "zzz",
+                "bubble_text": "Khò khò... Mèo nằm ườn hóa lỏng nghỉ ngơi một chút đây~ 💤🍞",
+                "groq_used": False
+            }
+
+        hunt_triggers = [
+            "tim", "kiem", "de xuat", "goi y", "tu van", "bo gio", "bo vao gio",
+            "them vao gio", "bo ro", "them gio", "mua", "dat", "lay", "chon",
+            "rtx", "vga", "card", "ban phim", "phim", "chuot", "tai nghe",
+            "dong ho", "massage", "balo", "tui", "den", "loa", "loc khong khi",
+            "ram", "cpu", "main", "binh giu nhiet", "do", "mon", "san pham"
+        ]
+        if any(k in msg_norm for k in hunt_triggers):
+            want_many = any(k in msg_norm for k in ["nhieu", "cac", "may", "2", "3", "4", "danh sach", "de xuat", "goi y"])
+            limit_cnt = 2 if want_many else 1
+            matched_prods, tokens = find_matching_products_for_cat(user_msg, limit=limit_cnt)
+            if matched_prods:
+                kw_display = " ".join(tokens) if tokens else user_msg[:26]
+                names_str = ", ".join([f"{p['name'][:30]} ({int(float(p.get('price') or 0)):,} Xu)" for p in matched_prods])
+                ctx = f"Mèo đã trèo lên thanh tìm kiếm gõ '{kw_display}', nhảy xuống chọn {len(matched_prods)} món ({names_str}) và bỏ thẳng vào Giỏ hàng kèm nhãn 'Mèo AI Đề Xuất'."
+                ai_txt = call_groq_for_cat_assistant(user_msg, ctx)
+                return {
+                    "action_type": "HUNT_AND_ADD_TO_CART",
+                    "search_query": kw_display,
+                    "products": matched_prods,
+                    "cat_state": "carrying",
+                    "cat_expr": "money_eyes",
+                    "particle": "heart",
+                    "bubble_text": ai_txt or f"Meow~ Đã tìm '{kw_display}' và tha {len(matched_prods)} món ({names_str}) bỏ thẳng vào Giỏ hàng (Gắn nhãn 🐱 Mèo AI Đề Xuất) cho bạn rồi nha! 🛒🐾",
+                    "groq_used": bool(ai_txt)
+                }
+
+        ai_txt = call_groq_for_cat_assistant(user_msg, "Trò chuyện tư vấn thân thiện với khách hàng trên sàn Nivida.")
         return {
-            "action_type": "DO_TRICK",
-            "cat_state": "drink_boba_tea",
-            "cat_expr": "boba_chew_bliss",
+            "action_type": "CHAT_REPLY",
+            "cat_state": random.choice(["sit_paw_wave_hi", "ai_eureka_lightbulb_perk", "head_tilt"]),
+            "cat_expr": random.choice(["lovestruck_sparkle", "uwu", "pure_joy_beam"]),
             "particle": "heart",
-            "bubble_text": "Nyam nyam~ Trà sữa trân châu đường đen ngon bá cháy luôn chủ nhân ơi! 🧋😻",
-            "groq_used": False
+            "bubble_text": ai_txt or "Meow~ Bạn hãy bảo Mèo: 'Tìm card RTX 4070', 'Đề xuất bàn phím cơ', 'Mua máy massage' hoặc 'Đổi giao diện tối' để Mèo trèo lên tìm và bỏ thẳng vào Giỏ hàng cho nhé! 🐾✨",
+            "groq_used": bool(ai_txt)
         }
-
-    if any(k in msg_norm for k in ["an ca", "cho an", "doi bung"]):
+    except Exception as e:
         return {
-            "action_type": "DO_TRICK",
-            "cat_state": "eat_chef_kiss_savor",
-            "cat_expr": "eat_starry_feast",
-            "particle": "crumb",
-            "bubble_text": "Meow măm măm~ Cá hồi tươi chuẩn 5 sao Michelin, cảm ơn chủ nhân nha! 🐟💖",
+            "action_type": "ERROR_RECOVERY",
+            "cat_state": "sit_polite_paws",
+            "cat_expr": "uwu",
+            "particle": "sparkle",
+            "bubble_text": f"Meow~ Hệ thống vừa tự động xử lý ngoại lệ an toàn ({str(e)[:45]}). Bạn thử gõ lại lệnh cho Mèo nhé! 🐾",
             "groq_used": False
         }
-
-    if any(k in msg_norm for k in ["lon vong", "nhao lon", "backflip", "nhay cao"]):
-        return {
-            "action_type": "DO_TRICK",
-            "cat_state": "double_flip",
-            "cat_expr": "starry_hyped_grin",
-            "particle": "star",
-            "bubble_text": "Hựaaa! Xem Mèo biểu diễn cú nhảy lộn 2 vòng trên không (Double Flip) nè! 🤸‍♂️✨",
-            "groq_used": False
-        }
-
-    if any(k in msg_norm for k in ["nhay mua", "dance", "quay"]):
-        return {
-            "action_type": "DO_TRICK",
-            "cat_state": "dance_cyberpunk_neon_wave",
-            "cat_expr": "rich_sunglasses_gold",
-            "particle": "music",
-            "bubble_text": "Meow xập xình~ Lên nhạc đi chủ nhân ơi, Mèo quẩy điệu Cyberpunk Neon nè! 🎵🕶️",
-            "groq_used": False
-        }
-
-    if any(k in msg_norm for k in ["ngu", "nam", "banh mi", "loaf", "tan chay", "sploot"]):
-        st_choice = "loaf_purr_toast" if "banh mi" in msg_norm or "loaf" in msg_norm else ("sploot_melted_cheese" if "tan chay" in msg_norm else "sleep_bubble_snore")
-        return {
-            "action_type": "DO_TRICK",
-            "cat_state": st_choice,
-            "cat_expr": "sleepy_drool_bubble",
-            "particle": "zzz",
-            "bubble_text": "Khò khò... Mèo nằm ườn hóa lỏng nghỉ ngơi một chút đây~ 💤🍞",
-            "groq_used": False
-        }
-
-    ai_txt = call_groq_for_cat_assistant(user_msg, "Trò chuyện tư vấn thân thiện với khách hàng trên sàn Nivida.")
-    return {
-        "action_type": "CHAT_REPLY",
-        "cat_state": random.choice(["sit_paw_wave_hi", "ai_eureka_lightbulb_perk", "head_tilt"]),
-        "cat_expr": random.choice(["lovestruck_sparkle", "uwu", "pure_joy_beam"]),
-        "particle": "heart",
-        "bubble_text": ai_txt or "Meow~ Bạn có thể bảo Mèo: 'Tìm card RTX 4070', 'Bỏ bàn phím cơ vào giỏ', 'Đổi giao diện tối' hoặc 'Uống trà sữa' nha! 🐾✨",
-        "groq_used": bool(ai_txt)
-    }

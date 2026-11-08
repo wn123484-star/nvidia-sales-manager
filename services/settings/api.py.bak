@@ -28,6 +28,11 @@ def capture_server_request_start():
 def capture_server_request_log(response):
     global SERVER_LOG_COUNTER
     try:
+        if request.path.endswith((".js", ".css", ".html")):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+
         if request.path.startswith("/api/settings/server-logs"):
             return response
         t0 = getattr(g, "_req_start_time", None)

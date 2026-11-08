@@ -71,7 +71,7 @@ function getFavoriteIds() {
 function saveFavoriteIds(ids) {
     const clean = [...new Set((ids || []).map(Number).filter(Boolean))];
     localStorage.setItem('favorite_ids', JSON.stringify(clean));
-    localStorage.setItem('compare_ids', JSON.stringify(clean.slice(0, 3)));
+    localStorage.removeItem('compare_ids');
 }
 
 function isProductFavorited(id) {
@@ -94,7 +94,6 @@ async function toggleFavoriteGlobal(productOrId, btnEl = null) {
     const pid = typeof productOrId === 'object' ? Number(productOrId.id) : Number(productOrId);
     if (!pid) return;
 
-    sessionStorage.removeItem('compare_bar_dismissed');
     let current = getFavoriteIds();
     const wasFav = current.includes(pid);
     if (wasFav) {
@@ -134,19 +133,18 @@ async function toggleFavoriteGlobal(productOrId, btnEl = null) {
         const nowFav = isProductFavorited(pid);
         btnEl.className = nowFav ? 'btn btn-danger btn-sm py-1 px-2' : 'btn btn-outline-danger btn-sm py-1 px-2';
     }
-    if (typeof renderFloatingCompareBar === 'function') {
-        renderFloatingCompareBar();
-    }
 }
 
 async function clearCompareSelectionGlobal() {
     localStorage.removeItem('favorite_ids');
     localStorage.removeItem('compare_ids');
+    localStorage.setItem('compare_bar_dismissed', '1');
     sessionStorage.setItem('compare_bar_dismissed', '1');
 
     const bar = document.getElementById('floatingCompareBar');
     if (bar) {
         bar.classList.add('d-none');
+        bar.style.display = 'none';
     }
 
     const user = getAuthUser();
@@ -164,7 +162,7 @@ async function clearCompareSelectionGlobal() {
         btn.classList.remove('btn-danger');
         btn.classList.add('btn-outline-danger');
     });
-    notifyToast('Đã xóa danh sách chờ so sánh & ẩn thanh so sánh!', 'info');
+    notifyToast('Đã xóa sạch danh sách chờ so sánh!', 'info');
 }
 
 function getCart() {
@@ -195,7 +193,6 @@ function saveCart(cart) {
 
 function addToCartGlobal(product) {
     if (!product || !product.id) return;
-    sessionStorage.removeItem('compare_bar_dismissed');
     if (product.category) {
         trackCategoryInterest(product.category, 5);
     }
@@ -216,10 +213,7 @@ function addToCartGlobal(product) {
         });
     }
     saveCart(cart);
-    notifyToast(`🛒 Đã thêm "${product.name}" vào Giỏ hàng (Có thể đưa vào So sánh)!`, 'success');
-    if (typeof renderFloatingCompareBar === 'function') {
-        renderFloatingCompareBar();
-    }
+    notifyToast(`🛒 Đã thêm "${product.name}" vào Giỏ hàng!`, 'success');
 }
 
 function getProductImageUrl(p, isFallback = false) {
@@ -522,7 +516,7 @@ function renderGlobalHeaderAndFooter() {
                         <h6 class="fw-bold mb-2">Cam Kết Dịch Vụ</h6>
                         <div class="p-2 border rounded">
                             <div class="fw-bold text-nvidia">Giao Nhanh &amp; Mèo Trợ Lý AI</div>
-                            <small class="text-muted">Bấm vào Mèo Lỏng ở góc dưới màn hình để nhờ tìm đồ, bỏ giỏ hàng hoặc đổi chế độ Sáng/Tối.</small>
+                            <small class="text-muted">Bấm vào Mèo Lỏng để nhờ tìm đồ, bỏ giỏ hàng hoặc đổi chế độ Sáng/Tối.</small>
                         </div>
                     </div>
                 </div>
@@ -1105,10 +1099,11 @@ async function submitGlobalChatMessage(e) {
 }
 
 function ensureLiquidCatWidgetLoaded() {
-    if (document.getElementById('nividaCatWidgetScript')) return;
+    const oldScript = document.getElementById('nividaCatWidgetScript');
+    if (oldScript) oldScript.remove();
     const s = document.createElement('script');
     s.id = 'nividaCatWidgetScript';
-    s.src = '/core/cat_widget.js';
+    s.src = '/core/cat_widget.js?v=' + Date.now();
     document.body.appendChild(s);
 }
 
@@ -1119,7 +1114,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     await setupHeaderState();
     await initSmartSearchBar();
     await initGlobalStoreChat();
-    if (typeof renderFloatingCompareBar === 'function') {
-        renderFloatingCompareBar();
+    const bar = document.getElementById('floatingCompareBar');
+    if (bar) {
+        bar.classList.add('d-none');
+        bar.style.display = 'none';
     }
 });

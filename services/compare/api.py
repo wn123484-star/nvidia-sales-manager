@@ -67,12 +67,21 @@ def ensure_compare_sql_tables():
             user_id INTEGER NOT NULL,
             product_id INTEGER NOT NULL,
             quantity INTEGER DEFAULT 1,
+            cat_suggested INTEGER DEFAULT 0,
+            recommend_label TEXT DEFAULT '',
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(user_id, product_id),
             FOREIGN KEY (user_id) REFERENCES users(id),
             FOREIGN KEY (product_id) REFERENCES products(id)
         )"""
     )
+    cur.execute("PRAGMA table_info(user_cart_items)")
+    c_cols = {r["name"] for r in cur.fetchall()}
+    if "cat_suggested" not in c_cols:
+        cur.execute("ALTER TABLE user_cart_items ADD COLUMN cat_suggested INTEGER DEFAULT 0")
+    if "recommend_label" not in c_cols:
+        cur.execute("ALTER TABLE user_cart_items ADD COLUMN recommend_label TEXT DEFAULT ''")
+
     conn.commit()
     conn.close()
 
@@ -361,23 +370,29 @@ def mark_notifications_read():
 
 @bp.route("/cart/sync", methods=["POST"])
 def sync_user_cart_to_sql():
-    ensure_compare_sql_tables()
-    data = request.get_json(silent=True) or {}
-    user_id = data.get("user_id")
-    items = data.get("items", [])
-    if not user_id or not str(user_id).isdigit():
-        return jsonify({"synced": False})
+    try:
+        ensure_compare_sql_tables()
+        data = request.get_json(silent=True) or {}
+        user_id = data.get("user_id")
+        items = data.get("items", [])
+        if not user_id or not str(user_id).isdigit():
+            return jsonify({"synced": False})
 
-    uid = int(user_id)
-    execute_db("DELETE FROM user_cart_items WHERE user_id = ?", (uid,))
-    for it in items:
-        if isinstance(it, dict) and it.get("id"):
-            execute_db(
-                """INSERT OR REPLACE INTO user_cart_items (user_id, product_id, quantity, updated_at)
-                   VALUES (?, ?, ?, CURRENT_TIMESTAMP)""",
-                (uid, int(it["id"]), max(1, int(it.get("quantity") or 1)))
-            )
-    return jsonify({"synced": True, "count": len(items)})
+        uid = int(user_id)
+        execute_db("DELETE FROM user_cart_items WHERE user_id = ?", (uid,))
+        for it in items:
+            if isinstance(it, dict) and it.get("id"):
+                cat_sug = 1 if it.get("cat_suggested") else 0
+                rec_lbl = str(it.get("recommend_label") or ("🐱 Mèo AI Đề Xuất" if cat_sug else "")).strip()
+                execute_db(
+                    """INSERT OR REPLACE INTO user_cart_items
+                       (user_id, product_id, quantity, cat_suggested, recommend_label, updated_at)
+                       VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)""",
+                    (uid, int(it["id"]), max(1, int(it.get("quantity") or 1)), cat_sug, rec_lbl)
+                )
+        return jsonify({"synced": True, "count": len(items)})
+    except Exception as e:
+        return jsonify({"synced": False, "error": str(e)}), 200
 
 
 @bp.route("/list", methods=["GET"])

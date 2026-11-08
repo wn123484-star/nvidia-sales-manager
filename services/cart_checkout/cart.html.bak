@@ -3,29 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Giỏ Hàng - Nvidia Store</title>
+    <title>Giỏ Hàng Của Bạn (Đơn Vị Xu) - NividaX</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/cart_checkout/checkout.css">
 </head>
 <body>
     <div id="header-placeholder"></div>
-
-    <main class="container py-5">
+    <main class="container py-4">
         <div class="bg-surface border rounded-3 p-4 shadow-sm">
-            <h3 class="fw-bold text-nvidia mb-4">Giỏ Hàng Của Bạn</h3>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 border-bottom pb-2">
+                <div>
+                    <h3 class="fw-bold text-nvidia m-0">🛒 Giỏ Hàng Của Bạn</h3>
+                    <small class="text-muted">Bạn có thể thêm sản phẩm vào giỏ trước, nhập địa chỉ và áp dụng Voucher + Xu ở bước Thanh toán</small>
+                </div>
+                <a href="/services/minigame/farm.html" class="btn btn-outline-warning btn-sm fw-bold">🌱 Vào Vườn Trồng Cây Săn Thêm Voucher</a>
+            </div>
             <div id="cartListContainer"></div>
-            <div id="cartSummaryFooter" class="d-flex justify-content-between align-items-center border-top pt-3 mt-4 d-none">
-                <button class="btn btn-outline-danger" onclick="clearAllCart()">Xóa toàn bộ</button>
+            <div id="cartSummaryFooter" class="d-flex flex-wrap justify-content-between align-items-center border-top pt-3 mt-4 d-none gap-3">
+                <button class="btn btn-outline-danger btn-sm" onclick="clearAllCart()">Xóa toàn bộ giỏ hàng</button>
                 <div class="text-end">
-                    <div class="fs-5">Tổng cộng: <strong class="text-nvidia fs-4" id="cartTotalValue">0 đ</strong></div>
-                    <a href="/services/cart_checkout/checkout.html" class="btn btn-nvidia mt-2 px-4">Tiến Hành Thanh Toán →</a>
+                    <div class="fs-5">Tạm tính: <strong class="text-nvidia fs-4" id="cartTotalValue">0 Xu</strong></div>
+                    <small class="text-muted d-block mb-2">Chưa trừ Mã Voucher &amp; Số dư Xu trong Ví</small>
+                    <a href="/services/cart_checkout/checkout.html" class="btn btn-nvidia px-4 py-2 fw-bold">Tiến Hành Thanh Toán &amp; Nhập Địa Chỉ →</a>
                 </div>
             </div>
         </div>
     </main>
-
     <div id="footer-placeholder"></div>
-
     <script src="/core/main.js"></script>
     <script src="/services/cart_checkout/checkout.js"></script>
 </body>

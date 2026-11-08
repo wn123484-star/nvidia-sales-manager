@@ -100,62 +100,63 @@ def clear_captured_server_logs():
 
 @bp.route("/cat-assistant/init", methods=["GET"])
 def init_cat_assistant_state():
-    from cat_assistant_engine import (
-        CAT_BREEDS_PRESETS, TRAIT_TYPES, EYE_COLOR_TYPES,
-        TAIL_STYLE_TYPES, SIT_FAMILY, LOAF_FAMILY, SPLOOT_FAMILY,
-        SLEEP_FAMILY, DANCE_FAMILY, RUN_FAMILY, JUMP_FAMILY,
-        EAT_FAMILY, DRINK_FAMILY, MONEY_FAMILY, SPECIAL_BEHAVIOR_FAMILY,
-        recycle_desktop_cat_files
-    )
-    copied = recycle_desktop_cat_files()
-    ai_row = query_db("SELECT key_main, key_backup1, key_backup2, kill_switch, model_name FROM ai_settings WHERE id = 1", one=True) or {}
-    has_groq_key = bool((ai_row.get("key_main") or "").strip() or (ai_row.get("key_backup1") or "").strip() or os.environ.get("GROQ_API_KEY"))
-    return jsonify({
-        "recycled_files": copied,
-        "breeds": CAT_BREEDS_PRESETS,
-        "traits": TRAIT_TYPES,
-        "eye_colors": EYE_COLOR_TYPES,
-        "tail_styles": TAIL_STYLE_TYPES,
-        "state_families": {
-            "sit": SIT_FAMILY[:20],
-            "loaf": LOAF_FAMILY[:16],
-            "sploot": SPLOOT_FAMILY[:16],
-            "sleep": SLEEP_FAMILY[:16],
-            "dance": DANCE_FAMILY[:12],
-            "run": RUN_FAMILY[:12],
-            "jump": JUMP_FAMILY[:14],
-            "eat": EAT_FAMILY[:12],
-            "drink": DRINK_FAMILY[:12],
-            "money": MONEY_FAMILY[:8],
-            "special": SPECIAL_BEHAVIOR_FAMILY[:12]
-        },
-        "groq_ready": has_groq_key and int(ai_row.get("kill_switch") or 0) == 0,
-        "model_name": ai_row.get("model_name") or "llama-3.3-70b-versatile"
-    })
+    try:
+        from cat_assistant_engine import (
+            CAT_BREEDS_PRESETS, TRAIT_TYPES, EYE_COLOR_TYPES,
+            TAIL_STYLE_TYPES, SIT_FAMILY, LOAF_FAMILY, SPLOOT_FAMILY,
+            SLEEP_FAMILY, DANCE_FAMILY, RUN_FAMILY, JUMP_FAMILY,
+            EAT_FAMILY, DRINK_FAMILY, MONEY_FAMILY, SPECIAL_BEHAVIOR_FAMILY,
+            recycle_desktop_cat_files
+        )
+        copied = recycle_desktop_cat_files()
+        ai_row = query_db("SELECT model_name, kill_switch FROM ai_settings WHERE id = 1", one=True) or {}
+        return jsonify({
+            "recycled_files": copied,
+            "breeds": CAT_BREEDS_PRESETS,
+            "traits": TRAIT_TYPES,
+            "eye_colors": EYE_COLOR_TYPES,
+            "tail_styles": TAIL_STYLE_TYPES,
+            "state_families": {
+                "sit": SIT_FAMILY[:20],
+                "loaf": LOAF_FAMILY[:16],
+                "sploot": SPLOOT_FAMILY[:16],
+                "sleep": SLEEP_FAMILY[:16],
+                "dance": DANCE_FAMILY[:12],
+                "run": RUN_FAMILY[:12],
+                "jump": JUMP_FAMILY[:14],
+                "eat": EAT_FAMILY[:12],
+                "drink": DRINK_FAMILY[:12],
+                "money": MONEY_FAMILY[:8],
+                "special": SPECIAL_BEHAVIOR_FAMILY[:12]
+            },
+            "ai_managed_by": "admin_center",
+            "model_name": ai_row.get("model_name") or "llama-3.3-70b-versatile"
+        })
+    except Exception as e:
+        return jsonify({"breeds": {}, "ai_managed_by": "admin_center", "error": str(e)}), 200
 
 
 @bp.route("/cat-assistant/command", methods=["POST"])
 def execute_cat_assistant_command():
-    from cat_assistant_engine import process_cat_assistant_command
-    data = request.get_json(silent=True) or {}
-    res = process_cat_assistant_command(data)
-    return jsonify(res)
+    try:
+        from cat_assistant_engine import process_cat_assistant_command
+        data = request.get_json(silent=True) or {}
+        res = process_cat_assistant_command(data)
+        return jsonify(res)
+    except Exception as e:
+        return jsonify({
+            "action_type": "ERROR_RECOVERY",
+            "cat_state": "sit_polite_paws",
+            "cat_expr": "uwu",
+            "bubble_text": f"Meow~ Đã bắt ngoại lệ API an toàn: {str(e)[:60]}",
+            "groq_used": False
+        }), 200
 
 
-@bp.route("/cat-assistant/groq-key", methods=["POST"])
 def save_cat_assistant_groq_key():
-    data = request.get_json(silent=True) or {}
-    api_key = str(data.get("api_key") or "").strip()
-    if not api_key:
-        return jsonify({"error": "Vui lòng nhập khóa Groq API Key (bắt đầu bằng gsk_...)"}), 400
-    execute_db(
-        "UPDATE ai_settings SET key_main = ?, kill_switch = 0, updated_at = CURRENT_TIMESTAMP WHERE id = 1",
-        (api_key,)
-    )
     return jsonify({
-        "message": "Đã kích hoạt khóa Groq AI cho Mèo Trợ Lý thành công!",
-        "groq_ready": True
-    })
+        "message": "Cấu hình khóa Groq API đã được chuyển về quản lý tập trung duy nhất tại Trung tâm Quản trị Admin (/services/admin_dispute/admin-center.html)."
+    }), 403
 
 
 DEFAULT_20_SHOPS = [
