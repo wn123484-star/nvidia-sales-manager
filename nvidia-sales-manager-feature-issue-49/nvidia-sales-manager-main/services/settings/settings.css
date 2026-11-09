@@ -1,0 +1,10 @@
+#buyerOrdersList {
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.style-preset-btn.active {
+    border-color: var(--primary-accent) !important;
+    background-color: rgba(118, 185, 0, 0.15) !important;
+    font-weight: 700;
+}

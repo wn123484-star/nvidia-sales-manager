@@ -1,0 +1,22 @@
+.minigame-hero {
+    background: linear-gradient(135deg, #101809 0%, #1f3506 100%);
+    border: 2px dashed var(--primary-accent);
+}
+
+.game-preview-card {
+    transition: transform 0.2s;
+}
+
+.game-preview-card:hover {
+    transform: translateY(-4px);
+}
+
+.dev-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 1060;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

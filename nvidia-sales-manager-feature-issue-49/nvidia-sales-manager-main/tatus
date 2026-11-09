@@ -1,0 +1,11 @@
+[33mcommit 981d22469b34e8a5f646b8ccae29959c6f7f637e[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeature/issue-39[m[33m, [m[1;31morigin/feature/issue-39[m[33m)[m
+Author: Xuan Hung <xuanhunglaocai07@gmail.com>
+Date:   Wed Nov 4 20:07:29 2026 +0700
+
+    feat: hoan thien Kenh Nguoi Ban, tao bien lai thermal 80mm va tich hop Webhook Shipper #49
+
+[33mcommit f9ab26b952289f8703d14a2fefe9bfaa1208de3b[m
+Author: Xuan Hung <xuanhunglaocai07@gmail.com>
+Date:   Wed Oct 28 19:44:34 2026 +0700
+
+    feat(seller): Hoan thien kenh nguoi ban va tich hop AI phan tich - fix #39

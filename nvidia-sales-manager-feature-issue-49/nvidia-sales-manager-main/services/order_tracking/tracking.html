@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tra Cứu Vận Đơn, Escrow & Bảo Hành Điện Tử - Nvidia Store</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/order_tracking/tracking.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container">
+        <div class="bg-surface border p-3 mb-3">
+            <h4 class="fw-bold text-nvidia m-0">🚚 TRA CỨU HÀNH TRÌNH ĐƠN HÀNG, DÒNG TIỀN ESCROW & BẢO HÀNH 36 THÁNG</h4>
+            <small class="text-muted">Theo dõi vị trí kiện hàng GtelPost, xác nhận đồng kiểm mở khóa tiền tạm giữ (Escrow) theo Điều 13 & Điều 14</small>
+            <form onsubmit="searchTracking(event)" class="d-flex gap-2 mt-2">
+                <input type="search" id="trackQueryInput" class="form-control form-control-sm" placeholder="Nhập Mã đơn hàng (VD: 1) hoặc Số điện thoại người nhận...">
+                <button type="submit" class="btn btn-nvidia btn-sm px-4">Tra Cứu</button>
+            </form>
+        </div>
+
+        <div id="trackingResultsContainer" class="d-flex flex-column gap-3"></div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/order_tracking/tracking.js"></script>
+</body>
+</html>
