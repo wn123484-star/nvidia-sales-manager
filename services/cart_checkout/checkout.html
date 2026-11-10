@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thanh Toán Đơn Hàng - Nvidia Store</title>
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/cart_checkout/checkout.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container py-5">
+        <div class="row g-4">
+            <div class="col-md-7">
+                <div class="bg-surface border rounded-3 p-4 shadow-sm">
+                    <h4 class="fw-bold text-nvidia mb-3">Thông Tin Giao Hàng</h4>
+                    <form id="checkoutOrderForm">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Họ và tên người nhận</label>
+                            <input type="text" id="chkName" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Số điện thoại</label>
+                            <input type="tel" id="chkPhone" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Địa chỉ nhận hàng</label>
+                            <textarea id="chkAddress" class="form-control" rows="3" required></textarea>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Phương thức thanh toán</label>
+                            <select id="chkMethod" class="form-select">
+                                <option value="wallet">Thanh toán bằng Ví Nvidia</option>
+                                <option value="cod">Thanh toán khi nhận hàng (COD)</option>
+                                <option value="qr">Chuyển khoản QR Ngân hàng</option>
+                            </select>
+                        </div>
+                        <button type="submit" id="btnPlaceOrder" class="btn btn-nvidia w-100 py-2">Xác Nhận Đặt Hàng</button>
+                    </form>
+                </div>
+            </div>
+            <div class="col-md-5">
+                <div class="bg-surface border rounded-3 p-4 shadow-sm">
+                    <h4 class="fw-bold text-nvidia mb-3">Tóm Tắt Đơn Hàng</h4>
+                    <div id="checkoutItemsPreview"></div>
+                    <div class="input-group my-3">
+                        <input type="text" id="checkoutVoucherCode" class="form-control" placeholder="Nhập mã đã lưu trong Ví Voucher">
+                        <button type="button" id="btnApplyVoucher" class="btn btn-outline-success">Áp dụng</button>
+                    </div>
+                    <div id="checkoutVoucherMessage" class="small mb-2" role="status"></div>
+                    <hr>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>Tạm tính:</span>
+                        <span id="checkoutSubtotalAmount">0 đ</span>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-2 text-success">
+                        <span>Giảm giá:</span>
+                        <span id="checkoutDiscountAmount">0 đ</span>
+                    </div>
+                    <div class="d-flex justify-content-between fs-5 fw-bold">
+                        <span>Thành tiền:</span>
+                        <span class="text-nvidia" id="checkoutTotalAmount">0 đ</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
+    <script src="/services/cart_checkout/checkout.js"></script>
+</body>
+</html>
