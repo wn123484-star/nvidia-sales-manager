@@ -117,7 +117,7 @@ function renderOversightLogs(logs) {
             <td>${l.response_text.substring(0, 90)}...</td>
             <td>
                 <span class="badge ${l.oversight_status === 'rejected' ? 'bg-danger' : 'bg-success'}">${l.oversight_status}</span>
-                <button class="btn btn-sm btn-outline-danger py-0 px-1 ms-1" onclick="markLogOversight(${l.id}, 'rejected')">Bác bỏ</button>
+                <button class="btn btn-sm btn-outline-danger py-0 px-1 ms-1 nv-btn" onclick="markLogOversight(${l.id}, 'rejected')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-scale"></use></svg> Bác bỏ</button>
             </td>
         </tr>
     `).join('');
@@ -257,14 +257,12 @@ async function seedDemoDisputes() {
 async function evaluateSingleDispute() {
     if (!selectedDisputeId) return;
     const btn = document.getElementById('btnRunGroqDispute');
-    btn.disabled = true;
-    btn.textContent = '⏳ Groq AI đang phân tích chứng cứ 3 bên...';
+    nvSetBusy(btn, true, 'Groq AI đang phân tích chứng cứ 3 bên…');
     try {
         await fetch(`/api/admin-dispute/disputes/${selectedDisputeId}/evaluate-ai`, { method: 'POST' });
         await loadDisputesList(selectedDisputeId);
     } finally {
-        btn.disabled = false;
-        btn.textContent = '🤖 Yêu Cầu Groq AI Phân Xử';
+        nvSetBusy(btn, false);
     }
 }
 

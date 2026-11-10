@@ -51,9 +51,9 @@ async function fetchTracking(q) {
 
                 <div class="d-flex justify-content-between align-items-center pt-2 border-top">
                     <span class="fw-bold">Tổng thanh toán: <strong class="text-nvidia">${formatVND(o.total_amount)}</strong></span>
-                    <div class="d-flex gap-2">
-                        ${escrow !== 'released' ? `<button class="btn btn-nvidia btn-sm" onclick="confirmReceivedEscrow(${o.id})">✅ Đã Nhận Hàng & Mở Khóa Tiền Cho Shop</button>` : ''}
-                        <a href="/services/settings/settings.html#disputeCreateCard" class="btn btn-outline-danger btn-sm">🛡️ Khiếu Nại / Đóng Băng Tiền</a>
+                    <div class="d-flex flex-wrap gap-2">
+                        ${escrow !== 'released' ? `<button class="btn btn-nvidia btn-sm nv-btn" onclick="confirmReceivedEscrow(${o.id})"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-check"></use></svg> Đã Nhận Hàng & Mở Khóa Tiền Cho Shop</button>` : ''}
+                        <a href="/services/settings/settings.html#disputeCreateCard" class="btn btn-outline-danger btn-sm nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-shield"></use></svg> Khiếu Nại / Đóng Băng Tiền</a>
                     </div>
                 </div>
             </div>

@@ -1,0 +1,59 @@
+/* NVIDIA Store button proposal. Standalone; no Bootstrap or network required. */
+:root {
+  --nv-accent: var(--primary-accent, #76b900);
+  --nv-accent-hover: var(--primary-accent-hover, #659f00);
+  --nv-radius: var(--card-radius, 8px);
+  --nv-text: var(--text-main, #f3f4f6);
+  --nv-muted: var(--text-muted, #9ca3af);
+  --nv-surface: var(--bg-card, #181b20);
+  --nv-border: var(--border-color, #2e3440);
+  --nv-on-accent: #101700;
+  --nv-positive: #98d43b;
+  --nv-danger: #ff9c9c;
+  --nv-danger-bg: #362127;
+  --nv-danger-border: #78434b;
+  --nv-height: 44px;
+  --nv-font: 14px;
+  --nv-icon-size: 20px;
+}
+[data-theme="light"] {
+  --nv-text: #1f2937; --nv-muted: #596473; --nv-surface: #ffffff;
+  --nv-border: #dce1e7; --nv-positive: #446b00;
+  --nv-danger: #ad2432; --nv-danger-bg: #fff0f1; --nv-danger-border: #e5b7bd;
+}
+.nv-icon { width: var(--nv-icon-size); height: var(--nv-icon-size); flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.nv-btn {
+  --nv-btn-bg: var(--nv-surface); --nv-btn-color: var(--nv-text); --nv-btn-border: var(--nv-border);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--nv-height); padding: 0 17px; border: 1px solid var(--nv-btn-border); border-radius: var(--nv-radius);
+  background: var(--nv-btn-bg); color: var(--nv-btn-color); font-family: inherit; font-size: var(--nv-font);
+  font-weight: 600; line-height: 1.25; text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background-color 140ms, border-color 140ms, box-shadow 140ms;
+}
+.nv-btn:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--nv-btn-bg), var(--nv-text) 7%); border-color: color-mix(in srgb, var(--nv-btn-border), var(--nv-text) 22%); }
+.nv-btn:active:not(:disabled) { transform: translateY(1px); }
+.nv-btn:focus-visible, .nv-btn.is-focus { outline: 2px solid var(--nv-positive); outline-offset: 4px; }
+.nv-btn:disabled, .nv-btn[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
+.nv-btn--primary { --nv-btn-bg: var(--nv-accent); --nv-btn-color: var(--nv-on-accent); --nv-btn-border: var(--nv-accent); }
+.nv-btn--primary:hover:not(:disabled), .nv-btn--primary.is-hover { background: var(--nv-accent-hover); border-color: var(--nv-accent-hover); }
+.nv-btn--outline { --nv-btn-bg: transparent; --nv-btn-color: var(--nv-positive); --nv-btn-border: var(--nv-positive); }
+.nv-btn--outline:hover:not(:disabled) { background: color-mix(in srgb, var(--nv-accent), transparent 92%); border-color: var(--nv-positive); }
+.nv-btn--quiet { --nv-btn-bg: transparent; --nv-btn-color: var(--nv-muted); --nv-btn-border: transparent; }
+.nv-btn--quiet:hover:not(:disabled) { color: var(--nv-text); border-color: transparent; }
+.nv-btn--danger { --nv-btn-bg: var(--nv-danger-bg); --nv-btn-color: var(--nv-danger); --nv-btn-border: var(--nv-danger-border); }
+.nv-btn--small { --nv-height: 36px; --nv-font: 13px; --nv-icon-size: 18px; padding-inline: 12px; gap: 6px; }
+.nv-btn--large { --nv-height: 52px; --nv-font: 15px; --nv-icon-size: 22px; padding-inline: 22px; }
+.nv-btn--icon { width: var(--nv-height); padding: 0; flex-shrink: 0; }
+.nv-btn[aria-pressed="true"] { --nv-btn-color: var(--nv-positive); --nv-btn-border: var(--nv-positive); --nv-btn-bg: color-mix(in srgb, var(--nv-accent), transparent 91%); }
+.nv-btn--primary[aria-pressed="true"] { --nv-btn-color: var(--nv-on-accent); --nv-btn-bg: var(--nv-accent); }
+.nv-btn .nv-badge { display: inline-grid; place-items: center; height: 19px; min-width: 19px; border-radius: 5px; background: var(--nv-on-accent); color: var(--nv-accent); padding-inline: 4px; font-size: 11px; }
+.nv-spinner { width: 17px; height: 17px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nv-spin .8s linear infinite; flex: 0 0 auto; }
+.nv-btn[aria-busy="true"] { cursor: progress; }
+.nv-group { display: inline-flex; align-items: center; }
+.nv-group .nv-btn { border-radius: 0; }
+.nv-group .nv-btn + .nv-btn { margin-left: -1px; }
+.nv-group .nv-btn:first-child { border-radius: var(--nv-radius) 0 0 var(--nv-radius); }
+.nv-group .nv-btn:last-child { border-radius: 0 var(--nv-radius) var(--nv-radius) 0; }
+.nv-group .nv-btn:focus-visible { z-index: 1; }
+@keyframes nv-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nv-btn { transition: none; } .nv-spinner { animation: none; border-style: dotted; } }

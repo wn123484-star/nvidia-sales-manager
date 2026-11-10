@@ -35,7 +35,7 @@ function renderCartPage() {
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <input type="number" min="1" value="${item.quantity}" class="form-control form-control-sm" style="width:70px;" onchange="updateCartQty(${idx}, this.value)">
-                    <button class="btn btn-sm btn-outline-danger" onclick="removeCartItem(${idx})">Xóa</button>
+                    <button class="btn btn-sm btn-outline-danger nv-btn" onclick="removeCartItem(${idx})"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-trash"></use></svg> Xóa</button>
                 </div>
             </div>
         `;

@@ -17,16 +17,19 @@
         del.diff-del { background-color: #fee2e2; color: #991b1b; padding: 1px 4px; border-radius: 3px; }
         ins.diff-ins { background-color: #dcfce7; color: #166534; text-decoration: none; font-weight: 600; padding: 1px 4px; border-radius: 3px; }
     </style>
+    <link rel="stylesheet" href="/core/buttons.css">
+    <link rel="stylesheet" href="/core/ui.css">
+    <script src="/core/ui.js"></script>
 </head>
 <body>
     <header class="nvidia-header py-3 mb-4">
         <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-                <h4 class="m-0 fw-bold text-nvidia">⚖️ BỘ CÔNG CỤ PHÂN TÍCH CẤU TRÚC & HÓA HTML ĐIỀU KHOẢN</h4>
+                <h4 class="m-0 fw-bold text-nvidia"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-scale"></use></svg> BỘ CÔNG CỤ PHÂN TÍCH CẤU TRÚC & HÓA HTML ĐIỀU KHOẢN</h4>
                 <small class="text-secondary">Đặt file này tại thư mục gốc (cùng cấp app.py) hoặc mở qua http://127.0.0.1:8000/standalone_terms_builder.html</small>
             </div>
-            <div class="d-flex gap-2">
-                <a href="http://127.0.0.1:8000/services/legal/terms.html" class="btn btn-outline-light btn-sm">Mở Trang Điều Khoản Trên Hệ Thống →</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/services/legal/terms.html" class="btn btn-outline-light btn-sm nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-file"></use></svg> Mở Trang Điều Khoản Trên Hệ Thống</a>
             </div>
         </div>
     </header>
@@ -38,12 +41,12 @@
                     <h6 class="fw-bold mb-2">1. Chọn File Word (.docx) hoặc (.txt)</h6>
                     <input type="file" id="docFilesInput" class="form-control form-control-sm mb-2" accept=".docx,.txt" multiple>
                     <div class="d-flex flex-wrap gap-2 mb-3">
-                        <button class="btn btn-nvidia btn-sm" onclick="parseUploadedFiles()">🔍 Phân Tích Tài Liệu Đã Chọn</button>
-                        <button class="btn btn-outline-secondary btn-sm" onclick="loadBuiltInLegalDocs()">⚡ Tải Điều Khoản Hiện Có Từ SQL</button>
+                        <button class="btn btn-nvidia btn-sm nv-btn" onclick="parseUploadedFiles()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-search"></use></svg> Phân Tích Tài Liệu Đã Chọn</button>
+                        <button class="btn btn-outline-secondary btn-sm nv-btn" onclick="loadBuiltInLegalDocs()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-sparkles"></use></svg> Tải Điều Khoản Hiện Có Từ SQL</button>
                     </div>
                     <label class="form-label small fw-semibold">Hoặc dán trực tiếp văn bản vào đây:</label>
                     <textarea id="rawTextInput" class="form-control form-control-sm mb-2" rows="5" placeholder="Dán nội dung Điều 1, Điều 2, Nguyên tắc 1..."></textarea>
-                    <button class="btn btn-dark btn-sm w-100" onclick="parseRawText()">Phân Tích Văn Bản Trong Khung</button>
+                    <button class="btn btn-dark btn-sm w-100 nv-btn" onclick="parseRawText()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-search"></use></svg> Phân Tích Văn Bản Trong Khung</button>
                 </div>
             </div>
 
@@ -100,9 +103,9 @@
                     </div>
 
                     <div class="d-flex flex-wrap gap-2">
-                        <button class="btn btn-nvidia btn-sm flex-fill" onclick="exportStandaloneHtml()">📥 Tải Về File HTML Đã Hóa Cấu Trúc</button>
-                        <button class="btn btn-outline-primary btn-sm" onclick="exportJsonFile()">📥 Tải File JSON</button>
-                        <button class="btn btn-danger btn-sm" onclick="pushDirectlyToServerSql()">🚀 Đẩy Thẳng Vào SQLite Server</button>
+                        <button class="btn btn-nvidia btn-sm flex-fill nv-btn" onclick="exportStandaloneHtml()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-download"></use></svg> Tải Về File HTML Đã Hóa Cấu Trúc</button>
+                        <button class="btn btn-outline-primary btn-sm nv-btn" onclick="exportJsonFile()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-download"></use></svg> Tải File JSON</button>
+                        <button class="btn btn-danger btn-sm nv-btn" onclick="pushDirectlyToServerSql()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-upload"></use></svg> Đẩy Thẳng Vào SQLite Server</button>
                     </div>
                 </div>
             </div>
@@ -114,7 +117,7 @@
                     <h5 class="fw-bold m-0">3. Bản Xem Trước Phân Trang & Chỉnh Sửa Từng Điều Khoản</h5>
                     <span class="badge bg-secondary" id="currentPageIndicator">Trang 1</span>
                 </div>
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-2">
                     <input type="search" id="searchClauseInput" class="form-control form-control-sm" placeholder="Tìm nhanh điều khoản..." oninput="currentPage=1; renderParsedPreview()">
                 </div>
             </div>
@@ -145,7 +148,7 @@
             const delay = parseInt(document.getElementById('delayDaysInput').value) || 0;
             const info = computeEffectiveTimestamps(delay);
             document.getElementById('effectiveBanner').innerHTML =
-                `🕒 <strong>Cơ chế Minh bạch Hiệu lực:</strong> Chỉnh sửa lúc <strong>${info.updatedStr}</strong> sẽ có hiệu lực sau <strong>${info.delayDays} ngày</strong> (vào <strong>${info.effectiveStr}</strong>).`;
+                `${nvIcon('clock')} <strong>Cơ chế Minh bạch Hiệu lực:</strong> Chỉnh sửa lúc <strong>${info.updatedStr}</strong> sẽ có hiệu lực sau <strong>${info.delayDays} ngày</strong> (vào <strong>${info.effectiveStr}</strong>).`;
         }
 
         function parseTextToStructuredClauses(rawText) {
@@ -270,8 +273,8 @@
             document.getElementById('currentPageIndicator').textContent = `Trang ${currentPage} / ${totalPages}`;
 
             const pillsBox = document.getElementById('chapterFilterPills');
-            pillsBox.innerHTML = `<button class="btn btn-sm ${!selectedChapter ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="selectedChapter=''; currentPage=1; renderParsedPreview()">Tất cả Chương</button>` +
-                chapters.map(ch => `<button class="btn btn-sm ${selectedChapter === ch ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="selectedChapter='${ch.replace(/'/g, "\\'")}'; currentPage=1; renderParsedPreview()">${ch}</button>`).join('');
+            pillsBox.innerHTML = `<button class="btn btn-sm nv-btn ${!selectedChapter ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="selectedChapter=''; currentPage=1; renderParsedPreview()">Tất cả Chương</button>` +
+                chapters.map(ch => `<button class="btn btn-sm nv-btn ${selectedChapter === ch ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="selectedChapter='${ch.replace(/'/g, "\\'")}'; currentPage=1; renderParsedPreview()">${ch}</button>`).join('');
 
             const pageSlice = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
             const container = document.getElementById('clausesPreviewContainer');
@@ -295,7 +298,7 @@
 
             let pagHtml = '';
             for (let i = 1; i <= totalPages; i++) {
-                pagHtml += `<button class="btn btn-sm ${i === currentPage ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="currentPage=${i}; renderParsedPreview()">${i}</button>`;
+                pagHtml += `<button class="btn btn-sm nv-btn ${i === currentPage ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="currentPage=${i}; renderParsedPreview()">${i}</button>`;
             }
             document.getElementById('paginationControls').innerHTML = pagHtml;
         }

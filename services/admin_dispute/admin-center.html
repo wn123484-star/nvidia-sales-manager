@@ -7,6 +7,9 @@
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/admin_dispute/admin-center.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/core/buttons.css">
+    <link rel="stylesheet" href="/core/ui.css">
+    <script src="/core/ui.js"></script>
 </head>
 <body>
     <div id="header-placeholder"></div>
@@ -14,15 +17,15 @@
     <main class="container-fluid px-3 px-lg-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
-                <h4 class="fw-bold text-nvidia m-0">⚖️ TRUNG TÂM GIÁM SÁT HỆ THỐNG, TRỌNG TÀI TRANH CHẤP & GROQ AI</h4>
+                <h4 class="fw-bold text-nvidia m-0"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-scale"></use></svg> TRUNG TÂM GIÁM SÁT HỆ THỐNG, TRỌNG TÀI TRANH CHẤP & GROQ AI</h4>
                 <small class="text-muted">Nền tảng trung gian bảo vệ Khách hàng - Người bán - Đơn vị vận chuyển theo chuẩn đạo đức ACM & IEEE</small>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <button class="btn btn-nvidia btn-sm" onclick="switchAdminTab('tab-analytics', this)">📊 1. Biểu Đồ & Giám Sát</button>
-                <button class="btn btn-outline-secondary btn-sm active-tab-btn" id="defaultDisputeTabBtn" onclick="switchAdminTab('tab-disputes', this)">⚖️ 2. Tòa Án Tranh Chấp AI (3 Cột)</button>
-                <button class="btn btn-outline-secondary btn-sm" onclick="switchAdminTab('tab-ai-control', this)">🤖 3. Kiểm Soát Groq AI & Logs</button>
-                <button class="btn btn-warning btn-sm fw-bold" onclick="toggleConfigModal('apiKeyModal', true)">⚙ Cấu Hình API Keys</button>
-                <button class="btn btn-info btn-sm fw-bold" onclick="toggleConfigModal('sopRuleModal', true)">📜 Bảng SOP Đạo Đức</button>
+                <button class="btn btn-nvidia btn-sm nv-btn" onclick="switchAdminTab('tab-analytics', this)"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-chart"></use></svg> 1. Biểu Đồ & Giám Sát</button>
+                <button class="btn btn-outline-secondary btn-sm active-tab-btn nv-btn" id="defaultDisputeTabBtn" onclick="switchAdminTab('tab-disputes', this)"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-scale"></use></svg> 2. Tòa Án Tranh Chấp AI (3 Cột)</button>
+                <button class="btn btn-outline-secondary btn-sm nv-btn" onclick="switchAdminTab('tab-ai-control', this)"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-sparkles"></use></svg> 3. Kiểm Soát Groq AI & Logs</button>
+                <button class="btn btn-warning btn-sm fw-bold nv-btn" onclick="toggleConfigModal('apiKeyModal', true)"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-settings"></use></svg> Cấu Hình API Keys</button>
+                <button class="btn btn-info btn-sm fw-bold nv-btn" onclick="toggleConfigModal('sopRuleModal', true)"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-file"></use></svg> Bảng SOP Đạo Đức</button>
             </div>
         </div>
 
@@ -81,10 +84,10 @@
                 <div class="dispute-panel bg-surface border">
                     <div class="panel-top-bar">
                         <span class="fw-bold text-nvidia">1. Danh Sách Vụ Việc</span>
-                        <button class="btn btn-sm btn-outline-success py-0 px-2" onclick="seedDemoDisputes()">+ Nạp 3 Vụ Mẫu</button>
+                        <button class="btn btn-sm btn-outline-success py-0 px-2 nv-btn" onclick="seedDemoDisputes()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-plus"></use></svg> Nạp 3 Vụ Mẫu</button>
                     </div>
                     <div class="p-2 border-bottom d-flex gap-1">
-                        <button class="btn btn-nvidia btn-sm flex-fill" onclick="evaluateBatchDisputes()">⚡ AI Chấm Mục Chọn</button>
+                        <button class="btn btn-nvidia btn-sm flex-fill nv-btn" onclick="evaluateBatchDisputes()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-sparkles"></use></svg> AI Chấm Mục Chọn</button>
                     </div>
                     <div id="disputeListContainer" class="panel-scroll-body"></div>
                 </div>
@@ -135,22 +138,22 @@
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <td class="fw-bold text-info">🧑 Khách mua</td>
+                                        <td class="fw-bold text-info"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-user"></use></svg> Khách mua</td>
                                         <td id="dBuyerEvidence"></td>
                                     </tr>
                                     <tr>
-                                        <td class="fw-bold text-warning">🏪 Người bán</td>
+                                        <td class="fw-bold text-warning"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-store"></use></svg> Người bán</td>
                                         <td id="dSellerResponse"></td>
                                     </tr>
                                     <tr>
-                                        <td class="fw-bold text-success">🚚 Vận chuyển</td>
+                                        <td class="fw-bold text-success"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-truck"></use></svg> Vận chuyển</td>
                                         <td id="dShipperLog"></td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
 
-                        <h6 class="fw-bold mb-2">💬 Phòng Đối Chất 3 Bên & Trọng Tài</h6>
+                        <h6 class="fw-bold mb-2"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-chat"></use></svg> Phòng Đối Chất 3 Bên & Trọng Tài</h6>
                         <div id="disputeChatBox" class="dispute-chat-log border rounded p-2 mb-2"></div>
                         <form id="disputeChatForm" class="d-flex gap-1">
                             <select id="chatSenderRole" class="form-select form-select-sm" style="max-width: 125px;">
@@ -160,7 +163,7 @@
                                 <option value="shipper">🚚 Shipper</option>
                             </select>
                             <input type="text" id="chatMsgInput" class="form-control form-control-sm" placeholder="Nhập biên bản đối chất..." required>
-                            <button type="submit" class="btn btn-nvidia btn-sm">Gửi</button>
+                            <button type="submit" class="btn btn-nvidia btn-sm nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-send"></use></svg> Gửi</button>
                         </form>
                     </div>
                     <div id="disputeCenterPlaceholder" class="p-5 text-center text-muted">Hãy chọn 1 vụ tranh chấp ở cột trái (hoặc bấm "+ Nạp 3 Vụ Mẫu").</div>
@@ -171,7 +174,7 @@
                         <span class="fw-bold text-nvidia">3. Phân Tích AI Groq & Phán Quyết Pháp Lý</span>
                     </div>
                     <div id="disputeRightBody" class="panel-scroll-body d-none">
-                        <button class="btn btn-nvidia w-100 mb-3 fw-bold" id="btnRunGroqDispute" onclick="evaluateSingleDispute()">🤖 Yêu Cầu Groq AI Phân Xử</button>
+                        <button class="btn btn-nvidia w-100 mb-3 fw-bold nv-btn" id="btnRunGroqDispute" onclick="evaluateSingleDispute()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-sparkles"></use></svg> Yêu Cầu Groq AI Phân Xử</button>
 
                         <div class="p-3 border rounded mb-3">
                             <div class="d-flex align-items-baseline gap-2 mb-2">
@@ -222,11 +225,11 @@
                         </div>
 
                         <div class="p-3 border rounded">
-                            <h6 class="fw-bold small mb-2">⚖️ Phán Quyết Cuối Cùng Của Con Người (Admin):</h6>
+                            <h6 class="fw-bold small mb-2"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-scale"></use></svg> Phán Quyết Cuối Cùng Của Con Người (Admin):</h6>
                             <div class="d-grid gap-2">
-                                <button class="btn btn-danger btn-sm fw-bold" onclick="issueFinalVerdict('refund_buyer')">✅ Hoàn Tiền 100% Vào Ví Khách Hàng</button>
-                                <button class="btn btn-warning btn-sm fw-bold text-dark" onclick="issueFinalVerdict('shipper_compensate')">🚚 Yêu Cầu Đơn Vị Vận Chuyển Đền Bù</button>
-                                <button class="btn btn-secondary btn-sm fw-bold" onclick="issueFinalVerdict('reject_claim')">❌ Bác Bỏ Khiếu Nại (Bảo Vệ Shop)</button>
+                                <button class="btn btn-danger btn-sm fw-bold nv-btn" onclick="issueFinalVerdict('refund_buyer')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-check"></use></svg> Hoàn Tiền 100% Vào Ví Khách Hàng</button>
+                                <button class="btn btn-warning btn-sm fw-bold text-dark nv-btn" onclick="issueFinalVerdict('shipper_compensate')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-truck"></use></svg> Yêu Cầu Đơn Vị Vận Chuyển Đền Bù</button>
+                                <button class="btn btn-secondary btn-sm fw-bold nv-btn" onclick="issueFinalVerdict('reject_claim')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-close"></use></svg> Bác Bỏ Khiếu Nại (Bảo Vệ Shop)</button>
                             </div>
                         </div>
                     </div>
@@ -240,7 +243,7 @@
                 <div class="col-lg-5">
                     <div class="bg-surface border p-4 h-100">
                         <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h5 class="fw-bold text-nvidia m-0">🤖 Trung Tâm Điều Khiển Groq AI</h5>
+                            <h5 class="fw-bold text-nvidia m-0"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-sparkles"></use></svg> Trung Tâm Điều Khiển Groq AI</h5>
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" id="aiKillSwitchToggle">
                                 <label class="form-check-label fw-bold text-danger" for="aiKillSwitchToggle">KILL-SWITCH (Khóa AI)</label>
@@ -254,12 +257,12 @@
                             <label class="form-label fw-semibold small">System Prompt (Hệ tư tưởng của AI toàn sàn)</label>
                             <textarea id="cfgSystemPrompt" class="form-control form-control-sm" rows="6"></textarea>
                         </div>
-                        <button class="btn btn-nvidia w-100" onclick="saveAiControlSettings()">💾 Lưu Cấu Hình & Hệ Tư Tưởng AI</button>
+                        <button class="btn btn-nvidia w-100 nv-btn" onclick="saveAiControlSettings()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-save"></use></svg> Lưu Cấu Hình & Hệ Tư Tưởng AI</button>
                     </div>
                 </div>
                 <div class="col-lg-7">
                     <div class="bg-surface border p-4 h-100">
-                        <h5 class="fw-bold text-nvidia mb-3">👁️ Nhật Ký Giám Sát Con Người (Human Oversight Logs)</h5>
+                        <h5 class="fw-bold text-nvidia mb-3"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-eye"></use></svg> Nhật Ký Giám Sát Con Người (Human Oversight Logs)</h5>
                         <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
                             <table class="table table-sm table-hover align-middle small">
                                 <thead>
@@ -284,7 +287,7 @@
         <div class="bg-surface border p-4 shadow-lg" style="width: 480px; max-width: 95vw;">
             <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
                 <h5 class="fw-bold text-nvidia m-0">🔑 Cấu Hình 3 Khóa Groq API (Fallback)</h5>
-                <button class="btn-close" onclick="toggleConfigModal('apiKeyModal', false)"></button>
+                <button class="btn-close" onclick="toggleConfigModal('apiKeyModal', false)" aria-label="Đóng" title="Đóng"></button>
             </div>
             <div class="mb-3">
                 <label class="form-label small fw-bold">Key Chính (Primary Key)</label>
@@ -298,15 +301,15 @@
                 <label class="form-label small fw-bold">Key Dự Phòng 2 (Backup 2)</label>
                 <input type="password" id="modalKeyBackup2" class="form-control form-control-sm" placeholder="gsk_...">
             </div>
-            <button class="btn btn-nvidia w-100" onclick="saveAiControlSettings(true)">Lưu Tất Cả API Keys</button>
+            <button class="btn btn-nvidia w-100 nv-btn" onclick="saveAiControlSettings(true)"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-save"></use></svg> Lưu Tất Cả API Keys</button>
         </div>
     </div>
 
     <div id="sopRuleModal" class="admin-modal-overlay d-none">
         <div class="bg-surface border p-4 shadow-lg" style="width: 720px; max-width: 95vw;">
             <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
-                <h5 class="fw-bold text-nvidia m-0">📜 Tiêu Chuẩn Thực Hành Trọng Tài (SOP - Chuẩn Đạo Đức ACM & IEEE)</h5>
-                <button class="btn-close" onclick="toggleConfigModal('sopRuleModal', false)"></button>
+                <h5 class="fw-bold text-nvidia m-0"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-file"></use></svg> Tiêu Chuẩn Thực Hành Trọng Tài (SOP - Chuẩn Đạo Đức ACM & IEEE)</h5>
+                <button class="btn-close" onclick="toggleConfigModal('sopRuleModal', false)" aria-label="Đóng" title="Đóng"></button>
             </div>
             <table class="table table-bordered small mb-0">
                 <thead>

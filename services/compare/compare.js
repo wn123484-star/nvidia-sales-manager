@@ -62,7 +62,7 @@ function renderComparison() {
                 </tr>
                 <tr>
                     <th>Mua nhanh</th>
-                    ${chosen.map(p => `<td><button class="btn btn-nvidia btn-sm w-100" onclick='addToCartGlobal(${JSON.stringify(p)}); alert("Đã thêm vào giỏ!");'>+ Thêm vào giỏ</button></td>`).join('')}
+                    ${chosen.map(p => `<td><button class="btn btn-nvidia btn-sm w-100 nv-btn" onclick='addToCartGlobal(${JSON.stringify(p)}); alert("Đã thêm vào giỏ!");'><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-cart"></use></svg> Thêm vào giỏ</button></td>`).join('')}
                 </tr>
             </tbody>
         </table>

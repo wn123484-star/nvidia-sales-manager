@@ -6,6 +6,9 @@
     <title>Đăng Nhập & Đăng Ký - Nvidia Store</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/auth/auth.css">
+    <link rel="stylesheet" href="/core/buttons.css">
+    <link rel="stylesheet" href="/core/ui.css">
+    <script src="/core/ui.js"></script>
 </head>
 <body>
     <div id="header-placeholder"></div>
@@ -14,10 +17,10 @@
         <div class="auth-card bg-surface border rounded-3 p-4 shadow-sm mx-auto">
             <ul class="nav nav-pills nav-fill mb-3">
                 <li class="nav-item">
-                    <button class="nav-link active" id="tabLoginBtn" onclick="switchAuthTab('login')">Đăng Nhập</button>
+                    <button class="nav-link active" id="tabLoginBtn" onclick="switchAuthTab('login')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-login"></use></svg> Đăng Nhập</button>
                 </li>
                 <li class="nav-item">
-                    <button class="nav-link" id="tabRegisterBtn" onclick="switchAuthTab('register')">Đăng Ký Người Mua</button>
+                    <button class="nav-link" id="tabRegisterBtn" onclick="switchAuthTab('register')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-user"></use></svg> Đăng Ký Người Mua</button>
                 </li>
             </ul>
 
@@ -32,7 +35,7 @@
                     <label class="form-label fw-semibold">Mật khẩu</label>
                     <input type="password" id="loginPassword" class="form-control" required>
                 </div>
-                <button type="submit" class="btn btn-nvidia w-100 py-2">Đăng Nhập</button>
+                <button type="submit" class="btn btn-nvidia w-100 py-2 nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-login"></use></svg> Đăng Nhập</button>
             </form>
 
             <form id="registerForm" class="d-none">
@@ -44,7 +47,7 @@
                     <label class="form-label small fw-semibold">Email (Gmail)</label>
                     <div class="input-group input-group-sm">
                         <input type="email" id="regEmail" class="form-control" required>
-                        <button type="button" class="btn btn-outline-secondary" onclick="sendOtpCode('regEmail')">Lấy mã OTP</button>
+                        <button type="button" class="btn btn-outline-secondary nv-btn" onclick="sendOtpCode('regEmail')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-lock"></use></svg> Lấy mã OTP</button>
                     </div>
                 </div>
                 <div class="mb-2">
@@ -69,7 +72,7 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-nvidia w-100 py-2">Xác Nhận Đăng Ký</button>
+                <button type="submit" class="btn btn-nvidia w-100 py-2 nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-user"></use></svg> Xác Nhận Đăng Ký</button>
                 <div class="text-center mt-3">
                     <a href="/services/auth/seller-register.html" class="text-nvidia small fw-semibold text-decoration-none">Đăng ký trở thành Đối tác Bán hàng (Seller) →</a>
                 </div>

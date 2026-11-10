@@ -161,6 +161,7 @@ function applySavedTheme() {
     if (customRadius !== null) {
         document.documentElement.style.setProperty('--card-radius', `${customRadius}px`);
     }
+    nvSyncAccent();
 }
 
 async function detectBrandIcon() {
@@ -273,7 +274,9 @@ function updateCartBadge() {
     const badge = document.getElementById('navCartCount');
     if (!badge) return;
     const cart = getCart();
-    badge.textContent = cart.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    const count = cart.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    badge.textContent = count;
+    badge.closest('a')?.setAttribute('aria-label', `Giỏ hàng, ${count} sản phẩm`);
 }
 
 async function loadChatSellersDropdown() {
@@ -282,7 +285,7 @@ async function loadChatSellersDropdown() {
     try {
         const res = await fetch('/api/seller/list-stores');
         const stores = await res.json();
-        sel.innerHTML = stores.map(s => `<option value="${s.id}">🏪 Gian hàng: ${s.company_name || s.full_name}</option>`).join('');
+        sel.innerHTML = stores.map(s => `<option value="${s.id}">Gian hàng: ${s.company_name || s.full_name}</option>`).join('');
         onChatSellerChanged();
     } catch {}
 }
@@ -314,7 +317,7 @@ async function fetchStoreChatHistory() {
 
         if (modeBadge) {
             const isHuman = data.session.chat_mode === 'human';
-            modeBadge.textContent = isHuman ? '👤 Đang chat với Người thật (Chủ Shop)' : '🤖 Trợ lý AI Gian hàng';
+            nvSetLabel(modeBadge, isHuman ? 'user' : 'sparkles', isHuman ? 'Đang chat với chủ shop' : 'Trợ lý AI gian hàng');
             modeBadge.className = `badge ${isHuman ? 'bg-info text-dark' : 'bg-dark'}`;
         }
 
@@ -325,7 +328,7 @@ async function fetchStoreChatHistory() {
 
         log.innerHTML = data.messages.map(m => {
             if (m.is_error) {
-                return `<div class="chat-msg error-box">⚠️ <strong>Lỗi API AI:</strong> ${m.message}</div>`;
+                return `<div class="chat-msg error-box">${nvIcon('bell')} <strong>Lỗi API AI:</strong> ${m.message}</div>`;
             }
             const cls = m.sender_role === 'buyer' ? 'user' : (m.sender_role === 'seller' ? 'seller' : 'bot');
             return `<div class="chat-msg ${cls}"><small class="d-block fw-bold opacity-75">${m.sender_name}</small>${m.message}</div>`;

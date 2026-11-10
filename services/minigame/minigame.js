@@ -20,7 +20,7 @@ async function loadMinigameHub() {
                             <div class="progress-bar bg-nvidia" style="width: ${g.progress}%"></div>
                         </div>
                     </div>
-                    <button class="btn btn-outline-secondary w-100 fw-semibold" onclick="openDevModal('${g.name}')">🎮 Chơi Thử (Đang phát triển)</button>
+                    <button class="btn btn-outline-secondary w-100 fw-semibold nv-btn" onclick="openDevModal('${g.name}')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-game"></use></svg> Chơi Thử (Đang phát triển)</button>
                 </div>
             </div>
         `).join('');

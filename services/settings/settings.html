@@ -6,6 +6,9 @@
     <title>Hồ Sơ, Custom Theme & Quản Trị - Nvidia Store</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/settings/settings.css">
+    <link rel="stylesheet" href="/core/buttons.css">
+    <link rel="stylesheet" href="/core/ui.css">
+    <script src="/core/ui.js"></script>
 </head>
 <body>
     <div id="header-placeholder"></div>
@@ -15,7 +18,7 @@
             <div class="col-lg-6">
                 <div class="bg-surface border p-3 shadow-sm mb-3">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold text-nvidia m-0">👤 Hồ Sơ Của Tôi</h5>
+                        <h5 class="fw-bold text-nvidia m-0"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-user"></use></svg> Hồ Sơ Của Tôi</h5>
                         <span class="badge bg-nvidia" id="profRoleBadge">USER</span>
                     </div>
                     <form id="profileForm">
@@ -43,7 +46,7 @@
                             <label class="form-label small fw-semibold">Địa chỉ giao hàng mặc định</label>
                             <input type="text" id="profAddress" class="form-control form-control-sm">
                         </div>
-                        <button type="submit" class="btn btn-nvidia btn-sm px-3">Lưu Hồ Sơ</button>
+                        <button type="submit" class="btn btn-nvidia btn-sm px-3 nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-user"></use></svg> Lưu Hồ Sơ</button>
                     </form>
                 </div>
 
@@ -55,16 +58,16 @@
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="nvidia" onclick="selectBootstrapStyle('nvidia')">🟢 Nvidia Green</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn nv-btn" data-style="nvidia" onclick="selectBootstrapStyle('nvidia')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-palette"></use></svg> Nvidia Green</button>
                         </div>
                         <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="shopee" onclick="selectBootstrapStyle('shopee')">🟠 Shopee Orange</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn nv-btn" data-style="shopee" onclick="selectBootstrapStyle('shopee')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-palette"></use></svg> Shopee Orange</button>
                         </div>
                         <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="cyberpunk" onclick="selectBootstrapStyle('cyberpunk')">🔵 Cyberpunk Neon</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn nv-btn" data-style="cyberpunk" onclick="selectBootstrapStyle('cyberpunk')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-palette"></use></svg> Cyberpunk Neon</button>
                         </div>
                         <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="ocean" onclick="selectBootstrapStyle('ocean')">🌊 Ocean Rounded</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn nv-btn" data-style="ocean" onclick="selectBootstrapStyle('ocean')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-palette"></use></svg> Ocean Rounded</button>
                         </div>
                     </div>
 
@@ -83,15 +86,15 @@
                         <label class="small fw-bold">Đăng ký mở Gian Hàng</label>
                         <div class="input-group input-group-sm mt-1">
                             <input type="text" id="upgradeCompanyName" class="form-control" placeholder="Nhập tên cửa hàng...">
-                            <button class="btn btn-nvidia" onclick="upgradeAccountToSeller()">Nâng Cấp Seller</button>
+                            <button class="btn btn-nvidia nv-btn" onclick="upgradeAccountToSeller()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-store"></use></svg> Nâng Cấp Seller</button>
                         </div>
                     </div>
                 </div>
 
                 <div id="disputeCreateCard" class="bg-surface border p-3 shadow-sm">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold text-nvidia m-0">🛡️ Gửi Yêu Cầu Trả Hàng / Khiếu Nại</h5>
-                        <a href="/services/admin_dispute/admin-center.html" class="btn btn-outline-warning btn-sm py-0">Phòng Phân Xử →</a>
+                        <h5 class="fw-bold text-nvidia m-0"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-shield"></use></svg> Gửi Yêu Cầu Trả Hàng / Khiếu Nại</h5>
+                        <a href="/services/admin_dispute/admin-center.html" class="btn btn-outline-warning btn-sm py-0 nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-scale"></use></svg> Phòng Phân Xử</a>
                     </div>
                     <form id="userDisputeForm">
                         <div class="row g-2 mb-2">
@@ -117,7 +120,7 @@
                         <div class="mb-2">
                             <textarea id="dpDesc" class="form-control form-control-sm" rows="2" placeholder="Link video mở hộp, bằng chứng..." required></textarea>
                         </div>
-                        <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold">Gửi Hồ Sơ Lên Trọng Tài Nvidia</button>
+                        <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-user"></use></svg> Gửi Hồ Sơ Lên Trọng Tài Nvidia</button>
                     </form>
                 </div>
             </div>
@@ -125,12 +128,12 @@
             <div class="col-lg-6">
                 <div id="jsonSeedCard" class="bg-surface border border-2 border-nvidia p-3 shadow-sm mb-3 d-none">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold text-nvidia m-0">⚡ Công Cụ Quản Trị Dữ Liệu & Giỏ Hàng (Admin)</h5>
+                        <h5 class="fw-bold text-nvidia m-0"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-sparkles"></use></svg> Công Cụ Quản Trị Dữ Liệu & Giỏ Hàng (Admin)</h5>
                         <span class="badge bg-danger">CHỈ ADMIN</span>
                     </div>
                     <div class="mb-2 d-flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-info" onclick="fillSampleJson()">Điền mẫu JSON (8 SP)</button>
-                        <button type="button" class="btn btn-sm btn-danger fw-bold" onclick="adminResetAllCarts()">🗑️ Xóa Sạch Toàn Bộ Giỏ Hàng Cũ</button>
+                        <button type="button" class="btn btn-sm btn-outline-info nv-btn" onclick="fillSampleJson()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-upload"></use></svg> Điền mẫu JSON (8 SP)</button>
+                        <button type="button" class="btn btn-sm btn-danger fw-bold nv-btn" onclick="adminResetAllCarts()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-trash"></use></svg> Xóa Sạch Toàn Bộ Giỏ Hàng Cũ</button>
                     </div>
                     <textarea id="adminJsonInput" class="form-control font-monospace small mb-2" rows="5"></textarea>
                     <div class="d-flex justify-content-between align-items-center">
@@ -138,7 +141,7 @@
                             <input type="checkbox" id="clearOldAdminProducts" class="form-check-input">
                             <label class="form-check-label small" for="clearOldAdminProducts">Xóa SP cũ của Admin</label>
                         </div>
-                        <button type="button" class="btn btn-nvidia btn-sm" onclick="pushJsonToSql()">🚀 Đẩy JSON Vào SQL</button>
+                        <button type="button" class="btn btn-nvidia btn-sm nv-btn" onclick="pushJsonToSql()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-upload"></use></svg> Đẩy JSON Vào SQL</button>
                     </div>
                     <div id="seedStatusMsg" class="small mt-1 fw-semibold"></div>
                 </div>
@@ -147,14 +150,14 @@
                     <h5 class="fw-bold text-nvidia mb-1">💳 Ví Điện Tử Nvidia</h5>
                     <p class="fs-3 fw-bold text-nvidia mb-2" id="walletDisplay">0 đ</p>
                     <div class="d-flex flex-wrap gap-2">
-                        <button class="btn btn-outline-success btn-sm" onclick="topupWallet(500000)">+ Nạp 500.000 đ</button>
-                        <button class="btn btn-outline-success btn-sm" onclick="topupWallet(2000000)">+ Nạp 2.000.000 đ</button>
-                        <button class="btn btn-outline-success btn-sm" onclick="topupWallet(10000000)">+ Nạp 10.000.000 đ</button>
+                        <button class="btn btn-outline-success btn-sm nv-btn" onclick="topupWallet(500000)"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-wallet"></use></svg> Nạp 500.000 đ</button>
+                        <button class="btn btn-outline-success btn-sm nv-btn" onclick="topupWallet(2000000)"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-wallet"></use></svg> Nạp 2.000.000 đ</button>
+                        <button class="btn btn-outline-success btn-sm nv-btn" onclick="topupWallet(10000000)"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-wallet"></use></svg> Nạp 10.000.000 đ</button>
                     </div>
                 </div>
 
                 <div id="buyerOrdersCard" class="bg-surface border p-3 shadow-sm">
-                    <h5 class="fw-bold text-nvidia mb-2">🧾 Lịch Sử Đơn Mua</h5>
+                    <h5 class="fw-bold text-nvidia mb-2"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-file"></use></svg> Lịch Sử Đơn Mua</h5>
                     <div id="buyerOrdersList"></div>
                 </div>
             </div>

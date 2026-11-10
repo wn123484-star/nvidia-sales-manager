@@ -109,7 +109,7 @@ async function loadUserSettings(userId) {
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <span class="badge bg-secondary">${o.status}</span>
-                    <button class="btn btn-outline-danger btn-sm py-0 px-2" onclick="prefillDisputeOrder(${o.id}, ${o.total_amount})">Khiếu nại</button>
+                    <button class="btn btn-outline-danger btn-sm py-0 px-2 nv-btn" onclick="prefillDisputeOrder(${o.id}, ${o.total_amount})"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-scale"></use></svg> Khiếu nại</button>
                 </div>
             </div>
         `).join('');

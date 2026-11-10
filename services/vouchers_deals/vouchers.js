@@ -21,9 +21,7 @@ async function loadVouchersPage() {
                         </div>
                         <small class="text-muted" style="font-size:0.72rem;">Đã dùng ${v.used_count}/${v.total_limit} mã | HSD: ${v.expires_at}</small>
                     </div>
-                    <button class="btn ${isSaved ? 'btn-secondary' : 'btn-nvidia'} btn-sm px-3" ${isSaved ? 'disabled' : ''} onclick="claimVoucher('${v.code}')">
-                        ${isSaved ? 'Đã Lưu' : 'Lưu Mã'}
-                    </button>
+                    <button class="btn ${isSaved ? 'btn-secondary' : 'btn-nvidia'} btn-sm px-3 nv-btn" ${isSaved ? 'disabled' : ''} onclick="claimVoucher('${v.code}')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-save"></use></svg> ${isSaved ? 'Đã Lưu' : 'Lưu Mã'}</button>
                 </div>
             </div>
         `;

@@ -41,11 +41,11 @@ async function loadDetail() {
                 <div class="p-2 border rounded mb-3 d-flex justify-content-between align-items-center">
                     <div>
                         <small class="text-muted d-block">Gian hàng phân phối:</small>
-                        <strong>🏪 ${currentProduct.company_name || currentProduct.seller_name || 'NVIDIA Official Store'}</strong>
+                        <strong><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-store"></use></svg> ${currentProduct.company_name || currentProduct.seller_name || 'NVIDIA Official Store'}</strong>
                     </div>
-                    <div class="d-flex gap-2">
-                        <a href="/services/home/index.html?seller_id=${currentProduct.seller_id || 1}" class="btn btn-outline-secondary btn-sm">Xem Gian Hàng</a>
-                        <button class="btn btn-outline-warning btn-sm fw-bold" onclick="openChatWithSeller(${currentProduct.seller_id || 1})">💬 Chat Với Người Bán</button>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="/services/home/index.html?seller_id=${currentProduct.seller_id || 1}" class="btn btn-outline-secondary btn-sm nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-store"></use></svg> Xem Gian Hàng</a>
+                        <button class="btn btn-outline-warning btn-sm fw-bold nv-btn" onclick="openChatWithSeller(${currentProduct.seller_id || 1})"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-chat"></use></svg> Chat Với Người Bán</button>
                     </div>
                 </div>
                 <div class="mb-3">
@@ -55,19 +55,19 @@ async function loadDetail() {
                 <p class="small mb-3" style="white-space: pre-line;">${currentProduct.description}</p>
 
                 <div class="d-flex flex-wrap gap-2 mb-2">
-                    <button class="btn btn-nvidia px-4" onclick="addDetailToCart()">🛒 Thêm Vào Giỏ Hàng</button>
-                    <button class="btn btn-outline-info" onclick="toggleCompareItem(${currentProduct.id}); notifyToast('Đã thêm vào danh sách so sánh!');">⚖️ So Sánh Cấu Hình</button>
+                    <button class="btn btn-nvidia px-4 nv-btn" onclick="addDetailToCart()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-cart"></use></svg> Thêm Vào Giỏ Hàng</button>
+                    <button class="btn btn-outline-info nv-btn" onclick="toggleCompareItem(${currentProduct.id}); notifyToast('Đã thêm vào danh sách so sánh!');"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-compare"></use></svg> So Sánh Cấu Hình</button>
                 </div>
             </div>
         </div>
 
         <div class="row g-4 border-top pt-3">
             <div class="col-md-5">
-                <h5 class="fw-bold text-nvidia mb-2">⚙️ Thông Số Kỹ Thuật</h5>
+                <h5 class="fw-bold text-nvidia mb-2"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-settings"></use></svg> Thông Số Kỹ Thuật</h5>
                 <table class="table table-sm table-bordered small">${specsTableRows}</table>
             </div>
             <div class="col-md-7">
-                <h5 class="fw-bold text-nvidia mb-2">⭐ Đánh Giá Từ Khách Hàng (${(currentProduct.reviews || []).length})</h5>
+                <h5 class="fw-bold text-nvidia mb-2"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-star"></use></svg> Đánh Giá Từ Khách Hàng (${(currentProduct.reviews || []).length})</h5>
                 <form onsubmit="submitReview(event)" class="mb-3 d-flex gap-2">
                     <select id="revRating" class="form-select form-select-sm" style="width:110px;">
                         <option value="5">5 Sao ★★★★★</option>
@@ -75,7 +75,7 @@ async function loadDetail() {
                         <option value="3">3 Sao ★★★</option>
                     </select>
                     <input type="text" id="revComment" class="form-control form-control-sm" placeholder="Chia sẻ trải nghiệm thực tế của bạn..." required>
-                    <button type="submit" class="btn btn-nvidia btn-sm">Gửi</button>
+                    <button type="submit" class="btn btn-nvidia btn-sm nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-send"></use></svg> Gửi</button>
                 </form>
                 <div class="d-flex flex-column gap-2">
                     ${(currentProduct.reviews || []).map(r => `

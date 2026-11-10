@@ -6,6 +6,9 @@
     <title>Khu Vườn & Mini Game - Nvidia Store</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/minigame/minigame.css">
+    <link rel="stylesheet" href="/core/buttons.css">
+    <link rel="stylesheet" href="/core/ui.css">
+    <script src="/core/ui.js"></script>
 </head>
 <body>
     <div id="header-placeholder"></div>
@@ -15,17 +18,17 @@
             <span class="badge bg-warning text-dark mb-2">ĐANG PHÁT TRIỂN</span>
             <h1 class="fw-bold text-nvidia mb-2" id="mgTitle">Khu Vườn Nvidia & Trung Tâm Mini Game</h1>
             <p class="lead mb-3" id="mgMessage">Đang tải trạng thái trò chơi...</p>
-            <a href="/services/home/index.html" class="btn btn-nvidia px-4">← Quay Lại Mua Sắm</a>
+            <a href="/services/home/index.html" class="btn btn-nvidia px-4 nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-arrow-left"></use></svg> Quay Lại Mua Sắm</a>
         </div>
 
         <div id="mgGamesGrid" class="row g-4"></div>
 
         <div id="devNoticeModal" class="dev-modal-backdrop d-none">
             <div class="bg-surface border p-4 text-center shadow-lg" style="max-width: 420px;">
-                <div class="fs-1 mb-2">🛠️</div>
+                <div class="fs-1 mb-2"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-tools"></use></svg></div>
                 <h4 class="fw-bold text-nvidia mb-2" id="modalGameName">Tính năng đang phát triển</h4>
                 <p class="text-muted small mb-4">Trò chơi này đang được đội ngũ kỹ thuật hoàn thiện và ghép nối cơ sở dữ liệu. Hãy quay lại ở bản cập nhật kế tiếp nhé!</p>
-                <button class="btn btn-nvidia w-100" onclick="closeDevModal()">Đã Hiểu</button>
+                <button class="btn btn-nvidia w-100 nv-btn" onclick="closeDevModal()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-check"></use></svg> Đã Hiểu</button>
             </div>
         </div>
     </main>

@@ -108,7 +108,7 @@ async function fetchHomeProducts() {
                         <strong class="text-nvidia small d-block">${v.code}</strong>
                         <span class="small text-muted" style="font-size:0.72rem;">Giảm ${formatVND(v.discount_value)}</span>
                     </div>
-                    <button class="btn btn-nvidia btn-sm py-0 px-2" onclick="saveVoucherQuick('${v.code}')">Lưu</button>
+                    <button class="btn btn-nvidia btn-sm py-0 px-2 nv-btn" onclick="saveVoucherQuick('${v.code}')"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-save"></use></svg> Lưu</button>
                 </div>
             </div>
         `).join('');
@@ -185,9 +185,9 @@ function renderProductCard(p, customRibbon = '') {
                         <small class="text-muted d-block mb-2" style="font-size:0.74rem;">Đã bán: ${p.sold_count || 0} | Kho: ${p.stock || 0}</small>
                     </div>
                     <div class="d-flex gap-1">
-                        <button onclick="openQuickView(${p.id})" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Xem nhanh">👁️</button>
-                        <button onclick="openChatWithSeller(${p.seller_id || 1})" class="btn btn-outline-warning btn-sm py-1 px-2" title="Chat với Shop">💬</button>
-                        <button onclick="quickAdd(${p.id})" class="btn btn-nvidia btn-sm py-1 flex-fill">+ Giỏ</button>
+                        <button onclick="openQuickView(${p.id})" class="btn btn-outline-secondary btn-sm py-1 px-2 nv-btn nv-btn--icon" title="Xem nhanh" aria-label="Xem nhanh"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-eye"></use></svg></button>
+                        <button onclick="openChatWithSeller(${p.seller_id || 1})" class="btn btn-outline-warning btn-sm py-1 px-2 nv-btn nv-btn--icon" title="Chat với Shop" aria-label="Chat với Shop"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-chat"></use></svg></button>
+                        <button onclick="quickAdd(${p.id})" class="btn btn-nvidia btn-sm py-1 flex-fill nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-cart"></use></svg> Giỏ</button>
                     </div>
                 </div>
             </div>
@@ -207,10 +207,10 @@ function openQuickView(id) {
         <p class="text-nvidia fw-bold fs-4 mb-2">${formatVND(p.price)}</p>
         <div class="mb-2">${specsRows}</div>
         <p class="small text-muted mb-3">${p.description}</p>
-        <div class="d-flex gap-2">
-            <button class="btn btn-nvidia flex-fill" onclick="quickAdd(${p.id}); closeQuickView();">+ Thêm Vào Giỏ Hàng</button>
-            <button class="btn btn-outline-warning" onclick="closeQuickView(); openChatWithSeller(${p.seller_id || 1});">💬 Liên Hệ Gian Hàng</button>
-            <a href="/services/product/product-detail.html?id=${p.id}" class="btn btn-outline-secondary">Chi Tiết →</a>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-nvidia flex-fill nv-btn" onclick="quickAdd(${p.id}); closeQuickView();"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-cart"></use></svg> Thêm Vào Giỏ Hàng</button>
+            <button class="btn btn-outline-warning nv-btn" onclick="closeQuickView(); openChatWithSeller(${p.seller_id || 1});"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-chat"></use></svg> Liên Hệ Gian Hàng</button>
+            <a href="/services/product/product-detail.html?id=${p.id}" class="btn btn-outline-secondary nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-arrow-right"></use></svg> Chi Tiết</a>
         </div>
     `;
     document.getElementById('quickViewModal').classList.remove('d-none');

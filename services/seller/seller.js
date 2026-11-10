@@ -71,10 +71,10 @@ async function loadDashboardData(sellerId, role) {
                     <td><span class="badge bg-secondary">${p.category}</span></td>
                     <td class="text-nvidia fw-bold">${formatVND(p.price)}</td>
                     <td>${p.stock} / <span class="text-muted">Đã bán ${p.sold_count || 0}</span></td>
-                    <td><button class="btn btn-sm btn-outline-info py-0" onclick="quickAnalyzeItem(${p.id})">🤖 AI Phân tích</button></td>
+                    <td><button class="btn btn-sm btn-outline-info py-0 nv-btn" onclick="quickAnalyzeItem(${p.id})"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-sparkles"></use></svg> AI Phân tích</button></td>
                     <td>
-                        <button onclick="openQuickEditModal(${p.id})" class="btn btn-sm btn-warning fw-semibold py-0">Sửa</button>
-                        <button onclick="removeSellerProduct(${p.id})" class="btn btn-sm btn-outline-danger py-0">Xóa</button>
+                        <button onclick="openQuickEditModal(${p.id})" class="btn btn-sm btn-warning fw-semibold py-0 nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-edit"></use></svg> Sửa</button>
+                        <button onclick="removeSellerProduct(${p.id})" class="btn btn-sm btn-outline-danger py-0 nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-trash"></use></svg> Xóa</button>
                     </td>
                 </tr>
             `).join('');
@@ -99,8 +99,8 @@ async function loadDashboardData(sellerId, role) {
                     </td>
                     <td>
                         <div class="d-flex gap-1">
-                            <button onclick="printOrderReceipt(${o.order_id})" class="btn btn-sm btn-outline-success py-0 fw-semibold" title="In biên lai máy nhiệt 80mm">🖨️ In Biên Lai</button>
-                            <button onclick="notifyShipperPartner(${o.order_id})" class="btn btn-sm btn-outline-primary py-0 fw-semibold" title="Phát tín hiệu Webhook tới Shipper">🚚 Shipper</button>
+                            <button onclick="printOrderReceipt(${o.order_id})" class="btn btn-sm btn-outline-success py-0 fw-semibold nv-btn" title="In biên lai máy nhiệt 80mm"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-print"></use></svg> In Biên Lai</button>
+                            <button onclick="notifyShipperPartner(${o.order_id})" class="btn btn-sm btn-outline-primary py-0 fw-semibold nv-btn" title="Phát tín hiệu Webhook tới Shipper"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-truck"></use></svg> Shipper</button>
                         </div>
                     </td>
                 </tr>
@@ -183,7 +183,7 @@ async function runSellerAiAnalysis() {
     } catch (e) {
         if (errBanner) {
             errBanner.classList.remove('d-none');
-            errBanner.textContent = `⚠️ Lỗi mạng khi gọi API AI: ${e.message}`;
+            nvSetLabel(errBanner, 'bell', `Lỗi mạng khi gọi API AI: ${e.message}`);
         }
     }
 }
@@ -203,9 +203,9 @@ async function loadSellerInboxSessions(sellerId, role) {
         box.innerHTML = sellerSessionsList.map(s => `
             <div class="p-2 border rounded ${s.id === selectedSellerSessionId ? 'border-nvidia' : ''}" style="cursor:pointer;" onclick="selectSellerSession(${s.id})">
                 <div class="d-flex justify-content-between align-items-center">
-                    <strong class="small">🧑 ${s.buyer_name}</strong>
+                    <strong class="small"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-user"></use></svg> ${s.buyer_name}</strong>
                     <span class="badge ${s.chat_mode === 'human' ? 'bg-warning text-dark' : 'bg-secondary'}" style="font-size:0.68rem;">
-                        ${s.chat_mode === 'human' ? '👤 Người thật' : '🤖 AI'}
+                        ${s.chat_mode === 'human' ? '<svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-user"></use></svg> Người thật' : '<svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-sparkles"></use></svg> AI'}
                     </span>
                 </div>
                 <div class="small text-muted">${s.seller_store_name}</div>
@@ -230,7 +230,7 @@ async function selectSellerSession(sessionId) {
     document.getElementById('sellerActiveBuyerTitle').textContent = `Hội thoại với: ${data.session.buyer_name} (${data.session.seller_store_name})`;
     const badge = document.getElementById('sellerSessionModeBadge');
     const isHuman = data.session.chat_mode === 'human';
-    badge.textContent = isHuman ? '👤 Chế độ: Người thật trực tiếp trả lời' : '🤖 Chế độ: AI đang trả lời tự động';
+    nvSetLabel(badge, isHuman ? 'user' : 'sparkles', isHuman ? 'Chế độ: Người thật trực tiếp trả lời' : 'Chế độ: AI đang trả lời tự động');
     badge.className = `badge ${isHuman ? 'bg-warning text-dark' : 'bg-info text-dark'}`;
 
     const msgBox = document.getElementById('sellerInboxMessages');

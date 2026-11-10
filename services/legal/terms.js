@@ -94,8 +94,8 @@ function renderClausesPage() {
                     <div class="d-flex align-items-center gap-2">
                         <small class="text-muted">Cập nhật: ${c.updated_at} | <strong>Có hiệu lực: <span class="text-warning">${c.effective_date}</span></strong></small>
                         ${isAdmin ? `
-                            <button class="btn btn-sm btn-outline-warning py-0 px-2" onclick="openSqlClauseModal(${c.id})">✏️ Sửa</button>
-                            <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteSqlClause(${c.id})">Xóa</button>
+                            <button class="btn btn-sm btn-outline-warning py-0 px-2 nv-btn" onclick="openSqlClauseModal(${c.id})"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-edit"></use></svg> Sửa</button>
+                            <button class="btn btn-sm btn-outline-danger py-0 px-2 nv-btn" onclick="deleteSqlClause(${c.id})"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-trash"></use></svg> Xóa</button>
                         ` : ''}
                     </div>
                 </div>
@@ -104,7 +104,7 @@ function renderClausesPage() {
 
                 ${hasHistory ? `
                     <details class="mt-3 border-top pt-2 small">
-                        <summary class="fw-bold text-info" style="cursor:pointer;">🕒 Xem lịch sử chỉnh sửa & đối chiếu phiên bản trước (${c.history.length} lần sửa)</summary>
+                        <summary class="fw-bold text-info" style="cursor:pointer;"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-clock"></use></svg> Xem lịch sử chỉnh sửa & đối chiếu phiên bản trước (${c.history.length} lần sửa)</summary>
                         <div class="mt-2 d-flex flex-column gap-2">
                             ${c.history.map(h => `
                                 <div class="p-2 border rounded" style="background: rgba(128,128,128,0.08);">
@@ -125,7 +125,7 @@ function renderClausesPage() {
 
     let pagHtml = '';
     for (let i = 1; i <= totalPages; i++) {
-        pagHtml += `<button class="btn btn-sm ${i === currentPage ? 'btn-nvidia' : 'btn-outline-secondary'}" onclick="currentPage=${i}; renderClausesPage()">${i}</button>`;
+        pagHtml += `<button class="btn btn-sm ${i === currentPage ? 'btn-nvidia' : 'btn-outline-secondary'} nv-btn" onclick="currentPage=${i}; renderClausesPage()">${i}</button>`;
     }
     document.getElementById('legalPaginationBar').innerHTML = pagHtml;
 }

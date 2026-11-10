@@ -6,6 +6,9 @@
     <title>Điều Khoản Dịch Vụ & Quy Tắc Đạo Đức ACM/IEEE - Nvidia Store</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/legal/terms.css">
+    <link rel="stylesheet" href="/core/buttons.css">
+    <link rel="stylesheet" href="/core/ui.css">
+    <script src="/core/ui.js"></script>
 </head>
 <body>
     <div id="header-placeholder"></div>
@@ -15,12 +18,12 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
                     <span class="badge bg-nvidia mb-1">CƠ SỞ PHÁP LÝ & ĐẠO ĐỨC AI MINH BẠCH</span>
-                    <h4 class="fw-bold m-0">📜 BỘ ĐIỀU KHOẢN SỬ DỤNG NỀN TẢNG & QUY TẮC ĐẠO ĐỨC ACM / IEEE</h4>
+                    <h4 class="fw-bold m-0"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-file"></use></svg> BỘ ĐIỀU KHOẢN SỬ DỤNG NỀN TẢNG & QUY TẮC ĐẠO ĐỨC ACM / IEEE</h4>
                     <small class="text-muted">Mọi sửa đổi điều khoản đều được công bố trước tối thiểu 03 ngày trước khi có hiệu lực và lưu vết lịch sử đối chiếu (Highlight từ ngữ thay đổi).</small>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="/standalone_terms_builder.html" class="btn btn-outline-info btn-sm">🛠️ Trình Tải File .DOCX & Hóa HTML Độc Lập</a>
-                    <button id="btnAdminAddClause" class="btn btn-nvidia btn-sm d-none" onclick="openSqlClauseModal()">+ Thêm Điều Khoản Mới</button>
+                    <a href="/standalone_terms_builder.html" class="btn btn-outline-info btn-sm nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-tools"></use></svg> Trình Tải File .DOCX & Hóa HTML Độc Lập</a>
+                    <button id="btnAdminAddClause" class="btn btn-nvidia btn-sm d-none nv-btn" onclick="openSqlClauseModal()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-file"></use></svg> Thêm Điều Khoản Mới</button>
                 </div>
             </div>
         </div>
@@ -41,7 +44,7 @@
 
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <h6 class="fw-bold text-nvidia m-0">Mục Lục Chương</h6>
-                        <button class="btn btn-link btn-sm p-0 text-decoration-none" onclick="selectedChapter=''; currentPage=1; renderClausesPage()">Tất cả</button>
+                        <button class="btn btn-link btn-sm p-0 text-decoration-none nv-btn" onclick="selectedChapter=''; currentPage=1; renderClausesPage()">Tất cả</button>
                     </div>
                     <div id="chapterSidebarList" class="d-flex flex-column gap-1"></div>
                 </div>
@@ -76,7 +79,7 @@
         <div class="bg-surface border p-4 shadow-lg" style="width: 680px; max-width: 95vw;">
             <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
                 <h5 class="fw-bold text-nvidia m-0" id="sqlModalTitle">Chỉnh Sửa Điều Khoản Pháp Lý</h5>
-                <button class="btn-close" onclick="closeSqlClauseModal()"></button>
+                <button class="btn-close" onclick="closeSqlClauseModal()" aria-label="Đóng" title="Đóng"></button>
             </div>
             <form id="sqlClauseForm">
                 <input type="hidden" id="sqlClauseId">
@@ -118,8 +121,8 @@
                     <input type="text" id="sqlChangeNote" class="form-control form-control-sm" placeholder="VD: Cập nhật thời hạn đóng băng Escrow từ 3 lên 7 ngày...">
                 </div>
                 <div class="d-flex justify-content-end gap-2">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closeSqlClauseModal()">Hủy</button>
-                    <button type="submit" class="btn btn-nvidia btn-sm px-4">Lưu & Công Bố Lịch Hiệu Lực</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm nv-btn" onclick="closeSqlClauseModal()"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-arrow-left"></use></svg> Hủy</button>
+                    <button type="submit" class="btn btn-nvidia btn-sm px-4 nv-btn"><svg class="nv-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui-icons.svg#i-save"></use></svg> Lưu & Công Bố Lịch Hiệu Lực</button>
                 </div>
             </form>
         </div>
