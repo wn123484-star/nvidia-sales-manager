@@ -178,29 +178,94 @@ def ensure_home_schema():
     conn.close()
 
 
-@bp.route("/site-assets", methods=["GET"])
+@bp.route("/site-assets", methods=["GET", "POST"])
 def get_site_assets():
-    icons_dir = os.path.join(BASE_DIR, "assets", "icons")
-    banners_dir = os.path.join(BASE_DIR, "assets", "banners")
-    logo_url = None
-    banners = []
-    valid_exts = (".png", ".svg", ".jpg", ".jpeg", ".webp", ".gif", ".ico")
+    import base64
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    icons_dir = os.path.join(base_dir, "assets", "icons")
+    banners_dir = os.path.join(base_dir, "assets", "banners")
+    os.makedirs(icons_dir, exist_ok=True)
 
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        action = str(data.get("action") or "").strip().lower()
+        raw_key = str(data.get("icon_key") or "").strip().lower()
+        safe_key = "".join(ch for ch in raw_key if ch.isalnum() or ch == "_")
+        if not safe_key:
+            return jsonify({"error": "Mã icon không hợp lệ"}), 400
+
+        if action == "delete":
+            removed = 0
+            for f in os.listdir(icons_dir):
+                name_no_ext = os.path.splitext(f.lower())[0]
+                if name_no_ext == safe_key:
+                    try:
+                        os.remove(os.path.join(icons_dir, f))
+                        removed += 1
+                    except Exception:
+                        pass
+            return jsonify({"message": f"Đã xóa icon [{safe_key}], hệ thống tự động lùi về icon mặc định!", "removed": removed})
+
+        if action == "upload":
+            data_url = str(data.get("data_url") or "").strip()
+            if not data_url or "," not in data_url:
+                return jsonify({"error": "Dữ liệu ảnh tải lên không hợp lệ"}), 400
+            header_part, b64_part = data_url.split(",", 1)
+            ext = "png"
+            if "svg" in header_part:
+                ext = "svg"
+            elif "webp" in header_part:
+                ext = "webp"
+            elif "jpeg" in header_part or "jpg" in header_part:
+                ext = "jpg"
+            elif "ico" in header_part:
+                ext = "ico"
+
+            for f in os.listdir(icons_dir):
+                if os.path.splitext(f.lower())[0] == safe_key:
+                    try:
+                        os.remove(os.path.join(icons_dir, f))
+                    except Exception:
+                        pass
+
+            target_path = os.path.join(icons_dir, f"{safe_key}.{ext}")
+            try:
+                raw_bytes = base64.b64decode(b64_part)
+                with open(target_path, "wb") as out_f:
+                    out_f.write(raw_bytes)
+            except Exception as e:
+                return jsonify({"error": f"Không thể lưu tệp icon: {str(e)}"}), 500
+
+            return jsonify({
+                "message": f"Đã cập nhật icon [{safe_key}.{ext}] thành công!",
+                "icon_key": safe_key,
+                "url": f"/assets/icons/{safe_key}.{ext}"
+            })
+
+    logo_url = ""
+    custom_icons = {}
     if os.path.isdir(icons_dir):
-        files = sorted(os.listdir(icons_dir))
-        for f in files:
-            if f.lower().endswith(valid_exts):
-                logo_url = f"/assets/icons/{f}"
-                if "logo" in f.lower() or "nvidia" in f.lower():
-                    break
+        for f in sorted(os.listdir(icons_dir)):
+            lower_f = f.lower()
+            if lower_f.endswith((".png", ".svg", ".webp", ".jpg", ".jpeg", ".ico")):
+                full_url = f"/assets/icons/{f}"
+                key_name = os.path.splitext(lower_f)[0]
+                custom_icons[key_name] = full_url
+                if key_name in ("logo", "icon") and not logo_url:
+                    logo_url = full_url
+        if not logo_url and custom_icons:
+            first_k = next(iter(custom_icons))
+            logo_url = custom_icons[first_k]
 
+    banners = []
     if os.path.isdir(banners_dir):
         for f in sorted(os.listdir(banners_dir)):
-            if f.lower().endswith(valid_exts):
+            if f.lower().endswith((".png", ".webp", ".jpg", ".jpeg", ".svg")):
                 banners.append(f"/assets/banners/{f}")
 
     return jsonify({
         "logo_url": logo_url,
+        "custom_icons": custom_icons,
         "banners": banners
     })
 
@@ -369,181 +434,130 @@ def compute_hybrid_recommendations(all_products, user_id, viewed_ids, cart_categ
 
 @bp.route("/products", methods=["GET"])
 def get_home_products():
-    ensure_home_schema()
-    category = request.args.get("category", "").strip()
-    brand = request.args.get("brand", "").strip()
-    seller_id = request.args.get("seller_id", "").strip()
-    shop_tier = request.args.get("shop_tier", "").strip()
-    q = request.args.get("q", "").strip()
-    min_price = request.args.get("min_price", "").strip()
-    max_price = request.args.get("max_price", "").strip()
-    min_rating = request.args.get("min_rating", "").strip()
-    sort_by = request.args.get("sort_by", "newest").strip()
-    user_id = request.args.get("user_id", "").strip()
-    viewed_raw = request.args.get("viewed_ids", "").strip()
-    cart_cats_raw = request.args.get("cart_categories", "").strip()
-
-    if user_id and user_id.isdigit() and (category or seller_id):
-        conn = get_db()
-        conn.execute(
-            "INSERT INTO user_behavior_logs (user_id, action_type, category_tag, item_ref) VALUES (?, ?, ?, ?)",
-            (int(user_id), "browse_filter", category or "shop_visit", seller_id or category)
-        )
-        conn.commit()
-        conn.close()
-
-    sql = """SELECT p.*, u.company_name, u.full_name as seller_name, u.is_mall,
-                    COALESCE(u.shop_tier, 'normal') as shop_tier,
-                    COALESCE(u.shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                    COALESCE(u.shop_slogan, '') as shop_slogan,
-                    COALESCE(u.verified_tick, 0) as verified_tick
-             FROM products p
-             LEFT JOIN users u ON p.seller_id = u.id
-             WHERE 1=1"""
-    params = []
-
-    if category:
-        sql += " AND p.category = ?"
-        params.append(category)
-    if brand:
-        sql += " AND UPPER(p.brand) = UPPER(?)"
-        params.append(brand)
-    if seller_id and seller_id.isdigit():
-        sql += " AND p.seller_id = ?"
-        params.append(int(seller_id))
-    if shop_tier in ("mall", "favorite", "normal"):
-        sql += " AND COALESCE(u.shop_tier, 'normal') = ?"
-        params.append(shop_tier)
-    if min_price and min_price.isdigit():
-        sql += " AND p.price >= ?"
-        params.append(float(min_price))
-    if max_price and max_price.isdigit():
-        sql += " AND p.price <= ?"
-        params.append(float(max_price))
-    if min_rating:
+    conn = get_db()
+    cursor = conn.cursor()
+    for col_def in [
+        "brand TEXT DEFAULT 'NVIDIA'",
+        "unit TEXT DEFAULT 'Chiếc'",
+        "warranty TEXT DEFAULT '24 tháng'",
+        "old_price REAL DEFAULT 0",
+        "sold_count INTEGER DEFAULT 15",
+        "is_flash_sale INTEGER DEFAULT 0"
+    ]:
         try:
-            sql += " AND p.rating >= ?"
-            params.append(float(min_rating))
-        except ValueError:
+            cursor.execute(f"ALTER TABLE products ADD COLUMN {col_def}")
+        except Exception:
             pass
+    for u_col in [
+        "store_name TEXT DEFAULT ''",
+        "company_name TEXT DEFAULT ''",
+        "shop_tier TEXT DEFAULT 'mall'",
+        "verified_tick INTEGER DEFAULT 1"
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE users ADD COLUMN {u_col}")
+        except Exception:
+            pass
+    conn.commit()
+
+    q_raw = (request.args.get("q") or "").strip()
+    category = (request.args.get("category") or request.args.get("cat") or "").strip().lower()
+    shop_tier = (request.args.get("shop_tier") or "").strip().lower()
+    min_price = request.args.get("min_price", type=float)
+    max_price = request.args.get("max_price", type=float)
+    min_rating = request.args.get("min_rating", type=float)
+    flash_only = (request.args.get("flash_sale") or "").strip() == "1"
+    sort_by = (request.args.get("sort_by") or "popular").strip().lower()
+
+    cursor.execute(
+        """
+        SELECT p.*,
+               COALESCE(NULLIF(u.store_name, ''), NULLIF(u.company_name, ''), NULLIF(u.full_name, ''), 'ASUS ROG Official Mall') as store_name,
+               COALESCE(u.shop_tier, 'mall') as shop_tier,
+               COALESCE(u.verified_tick, 1) as verified_tick
+        FROM products p
+        LEFT JOIN users u ON p.seller_id = u.id
+        ORDER BY p.id DESC
+        """
+    )
+    raw_rows = [dict(r) for r in cursor.fetchall()]
+
+    # Khử trùng lặp sản phẩm trong cùng 1 hãng / gian hàng
+    seen_keys = set()
+    rows = []
+    for p in raw_rows:
+        norm_name = " ".join(str(p.get("name") or "").lower().split())
+        norm_brand = str(p.get("brand") or p.get("store_name") or p.get("seller_id") or "").lower().strip()
+        dedup_key = (norm_name, norm_brand)
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+        rows.append(p)
+
+    cursor.execute(
+        """
+        SELECT u.id, u.full_name, u.company_name,
+               COALESCE(NULLIF(u.store_name, ''), NULLIF(u.company_name, ''), NULLIF(u.full_name, ''), 'Nvidia Partner #' || u.id) as store_name,
+               COALESCE(u.shop_tier, 'mall') as shop_tier,
+               COALESCE(u.verified_tick, 1) as verified_tick,
+               COUNT(p.id) as product_count
+        FROM users u
+        LEFT JOIN products p ON p.seller_id = u.id
+        WHERE u.role IN ('seller', 'admin')
+        GROUP BY u.id
+        ORDER BY product_count DESC
+        """
+    )
+    stores = [dict(s) for s in cursor.fetchall()]
+    conn.close()
+
+    tokens = [tok.casefold() for tok in q_raw.split() if tok.strip()]
+
+    filtered = []
+    for p in rows:
+        if category and (p.get("category") or "").lower() != category:
+            continue
+        if shop_tier and (p.get("shop_tier") or "mall").lower() != shop_tier:
+            continue
+        price_val = float(p.get("price") or 0)
+        if min_price is not None and price_val < min_price:
+            continue
+        if max_price is not None and price_val > max_price:
+            continue
+        rating_val = float(p.get("rating") or 4.9)
+        if min_rating is not None and rating_val < min_rating:
+            continue
+        if flash_only and int(p.get("is_flash_sale") or 0) != 1 and float(p.get("old_price") or 0) <= price_val:
+            continue
+
+        if tokens:
+            searchable_text = " ".join([
+                str(p.get("name") or ""),
+                str(p.get("description") or ""),
+                str(p.get("category") or ""),
+                str(p.get("brand") or ""),
+                str(p.get("store_name") or "")
+            ]).casefold()
+            if not all(tok in searchable_text for tok in tokens):
+                continue
+
+        filtered.append(p)
 
     if sort_by == "price_asc":
-        sql += " ORDER BY p.price ASC"
+        filtered.sort(key=lambda x: float(x.get("price") or 0))
     elif sort_by == "price_desc":
-        sql += " ORDER BY p.price DESC"
-    elif sort_by == "bestseller":
-        sql += " ORDER BY p.sold_count DESC"
+        filtered.sort(key=lambda x: float(x.get("price") or 0), reverse=True)
+    elif sort_by == "rating_desc":
+        filtered.sort(key=lambda x: (float(x.get("rating") or 4.9), int(x.get("sold_count") or 0)), reverse=True)
     else:
-        sql += " ORDER BY p.id DESC"
-
-    filtered_pool = query_db(sql, params)
-    related_products = []
-    search_meta = {"query": q, "is_garbage": False, "exact_count": len(filtered_pool), "related_count": 0}
-
-    if q:
-        all_products, related_products, search_meta = smart_search_products(filtered_pool, q)
-    else:
-        all_products = filtered_pool
-
-    catalog_for_rec = query_db(
-        """SELECT p.*, u.company_name, u.full_name as seller_name, u.is_mall,
-                  COALESCE(u.shop_tier, 'normal') as shop_tier,
-                  COALESCE(u.shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                  COALESCE(u.shop_slogan, '') as shop_slogan,
-                  COALESCE(u.verified_tick, 0) as verified_tick
-           FROM products p
-           LEFT JOIN users u ON p.seller_id = u.id
-           ORDER BY p.sold_count DESC"""
-    )
-
-    seller_profile = None
-    if seller_id and seller_id.isdigit():
-        seller_profile = query_db(
-            """SELECT id, full_name, company_name, role, is_mall,
-                      COALESCE(shop_tier, 'normal') as shop_tier,
-                      COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                      COALESCE(shop_slogan, 'Gian hàng chính hãng trên sàn Nivida') as shop_slogan,
-                      COALESCE(verified_tick, 0) as verified_tick
-               FROM users WHERE id = ?""",
-            (int(seller_id),),
-            one=True
-        )
-
-    stores_list = query_db(
-        """SELECT u.id, u.full_name, u.company_name,
-                  COALESCE(u.shop_tier, 'normal') as shop_tier,
-                  COALESCE(u.shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                  COALESCE(u.shop_slogan, '') as shop_slogan,
-                  COALESCE(u.verified_tick, 0) as verified_tick,
-                  COUNT(p.id) as product_count
-           FROM users u
-           LEFT JOIN products p ON p.seller_id = u.id
-           WHERE u.role IN ('seller', 'admin')
-           GROUP BY u.id
-           ORDER BY CASE COALESCE(u.shop_tier, 'normal') WHEN 'mall' THEN 1 WHEN 'favorite' THEN 2 ELSE 3 END, u.id ASC"""
-    )
-
-    valid_viewed_ids = [int(x) for x in viewed_raw.split(",") if x.strip().isdigit()] if viewed_raw else []
-    cart_categories = [x.strip() for x in cart_cats_raw.split(",") if x.strip()] if cart_cats_raw else []
-
-    recommended_products, recommendation_reason, algo_meta = compute_hybrid_recommendations(
-        catalog_for_rec, user_id, valid_viewed_ids, cart_categories
-    )
-
-    flash_sale = [p for p in all_products if int(p.get("is_flash_sale") or 0) == 1]
-    bestsellers = sorted(all_products, key=lambda x: int(x.get("sold_count") or 0), reverse=True)[:8]
-
-    vouchers = query_db("SELECT * FROM vouchers WHERE code != 'WELCOME100K' ORDER BY id ASC LIMIT 5")
-    direct_claimed_codes = []
-    if user_id and user_id.isdigit():
-        uid = int(user_id)
-        b_rows = query_db(
-            "SELECT DISTINCT UPPER(item_ref) as code FROM user_behavior_logs WHERE user_id = ? AND action_type = 'claim_voucher'",
-            (uid,)
-        )
-        direct_claimed_codes = [r["code"] for r in b_rows if r.get("code")]
-
-    bought_products = []
-    if user_id and user_id.isdigit():
-        bought_products = query_db(
-            """SELECT DISTINCT p.*, u.company_name, COALESCE(u.shop_tier, 'normal') as shop_tier, COALESCE(u.verified_tick, 0) as verified_tick
-               FROM order_items oi
-               JOIN orders o ON oi.order_id = o.id
-               JOIN products p ON oi.product_id = p.id
-               LEFT JOIN users u ON p.seller_id = u.id
-               WHERE o.buyer_id = ?
-               ORDER BY o.id DESC LIMIT 4""",
-            (int(user_id),)
-        )
-
-    viewed_products = []
-    if valid_viewed_ids:
-        placeholders = ",".join(["?"] * len(valid_viewed_ids))
-        rows = query_db(
-            f"""SELECT p.*, u.company_name, COALESCE(u.shop_tier, 'normal') as shop_tier, COALESCE(u.verified_tick, 0) as verified_tick
-                FROM products p
-                LEFT JOIN users u ON p.seller_id = u.id
-                WHERE p.id IN ({placeholders})""",
-            tuple(valid_viewed_ids)
-        )
-        row_map = {r["id"]: r for r in rows}
-        viewed_products = [row_map[i] for i in valid_viewed_ids if i in row_map]
+        filtered.sort(key=lambda x: (int(x.get("sold_count") or 0), float(x.get("rating") or 4.9)), reverse=True)
 
     return jsonify({
-        "products": all_products,
-        "related_products": related_products,
-        "search_meta": search_meta,
-        "recommended_products": recommended_products,
-        "recommendation_reason": recommendation_reason,
-        "algorithm_metadata": algo_meta,
-        "flash_sale": flash_sale,
-        "bestsellers": bestsellers,
-        "vouchers": vouchers,
-        "saved_voucher_codes": direct_claimed_codes,
-        "user_voucher_claimed_count": len(direct_claimed_codes),
-        "max_voucher_claims": MAX_USER_VOUCHER_CLAIMS,
-        "bought_products": bought_products,
-        "viewed_products": viewed_products,
-        "seller_profile": seller_profile,
-        "stores": stores_list
-    })
+        "ok": True,
+        "query": q_raw,
+        "count": len(filtered),
+        "products": filtered,
+        "recommended": filtered[:8],
+        "stores": stores,
+        "recommendation_reason": f"Tìm thấy {len(filtered)} sản phẩm duy nhất khớp từ khóa '{q_raw}'" if q_raw else "Đồng bộ trực tiếp từ JSON/SQLite (Đã lọc chống trùng lặp sản phẩm theo hãng)"
+    }), 200

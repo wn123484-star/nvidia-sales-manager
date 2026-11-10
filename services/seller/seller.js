@@ -1,443 +1,499 @@
 let sellerProductsCache = {};
+let sellerProductsList = [];
+let sellerOrdersList = [];
+let currentOrderStatusFilter = 'all';
 let sellerSessionsList = [];
 let selectedSellerSessionId = null;
 
-window.formatVND = function(val) {
-    return Number(val || 0).toLocaleString('vi-VN') + ' Xu';
-};
-
 document.addEventListener('DOMContentLoaded', () => {
-    const user = getAuthUser();
+    document.querySelectorAll('a[href*="pc-builder"] .badge').forEach(b => b.remove());
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
     if (!user || (user.role !== 'seller' && user.role !== 'admin')) {
-        notifyToast('Bạn cần tài khoản Người bán hoặc Admin để truy cập!', 'warning');
+        if (typeof notifyToast === 'function') notifyToast('Bạn cần tài khoản Người bán hoặc Admin để truy cập!', 'warning');
         window.location.href = '/services/auth/auth.html';
         return;
     }
+
+    const storeLink = document.getElementById('viewPublicStoreBtn');
+    if (storeLink) storeLink.href = `/services/seller/store.html?seller_id=${user.id}`;
+
     const badge = document.getElementById('sellerStoreBadge');
     if (badge) {
-        loadStoreBranding(user.id);
+        badge.textContent = `🏪 ${user.company_name || user.store_name || user.full_name} (${user.role.toUpperCase()})`;
+        if (user.role === 'admin') {
+            document.getElementById('sellerJsonSeedBtn')?.classList.remove('d-none');
+        }
         loadDashboardData(user.id, user.role);
-        loadMarketTrendsRadar();
         loadSellerInboxSessions(user.id, user.role);
     }
+
     document.getElementById('createProductForm')?.addEventListener('submit', (e) => handleCreateProduct(e, user.id));
     document.getElementById('quickEditForm')?.addEventListener('submit', submitQuickEdit);
-    document.getElementById('storeBrandingForm')?.addEventListener('submit', (e) => submitStoreBranding(e, user.id));
 });
-
-function previewDirectImageUrl(url, imgId, placeholderId) {
-    const imgEl = document.getElementById(imgId);
-    const phEl = document.getElementById(placeholderId);
-    if (!imgEl) return;
-    const clean = (url || '').trim();
-    if (!clean) {
-        imgEl.style.display = 'none';
-        if (phEl) phEl.style.display = 'inline';
-        return;
-    }
-    imgEl.onload = () => {
-        imgEl.style.display = 'inline-block';
-        if (phEl) phEl.style.display = 'none';
-    };
-    imgEl.onerror = () => {
-        imgEl.style.display = 'none';
-        if (phEl) phEl.style.display = 'inline';
-    };
-    imgEl.src = clean;
-}
-
-function previewCreateProductImage(fileInput) {
-    const imgEl = document.getElementById('createImgPreview');
-    const phEl = document.getElementById('createImgPlaceholder');
-    if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
-    const file = fileInput.files[0];
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        if (imgEl) {
-            imgEl.src = e.target.result;
-            imgEl.style.display = 'inline-block';
-        }
-        if (phEl) phEl.style.display = 'none';
-    };
-    reader.readAsDataURL(file);
-}
-
-function previewEditProductImage(fileInput) {
-    const imgEl = document.getElementById('qeImgPreview');
-    const phEl = document.getElementById('qeImgPlaceholder');
-    if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
-    const file = fileInput.files[0];
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        if (imgEl) {
-            imgEl.src = e.target.result;
-            imgEl.style.display = 'inline-block';
-        }
-        if (phEl) phEl.style.display = 'none';
-    };
-    reader.readAsDataURL(file);
-}
 
 function switchSellerSection(secName, btn) {
     document.querySelectorAll('.seller-sec').forEach(el => el.classList.add('d-none'));
     document.getElementById(`sec-${secName}`)?.classList.remove('d-none');
     document.querySelectorAll('.dashboard-sidebar .nav-link').forEach(b => b.classList.remove('active'));
-    btn?.classList.add('active');
+    if (btn) btn.classList.add('active');
     if (secName === 'inbox') {
         const u = getAuthUser();
-        loadSellerInboxSessions(u.id, u.role);
+        if (u) loadSellerInboxSessions(u.id, u.role);
     }
 }
 
-function updateSellerBannerPreview(info) {
-    const headerBox = document.getElementById('sellerLiveHeaderPreview');
-    const storeBadge = document.getElementById('sellerStoreBadge');
-    const tierBadge = document.getElementById('sellerTierPreviewBadge');
-    const tickBadge = document.getElementById('sellerTickPreviewBadge');
-    const sloganEl = document.getElementById('sellerSloganPreview');
-    if (!headerBox || !info) return;
-
-    const color = info.shop_theme_color || 'rgb(118, 185, 0)';
-    headerBox.style.background = `linear-gradient(135deg, rgb(15, 23, 42) 0%, ${color} 100%)`;
-    headerBox.style.borderColor = color;
-    if (storeBadge) storeBadge.textContent = info.company_name || info.full_name || 'Gian hàng Nivida';
-    if (sloganEl) sloganEl.textContent = info.shop_slogan || 'Cam kết sản phẩm chính hãng & bảo hành uy tín tại Shop';
-
-    const tier = (info.shop_tier || 'normal').toLowerCase();
-    if (tierBadge) {
-        if (tier === 'mall') {
-            tierBadge.className = 'badge bg-danger text-white';
-            tierBadge.textContent = '🛡 SHOP MALL CHÍNH HÃNG';
-        } else if (tier === 'favorite') {
-            tierBadge.className = 'badge bg-warning text-dark';
-            tierBadge.textContent = '⭐ SHOP YÊU THÍCH';
-        } else {
-            tierBadge.className = 'badge bg-secondary text-white';
-            tierBadge.textContent = '🏪 SHOP THƯỜNG';
-        }
-    }
-    if (tickBadge) {
-        tickBadge.classList.toggle('d-none', Number(info.verified_tick || 0) !== 1);
-    }
-}
-
-async function loadStoreBranding(sellerId) {
-    try {
-        const res = await fetch(`/api/seller/store-customization?seller_id=${sellerId}`);
-        if (!res.ok) return;
-        const info = await res.json();
-        updateSellerBannerPreview(info);
-        if (document.getElementById('brandStoreName')) {
-            document.getElementById('brandStoreName').value = info.company_name || info.full_name || '';
-            document.getElementById('brandShopTier').value = info.shop_tier || 'normal';
-            document.getElementById('brandThemeColor').value = info.shop_theme_color || 'rgb(118, 185, 0)';
-            document.getElementById('brandShopSlogan').value = info.shop_slogan || '';
-            document.getElementById('brandVerifiedTick').checked = Number(info.verified_tick || 0) === 1;
-        }
-    } catch {}
-}
-
-async function submitStoreBranding(e, sellerId) {
-    e.preventDefault();
-    const payload = {
-        seller_id: sellerId,
-        company_name: document.getElementById('brandStoreName').value.trim(),
-        shop_tier: document.getElementById('brandShopTier').value,
-        shop_theme_color: document.getElementById('brandThemeColor').value,
-        shop_slogan: document.getElementById('brandShopSlogan').value.trim(),
-        verified_tick: document.getElementById('brandVerifiedTick').checked
-    };
-    const res = await fetch('/api/seller/store-customization', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (res.ok) {
-        if (data.user) setAuthUser(data.user);
-        updateSellerBannerPreview(data.user);
-        showNividaXPopup(data.message, '🎨 Cá Nhân Hóa Gian Hàng Thành Công', '✨');
-    }
-}
-
-async function loadMarketTrendsRadar() {
-    const box = document.getElementById('sellerMarketTrendsBox');
-    if (!box) return;
-    try {
-        const res = await fetch('/api/seller/market-trends');
-        const data = await res.json();
-        const trendsHtml = (data.hot_trends || []).slice(0, 3).map(t => `
-            <div class="col-md-4">
-                <div class="p-3 border rounded h-100" style="background: rgba(118,185,0,0.06);">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="badge bg-nvidia">ĐANG THỊNH HÀNH</span>
-                        <small class="fw-bold text-warning">🔥 ${t.interactions} lượt quan tâm</small>
-                    </div>
-                    <h6 class="fw-bold mb-1">${t.label}</h6>
-                    <p class="small text-muted mb-0">${t.recommendation_for_shop}</p>
-                </div>
-            </div>
-        `).join('');
-
-        const unitsHtml = (data.unit_breakdown || []).map(u =>
-            `<span class="badge bg-dark border border-secondary me-1">Đơn vị "${u.unit}": ${u.product_count} SP (Đã bán ${u.total_sold})</span>`
-        ).join('');
-
-        box.innerHTML = trendsHtml + `
-            <div class="col-12">
-                <div class="p-2 border rounded small d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div><strong>📦 Thống kê phân bổ Đơn vị tính toàn sàn:</strong> ${unitsHtml}</div>
-                </div>
-            </div>
-        `;
-    } catch {
-        box.innerHTML = '<div class="col-12 small text-muted">Không thể tải dữ liệu Radar Xu hướng.</div>';
-    }
+function jumpToOrderFilter(statusKey) {
+    currentOrderStatusFilter = statusKey;
+    const ordBtn = document.querySelector('.dashboard-sidebar .nav-link[data-sec="orders"]');
+    switchSellerSection('orders', ordBtn);
+    renderOrderStatusFilterTabs();
+    renderFilteredSellerOrders();
 }
 
 async function loadDashboardData(sellerId, role) {
-    const [prodRes, ordRes] = await Promise.all([
-        fetch(`/api/seller/products?seller_id=${sellerId}&role=${role}`),
-        fetch(`/api/seller/orders?seller_id=${sellerId}&role=${role}`)
-    ]);
-    const products = await prodRes.json();
-    const orders = await ordRes.json();
+    try {
+        const [prodRes, ordRes] = await Promise.all([
+            fetch(`/api/seller/products?seller_id=${sellerId}&role=${role}`),
+            fetch(`/api/seller/orders?seller_id=${sellerId}&role=${role}`)
+        ]);
 
-    sellerProductsCache = {};
-    products.forEach(p => { sellerProductsCache[p.id] = p; });
+        const prodData = await prodRes.json();
+        const ordData = await ordRes.json();
+        sellerProductsList = Array.isArray(prodData) ? prodData : (prodData.products || []);
+        sellerOrdersList = Array.isArray(ordData) ? ordData : (ordData.orders || []);
 
-    document.getElementById('statProducts').textContent = products.length;
-    document.getElementById('statOrders').textContent = orders.length;
-    const revenue = orders.reduce((sum, o) => sum + (Number(o.unit_price) * Number(o.quantity)), 0);
-    document.getElementById('statRevenue').textContent = formatVND(revenue);
+        sellerProductsCache = {};
+        sellerProductsList.forEach(p => { sellerProductsCache[p.id] = p; });
 
-    const aiSel = document.getElementById('aiAnalyzeProdSelect');
-    if (aiSel) {
-        aiSel.innerHTML = products.map(p => `<option value="${p.id}">SP-${p.id} - ${p.name} (${p.unit || 'Chiếc'})</option>`).join('');
-    }
+        const statProdEl = document.getElementById('statProducts');
+        if (statProdEl) statProdEl.textContent = sellerProductsList.length;
+        const statOrdEl = document.getElementById('statOrders');
+        if (statOrdEl) statOrdEl.textContent = sellerOrdersList.length;
 
-    const pBody = document.getElementById('sellerProductsBody');
-    pBody.innerHTML = products.map(p => {
-        const imgUrl = getProductImageUrl(p);
-        const fbUrl = getProductImageUrl(p, true);
-        return `
-            <tr>
-                <td>SP-${p.id}</td>
-                <td>
-                    <img src="${imgUrl}" alt="${p.name}" style="width:42px;height:42px;object-fit:contain;border-radius:6px;background:rgb(22,27,36);" onerror="this.onerror=null;this.src='${fbUrl}'">
-                </td>
-                <td class="fw-semibold">${p.name}</td>
-                <td><span class="badge bg-secondary">${p.category}</span></td>
-                <td><span class="badge bg-info text-dark fw-bold">${p.unit || 'Chiếc'}</span></td>
-                <td><span class="badge bg-dark border">${p.warranty_policy || 'Bảo hành 12 tháng tại Shop'}</span></td>
-                <td class="text-nvidia fw-bold">${formatVND(p.price)}</td>
-                <td>${p.stock} / <span class="text-muted">Đã bán ${p.sold_count || 0} ${p.unit || 'Chiếc'}</span></td>
-                <td><button class="btn btn-sm btn-outline-info py-0" onclick="quickAnalyzeItem(${p.id})">🤖 AI Phân tích</button></td>
-                <td>
-                    <button onclick="openQuickEditModal(${p.id})" class="btn btn-sm btn-warning fw-semibold py-0">✏️ Sửa &amp; Ảnh</button>
-                    <button onclick="removeSellerProduct(${p.id})" class="btn btn-sm btn-outline-danger py-0">Xóa</button>
-                </td>
-            </tr>
-        `;
-    }).join('');
+        let totalRev = 0;
+        let releasedRev = 0;
+        let holdingRev = 0;
+        sellerOrdersList.forEach(o => {
+            const ordTotal = Number(o.total_amount ?? (Number(o.unit_price || 0) * Number(o.quantity || 1)));
+            if (o.status !== 'cancelled') {
+                totalRev += ordTotal;
+                if (o.escrow_status === 'released' || o.status === 'completed') {
+                    releasedRev += ordTotal;
+                } else {
+                    holdingRev += ordTotal;
+                }
+            }
+        });
 
-    const oBody = document.getElementById('sellerOrdersBody');
-    oBody.innerHTML = orders.map(o => {
-        const st = o.status || 'pending';
-        const tCode = o.tracking_code || '';
-        const carrier = o.carrier_name || 'Giao Hàng Nhanh (GHN)';
-        const trackingBadge = tCode
-            ? `<span class="badge bg-nvidia d-block mb-1">🏷️ ${tCode}</span><small class="text-muted">${carrier}</small>`
-            : `<span class="badge bg-secondary">Chưa gắn mã VĐ</span>`;
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = formatVND(v); };
+        setTxt('statRevenue', totalRev);
+        setTxt('statReleasedRevenue', releasedRev);
+        setTxt('statEscrowHolding', holdingRev);
 
-        let actionBtns = '';
-        if (st === 'pending') {
-            actionBtns = `<button class="btn btn-warning btn-sm fw-bold text-dark py-0 mb-1" onclick="sellerConfirmOrderStep(${o.order_id})">1. Xác nhận nhận đơn</button>`;
-        } else if (st === 'confirmed') {
-            actionBtns = `<button class="btn btn-info btn-sm fw-bold text-dark py-0 mb-1" onclick="openTrackingCodeModal(${o.order_id}, '${tCode}', '${carrier}')">2. Gắn Mã VĐ &amp; Giao Hàng</button>`;
-        } else if (st === 'shipping') {
-            actionBtns = `<button class="btn btn-outline-info btn-sm py-0 mb-1" onclick="openTrackingCodeModal(${o.order_id}, '${tCode}', '${carrier}')">✏️ Sửa Mã VĐ</button>`;
-        } else {
-            actionBtns = `<span class="badge bg-success mb-1 d-inline-block">✅ Hoàn thành</span>`;
+        const aiSel = document.getElementById('aiAnalyzeProdSelect');
+        if (aiSel) {
+            aiSel.innerHTML = sellerProductsList.map(p => `<option value="${p.id}">#${p.id} - ${p.name}</option>`).join('');
         }
 
-        const extraTools = `
-            <div class="d-flex gap-1 flex-wrap mt-1">
-                <a href="/api/seller/orders/${o.order_id}/receipt" target="_blank" class="btn btn-outline-secondary btn-sm py-0 px-2" title="In phiếu gửi hàng">🖨️ In Phiếu</a>
-                <button type="button" class="btn btn-outline-nvidia btn-sm py-0 px-2" onclick="pingShipperPartner(${o.order_id})" title="Báo Shipper đến lấy hàng">📡 Báo Shipper</button>
-            </div>
-        `;
+        renderFilteredSellerProducts();
+        renderOrderStatusFilterTabs();
+        renderFilteredSellerOrders();
+    } catch (err) {
+        console.error('Lỗi tải dữ liệu Dashboard:', err);
+    }
+}
 
+function renderFilteredSellerProducts() {
+    const pBody = document.getElementById('sellerProductsBody');
+    if (!pBody) return;
+    const kw = (document.getElementById('sellerProdSearchInput')?.value || '').trim().toLowerCase();
+    const cat = (document.getElementById('sellerProdCategoryFilter')?.value || '').trim().toLowerCase();
+
+    const filtered = sellerProductsList.filter(p => {
+        if (cat && (p.category || '').toLowerCase() !== cat) return false;
+        if (kw && !(p.name || '').toLowerCase().includes(kw) && !String(p.id).includes(kw)) return false;
+        return true;
+    });
+
+    if (!filtered.length) {
+        pBody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">Không có sản phẩm nào khớp bộ lọc.</td></tr>`;
+        return;
+    }
+
+    pBody.innerHTML = filtered.map(p => {
+        const isFlash = Number(p.is_flash_sale) === 1;
         return `
             <tr>
-                <td><strong>Đơn #${o.order_id}</strong></td>
-                <td><strong>${o.customer_name}</strong><br><small class="text-muted">${o.phone} - ${o.shipping_address}</small></td>
-                <td>${o.product_name} <span class="badge bg-secondary">x${o.quantity} ${o.unit || 'Chiếc'}</span></td>
-                <td class="text-nvidia fw-bold">${formatVND(o.unit_price * o.quantity)}</td>
-                <td>${trackingBadge}</td>
-                <td><span class="badge ${o.escrow_status === 'released' ? 'bg-success' : 'bg-warning text-dark'}">${o.escrow_status === 'released' ? 'Đã giải ngân' : st.toUpperCase()}</span></td>
-                <td>${actionBtns}${extraTools}</td>
+                <td class="fw-bold font-monospace">#NVD-${p.id}</td>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        <img src="${p.image_url || '/assets/icons/icon.png'}" style="width:38px; height:38px; object-fit:cover;" class="rounded border">
+                        <div>
+                            <a href="/services/product/product-detail.html?id=${p.id}" target="_blank" class="fw-bold text-decoration-none">${p.name}</a>
+                            <div>
+                                ${isFlash ? '<span class="badge bg-warning text-dark" style="font-size:10px;">⚡ Flash Sale</span>' : ''}
+                                ${p.discount_badge ? `<span class="badge bg-danger" style="font-size:10px;">${p.discount_badge}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </td>
+                <td><span class="badge bg-secondary">${p.category}</span></td>
+                <td class="small">
+                    <div>ĐVT: <strong>${p.unit || 'Chiếc'}</strong></div>
+                    <div class="text-muted">🛡️ ${p.warranty || '24 tháng'}</div>
+                </td>
+                <td class="text-nvidia fw-bold">${formatVND(p.price)}</td>
+                <td>
+                    <span class="badge ${Number(p.stock) > 5 ? 'bg-success' : 'bg-danger'}">Kho: ${p.stock}</span>
+                    <small class="text-muted d-block">Đã bán: ${p.sold_count || 0}</small>
+                </td>
+                <td class="text-end">
+                    <div class="d-flex justify-content-end gap-1 flex-wrap">
+                        <button onclick="showProductQrModal(${p.id})" class="btn btn-sm btn-outline-info fw-semibold py-0" title="In tem QR Sản phẩm">📱 Tem QR</button>
+                        <button onclick="quickAnalyzeItem(${p.id})" class="btn btn-sm btn-outline-success py-0" title="Chạy AI phân tích">🤖 AI</button>
+                        <button onclick="openQuickEditModal(${p.id})" class="btn btn-sm btn-warning text-dark fw-semibold py-0">✏️ Sửa</button>
+                        <button onclick="removeSellerProduct(${p.id})" class="btn btn-sm btn-outline-danger py-0">🗑️</button>
+                    </div>
+                </td>
             </tr>
         `;
     }).join('');
 }
 
-function openTrackingCodeModal(orderId, currentCode = '', currentCarrier = 'Giao Hàng Nhanh (GHN)') {
-    document.getElementById('tcOrderId').value = orderId;
-    const carrierSel = document.getElementById('tcCarrierName');
-    if (carrierSel && currentCarrier) {
-        carrierSel.value = currentCarrier;
-    }
-    const codeInput = document.getElementById('tcCodeInput');
-    if (currentCode) {
-        codeInput.value = currentCode;
-    } else {
-        autoGenerateTrackingCodePreview();
-    }
-    document.getElementById('trackingCodeModal').classList.remove('d-none');
-}
-
-function closeTrackingCodeModal() {
-    document.getElementById('trackingCodeModal').classList.add('d-none');
-}
-
-function autoGenerateTrackingCodePreview() {
-    const orderId = document.getElementById('tcOrderId').value || '1';
-    const carrier = document.getElementById('tcCarrierName').value || 'GHN';
-    let prefix = 'GHN';
-    if (carrier.includes('Viettel')) prefix = 'VTP';
-    else if (carrier.includes('Gtel')) prefix = 'GTP';
-    else if (carrier.includes('J&T')) prefix = 'JNT';
-    const randNum = Math.floor(1000 + Math.random() * 9000);
-    document.getElementById('tcCodeInput').value = `${prefix}-NVD-${orderId}-${randNum}`;
-}
-
-async function submitTrackingCodeForm(e) {
-    e.preventDefault();
-    const orderId = document.getElementById('tcOrderId').value;
-    const trackingCode = document.getElementById('tcCodeInput').value.trim().toUpperCase();
-    const carrierName = document.getElementById('tcCarrierName').value;
-
-    const res = await fetch(`/api/seller/orders/${orderId}/tracking-code`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tracking_code: trackingCode, carrier_name: carrierName })
+function renderOrderStatusFilterTabs() {
+    const box = document.getElementById('sellerOrderStatusTabs');
+    if (!box) return;
+    const counts = { all: sellerOrdersList.length, pending: 0, confirmed: 0, shipping: 0, completed: 0 };
+    sellerOrdersList.forEach(o => {
+        const st = (o.status || 'pending').toLowerCase();
+        if (counts[st] !== undefined) counts[st]++;
     });
-    const data = await res.json();
-    if (res.ok) {
-        closeTrackingCodeModal();
-        showNividaXPopup(data.message, '🚚 Đã Gắn Mã Vận Chuyển & Giao Hàng', '🏷️');
-        const u = getAuthUser();
-        loadDashboardData(u.id, u.role);
-        if (typeof refreshHeaderNotifications === 'function') refreshHeaderNotifications();
-    } else {
-        alert(data.error || 'Lỗi lưu mã vận chuyển');
-    }
+
+    const tabs = [
+        { key: 'all', label: `📋 Tất cả (${counts.all})` },
+        { key: 'pending', label: `⏳ 1. Chờ xác nhận (${counts.pending})` },
+        { key: 'confirmed', label: `📦 2. Đã đóng gói (${counts.confirmed})` },
+        { key: 'shipping', label: `🚚 3. Đang giao NVX (${counts.shipping})` },
+        { key: 'completed', label: `✅ 4. Đã giao & Giải ngân (${counts.completed})` }
+    ];
+
+    box.innerHTML = tabs.map(t => {
+        const act = currentOrderStatusFilter === t.key ? 'btn-nvidia fw-bold' : 'btn-outline-secondary';
+        return `<button type="button" class="btn btn-sm ${act}" onclick="setSellerOrderFilter('${t.key}')">${t.label}</button>`;
+    }).join('');
 }
 
-async function pingShipperPartner(orderId) {
-    const res = await fetch(`/api/seller/orders/${orderId}/notify-shipper`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
+function setSellerOrderFilter(stKey) {
+    currentOrderStatusFilter = stKey;
+    renderOrderStatusFilterTabs();
+    renderFilteredSellerOrders();
+}
+
+function renderFilteredSellerOrders() {
+    const oBody = document.getElementById('sellerOrdersBody');
+    if (!oBody) return;
+    const kw = (document.getElementById('sellerOrderSearchInput')?.value || '').trim().toLowerCase();
+
+    const filtered = sellerOrdersList.filter(o => {
+        const st = (o.status || 'pending').toLowerCase();
+        if (currentOrderStatusFilter !== 'all' && st !== currentOrderStatusFilter) return false;
+        if (kw) {
+            const hay = `${o.order_id} ${o.tracking_code || ''} ${o.customer_name || ''} ${o.phone || ''} ${o.product_name || ''}`.toLowerCase();
+            if (!hay.includes(kw)) return false;
+        }
+        return true;
     });
-    const data = await res.json();
-    if (res.ok) {
-        notifyToast(data.message, 'success');
-        const u = getAuthUser();
-        loadDashboardData(u.id, u.role);
-        if (typeof refreshHeaderNotifications === 'function') refreshHeaderNotifications();
+
+    if (!filtered.length) {
+        oBody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">Không có đơn hàng nào ở trạng thái này.</td></tr>`;
+        return;
+    }
+
+    oBody.innerHTML = filtered.map(o => {
+        const oid = o.order_id || o.id;
+        const rawTrack = String(o.tracking_code || '');
+        const trackCode = (!rawTrack || rawTrack.startsWith('SPX')) ? `NVX-${String(oid).padStart(4, '0')}` : rawTrack;
+        const routeCode = `NVD-HN-01-KV${String(oid).slice(-2).padStart(2, '0')}`;
+        const senderAddr = o.sender_address || 'Kho Trung Tâm Nvidia Partner, Q. Long Biên, Hà Nội';
+        const receiverAddr = o.shipping_address || '161/3 Đường Số 1, P.13, Q. Gò Vấp, TP.HCM';
+        const weightG = o.weight_grams || (Number(o.quantity || 1) * 450);
+        const totalCod = Number(o.total_amount ?? (Number(o.unit_price || 0) * Number(o.quantity || 1)));
+        const uniqueOrderUrl = `/services/seller/order-detail.html?id=${encodeURIComponent(oid)}`;
+        const st = (o.status || 'pending').toLowerCase();
+
+        const itemsListHtml = Array.isArray(o.items) && o.items.length
+            ? o.items.map(it => `<div class="small">• ${it.product_name} <strong>(x${it.quantity})</strong></div>`).join('')
+            : `<div class="fw-semibold">${o.product_name} <span class="badge bg-dark">x${o.quantity || 1}</span></div>`;
+
+        let nextStepActionHtml = '';
+        if (st === 'pending') {
+            nextStepActionHtml = `<button type="button" class="btn btn-warning text-dark btn-sm fw-bold w-100 mb-1" onclick="changeOrderStatus(${oid}, 'confirmed')">📦 Bước 1: Xác Nhận &amp; Đóng Gói</button>`;
+        } else if (st === 'confirmed') {
+            nextStepActionHtml = `<button type="button" class="btn btn-info text-dark btn-sm fw-bold w-100 mb-1" onclick="notifyShipperPartner(${oid})">🚚 Bước 2: Bàn Giao Shipper NVX</button>`;
+        } else if (st === 'shipping') {
+            nextStepActionHtml = `<button type="button" class="btn btn-success btn-sm fw-bold w-100 mb-1" onclick="changeOrderStatus(${oid}, 'completed')">✅ Bước 3: Xác Nhận Đã Giao (POD)</button>`;
+        } else {
+            nextStepActionHtml = `<span class="badge bg-success w-100 py-2 mb-1">🎉 Đã Hoàn Tất &amp; Giải Ngân</span>`;
+        }
+
+        return `
+        <tr>
+            <td>
+                <div class="fw-bold text-nvidia">#NVD-2611-${String(oid).padStart(4, '0')}</div>
+                <span class="badge bg-dark border border-secondary font-monospace">${trackCode}</span>
+                <div class="small text-muted mt-1">Tuyến: <strong>${routeCode}</strong></div>
+            </td>
+            <td>
+                <div class="small"><span class="badge bg-secondary">Kho Gửi:</span> ${senderAddr}</div>
+                <div class="small mt-1"><span class="badge bg-info text-dark">Khách Nhận:</span> <strong>${o.customer_name || 'Khách hàng'}</strong> (${o.phone || '0988.xxx.xxx'}) — ${receiverAddr}</div>
+            </td>
+            <td>
+                ${itemsListHtml}
+                <small class="text-muted d-block mt-1">Tổng SL: <strong>${o.quantity || 1} món</strong> • KL: <strong>${weightG}g</strong></small>
+            </td>
+            <td>
+                <div class="text-nvidia fw-bold fs-6">${formatVND(totalCod)}</div>
+                <span class="badge ${o.escrow_status === 'released' || st === 'completed' ? 'bg-success' : 'bg-warning text-dark'}">
+                    ${o.escrow_status === 'released' || st === 'completed' ? '🔓 Đã giải ngân về Ví' : '🛡️ Escrow đang bảo lãnh'}
+                </span>
+            </td>
+            <td style="min-width: 215px;">
+                ${nextStepActionHtml}
+                <select class="form-select form-select-sm" onchange="changeOrderStatus(${oid}, this.value)">
+                    <option value="pending" ${st === 'pending' ? 'selected' : ''}>Trạng thái: Chờ xác nhận</option>
+                    <option value="confirmed" ${st === 'confirmed' ? 'selected' : ''}>Trạng thái: Đã đóng gói</option>
+                    <option value="shipping" ${st === 'shipping' ? 'selected' : ''}>Trạng thái: Đang giao NVX</option>
+                    <option value="completed" ${st === 'completed' ? 'selected' : ''}>Trạng thái: Đã giao (POD)</option>
+                </select>
+            </td>
+            <td class="text-end">
+                <div class="d-flex flex-column gap-1">
+                    <a href="${uniqueOrderUrl}" target="_blank" class="btn btn-sm btn-nvidia py-1 fw-bold">🧾 Phiếu Vận Đơn (URL Riêng)</a>
+                    <div class="d-flex gap-1">
+                        <button onclick="showOrderQrModal(${oid}, '${trackCode}')" class="btn btn-sm btn-outline-info py-0 flex-fill fw-semibold">📱 Tem QR</button>
+                        <button onclick="printOrderReceipt(${oid})" class="btn btn-sm btn-outline-success py-0 flex-fill fw-semibold">🖨️ In Nhanh</button>
+                    </div>
+                </div>
+            </td>
+        </tr>
+    `}).join('');
+}
+
+function showProductQrModal(productId) {
+    const p = sellerProductsCache[productId];
+    if (!p) return;
+    const modal = document.getElementById('productQrModal');
+    const title = document.getElementById('qrModalProdTitle');
+    const qrContainer = document.getElementById('productQrContainer');
+    const metaBox = document.getElementById('productQrMetaBox');
+    const linkInput = document.getElementById('productQrUrlInput');
+    const openBtn = document.getElementById('productQrOpenLinkBtn');
+    if (!modal || !qrContainer) return;
+
+    const fullUrl = `${window.location.origin}/services/product/product-detail.html?id=${productId}`;
+    const shortQrPayload = `${window.location.origin}/?p=${productId}`;
+    title.textContent = `Tem QR Sản Phẩm: #NVD-${p.id}`;
+    linkInput.value = fullUrl;
+    if (openBtn) openBtn.href = fullUrl;
+
+    if (metaBox) {
+        metaBox.innerHTML = `
+            <div><strong>Sản phẩm:</strong> ${p.name}</div>
+            <div class="d-flex justify-content-between mt-1">
+                <span><strong>Giá:</strong> <span class="text-nvidia fw-bold">${formatVND(p.price)}</span> / ${p.unit || 'Chiếc'}</span>
+                <span><strong>BH:</strong> ${p.warranty || '24 tháng'}</span>
+            </div>
+        `;
+    }
+
+    qrContainer.innerHTML = '';
+    new QRCode(qrContainer, {
+        text: shortQrPayload,
+        width: 168,
+        height: 168,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.L
+    });
+    modal.classList.remove('d-none');
+}
+
+function closeProductQrModal() {
+    document.getElementById('productQrModal')?.classList.add('d-none');
+}
+
+function showOrderQrModal(orderId, trackingCode = '') {
+    const modal = document.getElementById('orderQrModal');
+    const title = document.getElementById('qrModalOrderTitle');
+    const qrContainer = document.getElementById('orderQrContainer');
+    const metaBox = document.getElementById('orderQrMetaBox');
+    const linkInput = document.getElementById('orderQrUrlInput');
+    const openBtn = document.getElementById('orderQrOpenLinkBtn');
+    if (!modal || !qrContainer) return;
+
+    const ord = sellerOrdersList.find(x => Number(x.order_id || x.id) === Number(orderId)) || {};
+    const tCode = (!trackingCode || trackingCode.startsWith('SPX')) ? `NVX-${String(orderId).padStart(4, '0')}` : trackingCode;
+    const fullUrl = `${window.location.origin}/services/seller/order-detail.html?id=${encodeURIComponent(orderId)}`;
+    const shortQrPayload = `${window.location.origin}/?ord=${orderId}`;
+
+    title.textContent = `Tem QR Vận Đơn: ${tCode} (#NVD-${orderId})`;
+    linkInput.value = fullUrl;
+    if (openBtn) openBtn.href = fullUrl;
+
+    if (metaBox) {
+        const totalCod = Number(ord.total_amount ?? (Number(ord.unit_price || 0) * Number(ord.quantity || 1)));
+        metaBox.innerHTML = `
+            <div class="d-flex justify-content-between">
+                <span><strong>Mã vận đơn:</strong> <span class="font-monospace text-nvidia">${tCode}</span></span>
+                <span class="badge bg-dark">${(ord.status || 'shipping').toUpperCase()}</span>
+            </div>
+            <div class="mt-1"><strong>Người nhận:</strong> ${ord.customer_name || 'Khách hàng'} (${ord.phone || '0988.xxx.xxx'})</div>
+            <div class="mt-1"><strong>Thu hộ COD:</strong> <span class="text-nvidia fw-bold">${formatVND(totalCod)}</span> • Quét QR để xác nhận giao/nhận</div>
+        `;
+    }
+
+    qrContainer.innerHTML = '';
+    new QRCode(qrContainer, {
+        text: shortQrPayload,
+        width: 168,
+        height: 168,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.L
+    });
+    modal.classList.remove('d-none');
+}
+
+function closeOrderQrModal() {
+    document.getElementById('orderQrModal')?.classList.add('d-none');
+}
+
+function downloadQrCanvasImage(containerId, fileName) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const canvas = container.querySelector('canvas');
+    const img = container.querySelector('img');
+    const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = fileName || 'Nvidia_QR_Label.png';
+    a.click();
+    if (typeof notifyToast === 'function') {
+        notifyToast('⬇️ Đã tải ảnh nhãn QR (.PNG) sẵn sàng in dán lên kiện hàng!', 'success');
     }
 }
 
-async function sellerConfirmOrderStep(orderId) {
-    const res = await fetch(`/api/tracking/shop-confirm/${orderId}`, { method: 'POST' });
-    const data = await res.json();
-    if (res.ok) {
-        notifyToast(data.message, 'success');
-        const u = getAuthUser();
-        loadDashboardData(u.id, u.role);
-    }
+async function printOrderReceipt(orderId) {
+    const printWin = window.open(`/services/seller/order-detail.html?id=${encodeURIComponent(orderId)}&autoprint=1`, '_blank', 'width=820,height=860');
+    if (printWin) printWin.focus();
 }
 
-async function sellerHandoverCarrierStep(orderId) {
-    openTrackingCodeModal(orderId);
+async function notifyShipperPartner(orderId, silent = false) {
+    try {
+        const res = await fetch(`/api/seller/orders/${orderId}/notify-shipper`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            if (!silent && typeof notifyToast === 'function') {
+                notifyToast(`🚚 [NVIDIA XPRESS] ${data.message}`, 'success');
+            }
+            const u = getAuthUser();
+            if (u) loadDashboardData(u.id, u.role);
+        }
+    } catch (e) {}
 }
 
 function quickAnalyzeItem(prodId) {
     const sel = document.getElementById('aiAnalyzeProdSelect');
     if (sel) sel.value = String(prodId);
-    document.querySelector('.dashboard-sidebar .nav-link')?.click();
+    const ovBtn = document.querySelector('.dashboard-sidebar .nav-link[data-sec="overview"]');
+    switchSellerSection('overview', ovBtn);
     runSellerAiAnalysis();
 }
 
 async function runSellerAiAnalysis() {
-    const prodId = document.getElementById('aiAnalyzeProdSelect')?.value;
+    const sel = document.getElementById('aiAnalyzeProdSelect');
+    const prodId = sel ? sel.value : null;
     const user = getAuthUser();
     const errBanner = document.getElementById('sellerAiErrorBanner');
     const metricsRow = document.getElementById('sellerAiMetricsRow');
     const reportBox = document.getElementById('sellerAiReportBox');
-    errBanner.classList.add('d-none');
-    reportBox.textContent = '🤖 Hệ thống đang phân tích dữ liệu tồn kho, đơn vị tính và xu hướng...';
+
+    if (errBanner) errBanner.classList.add('d-none');
+    if (reportBox) reportBox.textContent = '⏳ Trợ lý AI đang đọc dữ liệu tồn kho, số lượng đã bán và chính sách bảo hành từ DB để phân tích...';
 
     try {
         const res = await fetch('/api/seller/ai-product-analytics', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ product_id: prodId, seller_id: user.id })
+            body: JSON.stringify({ product_id: prodId, seller_id: user ? user.id : 1 })
         });
         const data = await res.json();
+
         if (data.metrics && data.metrics.name) {
             metricsRow.classList.remove('d-none');
             metricsRow.innerHTML = `
-                <div class="col-3"><div class="p-2 border rounded small">Đơn vị: <strong class="text-info">${data.metrics.unit || 'Chiếc'}</strong></div></div>
                 <div class="col-3"><div class="p-2 border rounded small">Tồn kho: <strong>${data.metrics.stock}</strong></div></div>
                 <div class="col-3"><div class="p-2 border rounded small">Đã bán: <strong>${data.metrics.sold_count}</strong></div></div>
-                <div class="col-3"><div class="p-2 border rounded small">Chuyển đổi: <strong class="text-nvidia">${data.metrics.conversion_ratio}%</strong></div></div>
+                <div class="col-3"><div class="p-2 border rounded small">Chuyển đổi: <strong class="text-nvidia">${data.metrics.conversion_ratio ?? data.metrics.conversion_rate ?? 15}%</strong></div></div>
+                <div class="col-3"><div class="p-2 border rounded small">Bảo hành: <strong>${data.metrics.warranty || '36 tháng'}</strong></div></div>
             `;
         }
-        reportBox.textContent = data.report || 'Đã hoàn tất phân tích.';
+        if (data.report) reportBox.textContent = data.report;
     } catch (e) {
-        errBanner.classList.remove('d-none');
-        errBanner.textContent = `Lỗi khi gọi API phân tích: ${e.message}`;
+        if (errBanner) {
+            errBanner.classList.remove('d-none');
+            errBanner.textContent = `⚠️ Lỗi mạng khi gọi API AI: ${e.message}`;
+        }
     }
 }
 
 async function loadSellerInboxSessions(sellerId, role) {
-    const res = await fetch(`/api/admin-dispute/store-chat/sessions?seller_id=${sellerId}&role=${role}`);
-    sellerSessionsList = await res.json();
-    const box = document.getElementById('sellerChatSessionsList');
-    if (!box) return;
-    if (!sellerSessionsList.length) {
-        box.innerHTML = '<div class="small text-muted">Chưa có khách hàng nào nhắn tin.</div>';
-        return;
-    }
-    box.innerHTML = sellerSessionsList.map(s => `
-        <div class="p-2 border rounded ${s.id === selectedSellerSessionId ? 'border-nvidia' : ''}" style="cursor:pointer;" onclick="selectSellerSession(${s.id})">
-            <div class="d-flex justify-content-between align-items-center">
-                <strong class="small">👤 ${s.buyer_name}</strong>
-                <span class="badge ${s.chat_mode === 'human' ? 'bg-warning text-dark' : 'bg-secondary'}" style="font-size:0.68rem;">
-                    ${s.chat_mode === 'human' ? 'Người thật' : '🤖 AI'}
-                </span>
+    try {
+        const res = await fetch(`/api/admin-dispute/store-chat/sessions?seller_id=${sellerId}&role=${role}`);
+        const raw = await res.json();
+        sellerSessionsList = Array.isArray(raw) ? raw : (raw.sessions || []);
+        const box = document.getElementById('sellerChatSessionsList');
+        if (!box) return;
+
+        if (!sellerSessionsList.length) {
+            box.innerHTML = '<div class="small text-muted">Chưa có khách hàng nào nhắn tin.</div>';
+            return;
+        }
+
+        box.innerHTML = sellerSessionsList.map(s => `
+            <div class="p-2 border rounded ${s.id === selectedSellerSessionId ? 'border-success border-2' : ''}" style="cursor:pointer;" onclick="selectSellerSession(${s.id})">
+                <div class="d-flex justify-content-between align-items-center">
+                    <strong class="small">🧑 ${s.buyer_name}</strong>
+                    <span class="badge ${s.chat_mode === 'human' ? 'bg-warning text-dark' : 'bg-secondary'}" style="font-size:0.68rem;">
+                        ${s.chat_mode === 'human' ? '👤 Người thật' : '🤖 AI'}
+                    </span>
+                </div>
+                <div class="small text-muted">${s.seller_store_name || 'Gian hàng'}</div>
             </div>
-            <div class="small text-muted">${s.seller_store_name}</div>
-        </div>
-    `).join('');
-    if (selectedSellerSessionId) {
-        selectSellerSession(selectedSellerSessionId);
-    } else if (sellerSessionsList[0]) {
-        selectSellerSession(sellerSessionsList[0].id);
-    }
+        `).join('');
+
+        if (selectedSellerSessionId) {
+            selectSellerSession(selectedSellerSessionId);
+        } else if (sellerSessionsList[0]) {
+            selectSellerSession(sellerSessionsList[0].id);
+        }
+    } catch (e) {}
 }
 
 async function selectSellerSession(sessionId) {
     selectedSellerSessionId = sessionId;
     const res = await fetch(`/api/admin-dispute/store-chat/session/${sessionId}`);
     const data = await res.json();
-    document.getElementById('sellerActiveBuyerTitle').textContent = `Hội thoại: ${data.session.buyer_name} (${data.session.seller_store_name})`;
+    if (!data || !data.session) return;
+
+    document.getElementById('sellerActiveBuyerTitle').textContent = `Hội thoại với: ${data.session.buyer_name} (${data.session.seller_store_name || 'Shop'})`;
     const badge = document.getElementById('sellerSessionModeBadge');
     const isHuman = data.session.chat_mode === 'human';
-    badge.textContent = isHuman ? 'Chế độ: Người thật trực tiếp trả lời' : 'Chế độ: AI đang trả lời tự động';
+    badge.textContent = isHuman ? '👤 Chế độ: Người thật trả lời' : '🤖 Chế độ: AI tự động';
     badge.className = `badge ${isHuman ? 'bg-warning text-dark' : 'bg-info text-dark'}`;
 
     const msgBox = document.getElementById('sellerInboxMessages');
@@ -457,9 +513,9 @@ async function toggleSessionHumanMode(mode) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_mode: mode })
     });
-    notifyToast(mode === 'human' ? 'Đã chuyển sang Người thật trả lời!' : 'Đã bật lại Trợ lý AI!');
+    if (typeof notifyToast === 'function') notifyToast(mode === 'human' ? 'Đã chuyển sang Người thật trả lời!' : 'Đã bật lại Trợ lý AI!');
     const u = getAuthUser();
-    loadSellerInboxSessions(u.id, u.role);
+    if (u) loadSellerInboxSessions(u.id, u.role);
 }
 
 async function sendSellerHumanReply(e) {
@@ -469,6 +525,7 @@ async function sendSellerHumanReply(e) {
     const msg = input.value.trim();
     if (!msg) return;
     input.value = '';
+
     const u = getAuthUser();
     await fetch('/api/admin-dispute/store-chat/seller-reply', {
         method: 'POST',
@@ -487,115 +544,116 @@ function openQuickEditModal(id) {
     if (!p) return;
     document.getElementById('qeId').value = p.id;
     document.getElementById('qeImageUrl').value = p.image_url || '';
-    const fileInput = document.getElementById('qeImageFile');
-    if (fileInput) fileInput.value = '';
 
-    const imgPreview = document.getElementById('qeImgPreview');
-    const phEl = document.getElementById('qeImgPlaceholder');
-    if (imgPreview) {
-        imgPreview.src = getProductImageUrl(p);
-        imgPreview.style.display = 'inline-block';
-    }
-    if (phEl) phEl.style.display = 'none';
+    const preview = document.getElementById('qeImgPreview');
+    if (preview) preview.src = p.image_url || '/assets/icons/icon.png';
+    const fileInp = document.getElementById('qeImageFile');
+    if (fileInp) fileInp.value = '';
 
-    document.getElementById('qeName').value = p.name;
-    document.getElementById('qePrice').value = p.price;
+    document.getElementById('qeName').value = p.name || '';
+    document.getElementById('qePrice').value = p.price || 0;
     document.getElementById('qeOldPrice').value = p.old_price || 0;
-    document.getElementById('qeStock').value = p.stock;
-    document.getElementById('qeCategory').value = p.category || 'watch';
+    document.getElementById('qeStock').value = p.stock || 0;
     document.getElementById('qeUnit').value = p.unit || 'Chiếc';
-    document.getElementById('qeTargetGender').value = p.target_gender || 'all';
+    document.getElementById('qeWarranty').value = p.warranty || '36 tháng Chính hãng';
+    document.getElementById('qeCategory').value = p.category || 'gpu';
     document.getElementById('qeBadge').value = p.discount_badge || '';
-    if (document.getElementById('qeWarranty')) {
-        document.getElementById('qeWarranty').value = p.warranty_policy || 'Bảo hành 12 tháng tại Shop';
-    }
     document.getElementById('qeFlash').checked = Number(p.is_flash_sale) === 1;
     document.getElementById('qeDesc').value = p.description || '';
-    document.getElementById('quickEditModal').classList.remove('d-none');
+    document.getElementById('quickEditModal')?.classList.remove('d-none');
 }
 
 function closeQuickEditModal() {
-    document.getElementById('quickEditModal').classList.add('d-none');
+    document.getElementById('quickEditModal')?.classList.add('d-none');
 }
 
 async function submitQuickEdit(e) {
     e.preventDefault();
     const id = document.getElementById('qeId').value;
-    const submitBtn = document.getElementById('qeSubmitBtn');
-    if (submitBtn) submitBtn.disabled = true;
+    let imageUrl = document.getElementById('qeImageUrl').value;
 
-    try {
-        let finalImageUrl = document.getElementById('qeImageUrl').value.trim();
-        const fileInput = document.getElementById('qeImageFile');
-        if (fileInput && fileInput.files && fileInput.files.length > 0) {
-            const fd = new FormData();
-            fd.append('file', fileInput.files[0]);
+    const fileInp = document.getElementById('qeImageFile');
+    if (fileInp && fileInp.files && fileInp.files.length > 0) {
+        const fd = new FormData();
+        fd.append('file', fileInp.files[0]);
+        try {
             const upRes = await fetch('/api/seller/upload-image', { method: 'POST', body: fd });
             if (upRes.ok) {
                 const upData = await upRes.json();
-                finalImageUrl = upData.image_url;
+                imageUrl = upData.image_url;
             }
-        }
+        } catch (err) {}
+    }
 
-        const payload = {
-            name: document.getElementById('qeName').value.trim(),
-            price: Number(document.getElementById('qePrice').value),
-            old_price: Number(document.getElementById('qeOldPrice').value),
-            stock: Number(document.getElementById('qeStock').value),
-            category: document.getElementById('qeCategory').value,
-            unit: document.getElementById('qeUnit').value,
-            target_gender: document.getElementById('qeTargetGender').value,
-            discount_badge: document.getElementById('qeBadge').value.trim(),
-            warranty_policy: document.getElementById('qeWarranty')?.value.trim() || 'Bảo hành 12 tháng tại Shop',
-            is_flash_sale: document.getElementById('qeFlash').checked ? 1 : 0,
-            description: document.getElementById('qeDesc').value.trim(),
-            image_url: finalImageUrl
-        };
-        const res = await fetch(`/api/products/${id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (res.ok) {
-            closeQuickEditModal();
-            const u = getAuthUser();
-            loadDashboardData(u.id, u.role);
-            loadMarketTrendsRadar();
-            notifyToast(data.message || 'Đã cập nhật sản phẩm thành công!');
-            if (typeof refreshHeaderNotifications === 'function') refreshHeaderNotifications();
-        }
-    } finally {
-        if (submitBtn) submitBtn.disabled = false;
+    const payload = {
+        name: document.getElementById('qeName').value.trim(),
+        price: Number(document.getElementById('qePrice').value),
+        old_price: Number(document.getElementById('qeOldPrice').value),
+        stock: Number(document.getElementById('qeStock').value),
+        unit: document.getElementById('qeUnit').value.trim() || 'Chiếc',
+        warranty: document.getElementById('qeWarranty').value.trim() || '36 tháng',
+        category: document.getElementById('qeCategory').value,
+        discount_badge: document.getElementById('qeBadge').value.trim(),
+        is_flash_sale: document.getElementById('qeFlash').checked ? 1 : 0,
+        description: document.getElementById('qeDesc').value.trim(),
+        image_url: imageUrl
+    };
+
+    await fetch(`/api/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    const res = await fetch(`/api/seller/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+        closeQuickEditModal();
+        const u = getAuthUser();
+        if (u) await loadDashboardData(u.id, u.role);
+        if (typeof notifyToast === 'function') notifyToast('✅ Đã cập nhật sản phẩm & ghi lịch sử chính sách minh bạch!', 'success');
     }
 }
 
 async function removeSellerProduct(id) {
+    if (!confirm('Bạn có chắc muốn xóa sản phẩm này khỏi gian hàng?')) return;
     await fetch(`/api/seller/products/${id}`, { method: 'DELETE' });
     const u = getAuthUser();
-    loadDashboardData(u.id, u.role);
-    notifyToast('Đã xóa sản phẩm!');
+    if (u) loadDashboardData(u.id, u.role);
+    if (typeof notifyToast === 'function') notifyToast('Đã xóa sản phẩm!');
 }
 
 async function changeOrderStatus(orderId, status) {
-    await fetch(`/api/seller/orders/${orderId}/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
-    });
-    const u = getAuthUser();
-    loadDashboardData(u.id, u.role);
-    notifyToast('Đã cập nhật trạng thái đơn!');
+    try {
+        const res = await fetch(`/api/seller/orders/${orderId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            const u = getAuthUser();
+            if (u) await loadDashboardData(u.id, u.role);
+            if (typeof notifyToast === 'function') {
+                notifyToast(data.message || `Đã cập nhật đơn #NVD-${orderId} sang [${status}]!`, 'success');
+            }
+        }
+    } catch (e) {}
 }
 
 async function handleCreateProduct(e, sellerId) {
     e.preventDefault();
     const btn = document.getElementById('submitProdBtn');
-    btn.disabled = true;
+    if (btn) btn.disabled = true;
+
     try {
-        let imageUrl = document.getElementById('prodImageUrlDirect')?.value.trim() || '';
+        let imageUrl = '';
         const fileInput = document.getElementById('prodImage');
-        if (fileInput && fileInput.files.length > 0) {
+        if (fileInput && fileInput.files && fileInput.files.length > 0) {
             const fd = new FormData();
             fd.append('file', fileInput.files[0]);
             const upRes = await fetch('/api/seller/upload-image', { method: 'POST', body: fd });
@@ -604,31 +662,35 @@ async function handleCreateProduct(e, sellerId) {
                 imageUrl = upData.image_url;
             }
         }
+
         const payload = {
             seller_id: sellerId,
             name: document.getElementById('prodName').value.trim(),
-            brand: document.getElementById('prodBrand')?.value.trim() || 'NIVIDAX',
             category: document.getElementById('prodCategory').value,
-            unit: document.getElementById('prodUnit')?.value || 'Chiếc',
-            warranty_policy: document.getElementById('prodWarranty')?.value.trim() || 'Bảo hành 12 tháng tại Shop',
-            target_gender: document.getElementById('prodTargetGender')?.value || 'all',
             price: Number(document.getElementById('prodPrice').value),
             old_price: Number(document.getElementById('prodOldPrice').value),
             discount_badge: document.getElementById('prodBadge').value.trim(),
             stock: Number(document.getElementById('prodStock').value),
+            unit: document.getElementById('prodUnit')?.value.trim() || 'Chiếc',
+            warranty: document.getElementById('prodWarranty')?.value.trim() || '36 tháng Chính hãng',
             is_flash_sale: document.getElementById('prodFlashSale').checked ? 1 : 0,
             description: document.getElementById('prodDesc').value.trim(),
             image_url: imageUrl
         };
+
         const res = await fetch('/api/seller/products', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
+
         if (res.ok) {
+            if (typeof notifyToast === 'function') notifyToast('Đã đăng bán sản phẩm thành công!');
             window.location.href = '/services/seller/seller-dashboard.html';
         }
+    } catch (err) {
+        console.error('Lỗi khi tạo sản phẩm:', err);
     } finally {
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
     }
 }

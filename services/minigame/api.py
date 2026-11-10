@@ -901,3 +901,144 @@ def spin_wheel():
         "used_xu_for_spin": used_xu_for_spin,
         "prize_index": WHEEL_ITEMS.index(selected_item)
     })
+
+
+def is_wheel_zero_spin_bug_enabled(cursor):
+    try:
+        cursor.execute("SELECT is_bug_active FROM qa_bug_matrix WHERE bug_code = 'BUG-01'")
+        r = cursor.fetchone()
+        return bool(r and int(r[0] or 0) == 1)
+    except Exception:
+        return False
+
+
+@bp.route("/wheel/spin", methods=["POST"])
+@bp.route("/spin", methods=["POST"])
+def spin_lucky_wheel():
+    ensure_minigame_tables()
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id") or 1
+
+    conn = get_db()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("BEGIN IMMEDIATE")
+        cursor.execute("SELECT id, coins, spins_left FROM users WHERE id = ?", (user_id,))
+        u_row = cursor.fetchone()
+        if not u_row:
+            cursor.execute("SELECT id, coins, spins_left FROM users ORDER BY id ASC LIMIT 1")
+            u_row = cursor.fetchone()
+        if not u_row:
+            conn.rollback()
+            return jsonify({"ok": False, "error": "Vui lòng đăng nhập tài khoản hợp lệ để quay thưởng!"}), 200
+
+        u_dict = dict(u_row)
+        spins_left = int(u_dict.get("spins_left") if u_dict.get("spins_left") is not None else 0)
+        bug_allow_zero = is_wheel_zero_spin_bug_enabled(cursor)
+
+        if spins_left <= 0 and not bug_allow_zero:
+            conn.rollback()
+            return jsonify({
+                "ok": False,
+                "error": "Bạn đã hết lượt quay (0 lượt)! Hãy bấm nút [🔄 Đổi 1 Lượt] hoặc [+2 Lượt Ngay] ở thanh nhiệm vụ phía trên nhé!",
+                "spins_left": 0,
+                "coins": int(u_dict.get("coins") or 0)
+            }), 200
+
+        chosen = random.choice(WHEEL_PRIZES_8)
+        new_spins = max(0, spins_left - 1)
+        new_coins = int(u_dict.get("coins") or 0) + (chosen["value"] if chosen["type"] == "coins" else 0)
+
+        cursor.execute("UPDATE users SET spins_left = ?, coins = ? WHERE id = ?", (new_spins, new_coins, u_dict["id"]))
+        cursor.execute(
+            "INSERT INTO wheel_spin_history (user_id, reward_label, reward_type, reward_value) VALUES (?, ?, ?, ?)",
+            (u_dict["id"], chosen["label"], chosen["type"], chosen["value"])
+        )
+
+        if chosen["type"] == "voucher":
+            v_code = chosen["code"]
+            v_val = chosen["value"]
+            try:
+                cursor.execute(
+                    """
+                    INSERT OR IGNORE INTO vouchers (code, title, discount_type, discount_value, min_order_value, usage_limit, used_count, expiry_date, is_active)
+                    VALUES (?, ?, 'fixed', ?, 50000, 100, 1, '2027-12-31', 1)
+                    """,
+                    (v_code, f"Voucher Vòng Quay {v_code} (Giảm {v_val:,}đ)", v_val)
+                )
+                cursor.execute(
+                    "INSERT OR IGNORE INTO user_vouchers (user_id, voucher_code, is_used) VALUES (?, ?, 0)",
+                    (u_dict["id"], v_code)
+                )
+            except Exception:
+                pass
+
+        conn.commit()
+        return jsonify({
+            "ok": True,
+            "prize": chosen,
+            "prize_index": chosen["index"],
+            "reward_label": chosen["label"],
+            "spins_left": new_spins,
+            "coins": new_coins,
+            "message": f"🎉 Chúc mừng bạn quay trúng [{chosen['label']}] — {chosen['desc']}!"
+        }), 200
+    except Exception as ex:
+        conn.rollback()
+        return jsonify({"ok": False, "error": f"Lỗi khi quay thưởng: {ex}"}), 200
+    finally:
+        conn.close()
+
+
+@bp.route("/checkin", methods=["POST"])
+def daily_checkin():
+    ensure_minigame_tables()
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id") or 1
+    today_str = datetime.date.today().strftime("%Y-%m-%d")
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, coins, spins_left, streak_days, last_checkin_date FROM users WHERE id = ?", (user_id,))
+    row = cursor.fetchone()
+    if not row:
+        cursor.execute("SELECT id, coins, spins_left, streak_days, last_checkin_date FROM users ORDER BY id ASC LIMIT 1")
+        row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"ok": False, "error": "Không tìm thấy tài khoản!"}), 200
+
+    u = dict(row)
+    if str(u.get("last_checkin_date") or "")[:10] == today_str:
+        conn.close()
+        return jsonify({
+            "ok": True,
+            "already_checked_in": True,
+            "reward_coins": 0,
+            "reward_spins": 0,
+            "coins": int(u.get("coins") or 0),
+            "spins_left": int(u.get("spins_left") or 0),
+            "streak_days": int(u.get("streak_days") or 1),
+            "message": "✅ Hôm nay bạn đã điểm danh nhận thưởng rồi! Hãy vào Vòng Quay hoặc Nông Trại Voucher nhé."
+        }), 200
+
+    new_coins = int(u.get("coins") or 0) + 5000
+    new_spins = int(u.get("spins_left") or 0) + 1
+    new_streak = int(u.get("streak_days") or 0) + 1
+    cursor.execute(
+        "UPDATE users SET coins = ?, spins_left = ?, streak_days = ?, last_checkin_date = ? WHERE id = ?",
+        (new_coins, new_spins, new_streak, today_str, u["id"])
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({
+        "ok": True,
+        "already_checked_in": False,
+        "reward_coins": 5000,
+        "reward_spins": 1,
+        "coins": new_coins,
+        "spins_left": new_spins,
+        "streak_days": new_streak,
+        "message": f"🎉 Điểm danh chuỗi {new_streak} ngày thành công! Nhận +5.000 Xu & +1 Lượt quay miễn phí!"
+    }), 200
+

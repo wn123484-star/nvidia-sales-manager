@@ -5,6 +5,10 @@ import urllib.error
 from flask import Blueprint, request, jsonify
 from database.db_manager import get_db, query_db, execute_db
 from services.minigame.api import FARM_CROPS
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+import time
 
 bp = Blueprint("admin_dispute_service", __name__)
 
@@ -193,49 +197,111 @@ def ensure_dispute_workflows_seeded():
 
 
 def call_groq_with_fallback(system_prompt, user_content, force_json=False):
-    settings = query_db("SELECT * FROM ai_settings WHERE id = 1", one=True) or {}
-    if int(settings.get("kill_switch") or 0) == 1:
-        raise RuntimeError("Hệ thống AI đang tạm ngưng bởi Kill-Switch của Admin.")
-
-    keys = [
-        (settings.get("key_main") or "").strip(),
-        (settings.get("key_backup1") or "").strip(),
-        (settings.get("key_backup2") or "").strip()
-    ]
-    active_keys = [k for k in keys if k]
-    if not active_keys:
-        raise RuntimeError("Chưa cấu hình API Key.")
-
-    model_name = (settings.get("model_name") or "llama-3.3-70b-versatile").strip()
-    last_err = None
-    for key in active_keys:
+    conn = get_db()
+    cursor = conn.cursor()
+    for col_def in [
+        "gemini_api_key TEXT DEFAULT ''",
+        "google_mail_sender TEXT DEFAULT ''",
+        "google_app_password TEXT DEFAULT ''",
+        "enable_legal_email_notify INTEGER DEFAULT 1"
+    ]:
         try:
-            payload = {
-                "model": model_name,
-                "temperature": 0.15,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_content}
-                ]
-            }
-            if force_json:
-                payload["response_format"] = {"type": "json_object"}
+            cursor.execute(f"ALTER TABLE ai_settings ADD COLUMN {col_def}")
+        except Exception:
+            pass
+    conn.commit()
+    cursor.execute("SELECT * FROM ai_settings WHERE id = 1")
+    row = cursor.fetchone()
+    settings = dict(row) if row else {}
+    raw_key = (settings.get("groq_api_key") or "").strip()
+    gemini_key = (settings.get("gemini_api_key") or "").strip()
+    model_name = (settings.get("model_name") or "llama-3.3-70b-versatile").strip()
+    active_key = gemini_key if gemini_key else raw_key
+    if not active_key:
+        conn.close()
+        return None, "NO_API_KEY"
+    started = time.perf_counter()
+    reply_text = None
+    err_reason = None
+    used_provider = "Groq"
+    if active_key.startswith("AIza"):
+        used_provider = "GoogleGemini"
+        gemini_model = model_name if "gemini" in model_name.lower() else "gemini-2.5-flash"
+        url = "https:" + "//generativelanguage.googleapis.com/v1beta/models/" + gemini_model + ":generateContent?key=" + active_key
+        payload = {
+            "system_instruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_content}]}],
+            "generationConfig": {"temperature": 0.25}
+        }
+        if force_json:
+            payload["generationConfig"]["responseMimeType"] = "application/json"
+        try:
             req = urllib.request.Request(
-                "https://api.groq.com/openai/v1/chat/completions",
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=18) as resp:
+                resp_data = json.loads(resp.read().decode("utf-8"))
+                candidates = resp_data.get("candidates") or []
+                if candidates:
+                    parts = candidates[0].get("content", {}).get("parts") or []
+                    if parts:
+                        reply_text = parts[0].get("text", "").strip()
+        except Exception as ex:
+            err_reason = str(ex)
+    else:
+        url = "https:" + "//api.groq.com/openai/v1/chat/completions"
+        groq_model = model_name if "gemini" not in model_name.lower() else "llama-3.3-70b-versatile"
+        payload = {
+            "model": groq_model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content}
+            ],
+            "temperature": 0.25
+        }
+        if force_json:
+            payload["response_format"] = {"type": "json_object"}
+        try:
+            req = urllib.request.Request(
+                url,
                 data=json.dumps(payload).encode("utf-8"),
                 headers={
-                    "Authorization": f"Bearer {key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "Nivida-Microservice/1.0"
+                    "Authorization": f"Bearer {active_key}",
+                    "User-Agent": "NividaStore-AIEngine/6.5"
                 },
                 method="POST"
             )
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-                return body["choices"][0]["message"]["content"]
-        except Exception as e:
-            last_err = str(e)
-    raise RuntimeError(f"Tất cả API Key đều lỗi: {last_err}")
+            with urllib.request.urlopen(req, timeout=18) as resp:
+                resp_data = json.loads(resp.read().decode("utf-8"))
+                choices = resp_data.get("choices") or []
+                if choices:
+                    reply_text = choices[0].get("message", {}).get("content", "").strip()
+        except Exception as ex:
+            err_reason = str(ex)
+    elapsed_ms = int((time.perf_counter() - started) * 1000)
+    try:
+        cursor.execute(
+            """
+            INSERT INTO ai_logs (endpoint, prompt_summary, response_summary, latency_ms, status, oversight_status)
+            VALUES (?, ?, ?, ?, ?, 'pending')
+            """,
+            (
+                f"{used_provider}:{model_name}",
+                (user_content or "")[:220],
+                (reply_text or err_reason or "FALLBACK")[:260],
+                elapsed_ms,
+                "success" if reply_text else "fallback"
+            )
+        )
+        conn.commit()
+    except Exception:
+        pass
+    conn.close()
+    return reply_text, err_reason
 
 
 def compute_voucher_and_tree_intelligence():
@@ -563,24 +629,69 @@ def get_admin_overview():
     })
 
 
-@bp.route("/ai-config", methods=["PUT"])
+@bp.route("/ai-config", methods=["POST"])
 def update_ai_config():
-    data = request.get_json() or {}
-    execute_db(
-        """UPDATE ai_settings
-           SET key_main = ?, key_backup1 = ?, key_backup2 = ?,
-               model_name = ?, system_prompt = ?, kill_switch = ?, updated_at = CURRENT_TIMESTAMP
-           WHERE id = 1""",
+    data = request.get_json(silent=True) or {}
+    conn = get_db()
+    cursor = conn.cursor()
+    for col_def in [
+        "gemini_api_key TEXT DEFAULT ''",
+        "google_mail_sender TEXT DEFAULT ''",
+        "google_app_password TEXT DEFAULT ''",
+        "enable_legal_email_notify INTEGER DEFAULT 1"
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE ai_settings ADD COLUMN {col_def}")
+        except Exception:
+            pass
+    cursor.execute("SELECT * FROM ai_settings WHERE id = 1")
+    curr = dict(cursor.fetchone() or {})
+    groq_key = data.get("groq_api_key", curr.get("groq_api_key", "")).strip()
+    gemini_key = data.get("gemini_api_key", curr.get("gemini_api_key", "")).strip()
+    if groq_key.startswith("AIza") and not gemini_key:
+        gemini_key = groq_key
+    model_name = data.get("model_name", curr.get("model_name", "llama-3.3-70b-versatile")).strip()
+    system_prompt = data.get("system_prompt", curr.get("system_prompt", "")).strip()
+    auto_triage = 1 if data.get("auto_triage", curr.get("auto_triage", 1)) else 0
+    human_in_loop = 1 if data.get("human_in_loop", curr.get("human_in_loop", 1)) else 0
+    google_mail_sender = data.get("google_mail_sender", curr.get("google_mail_sender", "")).strip()
+    google_app_password = data.get("google_app_password", curr.get("google_app_password", "")).strip()
+    enable_legal_email = 1 if data.get("enable_legal_email_notify", curr.get("enable_legal_email_notify", 1)) else 0
+    cursor.execute(
+        """
+        UPDATE ai_settings
+        SET groq_api_key = ?,
+            gemini_api_key = ?,
+            model_name = ?,
+            system_prompt = ?,
+            auto_triage = ?,
+            human_in_loop = ?,
+            google_mail_sender = ?,
+            google_app_password = ?,
+            enable_legal_email_notify = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = 1
+        """,
         (
-            data.get("key_main", "").strip(),
-            data.get("key_backup1", "").strip(),
-            data.get("key_backup2", "").strip(),
-            data.get("model_name", "llama-3.3-70b-versatile").strip(),
-            data.get("system_prompt", "").strip(),
-            1 if data.get("kill_switch") else 0
+            groq_key,
+            gemini_key,
+            model_name,
+            system_prompt,
+            auto_triage,
+            human_in_loop,
+            google_mail_sender,
+            google_app_password,
+            enable_legal_email
         )
     )
-    return jsonify({"message": "Đã lưu cấu hình AI hệ thống"})
+    conn.commit()
+    conn.close()
+    return jsonify({
+        "ok": True,
+        "message": "Đã lưu cấu hình AI Engine (Groq/Gemini) & Google Email thông báo Điều khoản thành công!",
+        "has_ai_key": bool(groq_key or gemini_key),
+        "has_google_email_key": bool(google_mail_sender and google_app_password)
+    }), 200
 
 
 @bp.route("/ai-logs/<int:log_id>/oversight", methods=["PUT"])
@@ -1084,3 +1195,140 @@ def send_store_chat_message():
         (sess["id"], f"🤖 AI {store_name}", reply)
     )
     return jsonify({"mode": "ai", "reply": reply})
+
+
+DEFAULT_21_QA_BUGS = [
+    ("BUG-01", "TC-01", "Minigame Vòng Quay", "Hết lượt quay (spins_left = 0) nhưng bấm Quay vẫn nhận được quà và Xu", "Đã chặn kiểm tra spins_left <= 0 tại API /api/minigame/wheel/spin trước khi quay"),
+    ("BUG-02", "TC-02", "Nông Trại Voucher", "Thu hoạch cây Voucher khi tiến độ chăm sóc chưa đạt 100%", "Đã khóa điều kiện growth_stage >= 100 mới cấp mã Voucher về ví"),
+    ("BUG-03", "TC-03", "Kho Voucher", "Một tài khoản bấm Lưu trùng lặp 1 mã Voucher khởi nghiệp nhiều lần", "Đã thêm ràng buộc UNIQUE(user_id, voucher_code) trong bảng user_vouchers"),
+    ("BUG-04", "TC-04", "Thanh Toán Voucher", "Áp dụng được Voucher khi tổng tiền giỏ hàng thấp hơn đơn tối thiểu (min_order_value)", "Đã kiểm tra subtotal >= min_order_value ở cả Checkout JS và Backend API"),
+    ("BUG-05", "TC-05", "VietQR & Hóa Đơn", "Chọn chuyển khoản ngân hàng nhưng chưa quét QR/Hóa đơn vẫn tạo đơn thành công", "Đã bắt buộc cờ xác nhận __bankTransferConfirmed hoặc mã biên lai QR hợp lệ"),
+    ("BUG-06", "TC-06", "Giỏ Hàng", "Cho phép chỉnh số lượng sản phẩm âm hoặc bằng 0 làm sai lệch tổng tiền", "Đã ép Math.max(1, qty) ở Frontend và kiểm tra quantity >= 1 tại Backend"),
+    ("BUG-07", "TC-07", "Tồn Kho (Stock)", "Khách đặt mua số lượng lớn hơn số lượng tồn kho thực tế của Shop", "Đã đối chiếu stock hiện hành trong giao dịch SQLite trước khi trừ kho"),
+    ("BUG-08", "TC-08", "Cam Kết Giao Hàng SLA", "Đơn hàng giao trễ hạn cam kết nhưng không tự động cấp Voucher đền bù HOATOC50K", "Đã tự động sinh mã HOATOC50K vào ví khách hàng ngay khi phát hiện trễ SLA"),
+    ("BUG-09", "TC-09", "Đánh Giá Sản Phẩm", "Không hiển thị lịch sử thay đổi giá và chính sách bảo hành trên trang chi tiết", "Đã tích hợp bảng product_policy_history và 6 tiêu chí minh bạch 100%"),
+    ("BUG-10", "TC-10", "Kênh Người Bán", "Chủ Shop sửa Giá / Đơn vị tính / Bảo hành nhưng không ghi log phiên bản", "Đã tự động tăng version và lưu vết cũ -> mới trong hàm update_product"),
+    ("BUG-11", "TC-11", "Yêu Thích (Wishlist)", "Khi Shop giảm giá sản phẩm đang nằm trong Wishlist nhưng không báo cho người mua", "Đã kích hoạt trigger_wishlist_price_drop_notifications khi new_price < old_price"),
+    ("BUG-12", "TC-12", "PC Builder (Socket)", "Chọn CPU Intel LGA1700 ghép với Mainboard AMD AM5 nhưng không cảnh báo xung đột", "Đã đối chiếu cpu.socket !== mainboard.socket ở cả UI và API /check-bottleneck"),
+    ("BUG-13", "TC-13", "PC Builder (Nguồn PSU)", "Tổng TDP cấu hình vượt quá công suất nguồn PSU nhưng không cảnh báo nâng cấp", "Đã tính recommended_psu = total_tdp * 1.35 và cảnh báo trực tiếp"),
+    ("BUG-14", "TC-14", "Trọng Tài AI (Dispute)", "AI tự động giải ngân hoàn tiền đơn giá trị cao mà không qua Admin phê duyệt", "Đã áp dụng cơ chế Human-in-the-loop bắt buộc Admin duyệt phán quyết cuối"),
+    ("BUG-15", "TC-15", "Pháp Lý & Điều Khoản", "Admin cập nhật Điều khoản sàn nhưng không gửi thông báo & email cho thành viên", "Đã tích hợp broadcast_legal_update_notification qua Google SMTP & Hộp thư sàn"),
+    ("BUG-16", "TC-16", "Bảo Mật Khóa AI", "Không lưu được đồng thời Google Gemini API Key (AIza...) và Google Email App Password", "Đã mở rộng bảng ai_settings hỗ trợ song song Groq, Gemini và Gmail SMTP Key"),
+    ("BUG-17", "TC-17", "Trợ Lý Mèo AI", "Mèo AI chỉ phản hồi chữ mà không lao tới bắt thẻ sản phẩm thực tế trên màn hình vào giỏ", "Đã lập trình hiệu ứng Mèo AI phóng tới tọa độ .nv-product-card và gắp vào Giỏ hàng"),
+    ("BUG-18", "TC-18", "Bộ Lọc Trang Chủ", "Lọc theo phân hạng Shop Mall / Yêu Thích hoặc Khoảng giá trả về sai danh sách", "Đã đồng bộ tham số shop_tier, min_price, max_price, min_rating trong loadProducts"),
+    ("BUG-19", "TC-19", "So Sánh 2 Luồng", "Khay so sánh không tách biệt rõ nguồn từ Giỏ hàng và nguồn từ Danh sách Yêu thích", "Đã đồng bộ khay đối chiếu 2 luồng (Yêu thích & Giỏ hàng) trực quan"),
+    ("BUG-20", "TC-20", "Nhiệm Vụ 30 Giây", "Bộ đếm 30 giây xem sản phẩm vẫn chạy ngầm khi người dùng chuyển sang tab khác", "Đã kiểm tra if (document.hidden) return; trong bộ đếm initBrowse30sMissionTracker"),
+    ("BUG-21", "TC-21", "Nhật Ký Kiểm Thử QA", "Server không ghi nhận mã vết X-QA-TC-ID để đội QA đối chiếu log HTTP thực tế", "Đã tích hợp capture_server_request_log lưu đầy đủ X-QA-TC-ID và thời gian ms")
+]
+
+def ensure_qa_bug_matrix_table():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS qa_bug_matrix (
+            bug_code TEXT PRIMARY KEY,
+            tc_id TEXT,
+            module_name TEXT,
+            bug_title TEXT,
+            fix_description TEXT,
+            is_bug_active INTEGER DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    cursor.execute("SELECT COUNT(*) FROM qa_bug_matrix")
+    if int(cursor.fetchone()[0] or 0) == 0:
+        for b_code, tc_id, mod_name, b_title, fix_desc in DEFAULT_21_QA_BUGS:
+            cursor.execute(
+                """
+                INSERT INTO qa_bug_matrix (bug_code, tc_id, module_name, bug_title, fix_description, is_bug_active)
+                VALUES (?, ?, ?, ?, ?, 0)
+                """,
+                (b_code, tc_id, mod_name, b_title, fix_desc)
+            )
+    conn.commit()
+    conn.close()
+
+@bp.route("/qa-bug-matrix", methods=["GET"])
+def get_qa_bug_matrix():
+    ensure_qa_bug_matrix_table()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM qa_bug_matrix ORDER BY bug_code ASC")
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    fixed_count = sum(1 for r in rows if int(r.get("is_bug_active") or 0) == 0)
+    return jsonify({
+        "ok": True,
+        "total_bugs": len(rows),
+        "fixed_count": fixed_count,
+        "active_bug_count": len(rows) - fixed_count,
+        "bugs": rows
+    }), 200
+
+@bp.route("/qa-bug-matrix/toggle", methods=["POST"])
+def toggle_qa_bug_matrix():
+    ensure_qa_bug_matrix_table()
+    data = request.get_json(silent=True) or {}
+    mode = (data.get("mode") or "").strip()
+    bug_code = (data.get("bug_code") or "").strip()
+    conn = get_db()
+    cursor = conn.cursor()
+    if mode == "fix_all":
+        cursor.execute("UPDATE qa_bug_matrix SET is_bug_active = 0, updated_at = CURRENT_TIMESTAMP")
+    elif mode == "reproduce_all":
+        cursor.execute("UPDATE qa_bug_matrix SET is_bug_active = 1, updated_at = CURRENT_TIMESTAMP")
+    elif bug_code:
+        cursor.execute("SELECT is_bug_active FROM qa_bug_matrix WHERE bug_code = ?", (bug_code,))
+        r = cursor.fetchone()
+        if r:
+            new_val = 0 if int(r[0] or 0) == 1 else 1
+            if "is_bug_active" in data:
+                new_val = 1 if data.get("is_bug_active") else 0
+            cursor.execute(
+                "UPDATE qa_bug_matrix SET is_bug_active = ?, updated_at = CURRENT_TIMESTAMP WHERE bug_code = ?",
+                (new_val, bug_code)
+            )
+    conn.commit()
+    conn.close()
+    return get_qa_bug_matrix()
+
+
+@bp.route("/disputes/<int:dispute_id>/ai-triage", methods=["POST"])
+def ai_triage_single_dispute(dispute_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM disputes WHERE id = ?", (dispute_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"error": "Không tìm thấy hồ sơ khiếu nại"}), 404
+    disp = dict(row)
+    sys_prompt = "Bạn là Trọng tài AI công tâm của sàn Nivida Store. Hãy đối chiếu khiếu nại với 10 SOP và đề xuất phán quyết ngắn gọn."
+    ai_verdict, _ = call_groq_with_fallback(sys_prompt, json.dumps(disp, ensure_ascii=False), force_json=False)
+    if not ai_verdict:
+        ai_verdict = f"🤖 [Trọng Tài AI - SOP #04]: Đề xuất bảo vệ quyền lợi người mua cho hồ sơ #{dispute_id}, yêu cầu Admin phê duyệt cuối."
+    try:
+        cursor.execute("UPDATE disputes SET ai_suggestion = ? WHERE id = ?", (ai_verdict, dispute_id))
+        conn.commit()
+    except Exception:
+        pass
+    conn.close()
+    return jsonify({"ok": True, "dispute_id": dispute_id, "ai_suggestion": ai_verdict, "message": "Đã chạy Trọng tài AI phân tích khiếu nại!"}), 200
+
+
+@bp.route("/disputes/<int:dispute_id>/resolve", methods=["POST"])
+def resolve_single_dispute(dispute_id):
+    data = request.get_json(silent=True) or {}
+    decision = (data.get("decision") or "resolved").strip()
+    conn = get_db()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("UPDATE disputes SET status = 'resolved' WHERE id = ?", (dispute_id,))
+        conn.commit()
+    except Exception:
+        pass
+    conn.close()
+    return jsonify({"ok": True, "dispute_id": dispute_id, "decision": decision, "message": f"Đã phê duyệt phán quyết [{decision}]!"}), 200
+

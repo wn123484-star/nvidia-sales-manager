@@ -50,9 +50,9 @@ def create_app():
     def index():
         return redirect("/services/home/index.html")
 
-    @app.route("/standalone_terms_builder.html")
+    @app.route("/tools/standalone_terms_builder.html")
     def serve_standalone_terms():
-        return send_from_directory(BASE_DIR, "standalone_terms_builder.html")
+        return send_from_directory(BASE_DIR, "tools/standalone_terms_builder.html")
 
     @app.route("/core/<path:filename>")
     def serve_core(filename):

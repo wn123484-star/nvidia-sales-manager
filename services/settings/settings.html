@@ -3,156 +3,178 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hồ Sơ Cá Nhân, Xác Minh Nhận 100K Xu &amp; Giao Diện - Nivida</title>
+    <title>Cài Đặt Tài Khoản, Hoàn Thiện Bảo Mật OTP/Câu Hỏi &amp; Hệ Thống - Nvidia Store</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/settings/settings.css">
 </head>
 <body>
     <div id="header-placeholder"></div>
-    <main class="container py-3">
-        <div class="row g-3">
-            <div class="col-lg-6">
-                <div class="bg-surface border p-3 shadow-sm mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold text-nvidia m-0">👤 Hồ Sơ Tài Khoản</h5>
-                        <div class="d-flex gap-1 align-items-center">
-                            <span id="profVerifyStatusBadge" class="badge bg-secondary">Chưa xác thực</span>
-                            <span class="badge bg-nvidia" id="profRoleBadge">USER</span>
-                        </div>
-                    </div>
 
-                    <div id="settingsVerifyIdentityBox" class="p-3 rounded-3 mb-3 border border-warning d-none" style="background: rgba(245, 158, 11, 0.08);">
-                        <div class="fw-bold text-warning mb-1">🪪 Xác Minh Định Danh Nhận Ngay 100.000 Xu &amp; Voucher 100K</div>
-                        <p class="small text-muted mb-2">Nhập mã định danh (Demo: gõ mã bất kỳ như <code>CCCD09090</code>) để kích hoạt gói thưởng 100.000 Xu và mã giảm giá <code>WELCOME100K</code>.</p>
-                        <div class="input-group input-group-sm">
-                            <input type="text" id="settingsIdentityInput" class="form-control" value="CCCD09090" placeholder="VD: CCCD09090">
-                            <button type="button" class="btn btn-nvidia fw-bold" onclick="submitSettingsIdentityVerify()">✅ Xác Minh &amp; Nhận 100K</button>
-                        </div>
+    <main class="container py-4">
+        <!-- CỐ VẤN HOÀN THIỆN HỒ SƠ BẢO MẬT ĐỂ ĐẢM BẢO KHẢ NĂNG ĐỔI MẬT KHẨU -->
+        <div class="nv-adaptive-card p-4 mb-4 shadow-sm" style="border-left: 5px solid #76b900 !important;">
+            <div class="row g-3 align-items-center">
+                <div class="col-lg-8">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="badge bg-nvidia">TRUNG TÂM BẢO VỆ TÀI KHOẢN &amp; KHÔI PHỤC MẬT KHẨU</span>
+                        <span id="secHealthScoreBadge" class="badge bg-warning text-dark fw-bold">Độ hoàn thiện bảo mật: 50%</span>
                     </div>
-
-                    <form id="profileForm">
-                        <div class="row g-2 mb-2">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Họ và tên</label>
-                                <input type="text" id="profName" class="form-control form-control-sm" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Email</label>
-                                <input type="email" id="profEmail" class="form-control form-control-sm" disabled>
-                            </div>
-                        </div>
-                        <div class="row g-2 mb-2">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Số điện thoại</label>
-                                <input type="text" id="profPhone" class="form-control form-control-sm">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Tên Gian hàng (Seller/Admin)</label>
-                                <input type="text" id="profCompany" class="form-control form-control-sm">
-                            </div>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-semibold">Địa chỉ giao hàng mặc định (Số nhà/Đường, Phường/Xã, Tỉnh/TP)</label>
-                            <input type="text" id="profAddress" class="form-control form-control-sm">
-                        </div>
-                        <button type="submit" class="btn btn-nvidia btn-sm px-3">Lưu Hồ Sơ</button>
-                    </form>
+                    <h4 class="fw-bold m-0" id="secAdvisorHeadline">🛡️ Gợi Ý Hoàn Thiện Thông Tin Bảo Mật Tài Khoản</h4>
+                    <p class="small text-muted mb-2 mt-1">
+                        Hoàn thiện đầy đủ <strong>Email nhận OTP</strong>, <strong>Số điện thoại</strong> và <strong>Câu hỏi bảo mật</strong> giúp bạn luôn có thể tự đổi hoặc khôi phục mật khẩu tức thì ngay cả khi quên mật khẩu cũ.
+                    </p>
+                    <div id="secMissingChecklistBox" class="d-flex flex-wrap gap-2"></div>
                 </div>
-
-                <div class="bg-surface border p-3 shadow-sm mb-3">
-                    <h5 class="fw-bold text-nvidia mb-2">🎨 Tùy Chỉnh Giao Diện &amp; Chế Độ Sáng / Tối</h5>
-                    <div class="form-check form-switch mb-2">
-                        <input class="form-check-input" type="checkbox" id="darkModeSwitch">
-                        <label class="form-check-label small fw-semibold" for="darkModeSwitch">Bật chế độ nền tối (Dark Mode)</label>
-                    </div>
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="nvidia" onclick="selectBootstrapStyle('nvidia')">🟢 Nivida Green</button>
-                        </div>
-                        <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="shopee" onclick="selectBootstrapStyle('shopee')">🟠 Shopee Orange</button>
-                        </div>
-                        <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="cyberpunk" onclick="selectBootstrapStyle('cyberpunk')">🟣 Cyberpunk Pink</button>
-                        </div>
-                        <div class="col-6">
-                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 text-start style-preset-btn" data-style="ocean" onclick="selectBootstrapStyle('ocean')">🔵 Ocean Blue</button>
+                <div class="col-lg-4">
+                    <div class="p-3 rounded-3 border text-center">
+                        <div class="small text-muted mb-1">Chỉ Số Sức Khỏe Bảo Mật</div>
+                        <div class="fs-2 fw-bold text-nvidia" id="secScoreBigNumber">50%</div>
+                        <div class="progress mt-1" style="height: 10px;">
+                            <div id="secHealthProgressBar" class="progress-bar bg-nvidia" style="width: 50%;"></div>
                         </div>
                     </div>
-                    <div class="row g-2 align-items-center border-top pt-2 mb-2">
-                        <div class="col-6">
-                            <label class="form-label small fw-semibold mb-1">Màu chủ đạo tùy chỉnh:</label>
-                            <input type="text" id="customColorPicker" class="form-control form-control-sm" value="rgb(118, 185, 0)" onchange="applyCustomColorMaker(this.value)">
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label small fw-semibold mb-1">Độ bo góc (<span id="radiusValLabel">10</span>px):</label>
-                            <input type="range" id="customRadiusSlider" class="form-range" min="0" max="24" value="10" oninput="applyCustomRadiusMaker(this.value)">
-                        </div>
-                    </div>
-                    <div id="upgradeSellerBox" class="border-top pt-2 d-none">
-                        <label class="small fw-bold">🏪 Đăng ký mở Gian Hàng (Kênh Người Bán)</label>
-                        <div class="input-group input-group-sm mt-1">
-                            <input type="text" id="upgradeCompanyName" class="form-control" placeholder="Nhập tên Gian hàng...">
-                            <button class="btn btn-nvidia" onclick="upgradeAccountToSeller()">Nâng Cấp Seller</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="disputeCreateCard" class="bg-surface border p-3 shadow-sm">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold text-nvidia m-0">💬 Gửi Yêu Cầu Hỗ Trợ / Đổi Trả Đơn Hàng</h5>
-                        <a href="/services/order_tracking/tracking.html" class="btn btn-outline-info btn-sm py-0">Tra cứu đơn</a>
-                    </div>
-                    <form id="userDisputeForm">
-                        <div class="row g-2 mb-2">
-                            <div class="col-4">
-                                <label class="form-label small fw-semibold">Mã đơn</label>
-                                <input type="number" id="dpOrderId" class="form-control form-control-sm" value="1" required>
-                            </div>
-                            <div class="col-4">
-                                <label class="form-label small fw-semibold">Bên liên quan</label>
-                                <select id="dpParty" class="form-select form-select-sm">
-                                    <option value="seller">Người bán (Shop)</option>
-                                    <option value="shipper">Đơn vị vận chuyển</option>
-                                </select>
-                            </div>
-                            <div class="col-4">
-                                <label class="form-label small fw-semibold">Số Xu yêu cầu hoàn</label>
-                                <input type="number" id="dpRefund" class="form-control form-control-sm" value="550000" required>
-                            </div>
-                        </div>
-                        <div class="mb-2">
-                            <input type="text" id="dpReason" class="form-control form-control-sm" placeholder="Lý do hỗ trợ / đổi trả (VD: Giao thiếu Set, hư hỏng khi giao)..." required>
-                        </div>
-                        <div class="mb-2">
-                            <textarea id="dpDesc" class="form-control form-control-sm" rows="2" placeholder="Mô tả tình trạng sản phẩm..." required></textarea>
-                        </div>
-                        <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold">Gửi Yêu Cầu Hỗ Trợ</button>
-                    </form>
-                </div>
-            </div>
-
-            <div class="col-lg-6">
-                <div class="bg-surface border p-3 shadow-sm mb-3">
-                    <h5 class="fw-bold text-nvidia mb-1">🪙 Ví Xu Của Bạn</h5>
-                    <p class="fs-3 fw-bold text-nvidia mb-2" id="walletDisplay">0 Xu</p>
-                    <div class="d-flex flex-wrap gap-2">
-                        <button class="btn btn-outline-success btn-sm" onclick="topupWallet(500000)">+ Nạp 500.000 Xu</button>
-                        <button class="btn btn-outline-success btn-sm" onclick="topupWallet(2000000)">+ Nạp 2.000.000 Xu</button>
-                        <button class="btn btn-outline-success btn-sm" onclick="topupWallet(10000000)">+ Nạp 10.000.000 Xu</button>
-                    </div>
-                </div>
-
-                <div id="buyerOrdersCard" class="bg-surface border p-3 shadow-sm">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold text-nvidia m-0">🧾 Lịch Sử Đơn Mua</h5>
-                        <a href="/services/order_tracking/tracking.html" class="btn btn-outline-nvidia btn-sm py-0">Xem hành trình đơn →</a>
-                    </div>
-                    <div id="buyerOrdersList"></div>
                 </div>
             </div>
         </div>
+
+        <div class="row g-4 mb-4">
+            <!-- CỘT TRÁI: HOÀN THIỆN HỒ SƠ & CÂU HỎI BẢO MẬT -->
+            <div class="col-lg-6">
+                <div class="nv-adaptive-card p-4 h-100 shadow-sm">
+                    <h5 class="fw-bold text-nvidia border-bottom pb-2 mb-3">👤 1. Cập Nhật Thông Tin Khôi Phục &amp; Câu Hỏi Bảo Mật</h5>
+                    <form id="securityProfileForm" onsubmit="saveSecurityProfileSettings(event)">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Tên đăng nhập (ID)</label>
+                                <input type="text" id="setUsername" class="form-control form-control-sm font-monospace" readonly>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Họ và tên hiển thị *</label>
+                                <input type="text" id="setFullName" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Email nhận mã OTP khôi phục *</label>
+                                <input type="email" id="setEmail" class="form-control form-control-sm" placeholder="Nhập email để nhận OTP..." required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Số điện thoại xác thực *</label>
+                                <input type="tel" id="setPhone" class="form-control form-control-sm" placeholder="VD: 0988 777 666" required>
+                            </div>
+
+                            <div class="col-12">
+                                <div class="p-3 rounded-3 border" style="background: rgba(118, 185, 0, 0.06);">
+                                    <div class="fw-bold small text-nvidia mb-2">❓ Thiết Lập Câu Hỏi &amp; Câu Trả Lời Bảo Mật (Dùng khi Đổi / Quên Mật Khẩu)</div>
+                                    <div class="mb-2">
+                                        <label class="form-label small mb-1 fw-semibold">Chọn câu hỏi bảo mật của bạn</label>
+                                        <select id="setSecurityQuestion" class="form-select form-select-sm">
+                                            <option value="Thương hiệu công nghệ yêu thích nhất của bạn là gì?">1. Thương hiệu công nghệ yêu thích nhất của bạn là gì?</option>
+                                            <option value="Tên thú cưng đầu tiên của bạn là gì?">2. Tên thú cưng đầu tiên của bạn là gì?</option>
+                                            <option value="Thành phố nơi bạn sinh ra là ở đâu?">3. Thành phố nơi bạn sinh ra là ở đâu?</option>
+                                            <option value="Món đồ linh kiện PC đầu tiên bạn mua là gì?">4. Món đồ linh kiện PC đầu tiên bạn mua là gì?</option>
+                                            <option value="Trường đại học hoặc cấp 3 của bạn tên là gì?">5. Trường đại học hoặc cấp 3 của bạn tên là gì?</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label small mb-1 fw-semibold">Câu trả lời bí mật mới *</label>
+                                        <input type="text" id="setSecurityAnswer" class="form-control form-control-sm" placeholder="Nhập câu trả lời bảo mật (VD: nvidia)..." required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="setTwoFactorSwitch" checked>
+                                    <label class="form-check-label small fw-semibold" for="setTwoFactorSwitch">Bật xác thực Smart OTP 2 lớp khi thay đổi mật khẩu</label>
+                                </div>
+                            </div>
+
+                            <div class="col-12 pt-1">
+                                <button type="submit" class="btn btn-nvidia w-100 fw-bold py-2">💾 Lưu Hồ Sơ Bảo Mật (Đạt 100% An Toàn)</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI: ĐỔI MẬT KHẨU TRỰC TIẾP QUA OTP / CÂU HỎI BẢO MẬT / MK CŨ -->
+            <div class="col-lg-6">
+                <div class="nv-adaptive-card p-4 h-100 shadow-sm">
+                    <h5 class="fw-bold text-nvidia border-bottom pb-2 mb-3">🔐 2. Đổi Mật Khẩu Nhanh (Qua OTP hoặc Câu Hỏi Bảo Mật)</h5>
+
+                    <div class="btn-group w-100 btn-group-sm mb-3" role="group">
+                        <button type="button" id="setPwTab_otp" class="btn btn-nvidia fw-bold" onclick="switchSettingsPwMethod('otp')">📲 Qua Mã OTP 6 Số</button>
+                        <button type="button" id="setPwTab_question" class="btn btn-outline-info fw-bold" onclick="switchSettingsPwMethod('security_question')">❓ Qua Câu Hỏi Bảo Mật</button>
+                        <button type="button" id="setPwTab_old" class="btn btn-outline-secondary fw-bold" onclick="switchSettingsPwMethod('old_password')">🔒 Qua Mật Khẩu Cũ</button>
+                    </div>
+
+                    <form id="settingsPasswordChangeForm" onsubmit="submitSettingsPasswordChange(event)">
+                        <!-- Phương thức OTP -->
+                        <div id="setPwBox_otp" class="p-3 rounded-3 border mb-3" style="background: rgba(118, 185, 0, 0.06);">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small fw-bold">Nhận mã OTP 6 số để xác nhận đổi mật khẩu:</span>
+                                <button type="button" class="btn btn-warning btn-sm fw-bold text-dark py-0" onclick="sendOtpInSettingsPage()">📩 Gửi Mã OTP</button>
+                            </div>
+                            <div id="setSmartOtpBanner" class="p-2 rounded border border-success mb-2 d-none small"></div>
+                            <input type="text" id="setOtpInput" class="form-control form-control-sm font-monospace text-center fw-bold fs-6" maxlength="6" placeholder="Nhập mã OTP 6 số...">
+                        </div>
+
+                        <!-- Phương thức Câu hỏi bảo mật -->
+                        <div id="setPwBox_security_question" class="p-3 rounded-3 border mb-3 d-none" style="background: rgba(14, 165, 233, 0.08);">
+                            <div class="small mb-2">
+                                <strong>Câu hỏi bảo mật của bạn:</strong>
+                                <div id="setActiveQuestionLabel" class="text-nvidia fw-bold">Thương hiệu công nghệ yêu thích nhất của bạn là gì?</div>
+                            </div>
+                            <input type="text" id="setAnswerVerifyInput" class="form-control form-control-sm" placeholder="Nhập câu trả lời bảo mật của bạn...">
+                        </div>
+
+                        <!-- Phương thức Mật khẩu cũ -->
+                        <div id="setPwBox_old_password" class="p-3 rounded-3 border mb-3 d-none">
+                            <label class="form-label small fw-bold mb-1">Mật khẩu hiện tại</label>
+                            <input type="password" id="setOldPwInput" class="form-control form-control-sm" placeholder="Nhập mật khẩu đang dùng...">
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Mật khẩu mới *</label>
+                                <input type="password" id="setNewPwInput" class="form-control form-control-sm" placeholder="Mật khẩu mới (>= 4 ký tự)" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Nhập lại mật khẩu mới *</label>
+                                <input type="password" id="setConfirmPwInput" class="form-control form-control-sm" placeholder="Xác nhận mật khẩu mới" required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-nvidia w-100 fw-bold py-2">✅ Xác Nhận Đổi Mật Khẩu Ngay</button>
+                    </form>
+
+                    <hr class="my-3">
+                    <div class="d-flex justify-content-between align-items-center small">
+                        <span class="text-muted">Chế độ giao diện toàn web:</span>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(typeof toggleTheme==='function') toggleTheme(); else document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');">🌓 Đổi Giao Diện Sáng / Tối</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- KHỐI NẠP JSON & QUẢN LÝ ICON WEB (#jsonSeedCard) -->
+        <section id="jsonSeedCard" class="nv-adaptive-card p-4 shadow-sm">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-2 mb-3">
+                <div>
+                    <span class="badge bg-nvidia">CÔNG CỤ HỆ THỐNG &amp; DỮ LIỆU</span>
+                    <h5 class="fw-bold m-0 mt-1">⚡ Đồng Bộ Dữ Liệu JSON &amp; Trạng Thái Hệ Thống</h5>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="/services/admin_dispute/admin-center.html" class="btn btn-outline-warning btn-sm">🛡️ Về Trung Tâm Admin</a>
+                    <a href="/services/seller/seller-dashboard.html" class="btn btn-outline-info btn-sm">🏪 Về Kênh Người Bán</a>
+                </div>
+            </div>
+            <div class="small text-muted">
+                Hệ thống cơ sở dữ liệu SQLite (WAL Mode) đã đồng bộ đầy đủ cấu trúc Bảo mật OTP, Câu hỏi bảo mật, Ví Voucher và Vận đơn NVIDIA XPRESS.
+            </div>
+        </section>
     </main>
+
     <div id="footer-placeholder"></div>
     <script src="/core/main.js"></script>
     <script src="/services/settings/settings.js"></script>

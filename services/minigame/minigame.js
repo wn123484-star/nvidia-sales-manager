@@ -284,30 +284,21 @@ document.addEventListener("DOMContentLoaded", () => {
         return true;
     }
 
-    async function sendFarmAction(action, payload, button) {
-        if (actionPending) return;
-        actionPending = true;
-        if (button) button.disabled = true;
-        setFarmMessage("");
+    async function sendFarmAction(action, extraPayload = {}) {
+        const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+        const uid = user ? user.id : 1;
+        const endpoint = action === 'buy' ? '/api/minigame/farm/buy' : '/api/minigame/farm';
         try {
-            const uid = getCurrentUserId();
-            const response = await fetch(`/api/minigame/farm/${action}`, {
-                method: "POST",
-                headers: authHeaders(),
-                body: JSON.stringify({ ...payload, user_id: uid })
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.assign({ user_id: uid, action: action }, extraPayload))
             });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || "Thao tác thất bại");
-            setFarmMessage(data.message);
-            if (action === "harvest") {
-                showNividaXPopup(data.message, "🎁 Thu Hoạch Cây Voucher Thành Công!", "🌳");
-            }
-            await loadFarm();
-        } catch (error) {
-            setFarmMessage(error.message, true);
-            if (button) button.disabled = false;
-        } finally {
-            actionPending = false;
+            const data = await res.json();
+            if (typeof loadFarm === 'function') loadFarm();
+            return data;
+        } catch (e) {
+            return null;
         }
     }
 
@@ -457,3 +448,71 @@ document.addEventListener("DOMContentLoaded", () => {
     if (leaderboardBody) loadLeaderboard();
     setupStandaloneWheelPage();
 });
+
+let __isWheelSpinningNow = false;
+
+async function spinWheel() {
+    if (__isWheelSpinningNow) return;
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    if (!user || !user.id) {
+        if (typeof notifyToast === 'function') notifyToast('Vui lòng đăng nhập để quay thưởng!', 'warning');
+        window.location.href = '/services/auth/auth.html';
+        return;
+    }
+
+    const spinsBadge = document.getElementById('spinsLeftCount') || document.getElementById('userSpinsLeft') || document.querySelector('[data-spins-left]');
+    const currentSpins = spinsBadge ? parseInt(spinsBadge.textContent || '0', 10) : null;
+    if (currentSpins !== null && !isNaN(currentSpins) && currentSpins <= 0) {
+        if (typeof notifyToast === 'function') {
+            notifyToast('⚠️ Bạn đã hết lượt quay (0 lượt)! Hãy Điểm danh hoặc xem sản phẩm 30s để nhận thêm lượt nhé!', 'warning');
+        } else {
+            alert('Bạn đã hết lượt quay (0 lượt)!');
+        }
+        return;
+    }
+
+    __isWheelSpinningNow = true;
+    try {
+        const res = await fetch('/api/minigame/wheel/spin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: user.id })
+        });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) {
+            if (typeof notifyToast === 'function') {
+                notifyToast(data.error || 'Bạn đã hết lượt quay!', 'warning');
+            } else {
+                alert(data.error || 'Bạn đã hết lượt quay!');
+            }
+            if (spinsBadge) spinsBadge.textContent = '0';
+            __isWheelSpinningNow = false;
+            return;
+        }
+
+        const wheelEl = document.getElementById('luckyWheelCanvas') || document.getElementById('wheelCanvas') || document.querySelector('canvas');
+        const prizeIdx = Number(data.prize_index || 0);
+        const targetDeg = 360 * 5 + (360 - prizeIdx * 45);
+        if (wheelEl) {
+            wheelEl.style.transition = 'transform 3.2s cubic-bezier(0.18, 0.89, 0.32, 1.08)';
+            wheelEl.style.transform = `rotate(${targetDeg}deg)`;
+        }
+
+        setTimeout(() => {
+            if (spinsBadge && data.spins_left !== undefined) {
+                spinsBadge.textContent = String(data.spins_left);
+            }
+            if (typeof notifyToast === 'function') {
+                notifyToast(data.message || `🎉 Trúng: ${data.reward_label}!`, 'success');
+            } else {
+                alert(data.message || `🎉 Trúng: ${data.reward_label}!`);
+            }
+            if (typeof loadMinigameStatus === 'function') loadMinigameStatus();
+            if (typeof loadWheelStatus === 'function') loadWheelStatus();
+            __isWheelSpinningNow = false;
+        }, 3250);
+    } catch (e) {
+        __isWheelSpinningNow = false;
+    }
+}
+window.spinWheel = spinWheel;

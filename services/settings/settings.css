@@ -1,10 +1,10 @@
-#buyerOrdersList {
-    max-height: 360px;
-    overflow-y: auto;
+[id="profileForm"] .form-control,
+[id="userDisputeForm"] .form-control,
+[id="userDisputeForm"] .form-select {
+    min-height: 40px;
+    border-radius: 8px;
 }
 
-.style-preset-btn.active {
-    border-color: var(--primary-accent) !important;
-    background-color: rgba(118, 185, 0, 0.15) !important;
-    font-weight: 700;
+[id="disputeCreateCard"] {
+    min-height: 340px;
 }

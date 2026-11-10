@@ -3,130 +3,146 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Điều Khoản Dịch Vụ & Quy Tắc Đạo Đức ACM/IEEE - Nvidia Store</title>
+    <title>Điều Khoản Pháp Lý, Đạo Đức AI &amp; Quản Trị Ban Hành - Nvidia Store</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/legal/terms.css">
 </head>
 <body>
     <div id="header-placeholder"></div>
 
-    <main class="container py-3">
-        <div class="bg-surface border p-3 mb-3 shadow-sm">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <main class="container py-4">
+        <!-- THANH PHÂN QUYỀN RÕ RÀNG: AI ĐANG XEM & BÊN NÀO THẤY GÌ -->
+        <div class="nv-adaptive-card p-3 mb-4 shadow-sm" style="border-left: 5px solid #76b900 !important;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div>
-                    <span class="badge bg-nvidia mb-1">CƠ SỞ PHÁP LÝ & ĐẠO ĐỨC AI MINH BẠCH</span>
-                    <h4 class="fw-bold m-0">📜 BỘ ĐIỀU KHOẢN SỬ DỤNG NỀN TẢNG & QUY TẮC ĐẠO ĐỨC ACM / IEEE</h4>
-                    <small class="text-muted">Mọi sửa đổi điều khoản đều được công bố trước tối thiểu 03 ngày trước khi có hiệu lực và lưu vết lịch sử đối chiếu (Highlight từ ngữ thay đổi).</small>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span id="legalCurrentRoleBadge" class="badge bg-nvidia px-3 py-1">ĐANG KIỂM TRA QUYỀN...</span>
+                        <span class="badge bg-dark border border-secondary">⚖️ Chuẩn Pháp Lý TMĐT &amp; 10 SOP</span>
+                    </div>
+                    <h4 class="fw-bold m-0">📜 Trung Tâm Điều Khoản Pháp Lý, Bảo Vệ Escrow &amp; Đạo Đức AI</h4>
+                    <small class="text-muted" id="legalRoleVisibilityExplain">
+                        • <strong>Người Mua &amp; Người Bán:</strong> Xem các điều khoản công khai, phiên bản hiệu lực &amp; lịch sử sửa đổi.
+                        • <strong>Quản Trị Viên (Admin):</strong> Có đặc quyền Ban hành/Sửa đổi điều khoản, Tự động bắn thông báo &amp; Email Google SMTP toàn sàn.
+                    </small>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="/standalone_terms_builder.html" class="btn btn-outline-info btn-sm">🛠️ Trình Tải File .DOCX & Hóa HTML Độc Lập</a>
-                    <button id="btnAdminAddClause" class="btn btn-nvidia btn-sm d-none" onclick="openSqlClauseModal()">+ Thêm Điều Khoản Mới</button>
+                    <button type="button" id="btnSwitchViewAdmin" class="btn btn-warning btn-sm fw-bold text-dark" onclick="setLegalViewPerspective('admin')">
+                        👑 Xem Góc Nhìn Admin (Mở Khóa Ban Hành)
+                    </button>
+                    <button type="button" id="btnSwitchViewPublic" class="btn btn-outline-info btn-sm fw-bold" onclick="setLegalViewPerspective('public')">
+                        👤 Xem Góc Nhìn Khách / Người Bán
+                    </button>
                 </div>
             </div>
         </div>
 
-        <div class="row g-3">
-            <div class="col-lg-3">
-                <div class="bg-surface border p-3 shadow-sm sticky-chapter-nav">
-                    <h6 class="fw-bold text-nvidia mb-2">Đối Tượng Áp Dụng</h6>
-                    <select id="filterAudience" class="form-select form-select-sm mb-3" onchange="currentPage=1; loadLegalClauses()">
-                        <option value="all">Tất cả Điều khoản & Đạo đức</option>
-                        <option value="buyer">Dành cho Người Mua (Buyer)</option>
-                        <option value="seller">Dành cho Người Bán (Seller)</option>
-                        <option value="ethics">Bộ Quy tắc Đạo đức ACM & IEEE</option>
-                    </select>
-
-                    <h6 class="fw-bold text-nvidia mb-2">Tìm Kiếm Nhanh</h6>
-                    <input type="search" id="filterSearch" class="form-control form-control-sm mb-3" placeholder="Nhập từ khóa (Escrow, Thuế, AI...)" oninput="currentPage=1; renderClausesPage()">
-
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h6 class="fw-bold text-nvidia m-0">Mục Lục Chương</h6>
-                        <button class="btn btn-link btn-sm p-0 text-decoration-none" onclick="selectedChapter=''; currentPage=1; renderClausesPage()">Tất cả</button>
-                    </div>
-                    <div id="chapterSidebarList" class="d-flex flex-column gap-1"></div>
+        <!-- THÔNG BÁO KHI ĐANG Ở GÓC NHÌN KHÁCH / NGƯỜI BÁN (ẨN CÔNG CỤ CỦA ADMIN) -->
+        <div id="publicOnlyNoticeBar" class="nv-adaptive-card p-3 mb-4 border-info d-none">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                <div>
+                    🔒 <strong>Chế độ Xem Công Khai (Dành cho Người Mua &amp; Người Bán):</strong> Các công cụ <em>Soạn thảo, Cập nhật Điều khoản và Nhật ký gửi Email Google SMTP</em> của Admin đã được ẩn bảo mật. Khi Admin cập nhật điều khoản, bạn sẽ nhận được chuông thông báo và Email tự động.
                 </div>
+                <button type="button" class="btn btn-outline-warning btn-sm py-0 fw-bold" onclick="setLegalViewPerspective('admin')">Mở Quyền Admin Để Test ➔</button>
+            </div>
+        </div>
+
+        <!-- KHU VỰC ĐẶC QUYỀN CHỈ ADMIN MỚI THẤY (BAN HÀNH / SỬA ĐỔI ĐIỀU KHOẢN & NHẬT KÝ EMAIL SMTP) -->
+        <section id="adminExclusiveLegalPanel" class="nv-adaptive-card p-4 mb-4 shadow-sm d-none" style="border: 2px solid #f59e0b !important;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-3">
+                <div>
+                    <span class="badge bg-warning text-dark fw-bold mb-1">🔒 KHU VỰC ĐẶC QUYỀN QUẢN TRỊ VIÊN (CHỈ ADMIN MỚI THẤY)</span>
+                    <h5 class="fw-bold m-0">✍️ Ban Hành Mới / Cập Nhật Điều Khoản &amp; Phát Tán Thông Báo Email Tự Động</h5>
+                </div>
+                <a href="/services/admin_dispute/admin-center.html" class="btn btn-outline-info btn-sm">🔑 Cấu Hình Google Email Key Tại Admin Center ↗</a>
             </div>
 
-            <div class="col-lg-9">
-                <div class="bg-surface border p-3 shadow-sm mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="badge bg-dark" id="totalClausesBadge">0 điều khoản</span>
-                        <span class="small text-muted" id="pageStatusText">Trang 1</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="form-check form-switch m-0">
-                            <input class="form-check-input" type="checkbox" id="toggleHighlightDiff" checked onchange="renderClausesPage()">
-                            <label class="form-check-label small fw-semibold" for="toggleHighlightDiff">Highlight nội dung mới sửa</label>
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <form id="adminLegalClauseForm" onsubmit="submitAdminLegalClause(event)" class="row g-2 small">
+                        <input type="hidden" id="legEditId" value="">
+                        <div class="col-md-4">
+                            <label class="fw-bold">Mã Điều Khoản *</label>
+                            <input type="text" id="legArticleCode" class="form-control form-control-sm font-monospace" placeholder="VD: DIEU-01" value="DIEU-09" required>
                         </div>
-                        <select id="clausesPerPage" class="form-select form-select-sm" style="width:auto;" onchange="currentPage=1; renderClausesPage()">
-                            <option value="4">4 mục / trang</option>
-                            <option value="6" selected>6 mục / trang</option>
-                            <option value="10">10 mục / trang</option>
-                        </select>
-                    </div>
+                        <div class="col-md-4">
+                            <label class="fw-bold">Đối Tượng Áp Dụng *</label>
+                            <select id="legAudience" class="form-select form-select-sm">
+                                <option value="all">🌐 Toàn bộ Thành viên &amp; AI</option>
+                                <option value="buyer">👤 Người Mua Hàng (Buyer)</option>
+                                <option value="seller">🏪 Người Bán / Gian Hàng (Seller)</option>
+                                <option value="ai_ethics">🤖 Đạo Đức Trọng Tài AI &amp; 10 SOP</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="fw-bold">Ngày Có Hiệu Lực *</label>
+                            <input type="date" id="legEffectiveDate" class="form-control form-control-sm" value="2026-11-15" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="fw-bold">Tiêu Đề Điều Khoản *</label>
+                            <input type="text" id="legTitle" class="form-control form-control-sm" placeholder="Nhập tiêu đề điều khoản..." required>
+                        </div>
+                        <div class="col-12">
+                            <label class="fw-bold">Nội Dung Pháp Lý Chi Tiết *</label>
+                            <textarea id="legContent" class="form-control form-control-sm" rows="3" placeholder="Quy định chi tiết quyền lợi, nghĩa vụ và chế tài xử lý..." required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="fw-bold text-nvidia">Ghi Chú Sửa Đổi (Sẽ gửi trong Chuông thông báo &amp; Email cho các bên liên quan) *</label>
+                            <input type="text" id="legChangeNote" class="form-control form-control-sm" placeholder="VD: Bổ sung quy định đền bù Voucher HOATOC50K khi giao trễ SLA..." required>
+                        </div>
+                        <div class="col-12 d-flex gap-2 pt-2">
+                            <button type="submit" id="btnSaveLegalClause" class="btn btn-nvidia btn-sm fw-bold px-3">
+                                🚀 Lưu Điều Khoản &amp; Phát Thông Báo + Gửi Email Toàn Sàn
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetAdminLegalForm()">Làm Mới Form</button>
+                        </div>
+                    </form>
                 </div>
 
-                <div id="legalClausesContainer" class="d-flex flex-column gap-3"></div>
-                <div id="legalPaginationBar" class="d-flex justify-content-center gap-1 mt-4"></div>
+                <div class="col-lg-5">
+                    <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong class="small text-nvidia">📧 Nhật Ký Phát Tán Thông Báo &amp; Email Pháp Lý (Admin Audit)</strong>
+                                <span id="legalTotalNotifBadge" class="badge bg-success">0 thông báo</span>
+                            </div>
+                            <div class="table-responsive" style="max-height: 210px; overflow-y: auto;">
+                                <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 11.5px;">
+                                    <thead>
+                                        <tr><th>Điều</th><th>Email Nhận</th><th>Phương Thức</th><th>Trạng Thái</th></tr>
+                                    </thead>
+                                    <tbody id="adminLegalEmailLogsBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="small text-muted mt-2 pt-2 border-top">
+                            💡 Mọi lần thêm/sửa điều khoản đều tự động lưu vết phiên bản <code>v1 ➔ v2</code> và bắn thông báo tới đúng nhóm đối tượng (Người mua / Người bán).
+                        </div>
+                    </div>
+                </div>
             </div>
-        </div>
+        </section>
+
+        <!-- KHU VỰC CÔNG KHAI (CẢ NGƯỜI MUA, NGƯỜI BÁN & ADMIN ĐỀU THẤY) -->
+        <section class="nv-adaptive-card p-4 shadow-sm">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 border-bottom pb-3 mb-3">
+                <div>
+                    <span class="badge bg-nvidia mb-1">VĂN BẢN PHÁP LÝ CÔNG KHAI TOÀN SÀN</span>
+                    <h5 class="fw-bold m-0">📖 Danh Mục Điều Khoản Minh Bạch Theo Từng Nhóm Quyền Lợi</h5>
+                </div>
+                <div class="d-flex flex-wrap gap-1" id="legalAudienceFilterBtns">
+                    <button type="button" class="btn btn-nvidia btn-sm fw-bold" data-aud="all" onclick="filterLegalClauses('all', this)">🌐 Tất cả đối tượng</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-aud="buyer" onclick="filterLegalClauses('buyer', this)">👤 Quyền lợi Người Mua</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-aud="seller" onclick="filterLegalClauses('seller', this)">🏪 Nghĩa vụ Người Bán (Shop)</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-aud="ai_ethics" onclick="filterLegalClauses('ai_ethics', this)">🤖 Đạo đức AI &amp; 10 SOP</button>
+                </div>
+            </div>
+
+            <div id="legalClausesContainer" class="row g-3"></div>
+        </section>
     </main>
 
-    <div id="sqlClauseModal" class="legal-modal-backdrop d-none">
-        <div class="bg-surface border p-4 shadow-lg" style="width: 680px; max-width: 95vw;">
-            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
-                <h5 class="fw-bold text-nvidia m-0" id="sqlModalTitle">Chỉnh Sửa Điều Khoản Pháp Lý</h5>
-                <button class="btn-close" onclick="closeSqlClauseModal()"></button>
-            </div>
-            <form id="sqlClauseForm">
-                <input type="hidden" id="sqlClauseId">
-                <div class="row g-2 mb-2">
-                    <div class="col-md-5">
-                        <label class="form-label small fw-bold">Chương / Phần</label>
-                        <input type="text" id="sqlChapter" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold">Mã Điều (VD: Điều 15)</label>
-                        <input type="text" id="sqlCode" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-bold">Đối tượng áp dụng</label>
-                        <select id="sqlAudience" class="form-select form-select-sm">
-                            <option value="all">Chung (Tất cả)</option>
-                            <option value="buyer">Người Mua (Buyer)</option>
-                            <option value="seller">Người Bán (Seller)</option>
-                            <option value="ethics">Quy tắc Đạo đức ACM/IEEE</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="row g-2 mb-2">
-                    <div class="col-md-8">
-                        <label class="form-label small fw-bold">Tiêu đề Điều khoản</label>
-                        <input type="text" id="sqlTitle" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-bold">Hiệu lực sau (ngày)</label>
-                        <input type="number" id="sqlDelayDays" class="form-control form-control-sm" value="3" min="0" required>
-                    </div>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small fw-bold">Nội dung chi tiết</label>
-                    <textarea id="sqlContent" class="form-control form-control-sm" rows="6" required></textarea>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-bold">Lý do sửa đổi (Công khai trong lịch sử phiên bản)</label>
-                    <input type="text" id="sqlChangeNote" class="form-control form-control-sm" placeholder="VD: Cập nhật thời hạn đóng băng Escrow từ 3 lên 7 ngày...">
-                </div>
-                <div class="d-flex justify-content-end gap-2">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closeSqlClauseModal()">Hủy</button>
-                    <button type="submit" class="btn btn-nvidia btn-sm px-4">Lưu & Công Bố Lịch Hiệu Lực</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <div id="footer-placeholder"></div>
-
     <script src="/core/main.js"></script>
     <script src="/services/legal/terms.js"></script>
 </body>

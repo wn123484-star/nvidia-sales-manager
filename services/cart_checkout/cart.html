@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Giỏ Hàng Của Bạn (Tích Hợp Nhãn Mèo AI Đề Xuất) - Nivida</title>
+    <title>Giỏ Hàng Của Bạn (Chuẩn Hóa Thiết Kế & Nhãn Mèo AI) - Nivida</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/cart_checkout/checkout.css">
 </head>
@@ -12,8 +12,8 @@
     <main class="container py-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
-                <h3 class="fw-bold text-nvidia m-0">🛒 GIỎ HÀNG CỦA BẠN</h3>
-                <small class="text-muted">Các sản phẩm do Mèo Lỏng Trợ Lý AI tìm và tha vào giỏ sẽ được gắn huy hiệu <span class="badge rounded-pill" style="background:rgb(118,185,0); color:rgb(15,23,42);">🐱 Mèo AI Đề Xuất</span></small>
+                <h3 class="fw-bold text-nvidia m-0"><span class="nv-icon-slot" data-icon-key="cart" data-emoji="🛒" data-size="24">🛒</span> GIỎ HÀNG CỦA BẠN</h3>
+                <small class="text-muted">Các sản phẩm do Trợ Lý Mèo AI tìm và thêm vào giỏ sẽ được gắn huy hiệu <span class="badge rounded-pill" style="background:rgb(118,185,0); color:rgb(15,23,42);">🐱 Mèo AI Đề Xuất</span></small>
             </div>
             <div class="d-flex gap-2">
                 <a href="/services/compare/compare.html" class="btn btn-outline-info btn-sm fw-bold">📊 Đưa Giỏ Hàng Vào So Sánh</a>
@@ -25,7 +25,7 @@
                 <div class="bg-surface border p-3 shadow-sm" id="cartListContainer"></div>
             </div>
             <div class="col-lg-4">
-                <div class="bg-surface border p-3 shadow-sm">
+                <div class="bg-surface border p-3 shadow-sm cart-summary-sticky">
                     <h5 class="fw-bold border-bottom pb-2">Tóm Tắt Đơn Hàng</h5>
                     <div class="d-flex justify-content-between my-2 small">
                         <span>Tổng số món trong giỏ:</span>
@@ -60,7 +60,7 @@
                         <div class="text-center py-5 text-muted">
                             <div class="fs-1 mb-2">🛒</div>
                             <h6 class="fw-bold">Giỏ hàng của bạn đang trống</h6>
-                            <p class="small mb-3">Bạn có thể bấm vào Mèo Lỏng AI ở góc dưới và gõ lệnh (VD: "Tìm bàn phím cơ", "Mua chuột gaming") để Mèo tự trèo lên tìm và tha đồ vào giỏ nhé!</p>
+                            <p class="small mb-3">Bạn có thể bấm vào Trợ Lý Mèo AI ở góc dưới trái và gõ lệnh (VD: "Tìm bàn phím cơ", "Mua chuột gaming") để Mèo tự động tìm và thêm vào giỏ nhé!</p>
                             <a href="/services/home/index.html" class="btn btn-nvidia btn-sm px-4">Khám phá sản phẩm ngay</a>
                         </div>`;
                     document.getElementById('cartSubtotal').textContent = '0 Xu';
@@ -89,8 +89,8 @@
                         : '';
 
                     return `
-                        <div class="d-flex justify-content-between align-items-center border-bottom py-3 gap-2 flex-wrap"
-                             style="${isCat ? 'background:rgba(118,185,0,0.06); border-left:4px solid rgb(118,185,0); padding-left:10px; border-radius:6px;' : ''}">
+                        <div class="d-flex justify-content-between align-items-center border-bottom cart-item-row gap-2 flex-wrap"
+                             style="${isCat ? 'background:rgba(118,185,0,0.06); border-left:4px solid rgb(118,185,0); padding-left:12px; border-radius:6px;' : ''}">
                             <div style="max-width: 60%;">
                                 <div class="d-flex align-items-center flex-wrap gap-1 mb-1">
                                     <a href="/services/product/product-detail.html?id=${item.id}" class="fw-bold text-decoration-none text-reset">${item.name}</a>
@@ -102,8 +102,8 @@
                                 </div>
                             </div>
                             <div class="d-flex align-items-center gap-2">
-                                <input type="number" min="1" value="${item.quantity}" class="form-control form-control-sm" style="width:68px" onchange="updateQty(${idx}, this.value)">
-                                <strong class="text-nvidia" style="min-width:105px; text-align:right;">${formatVND(line)}</strong>
+                                <input type="number" min="1" value="${item.quantity}" class="form-control form-control-sm" style="width:72px; min-height:34px;" onchange="updateQty(${idx}, this.value)">
+                                <strong class="text-nvidia" style="min-width:110px; text-align:right;">${formatVND(line)}</strong>
                                 <button class="btn btn-sm btn-outline-danger" onclick="removeItem(${idx})">✕</button>
                             </div>
                         </div>
@@ -113,6 +113,7 @@
                 document.getElementById('cartSubtotal').textContent = formatVND(total);
                 if (totalCntEl) totalCntEl.textContent = `${totalQty} món`;
                 if (catCntEl) catCntEl.textContent = `${catSuggestedQty} món`;
+                if (typeof refreshAllWebIconsOnPage === 'function') refreshAllWebIconsOnPage();
             } catch (e) {}
         }
 

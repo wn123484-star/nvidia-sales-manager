@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ngân Hàng Số NVIDIA PAY — Nạp Tiền Tự Do, Quét QR &amp; Bảo Mật Mua Hàng</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/core/global.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        .nv-bank-card-visual {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #365314 100%);
+            border: 2px solid #76b900;
+            border-radius: 20px;
+            padding: 24px;
+            color: #ffffff;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+            position: relative;
+            overflow: hidden;
+        }
+        .nv-bank-chip {
+            width: 46px;
+            height: 34px;
+            border-radius: 6px;
+            background: linear-gradient(135deg, #facc15 0%, #ca8a04 100%);
+            border: 1px solid #fef08a;
+        }
+    </style>
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container py-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div>
+                <span class="badge bg-nvidia mb-1">HỆ SINH THÁI TÀI CHÍNH &amp; BẢO LÃNH ĐƠN HÀNG ESCROW</span>
+                <h3 class="fw-bold m-0">🏦 Ngân Hàng Số NVIDIA PAY — Quản Lý Số Dư, Nạp Tiền Tự Do &amp; Quét QR</h3>
+                <small class="text-muted">Nạp tiền thoải mái theo số tiền mong muốn • Quét mã QR thanh toán đơn hàng • Bảo mật mua hàng bằng Mã PIN 6 số</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/services/cart_checkout/checkout.html" class="btn btn-nvidia btn-sm fw-bold px-3 py-2">💳 Sang Trang Thanh Toán Đơn Hàng ➔</a>
+                <a href="/services/home/index.html" class="btn btn-outline-secondary btn-sm py-2">🏠 Trang Chủ</a>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-lg-7">
+                <div class="nv-bank-card-visual mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <div class="small text-warning fw-bold">NVIDIA TECH-BANK • NVX PLATINUM CARD</div>
+                            <h5 class="fw-bold m-0 text-white">TÀI KHOẢN NGÂN HÀNG &amp; VÍ ESCROW</h5>
+                        </div>
+                        <div class="nv-bank-chip"></div>
+                    </div>
+
+                    <div class="my-3">
+                        <div class="small text-light opacity-75">Số dư khả dụng hiện tại:</div>
+                        <div class="display-5 fw-bold" style="color: #76b900;" id="bankPageBalanceText">25.000.000 ₫</div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-end pt-2 border-top border-secondary">
+                        <div>
+                            <div class="small text-light opacity-75">Số tài khoản (NAPAS 247):</div>
+                            <div class="fs-5 fw-bold font-monospace" id="bankPageAccountNo">8888 9999 2026</div>
+                            <div class="small text-warning fw-semibold" id="bankPageHolderName">NGUYEN VAN KHACH</div>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-success mb-1">🛡️ Đã bật Bảo mật PIN 6 số</span>
+                            <div class="small text-light">Ví Xu: <strong id="bankPageCoinsText" class="text-warning">15.000 Xu</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="nv-adaptive-card p-4 shadow-sm">
+                    <h5 class="fw-bold text-nvidia border-bottom pb-2 mb-3">➕ Nạp Tiền Tự Do Vào Tài Khoản NVIDIA PAY (Không Giới Hạn)</h5>
+                    <p class="small text-muted mb-2">Chọn mệnh giá nạp nhanh hoặc tự nhập bất kỳ số tiền nào bạn muốn nạp vào tài khoản:</p>
+
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="quickFillTopup(1000000)">+1.000.000đ</button>
+                        <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="quickFillTopup(5000000)">+5.000.000đ</button>
+                        <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="quickFillTopup(20000000)">+20.000.000đ</button>
+                        <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="quickFillTopup(50000000)">+50.000.000đ</button>
+                        <button type="button" class="btn btn-outline-warning btn-sm fw-bold" onclick="quickFillTopup(100000000)">+100.000.000đ</button>
+                        <button type="button" class="btn btn-outline-info btn-sm fw-bold" onclick="quickFillTopup(500000000)">+500.000.000đ</button>
+                    </div>
+
+                    <form onsubmit="submitBankTopup(event)" class="row g-2 align-items-end">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">Số tiền muốn nạp (VNĐ) *</label>
+                            <input type="number" id="bankTopupAmountInput" class="form-control fw-bold text-nvidia fs-5" value="10000000" min="1000" step="1000" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Ghi chú nguồn nạp</label>
+                            <input type="text" id="bankTopupNoteInput" class="form-control" value="Nạp tiền ngân hàng NVIDIA PAY">
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-nvidia w-100 fw-bold py-2">⚡ Nạp Tiền Ngay</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="nv-adaptive-card p-4 shadow-sm mb-4 text-center">
+                    <span class="badge bg-nvidia mb-1">MÃ QR NGÂN HÀNG ĐỘNG (VIETQR / NVXPAY)</span>
+                    <h5 class="fw-bold mb-2">📲 Quét Mã QR Nạp Tiền / Thanh Toán Đơn Hàng</h5>
+                    <div class="qr-clean-box p-3 bg-white rounded-4 border border-2 border-success d-inline-block my-2">
+                        <div id="bankPageQrCanvas"></div>
+                    </div>
+                    <div class="small text-muted mb-3">Mã QR chứa định danh STK <code>888899992026</code> &amp; số tiền nạp/thanh toán</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-nvidia btn-sm flex-fill fw-bold py-2" onclick="simulateScanQrTopupNow()">
+                            📷 Quét QR Để Nhận Ngay Số Tiền Đang Nhập
+                        </button>
+                        <a href="/services/cart_checkout/checkout.html?tab=bank" class="btn btn-outline-info btn-sm py-2">
+                            🛒 Quét QR Trả Tiền Giỏ Hàng
+                        </a>
+                    </div>
+                </div>
+
+                <div class="nv-adaptive-card p-4 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold text-nvidia m-0">🔐 Cơ Chế Bảo Mật Mua Hàng (Mã PIN Giao Dịch)</h6>
+                        <span class="badge bg-success">Mặc định: 123456</span>
+                    </div>
+                    <p class="small text-muted mb-2">Mã PIN này được yêu cầu khi bạn bấm Thanh toán đơn hàng bằng số dư Ngân hàng NVIDIA PAY để chống đặt hàng trái phép.</p>
+                    <form onsubmit="saveNewPurchasePin(event)" class="d-flex gap-2">
+                        <input type="password" id="bankNewPinInput" class="form-control form-control-sm font-monospace text-center fw-bold" maxlength="6" placeholder="Nhập PIN mới (4-6 số, VD: 123456)" required>
+                        <button type="submit" class="btn btn-warning text-dark btn-sm fw-bold text-nowrap px-3">🔑 Lưu Mã PIN</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="nv-adaptive-card p-4 shadow-sm">
+            <h5 class="fw-bold text-nvidia mb-3">📜 Sao Kê Biến Động Số Dư &amp; Giao Dịch Bảo Mật NVIDIA PAY</h5>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead>
+                        <tr>
+                            <th>Mã Giao Dịch</th>
+                            <th>Loại GD</th>
+                            <th>Nội Dung Chi Tiết</th>
+                            <th class="text-end">Số Tiền Biến Động</th>
+                            <th class="text-end">Số Dư Sau GD</th>
+                            <th class="text-end">Thời Gian</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bankTransactionsTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script>
+        function getActiveUserId() {
+            const u = typeof getAuthUser === 'function' ? getAuthUser() : JSON.parse(localStorage.getItem('nvidia_user') || 'null');
+            return u && u.id ? u.id : 1;
+        }
+
+        function renderBankQrCode(amountVal = 10000000) {
+            const box = document.getElementById('bankPageQrCanvas');
+            if (!box || typeof QRCode === 'undefined') return;
+            box.innerHTML = '';
+            new QRCode(box, {
+                text: `NVXPAY|888899992026|${Math.round(amountVal)}`,
+                width: 148,
+                height: 148,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.L
+            });
+        }
+
+        function quickFillTopup(amt) {
+            const inp = document.getElementById('bankTopupAmountInput');
+            if (inp) inp.value = amt;
+            renderBankQrCode(amt);
+        }
+
+        async function loadBankWalletPage() {
+            const uid = getActiveUserId();
+            try {
+                const res = await fetch(`/api/settings/bank-wallet?user_id=${uid}`);
+                const data = await res.json();
+                document.getElementById('bankPageBalanceText').textContent = Number(data.bank_balance || 0).toLocaleString('vi-VN') + ' ₫';
+                document.getElementById('bankPageAccountNo').textContent = data.account_no || '8888 9999 2026';
+                document.getElementById('bankPageHolderName').textContent = data.account_holder || 'KHACH HANG NVIDIA';
+                document.getElementById('bankPageCoinsText').textContent = Number(data.coins || 0).toLocaleString('vi-VN') + ' Xu';
+
+                const tbody = document.getElementById('bankTransactionsTableBody');
+                const txs = data.transactions || [];
+                if (tbody) {
+                    if (!txs.length) {
+                        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-3 text-muted">Chưa có biến động số dư nào. Hãy bấm [⚡ Nạp Tiền Ngay] để trải nghiệm!</td></tr>`;
+                    } else {
+                        tbody.innerHTML = txs.map(t => {
+                            const isPlus = Number(t.amount) >= 0;
+                            return `
+                                <tr>
+                                    <td class="font-monospace fw-bold">${t.tx_code}</td>
+                                    <td><span class="badge ${isPlus ? 'bg-success' : 'bg-info text-dark'}">${t.tx_type}</span></td>
+                                    <td>${t.note || ''}</td>
+                                    <td class="text-end fw-bold ${isPlus ? 'text-nvidia' : 'text-warning'}">${isPlus ? '+' : ''}${Number(t.amount).toLocaleString('vi-VN')} ₫</td>
+                                    <td class="text-end fw-bold">${Number(t.balance_after).toLocaleString('vi-VN')} ₫</td>
+                                    <td class="text-end text-muted">${t.created_at || ''}</td>
+                                </tr>
+                            `;
+                        }).join('');
+                    }
+                }
+                const amt = Number(document.getElementById('bankTopupAmountInput')?.value || 10000000);
+                renderBankQrCode(amt);
+            } catch (e) {}
+        }
+
+        async function submitBankTopup(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const uid = getActiveUserId();
+            const amount = Number(document.getElementById('bankTopupAmountInput')?.value || 0);
+            const note = document.getElementById('bankTopupNoteInput')?.value || 'Nạp tiền tự do NVIDIA PAY';
+            try {
+                const res = await fetch('/api/settings/bank-wallet/topup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: uid, amount, note })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    if (typeof notifyToast === 'function') notifyToast(data.error || 'Lỗi nạp tiền!', 'warning');
+                    return;
+                }
+                if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+                loadBankWalletPage();
+            } catch (err) {}
+        }
+
+        function simulateScanQrTopupNow() {
+            const noteInp = document.getElementById('bankTopupNoteInput');
+            if (noteInp) noteInp.value = 'Quét mã QR Ngân hàng nạp tiền tự động';
+            submitBankTopup(null);
+        }
+
+        async function saveNewPurchasePin(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const uid = getActiveUserId();
+            const newPin = document.getElementById('bankNewPinInput')?.value.trim() || '';
+            try {
+                const res = await fetch('/api/settings/bank-wallet/set-pin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: uid, new_pin: newPin })
+                });
+                const data = await res.json();
+                if (typeof notifyToast === 'function') notifyToast(data.message || data.error, res.ok ? 'success' : 'warning');
+                if (res.ok) document.getElementById('bankNewPinInput').value = '';
+            } catch (err) {}
+        }
+
+        document.addEventListener('DOMContentLoaded', loadBankWalletPage);
+    </script>
+</body>
+</html>

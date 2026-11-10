@@ -2,6 +2,9 @@ import re
 from datetime import datetime, timedelta
 from flask import Blueprint, request, jsonify
 from database.db_manager import get_db, query_db, execute_db
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 
 bp = Blueprint("legal_service", __name__)
 
@@ -14,57 +17,125 @@ def get_timestamps(delay_days=3):
 
 def ensure_legal_notification_table():
     conn = get_db()
-    cur = conn.cursor()
-    cur.execute(
-        """CREATE TABLE IF NOT EXISTS user_notifications (
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_notifications (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
-            product_id INTEGER DEFAULT 0,
-            order_id INTEGER DEFAULT 0,
-            notif_type TEXT DEFAULT 'wishlist_sale',
+            notif_type TEXT DEFAULT 'legal_update',
             title TEXT NOT NULL,
             message TEXT NOT NULL,
-            discount_pct REAL DEFAULT 0,
-            link_url TEXT DEFAULT '/services/home/index.html',
+            product_id INTEGER DEFAULT NULL,
             is_read INTEGER DEFAULT 0,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(id)
-        )"""
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS legal_email_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            article_code TEXT,
+            recipient_email TEXT,
+            audience TEXT,
+            delivery_mode TEXT,
+            status TEXT,
+            sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
     )
     conn.commit()
     conn.close()
 
 
-def broadcast_legal_update_notification(article_code, title, audience, version, effective_date, change_note=""):
+@bp.route("/email-logs", methods=["GET"])
+def get_legal_email_audit_logs():
     ensure_legal_notification_table()
-    aud = (audience or "all").strip().lower()
-    if aud == "buyer":
-        users = query_db("SELECT id FROM users WHERE role = 'user' OR role = 'admin'")
-        aud_label = "Người Mua Hàng"
-    elif aud == "seller":
-        users = query_db("SELECT id FROM users WHERE role IN ('seller', 'admin')")
-        aud_label = "Chủ Gian Hàng (Seller)"
-    else:
-        users = query_db("SELECT id FROM users")
-        aud_label = "Toàn bộ Thành viên & Đối tác"
-
-    notif_title = f"⚖️ [THÔNG BÁO ĐẶC BIỆT] Cập nhật {article_code} (Bản v{version})"
-    note_part = f" Lý do: {change_note}." if change_note else ""
-    notif_msg = (
-        f"Sàn Nivida vừa ban hành cập nhật điều khoản \"{article_code}: {title}\" dành cho {aud_label}.{note_part} "
-        f"Có hiệu lực từ: {effective_date}. Bấm để xem chi tiết nội dung thay đổi (Highlight Diff)!"
-    )
-    link_url = f"/services/legal/terms.html?audience={aud if aud in ('buyer', 'seller', 'ethics') else 'all'}"
-
     conn = get_db()
-    cur = conn.cursor()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM legal_email_logs ORDER BY id DESC LIMIT 50")
+    logs = [dict(r) for r in cursor.fetchall()]
+    cursor.execute("SELECT COUNT(*) FROM user_notifications WHERE notif_type = 'legal_update'")
+    notif_count = int(cursor.fetchone()[0] or 0)
+    conn.close()
+    return jsonify({
+        "ok": True,
+        "email_logs": logs,
+        "total_broadcast_notifications": notif_count
+    }), 200
+
+
+def broadcast_legal_update_notification(article_code, title, audience, version, effective_date, change_note):
+    ensure_legal_notification_table()
+    conn = get_db()
+    cursor = conn.cursor()
+    if audience == "seller":
+        cursor.execute("SELECT id, email, full_name FROM users WHERE role IN ('seller', 'admin')")
+        aud_label = "Người Bán (Shop)"
+    elif audience == "buyer":
+        cursor.execute("SELECT id, email, full_name FROM users WHERE role IN ('buyer', 'admin')")
+        aud_label = "Người Mua Hàng"
+    else:
+        cursor.execute("SELECT id, email, full_name FROM users")
+        aud_label = "Toàn bộ Thành viên & Đạo đức AI"
+    users = [dict(r) for r in cursor.fetchall()]
+    notif_title = f"⚖️ Cập nhật Điều khoản {article_code} (v{version}) - Hiệu lực: {effective_date}"
+    notif_msg = (
+        f"Điều khoản [{article_code}: {title}] dành cho {aud_label} vừa được cập nhật lên phiên bản v{version}. "
+        f"Ghi chú sửa đổi: {change_note or 'Chuẩn hóa quy định minh bạch sàn'}. "
+        f"Thời điểm có hiệu lực: {effective_date}."
+    )
     for u in users:
-        cur.execute(
-            """INSERT INTO user_notifications
-               (user_id, product_id, order_id, notif_type, title, message, discount_pct, link_url, is_read)
-               VALUES (?, 0, 0, 'legal_update', ?, ?, 0, ?, 0)""",
-            (u["id"], notif_title, notif_msg, link_url)
+        cursor.execute(
+            """
+            INSERT INTO user_notifications (user_id, notif_type, title, message, is_read)
+            VALUES (?, 'legal_update', ?, ?, 0)
+            """,
+            (u["id"], notif_title, notif_msg)
         )
+    cursor.execute("SELECT * FROM ai_settings WHERE id = 1")
+    ai_row = cursor.fetchone()
+    ai_cfg = dict(ai_row) if ai_row else {}
+    sender_email = (ai_cfg.get("google_mail_sender") or "").strip()
+    app_password = (ai_cfg.get("google_app_password") or "").strip()
+    enable_email = int(ai_cfg.get("enable_legal_email_notify", 1) or 1)
+    if enable_email:
+        smtp_ready = bool(sender_email and app_password and "@" in sender_email)
+        for u in users:
+            recipient = (u.get("email") or "").strip()
+            if not recipient or "@" not in recipient:
+                continue
+            delivery_mode = "GOOGLE_SMTP_KEY" if smtp_ready else "SIMULATED_EMAIL_QUEUE"
+            delivery_status = "sent"
+            if smtp_ready:
+                try:
+                    mime_msg = MIMEMultipart("alternative")
+                    mime_msg["Subject"] = notif_title
+                    mime_msg["From"] = sender_email
+                    mime_msg["To"] = recipient
+                    html_body = f"""
+                    <div style="font-family:Arial,sans-serif;padding:18px;border:2px solid rgb(118,185,0);border-radius:10px;">
+                        <h3 style="color:rgb(118,185,0);margin-top:0;">THÔNG BÁO CẬP NHẬT ĐIỀU KHOẢN - NVIDIA STORE</h3>
+                        <p>Xin chào <strong>{u.get('full_name') or recipient}</strong>,</p>
+                        <p>{notif_msg}</p>
+                        <p style="font-size:12px;color:rgb(100,116,139);">Email tự động từ hệ thống Pháp lý & Minh bạch Nivida Store.</p>
+                    </div>
+                    """
+                    mime_msg.attach(MIMEText(html_body, "html", "utf-8"))
+                    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=6) as server:
+                        server.login(sender_email, app_password)
+                        server.sendmail(sender_email, [recipient], mime_msg.as_string())
+                except Exception:
+                    delivery_mode = "GOOGLE_KEY_FALLBACK_LOG"
+                    delivery_status = "logged_fallback"
+            cursor.execute(
+                """
+                INSERT INTO legal_email_logs (article_code, recipient_email, audience, delivery_mode, status)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (article_code, recipient, audience, delivery_mode, delivery_status)
+            )
     conn.commit()
     conn.close()
     return len(users)

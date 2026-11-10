@@ -1,23 +1,8 @@
-.timeline-steps {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 12px 0;
+[id="trackQueryInput"] {
+    min-height: 44px;
+    font-size: 0.95rem;
 }
 
-.timeline-step {
-    flex: 1;
-    padding: 8px;
-    border-radius: 6px;
-    border: 1px solid var(--border-color);
-    text-align: center;
-    font-size: 0.76rem;
-    opacity: 0.45;
-}
-
-.timeline-step.done {
-    opacity: 1;
-    border-color: var(--primary-accent);
-    background: rgba(118, 185, 0, 0.12);
-    font-weight: 700;
+[id="trackingResultsContainer"] {
+    min-height: 240px;
 }

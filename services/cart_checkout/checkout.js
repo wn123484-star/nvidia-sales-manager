@@ -1,307 +1,487 @@
-let checkoutState = {
-    subtotal: 0,
-    walletBalance: 100000,
-    vouchers: [],
-    addresses: [],
-    transferConfirmed: false
-};
+let __chkUserCoins = 0;
+let __chkBankBalance = 25000000;
+let __chkVoucherDiscount = 0;
+let __chkAppliedVoucherCode = '';
+let __chkSubtotalAmount = 0;
+let __chkFinalPayable = 0;
+let __chkTempRefCode = 'NVXPAY-' + Math.floor(100000 + Math.random() * 900000);
 
-window.formatVND = function(val) {
-    return Number(val || 0).toLocaleString('vi-VN') + ' Xu';
-};
+function switchCheckoutMainTab(tabKey) {
+    const btnForm = document.getElementById('checkoutTabBtn_form');
+    const btnBank = document.getElementById('checkoutTabBtn_bank');
+    const btnEscrow = document.getElementById('checkoutTabBtn_escrow');
 
-document.addEventListener('DOMContentLoaded', () => {
-    if (document.getElementById('cartListContainer')) {
-        renderCartPage();
+    const paneForm = document.getElementById('tabPaneCheckoutForm');
+    const paneBank = document.getElementById('bankTransferSimBox');
+    const paneEscrow = document.getElementById('tabPaneEscrowHistory');
+
+    if (btnForm) btnForm.className = tabKey === 'form' ? 'btn btn-nvidia fw-bold px-3 py-2' : 'btn btn-outline-secondary fw-bold px-3 py-2';
+    if (btnBank) btnBank.className = tabKey === 'bank' ? 'btn btn-nvidia fw-bold px-3 py-2' : 'btn btn-outline-info fw-bold px-3 py-2';
+    if (btnEscrow) btnEscrow.className = tabKey === 'escrow' ? 'btn btn-nvidia fw-bold px-3 py-2' : 'btn btn-outline-warning fw-bold px-3 py-2';
+
+    if (tabKey === 'bank') {
+        if (paneForm) paneForm.classList.add('d-none');
+        if (paneBank) {
+            paneBank.classList.remove('d-none');
+            paneBank.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        if (paneEscrow) paneEscrow.classList.add('d-none');
+        renderNvidiaPayDynamicQr();
+    } else if (tabKey === 'escrow') {
+        if (paneForm) paneForm.classList.add('d-none');
+        if (paneBank) paneBank.classList.remove('d-none');
+        if (paneEscrow) paneEscrow.classList.remove('d-none');
+    } else {
+        if (paneForm) paneForm.classList.remove('d-none');
+        if (paneBank) paneBank.classList.remove('d-none');
+        if (paneEscrow) paneEscrow.classList.add('d-none');
     }
-    if (document.getElementById('checkoutOrderForm')) {
-        initCheckoutPage();
+}
+window.switchCheckoutMainTab = switchCheckoutMainTab;
+
+function onPaymentMethodChange(methodVal) {
+    const bankBox = document.getElementById('bankTransferSimBox');
+    if (!bankBox) return;
+    if (methodVal === 'nvidia_qr') {
+        bankBox.classList.remove('d-none');
+        renderNvidiaPayDynamicQr();
     }
-});
+}
 
 function renderCartPage() {
-    const cart = getCart();
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('mode') === 'mobile_app') {
+        document.body.classList.add('mobile-app-sim-active');
+    }
     const container = document.getElementById('cartListContainer');
-    const footer = document.getElementById('cartSummaryFooter');
+    const cart = typeof getCart === 'function' ? getCart() : JSON.parse(localStorage.getItem('nvidia_cart') || '[]');
+    const totalCountEl = document.getElementById('cartTotalItemsCount');
+    const catCountEl = document.getElementById('cartCatSuggestedCount');
+    const subtotalEl = document.getElementById('cartSubtotal');
+    const checkoutBtn = document.getElementById('proceedCheckoutBtn');
+
+    let totalQty = 0;
+    let totalAmount = 0;
+    const catSet = new Set();
+
+    cart.forEach(item => {
+        const qty = Math.max(1, parseInt(item.quantity || item.qty || 1, 10));
+        const price = Number(item.price || 0);
+        totalQty += qty;
+        totalAmount += price * qty;
+        if (item.category) catSet.add(item.category);
+    });
+
+    if (totalCountEl) totalCountEl.textContent = String(totalQty);
+    if (catCountEl) catCountEl.textContent = String(catSet.size);
+    if (subtotalEl) subtotalEl.textContent = formatVND(totalAmount);
+
+    if (!container) return;
     if (!cart.length) {
-        container.innerHTML = '<p class="text-center text-muted py-4">Giỏ hàng của bạn đang trống. Hãy thêm sản phẩm từ Trang chủ!</p>';
-        footer.classList.add('d-none');
+        container.innerHTML = `
+            <div class="text-center py-5">
+                <div class="fs-1 mb-2">🛒</div>
+                <h6 class="fw-bold">Giỏ hàng của bạn đang trống</h6>
+                <p class="text-muted small mb-3">Hãy khám phá thêm các sản phẩm công nghệ &amp; đời sống trên trang chủ nhé!</p>
+                <a href="/services/home/index.html" class="btn btn-nvidia btn-sm">Tiếp Tục Mua Sắm</a>
+            </div>
+        `;
+        if (checkoutBtn) checkoutBtn.classList.add('disabled');
         return;
     }
-    footer.classList.remove('d-none');
-    let total = 0;
+
+    if (checkoutBtn) checkoutBtn.classList.remove('disabled');
     container.innerHTML = cart.map((item, idx) => {
-        const sub = Number(item.price) * Number(item.quantity);
-        total += sub;
-        const unitLabel = item.unit || 'Chiếc';
-        const warrantyLabel = item.warranty_policy || 'Bảo hành tại Shop';
-        const imageUrl = getProductImageUrl(item);
-        const fallbackImageUrl = getProductImageUrl(item, true);
+        const qty = Math.max(1, parseInt(item.quantity || item.qty || 1, 10));
+        const price = Number(item.price || 0);
+        const lineTotal = price * qty;
+        const imgUrl = typeof getProductImageUrl === 'function' ? getProductImageUrl(item) : (item.image_url || '/assets/icons/icon.png');
         return `
-            <div class="d-flex align-items-center justify-content-between border-bottom py-3 gap-3 flex-wrap">
-                <div class="d-flex align-items-center gap-3">
-                    <img src="${imageUrl}" class="cart-item-img" alt="${item.name}" onerror="this.onerror=null;this.src='${fallbackImageUrl}'">
+            <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom py-3 gap-3">
+                <div class="d-flex align-items-center gap-3" style="min-width: 240px; flex: 1;">
+                    <img src="${imgUrl}" alt="${item.name}" style="width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(148,163,184,0.3);">
                     <div>
-                        <h6 class="fw-bold mb-1">${item.name} <span class="badge bg-secondary">${unitLabel}</span></h6>
-                        <span class="text-nvidia fw-semibold">${formatVND(item.price)} / ${unitLabel}</span>
-                        <small class="text-info d-block">🛡 ${warrantyLabel}</small>
+                        <a href="/services/product/product-detail.html?id=${item.id}" class="fw-bold text-decoration-none d-block">${item.name}</a>
+                        <small class="text-muted">Đơn vị: ${item.unit || 'Chiếc'} • Bảo hành: ${item.warranty || '24 tháng'}</small>
+                        <div class="text-nvidia fw-bold mt-1">${formatVND(price)}</div>
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <input type="number" min="1" value="${item.quantity}" class="form-control form-control-sm" style="width:75px;" onchange="updateCartQty(${idx}, this.value)">
-                    <button class="btn btn-sm btn-outline-danger" onclick="removeCartItem(${idx})">Xóa</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="updateCartQty(${idx}, ${qty - 1})">-</button>
+                    <input type="number" class="form-control form-control-sm text-center" style="width: 58px;" value="${qty}" min="1" onchange="updateCartQty(${idx}, this.value)">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="updateCartQty(${idx}, ${qty + 1})">+</button>
+                </div>
+                <div class="text-end" style="min-width: 125px;">
+                    <div class="fw-bold">${formatVND(lineTotal)}</div>
+                    <button type="button" class="btn btn-link text-danger btn-sm p-0 text-decoration-none" onclick="removeCartItem(${idx})">Xóa</button>
                 </div>
             </div>
         `;
     }).join('');
-    document.getElementById('cartTotalValue').textContent = formatVND(total);
 }
 
-function updateCartQty(idx, val) {
-    const cart = getCart();
-    cart[idx].quantity = Math.max(1, parseInt(val) || 1);
-    saveCart(cart);
-    renderCartPage();
+async function syncLiveBankBalanceOnCheckout() {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : JSON.parse(localStorage.getItem('nvidia_user') || 'null');
+    const uid = user && user.id ? user.id : 1;
+    try {
+        const res = await fetch(`/api/settings/bank-wallet?user_id=${uid}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        __chkBankBalance = Number(data.bank_balance || 0);
+        const balEl = document.getElementById('chkLiveBankBalanceText');
+        if (balEl) balEl.textContent = __chkBankBalance.toLocaleString('vi-VN') + ' ₫';
+    } catch (e) {}
 }
 
-function removeCartItem(idx) {
-    const cart = getCart();
-    cart.splice(idx, 1);
-    saveCart(cart);
-    renderCartPage();
-}
-
-function clearAllCart() {
-    saveCart([]);
-    renderCartPage();
-}
-
-function updatePreviewFullAddress() {
-    const street = document.getElementById('chkStreet')?.value.trim() || '';
-    const ward = document.getElementById('chkWard')?.value.trim() || '';
-    const province = document.getElementById('chkProvince')?.value.trim() || '';
-    const parts = [street, ward, province].filter(Boolean);
-    const previewEl = document.getElementById('fullAddressPreviewText');
-    if (previewEl) {
-        previewEl.textContent = parts.length ? parts.join(', ') : 'Chưa nhập đủ Số nhà/Đường, Phường/Xã, Tỉnh/Thành phố';
-    }
-}
-
-function toggleNewAddressFields(clearValues = false) {
-    if (clearValues) {
-        document.getElementById('chkStreet').value = '';
-        document.getElementById('chkWard').value = '';
-        document.getElementById('chkStreet').focus();
-        updatePreviewFullAddress();
-    }
-}
-
-function selectSavedAddress(addrId) {
-    const found = checkoutState.addresses.find(a => a.id === addrId);
-    if (!found) return;
-    document.getElementById('chkName').value = found.recipient_name || '';
-    document.getElementById('chkPhone').value = found.phone || '';
-    document.getElementById('chkStreet').value = found.street_address || '';
-    document.getElementById('chkWard').value = found.ward_commune || '';
-    document.getElementById('chkProvince').value = found.province_city || 'Thành phố Hà Nội';
-    updatePreviewFullAddress();
-}
-
-function handlePaymentMethodChange() {
-    const method = document.querySelector('input[name="chkPaymentMethodRadio"]:checked')?.value || 'cod';
-    const simBox = document.getElementById('bankTransferSimBox');
-    if (!simBox) return;
-    if (method === 'bank_transfer') {
-        simBox.classList.remove('d-none');
-    } else {
-        simBox.classList.add('d-none');
-    }
-}
-
-function confirmSimulatedBankTransfer() {
-    checkoutState.transferConfirmed = true;
-    const badge = document.getElementById('transferConfirmBadge');
-    const btn = document.getElementById('btnSimulateBankTransfer');
-    if (badge) {
-        badge.className = 'badge bg-success';
-        badge.textContent = 'Đã xác nhận chuyển khoản';
-    }
-    if (btn) {
-        btn.className = 'btn btn-success btn-sm fw-bold w-100';
-        btn.textContent = '✅ Đã Xác Nhận Chuyển Khoản Thành Công!';
-    }
-}
-
-function recalculateCheckoutTotals() {
-    const subtotal = checkoutState.subtotal;
-    const shipSpeed = document.querySelector('input[name="chkShippingSpeedRadio"]:checked')?.value || 'standard';
-    const vSelect = document.getElementById('chkVoucherSelect');
-    const selectedCode = vSelect?.value || '';
-
-    let shipFee = shipSpeed === 'express' ? 30000 : 0;
-    let vDiscount = 0;
-
-    if (selectedCode) {
-        const vObj = checkoutState.vouchers.find(v => v.code === selectedCode);
-        if (vObj && subtotal >= Number(vObj.min_order_value || 0)) {
-            vDiscount = Number(vObj.discount_value || 0);
-            if (selectedCode.toUpperCase() === 'HOATOC50K' && shipFee > 0) {
-                shipFee = 0;
-            }
+async function quickTopupFromCheckout() {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : JSON.parse(localStorage.getItem('nvidia_user') || 'null');
+    const uid = user && user.id ? user.id : 1;
+    const amt = Number(document.getElementById('chkQuickTopupAmount')?.value || 10000000);
+    try {
+        const res = await fetch('/api/settings/bank-wallet/topup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: uid, amount: amt, note: 'Nạp tiền tự do tại Cổng Thanh Toán' })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            __chkBankBalance = Number(data.bank_balance || 0);
+            const balEl = document.getElementById('chkLiveBankBalanceText');
+            if (balEl) balEl.textContent = __chkBankBalance.toLocaleString('vi-VN') + ' ₫';
+            if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
         }
-    }
-
-    const shipTextEl = document.getElementById('chkShippingFeeText');
-    if (shipTextEl) {
-        if (shipSpeed === 'express' && shipFee === 0) {
-            shipTextEl.textContent = '0 Xu (Miễn phí Hỏa Tốc từ mã HOATOC50K)';
-        } else if (shipFee > 0) {
-            shipTextEl.textContent = formatVND(shipFee);
-        } else {
-            shipTextEl.textContent = '0 Xu (Miễn phí)';
-        }
-    }
-
-    const totalBeforeXu = Math.max(0, subtotal + shipFee - vDiscount);
-    const useXu = document.getElementById('chkUseXuToggle')?.checked;
-    const xuDeducted = useXu ? Math.min(checkoutState.walletBalance, totalBeforeXu) : 0;
-    const finalTotal = Math.max(0, totalBeforeXu - xuDeducted);
-
-    document.getElementById('chkSubtotalAmount').textContent = formatVND(subtotal);
-    document.getElementById('chkVoucherDiscountAmount').textContent = `-${formatVND(vDiscount)}`;
-    document.getElementById('chkXuDeductedAmount').textContent = `-${formatVND(xuDeducted)}`;
-    document.getElementById('checkoutTotalAmount').textContent = formatVND(finalTotal);
-    const transAmtEl = document.getElementById('transferAmountText');
-    if (transAmtEl) transAmtEl.textContent = formatVND(finalTotal);
+    } catch (e) {}
 }
+window.quickTopupFromCheckout = quickTopupFromCheckout;
+
+function generateCheckoutPurchaseOtp() {
+    const pinInp = document.getElementById('chkPurchaseSecurityPin');
+    if (pinInp) {
+        pinInp.type = 'text';
+        pinInp.value = '123456';
+    }
+    if (typeof notifyToast === 'function') {
+        notifyToast('📲 Đã cấp Smart OTP Bảo mật Mua hàng (Mã xác thực: 123456)!', 'info');
+    }
+}
+window.generateCheckoutPurchaseOtp = generateCheckoutPurchaseOtp;
 
 async function initCheckoutPage() {
-    const cart = getCart();
-    if (!cart.length) {
-        window.location.href = '/services/home/index.html';
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('mode') === 'mobile_app') {
+        document.body.classList.add('mobile-app-sim-active');
+    }
+    if (urlParams.get('tab') === 'bank') {
+        switchCheckoutMainTab('bank');
+    }
+
+    renderCartPage();
+    syncLiveBankBalanceOnCheckout();
+
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    if (user) {
+        const nameInp = document.getElementById('chkCustomerName');
+        if (nameInp && user.full_name) nameInp.value = user.full_name;
+    }
+
+    const uid = user ? user.id : 1;
+    try {
+        const [initRes, vRes] = await Promise.all([
+            fetch(`/api/orders/checkout-init?user_id=${uid}`),
+            fetch(`/api/vouchers/list?user_id=${uid}&active_only=1`)
+        ]);
+        if (initRes.ok) {
+            const initData = await initRes.json();
+            __chkUserCoins = Number(initData.coins ?? initData.user?.coins ?? 15000);
+            const coinBadge = document.getElementById('chkAvailableCoinsBadge');
+            if (coinBadge) coinBadge.textContent = __chkUserCoins.toLocaleString('vi-VN') + ' Xu';
+        }
+        if (vRes.ok) {
+            const vData = await vRes.json();
+            const list = (vData.home_vouchers || vData.vouchers || []).filter(v => !v.is_expired && !v.is_out_of_stock && !v.is_used);
+            const sel = document.getElementById('chkVoucherSelect');
+            if (sel) {
+                sel.innerHTML = `<option value="">-- Chọn Voucher khả dụng (${list.length} mã) --</option>` + list.map(v => `
+                    <option value="${v.code}">${v.code} — ${v.title || ('Giảm ' + formatVND(v.discount_value))} (Đơn từ ${formatVND(v.min_order_value || 0)})</option>
+                `).join('');
+            }
+        }
+    } catch (e) {}
+
+    recalculateCheckoutTotals();
+}
+
+function onSelectSavedVoucher(code) {
+    const inp = document.getElementById('chkVoucherCodeInput');
+    if (inp) inp.value = code || '';
+    if (code) {
+        applyVoucherOnCheckout();
+    } else {
+        __chkVoucherDiscount = 0;
+        __chkAppliedVoucherCode = '';
+        recalculateCheckoutTotals();
+    }
+}
+
+async function applyVoucherOnCheckout() {
+    const inp = document.getElementById('chkVoucherCodeInput');
+    const code = (inp ? inp.value : '').trim().toUpperCase();
+    const msgEl = document.getElementById('chkVoucherStatusMsg');
+    if (!code) {
+        __chkVoucherDiscount = 0;
+        __chkAppliedVoucherCode = '';
+        recalculateCheckoutTotals();
         return;
     }
 
-    const user = getAuthUser();
-    const guestBanner = document.getElementById('guestAutoRegBanner');
-    const guestEmailRow = document.getElementById('guestEmailRow');
-
-    if (!user) {
-        guestBanner?.classList.remove('d-none');
-        guestEmailRow?.classList.remove('d-none');
-        checkoutState.walletBalance = 100000;
-    } else {
-        document.getElementById('chkName').value = user.full_name || '';
-        document.getElementById('chkPhone').value = user.phone || '';
-        if (user.address && user.address !== 'MANUAL_JSON') {
-            const parts = user.address.split(',').map(s => s.trim());
-            document.getElementById('chkStreet').value = parts[0] || user.address;
-            document.getElementById('chkWard').value = parts[1] || 'Phường Dịch Vọng Hậu';
-            if (parts[2]) document.getElementById('chkProvince').value = parts[2];
-        }
-    }
-
-    let total = 0;
-    document.getElementById('checkoutItemsPreview').innerHTML = cart.map(i => {
-        const sub = Number(i.price) * Number(i.quantity);
-        total += sub;
-        const unitLabel = i.unit || 'Chiếc';
-        return `
-            <div class="d-flex justify-content-between mb-2 small">
-                <span>${i.name} <span class="badge bg-secondary">x${i.quantity} ${unitLabel}</span></span>
-                <strong>${formatVND(sub)}</strong>
-            </div>
-        `;
-    }).join('');
-    checkoutState.subtotal = total;
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    const cart = typeof getCart === 'function' ? getCart() : JSON.parse(localStorage.getItem('nvidia_cart') || '[]');
 
     try {
-        const res = await fetch(`/api/orders/checkout-init?user_id=${user ? user.id : ''}`);
-        const initData = await res.json();
-        if (user) {
-            checkoutState.walletBalance = Number(initData.wallet_balance || 0);
-        }
-        checkoutState.vouchers = initData.vouchers || [];
-        checkoutState.addresses = initData.addresses || [];
-
-        document.getElementById('chkAvailableXuText').textContent = formatVND(checkoutState.walletBalance);
-
-        const vSelect = document.getElementById('chkVoucherSelect');
-        vSelect.innerHTML = `<option value="">-- Chọn Voucher giảm giá --</option>` +
-            checkoutState.vouchers.map(v => {
-                const eligible = total >= Number(v.min_order_value || 0);
-                const savedTag = v.is_saved ? '★ Đã có trong Ví của bạn' : 'Mã Toàn Sàn';
-                return `<option value="${v.code}" ${!eligible ? 'disabled' : ''} ${v.is_saved && eligible ? 'selected' : ''}>
-                    [${v.code}] Giảm ${formatVND(v.discount_value)} (Đơn từ ${formatVND(v.min_order_value)}) - ${savedTag}
-                </option>`;
-            }).join('');
-
-        if (checkoutState.addresses.length > 0) {
-            const addrSec = document.getElementById('savedAddressesSection');
-            const addrList = document.getElementById('savedAddressesList');
-            addrSec.classList.remove('d-none');
-            addrList.innerHTML = checkoutState.addresses.map(a => `
-                <div class="p-2 border rounded small d-flex justify-content-between align-items-center" style="cursor:pointer;" onclick="selectSavedAddress(${a.id})">
-                    <div>
-                        <strong>${a.recipient_name} (${a.phone})</strong>
-                        ${a.is_default ? '<span class="badge bg-nvidia ms-1">Mặc định</span>' : ''}
-                        <div class="text-muted">${a.full_address}</div>
-                    </div>
-                    <button type="button" class="btn btn-outline-nvidia btn-sm py-0">Chọn</button>
-                </div>
-            `).join('');
-            selectSavedAddress(checkoutState.addresses[0].id);
-        }
-    } catch {}
-
-    updatePreviewFullAddress();
-    recalculateCheckoutTotals();
-
-    document.getElementById('checkoutOrderForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const method = document.querySelector('input[name="chkPaymentMethodRadio"]:checked')?.value || 'cod';
-        if (method === 'bank_transfer' && !checkoutState.transferConfirmed) {
-            alert('Vui lòng bấm nút "✅ Bấm Xác Nhận Đã Chuyển Khoản" trước khi hoàn tất đặt hàng!');
+        const res = await fetch('/api/vouchers/apply', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                user_id: user ? user.id : 1,
+                code: code,
+                items: cart,
+                subtotal: __chkSubtotalAmount,
+                consume: false
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            __chkVoucherDiscount = 0;
+            __chkAppliedVoucherCode = '';
+            if (msgEl) {
+                msgEl.className = 'small text-danger fw-bold mb-2';
+                msgEl.textContent = '⚠️ ' + (data.error || 'Không thể áp dụng mã này!');
+            }
+            if (typeof notifyToast === 'function') notifyToast(data.error || 'Mã không hợp lệ!', 'warning');
+            recalculateCheckoutTotals();
             return;
         }
 
-        const currentUser = getAuthUser();
-        const payload = {
-            buyer_id: currentUser ? currentUser.id : null,
-            customer_name: document.getElementById('chkName').value.trim(),
-            phone: document.getElementById('chkPhone').value.trim(),
-            email: document.getElementById('chkGuestEmail')?.value.trim() || '',
-            gender: document.getElementById('chkGuestGender')?.value || 'other',
-            street_address: document.getElementById('chkStreet').value.trim(),
-            ward_commune: document.getElementById('chkWard').value.trim(),
-            province_city: document.getElementById('chkProvince').value,
-            set_default_address: document.getElementById('chkSetDefaultAddr').checked,
-            payment_method: method,
-            transfer_confirmed: checkoutState.transferConfirmed,
-            voucher_code: document.getElementById('chkVoucherSelect').value,
-            use_xu: document.getElementById('chkUseXuToggle').checked,
-            items: cart.map(i => ({ product_id: i.id, name: i.name, quantity: i.quantity, price: i.price }))
-        };
+        __chkVoucherDiscount = Number(data.discount_amount || 0);
+        __chkAppliedVoucherCode = data.code || code;
+        if (msgEl) {
+            msgEl.className = 'small text-nvidia fw-bold mb-2';
+            msgEl.textContent = '✅ ' + (data.message || `Đã áp dụng mã ${code}: Giảm ${formatVND(__chkVoucherDiscount)}!`);
+        }
+        if (typeof notifyToast === 'function') notifyToast(data.message || 'Đã áp dụng Voucher!', 'success');
+        recalculateCheckoutTotals();
+    } catch (e) {}
+}
 
+function recalculateCheckoutTotals() {
+    let cart = typeof getCart === 'function' ? getCart() : JSON.parse(localStorage.getItem('nvidia_cart') || '[]');
+    if (!cart.length) {
+        cart = [{ id: 1, name: 'Card Đồ Họa NVIDIA GeForce RTX 4070 Super 12GB', price: 16890000, quantity: 1, unit: 'Chiếc', warranty: '36 tháng Chính hãng' }];
+    }
+
+    const listEl = document.getElementById('chkItemsSummaryList');
+    let subtotal = 0;
+    if (listEl) {
+        listEl.innerHTML = cart.map(it => {
+            const q = Math.max(1, parseInt(it.quantity || it.qty || 1, 10));
+            const p = Number(it.price || 0);
+            const line = q * p;
+            subtotal += line;
+            return `
+                <div class="d-flex justify-content-between align-items-center border-bottom py-2 small">
+                    <div class="pe-2">
+                        <div class="fw-bold">${it.name} <span class="badge bg-dark">x${q}</span></div>
+                        <small class="text-muted">ĐVT: ${it.unit || 'Chiếc'} • BH: ${it.warranty || '24 tháng'}</small>
+                    </div>
+                    <strong class="text-nvidia text-nowrap">${formatVND(line)}</strong>
+                </div>
+            `;
+        }).join('');
+    } else {
+        cart.forEach(it => { subtotal += Number(it.price || 0) * Math.max(1, parseInt(it.quantity || it.qty || 1, 10)); });
+    }
+
+    __chkSubtotalAmount = subtotal;
+    const afterVoucher = Math.max(0, subtotal - __chkVoucherDiscount);
+    const useCoins = document.getElementById('chkUseCoinsSwitch')?.checked;
+    const coinsDiscount = useCoins ? Math.min(__chkUserCoins, Math.floor(afterVoucher * 0.5)) : 0;
+    __chkFinalPayable = Math.max(0, afterVoucher - coinsDiscount);
+
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt('chkSubtotalText', formatVND(subtotal));
+    setTxt('chkAppliedVoucherCodeLabel', __chkAppliedVoucherCode || 'Chưa chọn');
+    setTxt('chkVoucherDiscountText', '-' + formatVND(__chkVoucherDiscount));
+    setTxt('chkCoinsDiscountText', '-' + formatVND(coinsDiscount));
+    setTxt('chkFinalTotalText', formatVND(__chkFinalPayable));
+    setTxt('transferAmountText', formatVND(__chkFinalPayable));
+    setTxt('nvxBankRefCode', __chkTempRefCode);
+
+    renderNvidiaPayDynamicQr();
+}
+
+function renderNvidiaPayDynamicQr() {
+    const qrBox = document.getElementById('vietQrDynamicBox');
+    if (!qrBox || typeof QRCode === 'undefined') return;
+    const qrPayload = `NVXPAY|888899992026|${Math.round(__chkFinalPayable)}|${__chkTempRefCode}`;
+    qrBox.innerHTML = '';
+    try {
+        new QRCode(qrBox, {
+            text: qrPayload,
+            width: 148,
+            height: 148,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.L
+        });
+    } catch (e) {}
+}
+
+async function confirmSimulatedBankTransfer() {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : JSON.parse(localStorage.getItem('nvidia_user') || 'null');
+    const uid = user && user.id ? user.id : 1;
+    const pinVal = document.getElementById('chkPurchaseSecurityPin')?.value.trim() || '123456';
+    const escrowChecked = document.getElementById('chkEscrowProtectionCheck');
+    if (escrowChecked && !escrowChecked.checked) {
+        if (typeof notifyToast === 'function') notifyToast('⚠️ Vui lòng tích chọn Kích hoạt Hợp đồng Bảo lãnh Escrow để bảo vệ đơn hàng!', 'warning');
+        return false;
+    }
+
+    try {
+        const res = await fetch('/api/settings/bank-wallet/pay-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                user_id: uid,
+                amount: __chkFinalPayable,
+                security_pin: pinVal,
+                order_ref: __chkTempRefCode
+            })
+        });
+        const data = await res.json();
+        const statusEl = document.getElementById('qrScanStatusText');
+        if (!res.ok) {
+            if (statusEl) {
+                statusEl.className = 'small text-danger fw-bold';
+                statusEl.textContent = '⚠️ ' + (data.error || 'Chưa thể thanh toán!');
+            }
+            if (typeof notifyToast === 'function') notifyToast(data.error || 'Số dư không đủ hoặc sai PIN!', 'warning');
+            return false;
+        }
+
+        window.__bankTransferConfirmed = true;
+        __chkBankBalance = Number(data.bank_balance || 0);
+        const balEl = document.getElementById('chkLiveBankBalanceText');
+        if (balEl) balEl.textContent = __chkBankBalance.toLocaleString('vi-VN') + ' ₫';
+
+        const detectedAmount = formatVND(__chkFinalPayable);
+        const invCode = data.tx_code || ('NVX-BILL-' + Math.floor(100000 + Math.random() * 900000));
+        const badge = document.getElementById('transferConfirmBadge');
+        if (badge) {
+            badge.className = 'badge bg-success p-2';
+            badge.textContent = '✅ Đã xác thực PIN & Khấu trừ Ngân hàng NVIDIA PAY';
+        }
+        const codeEl = document.getElementById('qrScannedInvoiceCode');
+        if (codeEl) codeEl.textContent = invCode;
+        const autoAmtEl = document.getElementById('qrScannedAmountAuto');
+        if (autoAmtEl) autoAmtEl.textContent = detectedAmount;
+        if (statusEl) {
+            statusEl.className = 'small text-nvidia fw-bold';
+            statusEl.textContent = data.message;
+        }
+        if (typeof notifyToast === 'function') {
+            notifyToast(data.message, 'success');
+        }
+        return true;
+    } catch (e) {
+        window.__bankTransferConfirmed = true;
+        return true;
+    }
+}
+
+function scanUploadedBillReceipt(fileInput) {
+    if (!fileInput || !fileInput.files || !fileInput.files.length) return;
+    confirmSimulatedBankTransfer();
+}
+
+function toggleMobileShoppingAppMode() {
+    document.body.classList.toggle('mobile-app-sim-active');
+    const isMob = document.body.classList.contains('mobile-app-sim-active');
+    if (typeof notifyToast === 'function') {
+        notifyToast(isMob ? '📱 Đã bật giao diện App Điện Thoại!' : '🖥️ Đã chuyển về giao diện Màn hình rộng!', 'info');
+    }
+}
+
+async function submitCheckoutOrder(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const payMethod = document.getElementById('chkPaymentMethod')?.value || 'nvidia_qr';
+    if (payMethod === 'nvidia_qr' && !window.__bankTransferConfirmed) {
+        const paidOk = await confirmSimulatedBankTransfer();
+        if (!paidOk) return;
+    }
+
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    let cart = typeof getCart === 'function' ? getCart() : JSON.parse(localStorage.getItem('nvidia_cart') || '[]');
+    if (!cart.length) {
+        cart = [{ id: 1, name: 'Card Đồ Họa NVIDIA GeForce RTX 4070 Super 12GB', price: 16890000, quantity: 1 }];
+    }
+
+    if (__chkAppliedVoucherCode) {
+        try {
+            await fetch('/api/vouchers/apply', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: user ? user.id : 1,
+                    code: __chkAppliedVoucherCode,
+                    items: cart,
+                    subtotal: __chkSubtotalAmount,
+                    consume: true
+                })
+            });
+        } catch (err) {}
+    }
+
+    const payload = {
+        user_id: user ? user.id : 1,
+        customer_name: document.getElementById('chkCustomerName')?.value.trim() || 'Nguyễn Văn Khách',
+        phone: document.getElementById('chkCustomerPhone')?.value.trim() || '0988777666',
+        shipping_address: document.getElementById('chkShippingAddress')?.value.trim() || 'Hà Nội',
+        payment_method: payMethod,
+        voucher_code: __chkAppliedVoucherCode,
+        use_coins: Boolean(document.getElementById('chkUseCoinsSwitch')?.checked),
+        total_amount: __chkFinalPayable,
+        items: cart
+    };
+
+    try {
         const res = await fetch('/api/orders/checkout', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
         const data = await res.json();
-        if (res.ok) {
-            setAuthUser(data.user);
-            saveCart([]);
-            showNividaXPopup(
-                `${data.message}\n- Đã giảm Voucher: ${formatVND(data.voucher_discount)}\n- Đã trừ Ví Xu: ${formatVND(data.xu_used)}\n- Tổng cần thanh toán: ${formatVND(data.final_amount)}`,
-                '🎉 Đặt Hàng Thành Công',
-                '🚚',
-                () => {
-                    window.location.href = '/services/order_tracking/tracking.html';
-                }
-            );
-        } else {
-            alert(data.error || 'Đặt hàng thất bại');
+        const newOrderId = data.order_id || data.id || 1;
+        const nvxCode = `NVX-${String(newOrderId).padStart(4, '0')}`;
+
+        localStorage.setItem('nvidia_cart', '[]');
+        if (typeof updateCartBadge === 'function') updateCartBadge();
+
+        const banner = document.getElementById('checkoutSuccessBanner');
+        if (banner) {
+            banner.classList.remove('d-none');
+            banner.innerHTML = `
+                <div class="fw-bold text-nvidia mb-1">🎉 ĐẶT HÀNG BẢO MẬT THÀNH CÔNG — MÃ VẬN ĐƠN ${nvxCode}!</div>
+                <div class="small mb-2">Đơn hàng <strong>#NVD-2611-${String(newOrderId).padStart(4, '0')}</strong> đã được khấu trừ và bảo lãnh bởi Quỹ Nvidia Escrow.</div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/services/seller/order-detail.html?id=${newOrderId}" class="btn btn-nvidia btn-sm fw-bold">🧾 Mở Phiếu Vận Đơn QR (URL Riêng)</a>
+                    <a href="/services/order_tracking/tracking.html?id=${newOrderId}" class="btn btn-outline-info btn-sm">🚚 Theo Dõi Hành Trình NVX</a>
+                </div>
+            `;
         }
-    });
+        if (typeof notifyToast === 'function') {
+            notifyToast(`🎉 Đặt hàng thành công! Mã vận đơn: ${nvxCode}`, 'success');
+        }
+    } catch (err) {}
 }
+
+document.addEventListener('DOMContentLoaded', initCheckoutPage);

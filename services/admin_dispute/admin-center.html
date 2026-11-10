@@ -560,7 +560,57 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label fw-semibold small">System Prompt (Hướng dẫn hành vi của AI toàn sàn)</label>
-                            <textarea id="cfgSystemPrompt" class="form-control form-control-sm" rows="6"></textarea>
+                            <textarea id="cfgSystemPrompt" class="form-control form-control-sm mb-3" rows="4" placeholder="Bạn là Trọng tài AI công tâm của Sàn TMĐT Nivida Store..."></textarea>
+<div id="cfgGoogleAiEmailExtraBox" class="p-3 rounded-3 border bg-light text-dark mt-2">
+    <div class="fw-bold small text-success mb-2">🔑 Cấu Hình Khóa Google AI &amp; Google Email Thông Báo Điều Khoản</div>
+    <div class="row g-2">
+        <div class="col-md-6">
+            <label class="form-label small mb-1 fw-semibold text-dark">Google Gemini API Key (AIza...)</label>
+            <input type="password" id="cfgGeminiKey" class="form-control form-control-sm" placeholder="Dán mã AIza... để kích hoạt AI toàn web">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small mb-1 fw-semibold text-dark">Gmail Admin Gửi Thông Báo</label>
+            <input type="email" id="cfgGoogleMailSender" class="form-control form-control-sm" placeholder="admin@gmail.com">
+        </div>
+        <div class="col-md-8">
+            <label class="form-label small mb-1 fw-semibold text-dark">Google App Password / Email Key (16 ký tự)</label>
+            <input type="password" id="cfgGoogleAppPassword" class="form-control form-control-sm" placeholder="xxxx xxxx xxxx xxxx">
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+            <div class="form-check form-switch mb-1">
+                <input class="form-check-input" type="checkbox" id="cfgEnableLegalEmail" checked>
+                <label class="form-check-label small fw-semibold text-dark" for="cfgEnableLegalEmail">Gửi Email Điều Khoản</label>
+            </div>
+        </div>
+    </div>
+    <hr class="my-3">
+    <div id="qaBugMatrixAdminPanel" class="p-2 rounded bg-white text-dark border">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+                <span class="badge bg-dark">QA TEST &amp; BUG TOGGLE MATRIX (21 TEST CASES)</span>
+                <strong id="qaMatrixSummaryBadge" class="small text-success ms-2">Đã vá: 21/21 lỗi (100% An toàn)</strong>
+            </div>
+            <div class="d-flex gap-1">
+                <button type="button" class="btn btn-success btn-sm py-0" onclick="batchToggleQaBugs('fix_all')">✅ Vá Toàn Bộ 21 Lỗi</button>
+                <button type="button" class="btn btn-outline-warning btn-sm py-0 text-dark" onclick="batchToggleQaBugs('reproduce_all')">🐞 Bật Lỗi Để Test</button>
+                <button type="button" class="btn btn-outline-primary btn-sm py-0" onclick="exportQaBugComparisonReport()">📥 Xuất Báo Cáo Dev/QA</button>
+            </div>
+        </div>
+        <div class="table-responsive" style="max-height: 240px; overflow-y: auto;">
+            <table class="table table-sm table-bordered align-middle mb-0 small">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Mã Lỗi</th>
+                        <th>Phân Hệ</th>
+                        <th>Mô Tả Lỗ Hổng &amp; Giải Pháp Đã Fix</th>
+                        <th class="text-center">Trạng Thái</th>
+                    </tr>
+                </thead>
+                <tbody id="qaBugMatrixTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
                         </div>
                         <button class="btn btn-nvidia w-100" onclick="saveAiControlSettings()">Lưu Cấu Hình &amp; Hành Vi AI</button>
                     </div>

@@ -3,111 +3,230 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Đăng Nhập &amp; Đăng Ký Tài Khoản - Nivida</title>
+    <title>Đăng Nhập, Đăng Ký &amp; Khôi Phục Mật Khẩu OTP / Câu Hỏi Bảo Mật - Nvidia Store</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/auth/auth.css">
 </head>
 <body>
     <div id="header-placeholder"></div>
+
     <main class="container py-4">
-        <div class="auth-card bg-surface border rounded-3 p-4 shadow-sm mx-auto">
-            <div class="p-3 rounded-3 mb-3 text-white" style="background: linear-gradient(135deg, rgb(23, 53, 31) 0%, rgb(78, 131, 0) 100%); border: 1px solid rgb(118, 185, 0);">
-                <span class="badge bg-warning text-dark mb-1">ƯU ĐÃI THÀNH VIÊN MỚI</span>
-                <h5 class="fw-bold m-0">🎁 Nhận Gói Thưởng 100.000 Xu &amp; Voucher 100K</h5>
-                <small class="d-block mt-1" style="opacity: 0.92;">Tạo tài khoản nhanh chóng để mua sắm và nhận ưu đãi khi xác thực định danh.</small>
+        <div class="row justify-content-center">
+            <div class="col-lg-8 col-xl-7">
+                <!-- THANH CHUYỂN NHANH TÀI KHOẢN DEMO 1-CLICK -->
+                <div class="nv-adaptive-card p-3 mb-3 shadow-sm" style="border-left: 4px solid #76b900 !important;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span class="small fw-bold text-nvidia">⚡ Đăng Nhập Nhanh Tài Khoản Mẫu (1-Click Demo):</span>
+                        <div class="d-flex flex-wrap gap-1">
+                            <button type="button" class="btn btn-outline-warning btn-sm py-0 fw-bold" onclick="quickDemoLogin('quantri', '123456')">👑 Admin (quantri)</button>
+                            <button type="button" class="btn btn-outline-info btn-sm py-0 fw-bold" onclick="quickDemoLogin('seller', '123456')">🏪 Chủ Shop Mall (seller)</button>
+                            <button type="button" class="btn btn-outline-success btn-sm py-0 fw-bold" onclick="quickDemoLogin('khachhang', '123456')">👤 Khách Mua (khachhang)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KHUNG CHÍNH 3 TAB: ĐĂNG NHẬP ↔ ĐĂNG KÝ ↔ ĐỔI / KHÔI PHỤC MẬT KHẨU -->
+                <div class="nv-adaptive-card p-4 shadow-lg">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-4">
+                        <div>
+                            <span class="badge bg-nvidia mb-1">TRUNG TÂM TÀI KHOẢN &amp; BẢO MẬT ĐA LỚP V6.5</span>
+                            <h4 class="fw-bold m-0" id="authHeaderTitle">🔑 Đăng Nhập Hệ Thống Nvidia Store</h4>
+                        </div>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" id="authTabBtn_login" class="btn btn-nvidia fw-bold px-3 py-2" onclick="switchAuthTab('login')">🔑 1. Đăng Nhập</button>
+                            <button type="button" id="authTabBtn_register" class="btn btn-outline-secondary fw-bold px-3 py-2" onclick="switchAuthTab('register')">📝 2. Đăng Ký</button>
+                            <button type="button" id="authTabBtn_recovery" class="btn btn-outline-info fw-bold px-3 py-2" onclick="switchAuthTab('recovery')">🛡️ 3. Đổi / Quên MK (OTP &amp; Câu Hỏi)</button>
+                        </div>
+                    </div>
+
+                    <div id="authAlertBanner" class="alert d-none py-2 small mb-3"></div>
+
+                    <!-- TAB 1: ĐĂNG NHẬP -->
+                    <div id="authPane_login">
+                        <form id="loginForm" onsubmit="handleLoginSubmit(event)">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Tên đăng nhập, Email hoặc Số điện thoại *</label>
+                                <input type="text" id="loginUsername" class="form-control" placeholder="Nhập username, email hoặc SĐT (VD: quantri, seller, khachhang)" required>
+                            </div>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between">
+                                    <label class="form-label small fw-bold">Mật khẩu *</label>
+                                    <a href="javascript:void(0)" class="small text-nvidia text-decoration-none fw-bold" onclick="switchAuthTab('recovery')">Quên hoặc muốn đổi mật khẩu?</a>
+                                </div>
+                                <div class="input-group">
+                                    <input type="password" id="loginPassword" class="form-control" placeholder="Nhập mật khẩu..." required>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="togglePasswordVisibility('loginPassword', this)">👁️</button>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-3 small">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="rememberMeCheck" checked>
+                                    <label class="form-check-label text-muted" for="rememberMeCheck">Duy trì phiên đăng nhập an toàn</label>
+                                </div>
+                                <a href="/services/settings/settings.html" class="text-info text-decoration-none">⚙️ Kiểm tra hồ sơ bảo mật</a>
+                            </div>
+                            <button type="submit" class="btn btn-nvidia w-100 fw-bold py-2">🚀 Đăng Nhập Ngay</button>
+                        </form>
+                    </div>
+
+                    <!-- TAB 2: ĐĂNG KÝ TÀI KHOẢN MỚI & CÀI ĐẶT BẢO MẬT -->
+                    <div id="authPane_register" class="d-none">
+                        <form id="registerForm" onsubmit="handleRegisterSubmit(event)">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Tên đăng nhập (Username) *</label>
+                                    <input type="text" id="regUsername" class="form-control form-control-sm" placeholder="VD: nguyenvana" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Họ và tên hiển thị *</label>
+                                    <input type="text" id="regFullName" class="form-control form-control-sm" placeholder="VD: Nguyễn Văn A" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Email (Nhận mã OTP &amp; Thông báo) *</label>
+                                    <input type="email" id="regEmail" class="form-control form-control-sm" placeholder="example@gmail.com" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Số điện thoại liên hệ *</label>
+                                    <input type="tel" id="regPhone" class="form-control form-control-sm" placeholder="0988 777 666" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Mật khẩu *</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="password" id="regPassword" class="form-control" placeholder="Tối thiểu 4 ký tự" oninput="evaluatePasswordStrength(this.value, 'regPwStrengthBar', 'regPwStrengthText')" required>
+                                        <button type="button" class="btn btn-outline-secondary" onclick="togglePasswordVisibility('regPassword', this)">👁️</button>
+                                    </div>
+                                    <div class="progress mt-1" style="height: 5px;">
+                                        <div id="regPwStrengthBar" class="progress-bar bg-secondary" style="width: 0%;"></div>
+                                    </div>
+                                    <small id="regPwStrengthText" class="text-muted" style="font-size: 11px;">Độ mạnh mật khẩu: Chưa nhập</small>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Vai trò tham gia sàn *</label>
+                                    <select id="regRole" class="form-select form-select-sm">
+                                        <option value="buyer">👤 Người Mua Hàng (Nhận ngay 20.000 Xu &amp; 3 Lượt quay)</option>
+                                        <option value="seller">🏪 Đối Tác Người Bán / Chủ Shop</option>
+                                    </select>
+                                </div>
+
+                                <!-- Thiết lập Câu hỏi bảo mật ngay khi đăng ký -->
+                                <div class="col-12">
+                                    <div class="p-3 rounded-3 border" style="background: rgba(118, 185, 0, 0.06);">
+                                        <div class="fw-bold small text-nvidia mb-2">🛡️ Thiết Lập Câu Hỏi Bảo Mật (Dùng để khôi phục/đổi mật khẩu nhanh khi quên)</div>
+                                        <div class="row g-2">
+                                            <div class="col-md-7">
+                                                <label class="form-label small mb-1">Chọn câu hỏi bảo mật</label>
+                                                <select id="regSecurityQuestion" class="form-select form-select-sm">
+                                                    <option value="Thương hiệu công nghệ yêu thích nhất của bạn là gì?">1. Thương hiệu công nghệ yêu thích nhất của bạn là gì?</option>
+                                                    <option value="Tên thú cưng đầu tiên của bạn là gì?">2. Tên thú cưng đầu tiên của bạn là gì?</option>
+                                                    <option value="Thành phố nơi bạn sinh ra là ở đâu?">3. Thành phố nơi bạn sinh ra là ở đâu?</option>
+                                                    <option value="Món đồ linh kiện PC đầu tiên bạn mua là gì?">4. Món đồ linh kiện PC đầu tiên bạn mua là gì?</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-5">
+                                                <label class="form-label small mb-1">Câu trả lời bí mật của bạn *</label>
+                                                <input type="text" id="regSecurityAnswer" class="form-control form-control-sm" placeholder="VD: nvidia" required>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-12 pt-2">
+                                    <button type="submit" class="btn btn-nvidia w-100 fw-bold py-2">✨ Hoàn Tất Đăng Ký &amp; Kích Hoạt Bảo Mật 100%</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- TAB 3: ĐỔI / KHÔI PHỤC MẬT KHẨU QUA MÃ OTP HOẶC CÂU HỎI BẢO MẬT -->
+                    <div id="authPane_recovery" class="d-none">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-nvidia">Bước 1: Nhập Tên đăng nhập, Email hoặc SĐT cần đổi mật khẩu *</label>
+                            <div class="input-group">
+                                <input type="text" id="recIdentifierInput" class="form-control" placeholder="Nhập username hoặc email (VD: quantri, seller, khachhang)..." value="khachhang">
+                                <button type="button" class="btn btn-outline-info fw-bold" onclick="loadUserSecurityQuestionForRecovery()">🔍 Kiểm Tra Tài Khoản</button>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Bước 2: Chọn Phương Thức Xác Thực Bảo Mật Để Đổi Mật Khẩu</label>
+                            <div class="btn-group w-100 btn-group-sm" role="group">
+                                <button type="button" id="recMethodBtn_otp" class="btn btn-nvidia fw-bold py-2" onclick="selectRecoveryMethod('otp')">
+                                    📲 Phương Thức 1: Gửi Mã OTP 6 Số
+                                </button>
+                                <button type="button" id="recMethodBtn_question" class="btn btn-outline-info fw-bold py-2" onclick="selectRecoveryMethod('security_question')">
+                                    ❓ Phương Thức 2: Câu Hỏi Bảo Mật
+                                </button>
+                                <button type="button" id="recMethodBtn_oldpw" class="btn btn-outline-secondary fw-bold py-2" onclick="selectRecoveryMethod('old_password')">
+                                    🔒 Phương Thức 3: Mật Khẩu Hiện Tại
+                                </button>
+                            </div>
+                        </div>
+
+                        <form id="recoveryResetForm" onsubmit="submitPasswordResetAction(event)">
+                            <!-- Khung xác thực 1: Mã OTP -->
+                            <div id="recBox_otp" class="p-3 rounded-3 border mb-3" style="background: rgba(118, 185, 0, 0.06);">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <span class="small fw-bold text-nvidia">📩 Nhận Mã Xác Thực OTP (Qua Email &amp; Smart OTP Trực Tuyến)</span>
+                                    <button type="button" id="btnTriggerSendOtp" class="btn btn-warning btn-sm fw-bold text-dark" onclick="requestSendOtpCode()">📩 Gửi Mã OTP Ngay</button>
+                                </div>
+                                <div id="smartOtpDisplayBanner" class="p-2 rounded border border-success mb-2 d-none small"></div>
+                                <label class="form-label small fw-bold mb-1">Nhập mã OTP 6 chữ số *</label>
+                                <input type="text" id="recOtpCodeInput" class="form-control font-monospace text-center fs-5 fw-bold" maxlength="6" placeholder="••••••">
+                            </div>
+
+                            <!-- Khung xác thực 2: Câu hỏi bảo mật -->
+                            <div id="recBox_security_question" class="p-3 rounded-3 border mb-3 d-none" style="background: rgba(14, 165, 233, 0.08);">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="small fw-bold text-info">❓ Xác Thực Bằng Câu Hỏi Bảo Mật Đã Đăng Ký</span>
+                                    <button type="button" class="btn btn-outline-info btn-sm py-0" onclick="loadUserSecurityQuestionForRecovery()">🔄 Tải Câu Hỏi</button>
+                                </div>
+                                <div class="p-2 rounded border mb-2 small">
+                                    <strong>Câu hỏi của tài khoản:</strong>
+                                    <div id="recLoadedQuestionText" class="text-nvidia fw-bold mt-1">Thương hiệu công nghệ yêu thích nhất của bạn là gì?</div>
+                                    <small id="recQuestionHintText" class="text-muted d-block mt-1">Gợi ý mặc định nếu chưa cài đặt: <code>nvidia</code></small>
+                                </div>
+                                <label class="form-label small fw-bold mb-1">Nhập câu trả lời bảo mật của bạn *</label>
+                                <input type="text" id="recSecurityAnswerInput" class="form-control" placeholder="Nhập câu trả lời (VD: nvidia)...">
+                            </div>
+
+                            <!-- Khung xác thực 3: Mật khẩu cũ -->
+                            <div id="recBox_old_password" class="p-3 rounded-3 border mb-3 d-none">
+                                <label class="form-label small fw-bold mb-1">Nhập mật khẩu hiện tại của bạn *</label>
+                                <div class="input-group">
+                                    <input type="password" id="recOldPasswordInput" class="form-control" placeholder="Mật khẩu đang sử dụng...">
+                                    <button type="button" class="btn btn-outline-secondary" onclick="togglePasswordVisibility('recOldPasswordInput', this)">👁️</button>
+                                </div>
+                            </div>
+
+                            <!-- Nhập mật khẩu mới -->
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Mật khẩu mới *</label>
+                                    <div class="input-group">
+                                        <input type="password" id="recNewPasswordInput" class="form-control" placeholder="Nhập mật khẩu mới (>= 4 ký tự)" oninput="evaluatePasswordStrength(this.value, 'recPwStrengthBar', 'recPwStrengthText')" required>
+                                        <button type="button" class="btn btn-outline-secondary" onclick="togglePasswordVisibility('recNewPasswordInput', this)">👁️</button>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Xác nhận mật khẩu mới *</label>
+                                    <input type="password" id="recConfirmPasswordInput" class="form-control" placeholder="Nhập lại mật khẩu mới" required>
+                                </div>
+                                <div class="col-12">
+                                    <div class="progress mt-1" style="height: 5px;">
+                                        <div id="recPwStrengthBar" class="progress-bar bg-secondary" style="width: 0%;"></div>
+                                    </div>
+                                    <small id="recPwStrengthText" class="text-muted" style="font-size: 11px;">Độ mạnh mật khẩu mới: Chưa nhập</small>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-nvidia w-100 fw-bold py-2">🔐 Xác Nhận Cập Nhật Mật Khẩu Mới</button>
+                        </form>
+                    </div>
+                </div>
             </div>
-
-            <ul class="nav nav-pills nav-fill auth-tab-pills mb-3">
-                <li class="nav-item">
-                    <button type="button" class="nav-link active" id="tabLoginBtn" onclick="switchAuthTab('login')">🔑 Đăng Nhập</button>
-                </li>
-                <li class="nav-item">
-                    <button type="button" class="nav-link" id="tabRegisterBtn" onclick="switchAuthTab('register')">✨ Đăng Ký Tài Khoản</button>
-                </li>
-            </ul>
-
-            <div id="authAlert" class="alert d-none"></div>
-
-            <form id="loginForm">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Email hoặc Tên đăng nhập</label>
-                    <input type="text" id="loginEmail" class="form-control" placeholder="Nhập tên đăng nhập hoặc email..." required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Mật khẩu</label>
-                    <input type="password" id="loginPassword" class="form-control" placeholder="Nhập mật khẩu..." required>
-                </div>
-                <button type="submit" class="btn btn-nvidia w-100 py-2 fw-bold">Đăng Nhập</button>
-            </form>
-
-            <form id="registerForm" class="d-none">
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Họ và tên</label>
-                    <input type="text" id="regFullName" class="form-control form-control-sm" placeholder="Nhập họ và tên..." required>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Email đăng nhập</label>
-                    <input type="email" id="regEmail" class="form-control form-control-sm" placeholder="Nhập địa chỉ email..." required>
-                </div>
-                <div class="row g-2 mb-2">
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Giới tính</label>
-                        <select id="regGender" class="form-select form-select-sm">
-                            <option value="male">Nam</option>
-                            <option value="female">Nữ</option>
-                            <option value="other">Khác</option>
-                        </select>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label small fw-semibold">Ngày sinh</label>
-                        <input type="date" id="regDob" class="form-control form-control-sm" value="2005-01-01">
-                    </div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Mật khẩu</label>
-                    <input type="password" id="regPassword" class="form-control form-control-sm" placeholder="Tạo mật khẩu..." required>
-                </div>
-                <input type="hidden" id="regLocation" value="">
-
-                <div class="p-2 border rounded mb-3 small" style="background: rgba(118,185,0,0.06);">
-                    <div class="form-check">
-                        <input type="checkbox" id="regTermsCheck" class="form-check-input" checked required>
-                        <label class="form-check-label" for="regTermsCheck">
-                            Tôi đồng ý với <a href="/services/legal/terms.html" target="_blank" class="text-nvidia fw-bold">Điều khoản dịch vụ</a> của sàn.
-                        </label>
-                    </div>
-                </div>
-                <button type="submit" class="btn btn-nvidia w-100 py-2 fw-bold">Hoàn Tất Đăng Ký</button>
-                <div class="text-center mt-3">
-                    <a href="/services/auth/seller-register.html" class="text-nvidia small fw-semibold text-decoration-none">Bạn muốn mở Gian hàng? Đăng ký Kênh Người Bán →</a>
-                </div>
-            </form>
         </div>
     </main>
-
-    <div id="verifyIdentityModal" class="nividax-modal-overlay d-none" role="dialog" aria-modal="true">
-        <div class="nividax-modal-card" style="width: min(480px, 95vw);">
-            <div class="text-center mb-3">
-                <div class="fs-1 mb-1">🪪</div>
-                <h5 class="fw-bold text-nvidia mb-1">Đăng Ký Thành Công!</h5>
-                <p class="small text-muted mb-0">Bạn có muốn xác minh định danh ngay để nhận <strong>100.000 Xu + Voucher 100K</strong> không? (Bạn có thể bấm <em>"Để sau"</em> để vào trải nghiệm web trước).</p>
-            </div>
-            <div class="p-3 border rounded mb-3 bg-surface">
-                <label class="form-label small fw-bold text-nvidia mb-1">Nhập mã CCCD / Định danh (Demo gõ mã bất kỳ):</label>
-                <input type="text" id="demoIdentityInput" class="form-control form-control-sm" value="CCCD09090" placeholder="VD: CCCD09090">
-                <small class="text-muted d-block mt-1" style="font-size:0.72rem;">* Đây là bước mô phỏng xác thực tài khoản chống spam nhận thưởng.</small>
-            </div>
-            <div id="verifyModalError" class="alert alert-danger py-1 small d-none"></div>
-            <div class="d-flex gap-2">
-                <button type="button" class="btn btn-outline-secondary w-50 py-2 fw-semibold" onclick="skipIdentityVerification()">
-                    ⏳ Để Sau (Trải Nghiệm Trước)
-                </button>
-                <button type="button" id="btnConfirmVerifyNow" class="btn btn-nvidia w-50 py-2 fw-bold" onclick="submitIdentityVerificationNow()">
-                    ✅ Xác Minh &amp; Nhận 100K
-                </button>
-            </div>
-        </div>
-    </div>
 
     <div id="footer-placeholder"></div>
     <script src="/core/main.js"></script>
