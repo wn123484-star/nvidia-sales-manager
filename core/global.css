@@ -858,14 +858,14 @@ html[data-nv-skin="cyber-halloween"] {
 html {
     margin: 0 !important;
     padding: 0 !important;
-    background-color: var(--nv-bg-body, #070b12) !important;
+    background-color: var(--nv-bg-body, #f1f5f9) !important;
 }
 
 body {
     margin: 0 !important;
     padding: 0 !important;
     overflow-x: clip;
-    background-color: var(--nv-bg-body, #070b12) !important;
+    background-color: var(--nv-bg-body, #f1f5f9) !important;
     background-image:
         radial-gradient(circle at 12% 18%, var(--nv-glow-1), transparent 38%),
         radial-gradient(circle at 88% 22%, var(--nv-glow-2), transparent 40%),
@@ -900,20 +900,3341 @@ main {
     display: block;
 }
 
+:root,
+html[data-theme="light"],
+html[data-nv-skin="pure-daylight"] {
+    --nv-bg-body: #f1f5f9;
+    --nv-bg-surface: rgba(255, 255, 255, 0.94);
+    --nv-bg-elevated: #f8fafc;
+    --nv-bg-input: #ffffff;
+    --nv-text-main: #0f172a;
+    --nv-text-muted: #475569;
+    --nv-border-col: #cbd5e1;
+    --nv-accent: #65a30d;
+    --nv-glow-1: rgba(118, 185, 0, 0.14);
+    --nv-glow-2: rgba(14, 165, 233, 0.12);
+    --nv-table-stripe: rgba(15, 23, 42, 0.03);
+    --nv-table-hover: rgba(118, 185, 0, 0.08);
+}
+
+html[data-theme="dark"],
+body[data-theme="dark"],
+body.dark-mode,
+html[data-nv-skin="nvidia-emerald"] {
+    --nv-bg-body: #070b12;
+    --nv-bg-surface: rgba(20, 28, 43, 0.90);
+    --nv-bg-elevated: #1e293b;
+    --nv-bg-input: #0f172a;
+    --nv-text-main: #f8fafc;
+    --nv-text-muted: #cbd5e1;
+    --nv-border-col: rgba(118, 185, 0, 0.32);
+    --nv-accent: #76b900;
+    --nv-glow-1: rgba(118, 185, 0, 0.20);
+    --nv-glow-2: rgba(16, 185, 129, 0.14);
+    --nv-table-stripe: rgba(255, 255, 255, 0.04);
+    --nv-table-hover: rgba(118, 185, 0, 0.14);
+}
+
+html[data-nv-skin="tet-festival"] {
+    --nv-bg-body: #160608;
+    --nv-bg-surface: rgba(43, 14, 18, 0.90);
+    --nv-bg-elevated: #3b1319;
+    --nv-bg-input: #22090d;
+    --nv-text-main: #fef2f2;
+    --nv-text-muted: #fde047;
+    --nv-border-col: rgba(250, 204, 21, 0.45);
+    --nv-accent: #facc15;
+    --nv-glow-1: rgba(220, 38, 38, 0.28);
+    --nv-glow-2: rgba(234, 179, 8, 0.22);
+}
+
+html[data-nv-skin="christmas-snow"] {
+    --nv-bg-body: #06131c;
+    --nv-bg-surface: rgba(15, 34, 48, 0.90);
+    --nv-bg-elevated: #16364d;
+    --nv-bg-input: #091d2b;
+    --nv-text-main: #f0f9ff;
+    --nv-text-muted: #bae6fd;
+    --nv-border-col: rgba(56, 189, 248, 0.42);
+    --nv-accent: #38bdf8;
+    --nv-glow-1: rgba(239, 68, 68, 0.22);
+    --nv-glow-2: rgba(16, 185, 129, 0.24);
+}
+
+html[data-nv-skin="football-cup"] {
+    --nv-bg-body: #04170d;
+    --nv-bg-surface: rgba(10, 38, 23, 0.90);
+    --nv-bg-elevated: #114228;
+    --nv-bg-input: #062113;
+    --nv-text-main: #f0fdf4;
+    --nv-text-muted: #86efac;
+    --nv-border-col: rgba(34, 197, 94, 0.45);
+    --nv-accent: #22c55e;
+    --nv-glow-1: rgba(34, 197, 94, 0.26);
+    --nv-glow-2: rgba(250, 204, 21, 0.20);
+}
+
+html[data-nv-skin="cyber-halloween"] {
+    --nv-bg-body: #0d0618;
+    --nv-bg-surface: rgba(28, 15, 48, 0.90);
+    --nv-bg-elevated: #2a1747;
+    --nv-bg-input: #150b26;
+    --nv-text-main: #faf5ff;
+    --nv-text-muted: #fdba74;
+    --nv-border-col: rgba(249, 115, 22, 0.45);
+    --nv-accent: #f97316;
+    --nv-glow-1: rgba(249, 115, 22, 0.24);
+    --nv-glow-2: rgba(168, 85, 247, 0.24);
+}
+
+@keyframes nvPageSmoothFade {
+    from { opacity: 0.72; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nvProductRadiantPulse {
+    0% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 25px rgba(118, 185, 0, 0.85), 0 0 55px rgba(250, 204, 21, 0.65);
+        transform: scale(1.04) translateY(-4px);
+    }
+    50% {
+        box-shadow: 0 0 0 6px #facc15, 0 0 45px rgba(250, 204, 21, 0.95), 0 0 80px rgba(118, 185, 0, 0.85);
+        transform: scale(1.07) translateY(-6px);
+    }
+    100% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 25px rgba(118, 185, 0, 0.85), 0 0 55px rgba(250, 204, 21, 0.65);
+        transform: scale(1.04) translateY(-4px);
+    }
+}
+
+.nv-cat-target-glow {
+    position: relative !important;
+    z-index: 1050 !important;
+    border-color: #facc15 !important;
+    animation: nvProductRadiantPulse 0.7s infinite ease-in-out !important;
+}
+
+html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--nv-bg-body, #070b12) !important;
+}
+
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: clip;
+    background-color: var(--nv-bg-body, #070b12) !important;
+    background-image:
+        radial-gradient(circle at 12% 18%, var(--nv-glow-1), transparent 38%),
+        radial-gradient(circle at 88% 22%, var(--nv-glow-2), transparent 40%),
+        radial-gradient(circle at 50% 85%, var(--nv-glow-1), transparent 45%) !important;
+    background-attachment: fixed !important;
+    color: var(--nv-text-main) !important;
+    transition: background-color 0.25s ease, color 0.2s ease;
+}
+
+main {
+    position: relative;
+    z-index: 2;
+    animation: nvPageSmoothFade 0.22s ease-out;
+}
+
+#nvSeasonalCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 1;
+}
+
+#header-placeholder {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1065 !important;
+    width: 100% !important;
+    display: block;
+}
+
+:root,
+html[data-theme="light"],
+html[data-nv-skin="pure-daylight"] {
+    --nv-bg-body: #f1f5f9;
+    --nv-bg-surface: rgba(255, 255, 255, 0.94);
+    --nv-bg-elevated: #f8fafc;
+    --nv-bg-input: #ffffff;
+    --nv-text-main: #0f172a;
+    --nv-text-muted: #475569;
+    --nv-border-col: #cbd5e1;
+    --nv-accent: #65a30d;
+    --nv-glow-1: rgba(118, 185, 0, 0.14);
+    --nv-glow-2: rgba(14, 165, 233, 0.12);
+    --nv-table-stripe: rgba(15, 23, 42, 0.03);
+    --nv-table-hover: rgba(118, 185, 0, 0.08);
+}
+
+html[data-theme="dark"],
+body[data-theme="dark"],
+body.dark-mode,
+html[data-nv-skin="nvidia-emerald"] {
+    --nv-bg-body: #070b12;
+    --nv-bg-surface: rgba(20, 28, 43, 0.90);
+    --nv-bg-elevated: #1e293b;
+    --nv-bg-input: #0f172a;
+    --nv-text-main: #f8fafc;
+    --nv-text-muted: #cbd5e1;
+    --nv-border-col: rgba(118, 185, 0, 0.32);
+    --nv-accent: #76b900;
+    --nv-glow-1: rgba(118, 185, 0, 0.20);
+    --nv-glow-2: rgba(16, 185, 129, 0.14);
+    --nv-table-stripe: rgba(255, 255, 255, 0.04);
+    --nv-table-hover: rgba(118, 185, 0, 0.14);
+}
+
+html[data-nv-skin="tet-festival"] {
+    --nv-bg-body: #160608;
+    --nv-bg-surface: rgba(43, 14, 18, 0.90);
+    --nv-bg-elevated: #3b1319;
+    --nv-bg-input: #22090d;
+    --nv-text-main: #fef2f2;
+    --nv-text-muted: #fde047;
+    --nv-border-col: rgba(250, 204, 21, 0.45);
+    --nv-accent: #facc15;
+    --nv-glow-1: rgba(220, 38, 38, 0.28);
+    --nv-glow-2: rgba(234, 179, 8, 0.22);
+}
+
+html[data-nv-skin="christmas-snow"] {
+    --nv-bg-body: #06131c;
+    --nv-bg-surface: rgba(15, 34, 48, 0.90);
+    --nv-bg-elevated: #16364d;
+    --nv-bg-input: #091d2b;
+    --nv-text-main: #f0f9ff;
+    --nv-text-muted: #bae6fd;
+    --nv-border-col: rgba(56, 189, 248, 0.42);
+    --nv-accent: #38bdf8;
+    --nv-glow-1: rgba(239, 68, 68, 0.22);
+    --nv-glow-2: rgba(16, 185, 129, 0.24);
+}
+
+html[data-nv-skin="football-cup"] {
+    --nv-bg-body: #04170d;
+    --nv-bg-surface: rgba(10, 38, 23, 0.90);
+    --nv-bg-elevated: #114228;
+    --nv-bg-input: #062113;
+    --nv-text-main: #f0fdf4;
+    --nv-text-muted: #86efac;
+    --nv-border-col: rgba(34, 197, 94, 0.45);
+    --nv-accent: #22c55e;
+    --nv-glow-1: rgba(34, 197, 94, 0.26);
+    --nv-glow-2: rgba(250, 204, 21, 0.20);
+}
+
+html[data-nv-skin="cyber-halloween"] {
+    --nv-bg-body: #0d0618;
+    --nv-bg-surface: rgba(28, 15, 48, 0.90);
+    --nv-bg-elevated: #2a1747;
+    --nv-bg-input: #150b26;
+    --nv-text-main: #faf5ff;
+    --nv-text-muted: #fdba74;
+    --nv-border-col: rgba(249, 115, 22, 0.45);
+    --nv-accent: #f97316;
+    --nv-glow-1: rgba(249, 115, 22, 0.24);
+    --nv-glow-2: rgba(168, 85, 247, 0.24);
+}
+
+@keyframes nvPageSmoothFade {
+    from { opacity: 0.72; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nvProductRadiantPulse {
+    0% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 30px rgba(118, 185, 0, 0.9), 0 0 65px rgba(250, 204, 21, 0.75);
+        transform: scale(1.05) translateY(-5px);
+    }
+    50% {
+        box-shadow: 0 0 0 7px #facc15, 0 0 50px rgba(250, 204, 21, 1), 0 0 90px rgba(118, 185, 0, 0.95);
+        transform: scale(1.08) translateY(-8px);
+    }
+    100% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 30px rgba(118, 185, 0, 0.9), 0 0 65px rgba(250, 204, 21, 0.75);
+        transform: scale(1.05) translateY(-5px);
+    }
+}
+
+.nv-cat-target-glow {
+    position: relative !important;
+    z-index: 1055 !important;
+    border-color: #facc15 !important;
+    animation: nvProductRadiantPulse 0.65s infinite ease-in-out !important;
+}
+
+@keyframes nvCatTailSwish {
+    0%, 100% { transform: rotate(-14deg); }
+    50% { transform: rotate(22deg); }
+}
+
+@keyframes nvCatLegRunLeft {
+    0%, 100% { transform: rotate(-28deg); }
+    50% { transform: rotate(28deg); }
+}
+
+@keyframes nvCatLegRunRight {
+    0%, 100% { transform: rotate(28deg); }
+    50% { transform: rotate(-28deg); }
+}
+
+@keyframes nvCatSomersaultSpin {
+    0% { transform: rotate(0deg) scale(1.05); }
+    50% { transform: rotate(360deg) scale(1.22); }
+    100% { transform: rotate(720deg) scale(1); }
+}
+
+@keyframes nvCatMeltPuddle {
+    0%, 100% { transform: scale(1, 1) translateY(0); }
+    45%, 70% { transform: scale(1.65, 0.32) translateY(24px); }
+}
+
+@keyframes nvCatDanceBounce {
+    0%, 100% { transform: translateY(0) rotate(-10deg) scale(1.05); }
+    25% { transform: translateY(-14px) rotate(12deg) scale(1.12); }
+    50% { transform: translateY(0) rotate(10deg) scale(1.05); }
+    75% { transform: translateY(-14px) rotate(-12deg) scale(1.12); }
+}
+
+@keyframes nvSearchPortalPulse {
+    0%, 100% { box-shadow: 0 0 0 3px #76b900, 0 0 22px rgba(118, 185, 0, 0.85); }
+    50% { box-shadow: 0 0 0 6px #38bdf8, 0 0 38px rgba(56, 189, 248, 0.95); }
+}
+
+.nv-search-portal-active {
+    animation: nvSearchPortalPulse 0.45s infinite ease-in-out !important;
+}
+
+#nvMasterCatActor .cat-tail-group {
+    transform-origin: 48px 46px;
+    animation: nvCatTailSwish 1.4s infinite ease-in-out;
+}
+
+#nvMasterCatActor.cat-running .cat-leg-fl,
+#nvMasterCatActor.cat-running .cat-leg-br {
+    transform-origin: 26px 52px;
+    animation: nvCatLegRunLeft 0.18s infinite linear;
+}
+
+#nvMasterCatActor.cat-running .cat-leg-fr,
+#nvMasterCatActor.cat-running .cat-leg-bl {
+    transform-origin: 42px 52px;
+    animation: nvCatLegRunRight 0.18s infinite linear;
+}
+
+#nvMasterCatActor.cat-flipping .cat-svg-body {
+    animation: nvCatSomersaultSpin 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#nvMasterCatActor.cat-melting .cat-svg-body {
+    transform-origin: 35px 58px;
+    animation: nvCatMeltPuddle 2.6s ease-in-out;
+}
+
+#nvMasterCatActor.cat-dancing .cat-svg-body {
+    animation: nvCatDanceBounce 0.65s infinite ease-in-out;
+}
+
+html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--nv-bg-body, #070b12) !important;
+}
+
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: clip;
+    background-color: var(--nv-bg-body, #070b12) !important;
+    background-image:
+        radial-gradient(circle at 12% 18%, var(--nv-glow-1), transparent 38%),
+        radial-gradient(circle at 88% 22%, var(--nv-glow-2), transparent 40%),
+        radial-gradient(circle at 50% 85%, var(--nv-glow-1), transparent 45%) !important;
+    background-attachment: fixed !important;
+    color: var(--nv-text-main) !important;
+    transition: background-color 0.25s ease, color 0.2s ease;
+}
+
+main {
+    position: relative;
+    z-index: 2;
+    animation: nvPageSmoothFade 0.22s ease-out;
+}
+
+#nvSeasonalCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 1;
+}
+
+#header-placeholder {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1065 !important;
+    width: 100% !important;
+    display: block;
+}
+
+:root,
+html[data-theme="light"],
+html[data-nv-skin="pure-daylight"] {
+    --nv-bg-body: #f1f5f9;
+    --nv-bg-surface: rgba(255, 255, 255, 0.95);
+    --nv-bg-elevated: #f8fafc;
+    --nv-bg-input: #ffffff;
+    --nv-text-main: #0f172a;
+    --nv-text-muted: #475569;
+    --nv-border-col: #cbd5e1;
+    --nv-accent: #65a30d;
+    --nv-glow-1: rgba(118, 185, 0, 0.14);
+    --nv-glow-2: rgba(14, 165, 233, 0.12);
+    --nv-table-stripe: rgba(15, 23, 42, 0.03);
+    --nv-table-hover: rgba(118, 185, 0, 0.08);
+}
+
+html[data-theme="dark"],
+body[data-theme="dark"],
+body.dark-mode,
+html[data-nv-skin="nvidia-emerald"] {
+    --nv-bg-body: #070b12;
+    --nv-bg-surface: rgba(18, 25, 38, 0.92);
+    --nv-bg-elevated: #1e293b;
+    --nv-bg-input: #0f172a;
+    --nv-text-main: #f8fafc;
+    --nv-text-muted: #cbd5e1;
+    --nv-border-col: rgba(118, 185, 0, 0.32);
+    --nv-accent: #76b900;
+    --nv-glow-1: rgba(118, 185, 0, 0.20);
+    --nv-glow-2: rgba(16, 185, 129, 0.14);
+    --nv-table-stripe: rgba(255, 255, 255, 0.04);
+    --nv-table-hover: rgba(118, 185, 0, 0.14);
+}
+
+html[data-nv-skin="tet-festival"] {
+    --nv-bg-body: #160608;
+    --nv-bg-surface: rgba(43, 14, 18, 0.92);
+    --nv-bg-elevated: #3b1319;
+    --nv-bg-input: #22090d;
+    --nv-text-main: #fef2f2;
+    --nv-text-muted: #fde047;
+    --nv-border-col: rgba(250, 204, 21, 0.45);
+    --nv-accent: #facc15;
+    --nv-glow-1: rgba(220, 38, 38, 0.28);
+    --nv-glow-2: rgba(234, 179, 8, 0.22);
+}
+
+html[data-nv-skin="christmas-snow"] {
+    --nv-bg-body: #06131c;
+    --nv-bg-surface: rgba(15, 34, 48, 0.92);
+    --nv-bg-elevated: #16364d;
+    --nv-bg-input: #091d2b;
+    --nv-text-main: #f0f9ff;
+    --nv-text-muted: #bae6fd;
+    --nv-border-col: rgba(56, 189, 248, 0.42);
+    --nv-accent: #38bdf8;
+    --nv-glow-1: rgba(239, 68, 68, 0.22);
+    --nv-glow-2: rgba(16, 185, 129, 0.24);
+}
+
+html[data-nv-skin="football-cup"] {
+    --nv-bg-body: #04170d;
+    --nv-bg-surface: rgba(10, 38, 23, 0.92);
+    --nv-bg-elevated: #114228;
+    --nv-bg-input: #062113;
+    --nv-text-main: #f0fdf4;
+    --nv-text-muted: #86efac;
+    --nv-border-col: rgba(34, 197, 94, 0.45);
+    --nv-accent: #22c55e;
+    --nv-glow-1: rgba(34, 197, 94, 0.26);
+    --nv-glow-2: rgba(250, 204, 21, 0.20);
+}
+
+html[data-nv-skin="cyber-halloween"] {
+    --nv-bg-body: #0d0618;
+    --nv-bg-surface: rgba(28, 15, 48, 0.92);
+    --nv-bg-elevated: #2a1747;
+    --nv-bg-input: #150b26;
+    --nv-text-main: #faf5ff;
+    --nv-text-muted: #fdba74;
+    --nv-border-col: rgba(249, 115, 22, 0.45);
+    --nv-accent: #f97316;
+    --nv-glow-1: rgba(249, 115, 22, 0.24);
+    --nv-glow-2: rgba(168, 85, 247, 0.24);
+}
+
+@keyframes nvPageSmoothFade {
+    from { opacity: 0.76; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nvProductRadiantPulse {
+    0% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.04) translateY(-5px);
+    }
+    50% {
+        box-shadow: 0 0 0 7px #facc15, 0 0 55px rgba(250, 204, 21, 1), 0 0 95px rgba(118, 185, 0, 0.95);
+        transform: scale(1.07) translateY(-8px);
+    }
+    100% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.04) translateY(-5px);
+    }
+}
+
+.nv-cat-target-glow {
+    position: relative !important;
+    z-index: 1055 !important;
+    border-color: #facc15 !important;
+    animation: nvProductRadiantPulse 0.65s infinite ease-in-out !important;
+}
+
+@keyframes nvSearchPortalPulse {
+    0%, 100% { box-shadow: 0 0 0 3px #76b900, 0 0 24px rgba(118, 185, 0, 0.9); }
+    50% { box-shadow: 0 0 0 6px #38bdf8, 0 0 42px rgba(56, 189, 248, 1); }
+}
+
+.nv-search-portal-active {
+    animation: nvSearchPortalPulse 0.42s infinite ease-in-out !important;
+}
+
+@keyframes liquidCatTailWave {
+    0%, 100% { transform: rotate(-12deg); }
+    50% { transform: rotate(18deg); }
+}
+
+@keyframes liquidCatBreathing {
+    0%, 100% { transform: scale(1, 1); }
+    50% { transform: scale(1.03, 0.97); }
+}
+
+@keyframes liquidCatBlink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    96% { transform: scaleY(0.08); }
+}
+
+@keyframes liquidCatPawsRunA {
+    0%, 100% { transform: translateY(0) translateX(-3px); }
+    50% { transform: translateY(-6px) translateX(4px); }
+}
+
+@keyframes liquidCatPawsRunB {
+    0%, 100% { transform: translateY(-6px) translateX(4px); }
+    50% { transform: translateY(0) translateX(-3px); }
+}
+
+@keyframes liquidCatBackflip {
+    0% { transform: rotate(0deg) scale(1.05, 0.92); }
+    50% { transform: rotate(360deg) scale(1.18, 1.18); }
+    100% { transform: rotate(720deg) scale(1, 1); }
+}
+
+@keyframes liquidCatMelt {
+    0%, 100% { transform: scale(1, 1) translateY(0); }
+    45%, 75% { transform: scale(1.58, 0.34) translateY(22px); }
+}
+
+@keyframes liquidCatDance {
+    0%, 100% { transform: translateY(0) rotate(-8deg); }
+    25% { transform: translateY(-14px) rotate(10deg) scale(1.08); }
+    50% { transform: translateY(0) rotate(8deg); }
+    75% { transform: translateY(-14px) rotate(-10deg) scale(1.08); }
+}
+
+#nvLiquidCatWidget .lcat-tail {
+    transform-origin: 86px 46px;
+    animation: liquidCatTailWave 1.6s infinite ease-in-out;
+}
+
+#nvLiquidCatWidget .lcat-body-group {
+    transform-origin: 55px 48px;
+    animation: liquidCatBreathing 2.8s infinite ease-in-out;
+}
+
+#nvLiquidCatWidget .lcat-eyes {
+    transform-origin: 34px 38px;
+    animation: liquidCatBlink 4.2s infinite;
+}
+
+#nvLiquidCatWidget.lcat-running .lcat-paw-1 {
+    animation: liquidCatPawsRunA 0.16s infinite linear;
+}
+
+#nvLiquidCatWidget.lcat-running .lcat-paw-2 {
+    animation: liquidCatPawsRunB 0.16s infinite linear;
+}
+
+#nvLiquidCatWidget.lcat-flipping .lcat-svg-root {
+    animation: liquidCatBackflip 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#nvLiquidCatWidget.lcat-melting .lcat-svg-root {
+    transform-origin: 55px 58px;
+    animation: liquidCatMelt 2.6s ease-in-out;
+}
+
+#nvLiquidCatWidget.lcat-dancing .lcat-svg-root {
+    animation: liquidCatDance 0.62s infinite ease-in-out;
+}
+
+html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--nv-bg-body, #070b12) !important;
+}
+
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: clip;
+    background-color: var(--nv-bg-body, #070b12) !important;
+    background-image:
+        radial-gradient(circle at 12% 18%, var(--nv-glow-1), transparent 38%),
+        radial-gradient(circle at 88% 22%, var(--nv-glow-2), transparent 40%),
+        radial-gradient(circle at 50% 85%, var(--nv-glow-1), transparent 45%) !important;
+    background-attachment: fixed !important;
+    color: var(--nv-text-main) !important;
+    transition: background-color 0.25s ease, color 0.2s ease;
+}
+
+main {
+    position: relative;
+    z-index: 2;
+    animation: nvPageSmoothFade 0.22s ease-out;
+}
+
+#nvSeasonalCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 1;
+}
+
+#header-placeholder {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1065 !important;
+    width: 100% !important;
+    display: block;
+}
+
+:root,
+html[data-theme="light"],
+html[data-nv-skin="pure-daylight"] {
+    --nv-bg-body: #f1f5f9;
+    --nv-bg-surface: rgba(255, 255, 255, 0.95);
+    --nv-bg-elevated: #f8fafc;
+    --nv-bg-input: #ffffff;
+    --nv-text-main: #0f172a;
+    --nv-text-muted: #475569;
+    --nv-border-col: #cbd5e1;
+    --nv-accent: #65a30d;
+    --nv-glow-1: rgba(118, 185, 0, 0.14);
+    --nv-glow-2: rgba(14, 165, 233, 0.12);
+    --nv-table-stripe: rgba(15, 23, 42, 0.03);
+    --nv-table-hover: rgba(118, 185, 0, 0.08);
+}
+
+html[data-theme="dark"],
+body[data-theme="dark"],
+body.dark-mode,
+html[data-nv-skin="nvidia-emerald"] {
+    --nv-bg-body: #070b12;
+    --nv-bg-surface: rgba(18, 25, 38, 0.92);
+    --nv-bg-elevated: #1e293b;
+    --nv-bg-input: #0f172a;
+    --nv-text-main: #f8fafc;
+    --nv-text-muted: #cbd5e1;
+    --nv-border-col: rgba(118, 185, 0, 0.32);
+    --nv-accent: #76b900;
+    --nv-glow-1: rgba(118, 185, 0, 0.20);
+    --nv-glow-2: rgba(16, 185, 129, 0.14);
+    --nv-table-stripe: rgba(255, 255, 255, 0.04);
+    --nv-table-hover: rgba(118, 185, 0, 0.14);
+}
+
+html[data-nv-skin="tet-festival"] {
+    --nv-bg-body: #160608;
+    --nv-bg-surface: rgba(43, 14, 18, 0.92);
+    --nv-bg-elevated: #3b1319;
+    --nv-bg-input: #22090d;
+    --nv-text-main: #fef2f2;
+    --nv-text-muted: #fde047;
+    --nv-border-col: rgba(250, 204, 21, 0.45);
+    --nv-accent: #facc15;
+    --nv-glow-1: rgba(220, 38, 38, 0.28);
+    --nv-glow-2: rgba(234, 179, 8, 0.22);
+}
+
+html[data-nv-skin="christmas-snow"] {
+    --nv-bg-body: #06131c;
+    --nv-bg-surface: rgba(15, 34, 48, 0.92);
+    --nv-bg-elevated: #16364d;
+    --nv-bg-input: #091d2b;
+    --nv-text-main: #f0f9ff;
+    --nv-text-muted: #bae6fd;
+    --nv-border-col: rgba(56, 189, 248, 0.42);
+    --nv-accent: #38bdf8;
+    --nv-glow-1: rgba(239, 68, 68, 0.22);
+    --nv-glow-2: rgba(16, 185, 129, 0.24);
+}
+
+html[data-nv-skin="football-cup"] {
+    --nv-bg-body: #04170d;
+    --nv-bg-surface: rgba(10, 38, 23, 0.92);
+    --nv-bg-elevated: #114228;
+    --nv-bg-input: #062113;
+    --nv-text-main: #f0fdf4;
+    --nv-text-muted: #86efac;
+    --nv-border-col: rgba(34, 197, 94, 0.45);
+    --nv-accent: #22c55e;
+    --nv-glow-1: rgba(34, 197, 94, 0.26);
+    --nv-glow-2: rgba(250, 204, 21, 0.20);
+}
+
+html[data-nv-skin="cyber-halloween"] {
+    --nv-bg-body: #0d0618;
+    --nv-bg-surface: rgba(28, 15, 48, 0.92);
+    --nv-bg-elevated: #2a1747;
+    --nv-bg-input: #150b26;
+    --nv-text-main: #faf5ff;
+    --nv-text-muted: #fdba74;
+    --nv-border-col: rgba(249, 115, 22, 0.45);
+    --nv-accent: #f97316;
+    --nv-glow-1: rgba(249, 115, 22, 0.24);
+    --nv-glow-2: rgba(168, 85, 247, 0.24);
+}
+
+@keyframes nvPageSmoothFade {
+    from { opacity: 0.76; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nvProductRadiantPulse {
+    0% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.04) translateY(-5px);
+    }
+    50% {
+        box-shadow: 0 0 0 7px #facc15, 0 0 55px rgba(250, 204, 21, 1), 0 0 95px rgba(118, 185, 0, 0.95);
+        transform: scale(1.07) translateY(-8px);
+    }
+    100% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.04) translateY(-5px);
+    }
+}
+
+.nv-cat-target-glow {
+    position: relative !important;
+    z-index: 1055 !important;
+    border-color: #facc15 !important;
+    animation: nvProductRadiantPulse 0.65s infinite ease-in-out !important;
+}
+
+@keyframes nvSearchPortalPulse {
+    0%, 100% { box-shadow: 0 0 0 3px #76b900, 0 0 24px rgba(118, 185, 0, 0.9); }
+    50% { box-shadow: 0 0 0 6px #38bdf8, 0 0 42px rgba(56, 189, 248, 1); }
+}
+
+.nv-search-portal-active {
+    animation: nvSearchPortalPulse 0.42s infinite ease-in-out !important;
+}
+
+@keyframes liquidCatTailWave {
+    0%, 100% { transform: rotate(-12deg); }
+    50% { transform: rotate(18deg); }
+}
+
+@keyframes liquidCatBreathing {
+    0%, 100% { transform: scale(1, 1); }
+    50% { transform: scale(1.03, 0.97); }
+}
+
+@keyframes liquidCatBlink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    96% { transform: scaleY(0.08); }
+}
+
+@keyframes liquidCatPawsRunA {
+    0%, 100% { transform: translateY(0) translateX(-3px); }
+    50% { transform: translateY(-6px) translateX(4px); }
+}
+
+@keyframes liquidCatPawsRunB {
+    0%, 100% { transform: translateY(-6px) translateX(4px); }
+    50% { transform: translateY(0) translateX(-3px); }
+}
+
+@keyframes liquidCatBackflip {
+    0% { transform: rotate(0deg) scale(1.05, 0.92); }
+    50% { transform: rotate(360deg) scale(1.18, 1.18); }
+    100% { transform: rotate(720deg) scale(1, 1); }
+}
+
+@keyframes liquidCatMelt {
+    0%, 100% { transform: scale(1, 1) translateY(0); }
+    45%, 75% { transform: scale(1.58, 0.34) translateY(22px); }
+}
+
+@keyframes liquidCatDance {
+    0%, 100% { transform: translateY(0) rotate(-8deg); }
+    25% { transform: translateY(-14px) rotate(10deg) scale(1.08); }
+    50% { transform: translateY(0) rotate(8deg); }
+    75% { transform: translateY(-14px) rotate(-10deg) scale(1.08); }
+}
+
+#nvLiquidCatWidget .lcat-tail {
+    transform-origin: 86px 46px;
+    animation: liquidCatTailWave 1.6s infinite ease-in-out;
+}
+
+#nvLiquidCatWidget .lcat-body-group {
+    transform-origin: 55px 48px;
+    animation: liquidCatBreathing 2.8s infinite ease-in-out;
+}
+
+#nvLiquidCatWidget .lcat-eyes {
+    transform-origin: 34px 38px;
+    animation: liquidCatBlink 4.2s infinite;
+}
+
+#nvLiquidCatWidget.lcat-running .lcat-paw-1 {
+    animation: liquidCatPawsRunA 0.16s infinite linear;
+}
+
+#nvLiquidCatWidget.lcat-running .lcat-paw-2 {
+    animation: liquidCatPawsRunB 0.16s infinite linear;
+}
+
+#nvLiquidCatWidget.lcat-flipping .lcat-svg-root {
+    animation: liquidCatBackflip 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#nvLiquidCatWidget.lcat-melting .lcat-svg-root {
+    transform-origin: 55px 58px;
+    animation: liquidCatMelt 2.6s ease-in-out;
+}
+
+#nvLiquidCatWidget.lcat-dancing .lcat-svg-root {
+    animation: liquidCatDance 0.62s infinite ease-in-out;
+}
+
+html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--nv-bg-body, #070b12) !important;
+}
+
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: clip;
+    background-color: var(--nv-bg-body, #070b12) !important;
+    background-image:
+        radial-gradient(circle at 12% 18%, var(--nv-glow-1), transparent 38%),
+        radial-gradient(circle at 88% 22%, var(--nv-glow-2), transparent 40%),
+        radial-gradient(circle at 50% 85%, var(--nv-glow-1), transparent 45%) !important;
+    background-attachment: fixed !important;
+    color: var(--nv-text-main) !important;
+    transition: background-color 0.25s ease, color 0.2s ease;
+}
+
+main {
+    position: relative;
+    z-index: 2;
+    animation: nvPageSmoothFade 0.22s ease-out;
+}
+
+#nvSeasonalCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 1;
+}
+
+#header-placeholder {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1065 !important;
+    width: 100% !important;
+    display: block;
+}
+
+:root,
+html[data-theme="light"],
+html[data-nv-skin="pure-daylight"] {
+    --nv-bg-body: #f1f5f9;
+    --nv-bg-surface: rgba(255, 255, 255, 0.96);
+    --nv-bg-elevated: #f8fafc;
+    --nv-bg-input: #ffffff;
+    --nv-text-main: #0f172a;
+    --nv-text-muted: #475569;
+    --nv-border-col: #cbd5e1;
+    --nv-accent: #4d7c0f;
+    --nv-header-bg: rgba(255, 255, 255, 0.96);
+    --nv-header-text: #0f172a;
+    --nv-header-sub: #475569;
+    --nv-footer-bg: #ffffff;
+    --nv-glow-1: rgba(118, 185, 0, 0.10);
+    --nv-glow-2: rgba(14, 165, 233, 0.08);
+    --nv-table-stripe: rgba(15, 23, 42, 0.03);
+    --nv-table-hover: rgba(118, 185, 0, 0.08);
+}
+
+html[data-theme="dark"],
+body[data-theme="dark"],
+body.dark-mode,
+html[data-nv-skin="nvidia-emerald"] {
+    --nv-bg-body: #070b12;
+    --nv-bg-surface: rgba(18, 25, 38, 0.93);
+    --nv-bg-elevated: #1e293b;
+    --nv-bg-input: #0f172a;
+    --nv-text-main: #f8fafc;
+    --nv-text-muted: #cbd5e1;
+    --nv-border-col: rgba(118, 185, 0, 0.32);
+    --nv-accent: #76b900;
+    --nv-header-bg: rgba(8, 12, 20, 0.96);
+    --nv-header-text: #f8fafc;
+    --nv-header-sub: #94a3b8;
+    --nv-footer-bg: rgba(10, 15, 26, 0.96);
+    --nv-glow-1: rgba(118, 185, 0, 0.18);
+    --nv-glow-2: rgba(16, 185, 129, 0.12);
+    --nv-table-stripe: rgba(255, 255, 255, 0.04);
+    --nv-table-hover: rgba(118, 185, 0, 0.14);
+}
+
+html[data-nv-skin="tet-festival"] {
+    --nv-bg-body: #160608;
+    --nv-bg-surface: rgba(43, 14, 18, 0.92);
+    --nv-bg-elevated: #3b1319;
+    --nv-bg-input: #22090d;
+    --nv-text-main: #fef2f2;
+    --nv-text-muted: #fde047;
+    --nv-border-col: rgba(250, 204, 21, 0.45);
+    --nv-accent: #facc15;
+    --nv-header-bg: rgba(28, 7, 10, 0.96);
+    --nv-header-text: #fef2f2;
+    --nv-header-sub: #fde047;
+    --nv-footer-bg: rgba(28, 7, 10, 0.96);
+    --nv-glow-1: rgba(220, 38, 38, 0.26);
+    --nv-glow-2: rgba(234, 179, 8, 0.20);
+}
+
+html[data-nv-skin="christmas-snow"] {
+    --nv-bg-body: #06131c;
+    --nv-bg-surface: rgba(15, 34, 48, 0.92);
+    --nv-bg-elevated: #16364d;
+    --nv-bg-input: #091d2b;
+    --nv-text-main: #f0f9ff;
+    --nv-text-muted: #bae6fd;
+    --nv-border-col: rgba(56, 189, 248, 0.42);
+    --nv-accent: #38bdf8;
+    --nv-header-bg: rgba(7, 20, 30, 0.96);
+    --nv-header-text: #f0f9ff;
+    --nv-header-sub: #bae6fd;
+    --nv-footer-bg: rgba(7, 20, 30, 0.96);
+    --nv-glow-1: rgba(239, 68, 68, 0.20);
+    --nv-glow-2: rgba(16, 185, 129, 0.22);
+}
+
+html[data-nv-skin="football-cup"] {
+    --nv-bg-body: #04170d;
+    --nv-bg-surface: rgba(10, 38, 23, 0.92);
+    --nv-bg-elevated: #114228;
+    --nv-bg-input: #062113;
+    --nv-text-main: #f0fdf4;
+    --nv-text-muted: #86efac;
+    --nv-border-col: rgba(34, 197, 94, 0.45);
+    --nv-accent: #22c55e;
+    --nv-header-bg: rgba(5, 24, 14, 0.96);
+    --nv-header-text: #f0fdf4;
+    --nv-header-sub: #86efac;
+    --nv-footer-bg: rgba(5, 24, 14, 0.96);
+    --nv-glow-1: rgba(34, 197, 94, 0.24);
+    --nv-glow-2: rgba(250, 204, 21, 0.18);
+}
+
+html[data-nv-skin="cyber-halloween"] {
+    --nv-bg-body: #0d0618;
+    --nv-bg-surface: rgba(28, 15, 48, 0.92);
+    --nv-bg-elevated: #2a1747;
+    --nv-bg-input: #150b26;
+    --nv-text-main: #faf5ff;
+    --nv-text-muted: #fdba74;
+    --nv-border-col: rgba(249, 115, 22, 0.45);
+    --nv-accent: #f97316;
+    --nv-header-bg: rgba(16, 8, 28, 0.96);
+    --nv-header-text: #faf5ff;
+    --nv-header-sub: #fdba74;
+    --nv-footer-bg: rgba(16, 8, 28, 0.96);
+    --nv-glow-1: rgba(249, 115, 22, 0.22);
+    --nv-glow-2: rgba(168, 85, 247, 0.22);
+}
+
+@keyframes nvPageSmoothFade {
+    from { opacity: 0.82; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nvProductRadiantPulse {
+    0% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.03) translateY(-4px);
+    }
+    50% {
+        box-shadow: 0 0 0 7px #facc15, 0 0 55px rgba(250, 204, 21, 1), 0 0 95px rgba(118, 185, 0, 0.95);
+        transform: scale(1.06) translateY(-7px);
+    }
+    100% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.03) translateY(-4px);
+    }
+}
+
+.nv-cat-target-glow {
+    position: relative !important;
+    z-index: 1055 !important;
+    border-color: #facc15 !important;
+    animation: nvProductRadiantPulse 0.65s infinite ease-in-out !important;
+}
+
+@keyframes nvSearchPortalPulse {
+    0%, 100% { box-shadow: 0 0 0 3px #76b900, 0 0 24px rgba(118, 185, 0, 0.9); }
+    50% { box-shadow: 0 0 0 6px #38bdf8, 0 0 42px rgba(56, 189, 248, 1); }
+}
+
+.nv-search-portal-active {
+    animation: nvSearchPortalPulse 0.42s infinite ease-in-out !important;
+}
+
+@keyframes liquidCatTailWave {
+    0%, 100% { transform: rotate(-12deg); }
+    50% { transform: rotate(18deg); }
+}
+
+@keyframes liquidCatBreathing {
+    0%, 100% { transform: scale(1, 1); }
+    50% { transform: scale(1.03, 0.97); }
+}
+
+@keyframes liquidCatBlink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    96% { transform: scaleY(0.08); }
+}
+
+@keyframes liquidCatPawsRunA {
+    0%, 100% { transform: translateY(0) translateX(-3px); }
+    50% { transform: translateY(-6px) translateX(4px); }
+}
+
+@keyframes liquidCatPawsRunB {
+    0%, 100% { transform: translateY(-6px) translateX(4px); }
+    50% { transform: translateY(0) translateX(-3px); }
+}
+
+@keyframes liquidCatBackflip {
+    0% { transform: rotate(0deg) scale(1.05, 0.92); }
+    50% { transform: rotate(360deg) scale(1.18, 1.18); }
+    100% { transform: rotate(720deg) scale(1, 1); }
+}
+
+@keyframes liquidCatMelt {
+    0%, 100% { transform: scale(1, 1) translateY(0); }
+    45%, 75% { transform: scale(1.58, 0.34) translateY(22px); }
+}
+
+@keyframes liquidCatDance {
+    0%, 100% { transform: translateY(0) rotate(-8deg); }
+    25% { transform: translateY(-14px) rotate(10deg) scale(1.08); }
+    50% { transform: translateY(0) rotate(8deg); }
+    75% { transform: translateY(-14px) rotate(-10deg) scale(1.08); }
+}
+
+#nvLiquidCatWidget .lcat-tail {
+    transform-origin: 86px 46px;
+    animation: liquidCatTailWave 1.6s infinite ease-in-out;
+}
+
+#nvLiquidCatWidget .lcat-body-group {
+    transform-origin: 55px 48px;
+    animation: liquidCatBreathing 2.8s infinite ease-in-out;
+}
+
+#nvLiquidCatWidget .lcat-eyes {
+    transform-origin: 34px 38px;
+    animation: liquidCatBlink 4.2s infinite;
+}
+
+#nvLiquidCatWidget.lcat-running .lcat-paw-1 {
+    animation: liquidCatPawsRunA 0.16s infinite linear;
+}
+
+#nvLiquidCatWidget.lcat-running .lcat-paw-2 {
+    animation: liquidCatPawsRunB 0.16s infinite linear;
+}
+
+#nvLiquidCatWidget.lcat-flipping .lcat-svg-root {
+    animation: liquidCatBackflip 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#nvLiquidCatWidget.lcat-melting .lcat-svg-root {
+    transform-origin: 55px 58px;
+    animation: liquidCatMelt 2.6s ease-in-out;
+}
+
+#nvLiquidCatWidget.lcat-dancing .lcat-svg-root {
+    animation: liquidCatDance 0.62s infinite ease-in-out;
+}
+
+html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--nv-bg-body, #070b12) !important;
+}
+
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: clip;
+    background-color: var(--nv-bg-body, #070b12) !important;
+    background-image:
+        radial-gradient(circle at 12% 18%, var(--nv-glow-1), transparent 38%),
+        radial-gradient(circle at 88% 22%, var(--nv-glow-2), transparent 40%),
+        radial-gradient(circle at 50% 85%, var(--nv-glow-1), transparent 45%) !important;
+    background-attachment: fixed !important;
+    color: var(--nv-text-main) !important;
+    transition: background-color 0.25s ease, color 0.2s ease;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    position: relative;
+    z-index: 2;
+    flex: 1 0 auto;
+    animation: nvPageSmoothFade 0.22s ease-out;
+}
+
+#nvSeasonalCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 1;
+}
+
+/* ĐỒNG BỘ HOÀN TOÀN HEADER & FOOTER THEO CHỦ ĐỀ SÁNG / TỐI */
+#header-placeholder {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1065 !important;
+    width: 100% !important;
+    display: block;
+}
+
+:root,
+html[data-theme="light"],
+html[data-nv-skin="pure-daylight"] {
+    --nv-bg-body: #f1f5f9;
+    --nv-bg-surface: #ffffff;
+    --nv-bg-elevated: #f8fafc;
+    --nv-bg-input: #ffffff;
+    --nv-text-main: #0f172a;
+    --nv-text-muted: #475569;
+    --nv-border-col: #cbd5e1;
+    --nv-accent: #65a30d;
+    --nv-glow-1: rgba(118, 185, 0, 0.08);
+    --nv-glow-2: rgba(14, 165, 233, 0.06);
+    --nv-table-stripe: rgba(15, 23, 42, 0.03);
+    --nv-table-hover: rgba(118, 185, 0, 0.08);
+}
+
+html[data-theme="dark"],
+body[data-theme="dark"],
+body.dark-mode,
+html[data-nv-skin="nvidia-emerald"] {
+    --nv-bg-body: #070b12;
+    --nv-bg-surface: rgba(18, 25, 38, 0.94);
+    --nv-bg-elevated: #1e293b;
+    --nv-bg-input: #0f172a;
+    --nv-text-main: #f8fafc;
+    --nv-text-muted: #cbd5e1;
+    --nv-border-col: rgba(118, 185, 0, 0.32);
+    --nv-accent: #76b900;
+    --nv-glow-1: rgba(118, 185, 0, 0.18);
+    --nv-glow-2: rgba(16, 185, 129, 0.12);
+    --nv-table-stripe: rgba(255, 255, 255, 0.04);
+    --nv-table-hover: rgba(118, 185, 0, 0.14);
+}
+
+html[data-nv-skin="tet-festival"] {
+    --nv-bg-body: #160608;
+    --nv-bg-surface: rgba(43, 14, 18, 0.92);
+    --nv-bg-elevated: #3b1319;
+    --nv-bg-input: #22090d;
+    --nv-text-main: #fef2f2;
+    --nv-text-muted: #fde047;
+    --nv-border-col: rgba(250, 204, 21, 0.45);
+    --nv-accent: #facc15;
+    --nv-glow-1: rgba(220, 38, 38, 0.26);
+    --nv-glow-2: rgba(234, 179, 8, 0.20);
+}
+
+html[data-nv-skin="christmas-snow"] {
+    --nv-bg-body: #06131c;
+    --nv-bg-surface: rgba(15, 34, 48, 0.92);
+    --nv-bg-elevated: #16364d;
+    --nv-bg-input: #091d2b;
+    --nv-text-main: #f0f9ff;
+    --nv-text-muted: #bae6fd;
+    --nv-border-col: rgba(56, 189, 248, 0.42);
+    --nv-accent: #38bdf8;
+    --nv-glow-1: rgba(239, 68, 68, 0.20);
+    --nv-glow-2: rgba(16, 185, 129, 0.22);
+}
+
+html[data-nv-skin="football-cup"] {
+    --nv-bg-body: #04170d;
+    --nv-bg-surface: rgba(10, 38, 23, 0.92);
+    --nv-bg-elevated: #114228;
+    --nv-bg-input: #062113;
+    --nv-text-main: #f0fdf4;
+    --nv-text-muted: #86efac;
+    --nv-border-col: rgba(34, 197, 94, 0.45);
+    --nv-accent: #22c55e;
+    --nv-glow-1: rgba(34, 197, 94, 0.24);
+    --nv-glow-2: rgba(250, 204, 21, 0.18);
+}
+
+html[data-nv-skin="cyber-halloween"] {
+    --nv-bg-body: #0d0618;
+    --nv-bg-surface: rgba(28, 15, 48, 0.92);
+    --nv-bg-elevated: #2a1747;
+    --nv-bg-input: #150b26;
+    --nv-text-main: #faf5ff;
+    --nv-text-muted: #fdba74;
+    --nv-border-col: rgba(249, 115, 22, 0.45);
+    --nv-accent: #f97316;
+    --nv-glow-1: rgba(249, 115, 22, 0.22);
+    --nv-glow-2: rgba(168, 85, 247, 0.22);
+}
+
+@keyframes nvPageSmoothFade {
+    from { opacity: 0.82; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nvProductRadiantPulse {
+    0% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.03) translateY(-4px);
+    }
+    50% {
+        box-shadow: 0 0 0 7px #facc15, 0 0 55px rgba(250, 204, 21, 1), 0 0 95px rgba(118, 185, 0, 0.95);
+        transform: scale(1.06) translateY(-7px);
+    }
+    100% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.03) translateY(-4px);
+    }
+}
+
+.nv-cat-target-glow {
+    position: relative !important;
+    z-index: 1055 !important;
+    border-color: #facc15 !important;
+    animation: nvProductRadiantPulse 0.65s infinite ease-in-out !important;
+}
+
+@keyframes nvSearchPortalPulse {
+    0%, 100% { box-shadow: 0 0 0 3px #76b900, 0 0 24px rgba(118, 185, 0, 0.9); }
+    50% { box-shadow: 0 0 0 6px #38bdf8, 0 0 42px rgba(56, 189, 248, 1); }
+}
+
+.nv-search-portal-active {
+    animation: nvSearchPortalPulse 0.42s infinite ease-in-out !important;
+}
+
+@keyframes liquidCatTailWave {
+    0%, 100% { transform: rotate(-12deg); }
+    50% { transform: rotate(18deg); }
+}
+
+@keyframes liquidCatBreathing {
+    0%, 100% { transform: scale(1, 1); }
+    50% { transform: scale(1.03, 0.97); }
+}
+
+@keyframes liquidCatBlink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    96% { transform: scaleY(0.08); }
+}
+
+@keyframes liquidCatPawsRunA {
+    0%, 100% { transform: translateY(0) translateX(-3px); }
+    50% { transform: translateY(-6px) translateX(4px); }
+}
+
+@keyframes liquidCatPawsRunB {
+    0%, 100% { transform: translateY(-6px) translateX(4px); }
+    50% { transform: translateY(0) translateX(-3px); }
+}
+
+@keyframes liquidCatBackflip {
+    0% { transform: rotate(0deg) scale(1.05, 0.92); }
+    50% { transform: rotate(360deg) scale(1.18, 1.18); }
+    100% { transform: rotate(720deg) scale(1, 1); }
+}
+
+@keyframes liquidCatMelt {
+    0%, 100% { transform: scale(1, 1) translateY(0); }
+    45%, 75% { transform: scale(1.58, 0.34) translateY(22px); }
+}
+
+@keyframes liquidCatDance {
+    0%, 100% { transform: translateY(0) rotate(-8deg); }
+    25% { transform: translateY(-14px) rotate(10deg) scale(1.08); }
+    50% { transform: translateY(0) rotate(8deg); }
+    75% { transform: translateY(-14px) rotate(-10deg) scale(1.08); }
+}
+
+#nvLiquidCatWidget .lcat-tail {
+    transform-origin: 86px 46px;
+    animation: liquidCatTailWave 1.6s infinite ease-in-out;
+}
+
+#nvLiquidCatWidget .lcat-body-group {
+    transform-origin: 55px 48px;
+    animation: liquidCatBreathing 2.8s infinite ease-in-out;
+}
+
+#nvLiquidCatWidget .lcat-eyes {
+    transform-origin: 34px 38px;
+    animation: liquidCatBlink 4.2s infinite;
+}
+
+#nvLiquidCatWidget.lcat-running .lcat-paw-1 {
+    animation: liquidCatPawsRunA 0.16s infinite linear;
+}
+
+#nvLiquidCatWidget.lcat-running .lcat-paw-2 {
+    animation: liquidCatPawsRunB 0.16s infinite linear;
+}
+
+#nvLiquidCatWidget.lcat-flipping .lcat-svg-root {
+    animation: liquidCatBackflip 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#nvLiquidCatWidget.lcat-melting .lcat-svg-root {
+    transform-origin: 55px 58px;
+    animation: liquidCatMelt 2.6s ease-in-out;
+}
+
+#nvLiquidCatWidget.lcat-dancing .lcat-svg-root {
+    animation: liquidCatDance 0.62s infinite ease-in-out;
+}
+
+html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--nv-bg-body, #070b12) !important;
+}
+
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: clip;
+    background-color: var(--nv-bg-body, #070b12) !important;
+    background-image:
+        radial-gradient(circle at 12% 18%, var(--nv-glow-1), transparent 38%),
+        radial-gradient(circle at 88% 22%, var(--nv-glow-2), transparent 40%),
+        radial-gradient(circle at 50% 85%, var(--nv-glow-1), transparent 45%) !important;
+    background-attachment: fixed !important;
+    color: var(--nv-text-main) !important;
+    transition: background-color 0.25s ease, color 0.2s ease;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    position: relative;
+    z-index: 2;
+    flex: 1 0 auto;
+    animation: nvPageSmoothFade 0.22s ease-out;
+}
+
+#nvSeasonalCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 1;
+}
+
+#header-placeholder {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1065 !important;
+    width: 100% !important;
+    display: block;
+}
+
+:root,
+html[data-theme="light"],
+html[data-nv-skin="pure-daylight"] {
+    --nv-bg-body: #f1f5f9;
+    --nv-bg-surface: #ffffff;
+    --nv-bg-elevated: #f8fafc;
+    --nv-bg-input: #ffffff;
+    --nv-text-main: #0f172a;
+    --nv-text-muted: #475569;
+    --nv-border-col: #cbd5e1;
+    --nv-accent: #65a30d;
+    --nv-glow-1: rgba(118, 185, 0, 0.08);
+    --nv-glow-2: rgba(14, 165, 233, 0.06);
+    --nv-table-stripe: rgba(15, 23, 42, 0.03);
+    --nv-table-hover: rgba(118, 185, 0, 0.08);
+}
+
+html[data-theme="dark"],
+body[data-theme="dark"],
+body.dark-mode,
+html[data-nv-skin="nvidia-emerald"] {
+    --nv-bg-body: #070b12;
+    --nv-bg-surface: rgba(18, 25, 38, 0.94);
+    --nv-bg-elevated: #1e293b;
+    --nv-bg-input: #0f172a;
+    --nv-text-main: #f8fafc;
+    --nv-text-muted: #cbd5e1;
+    --nv-border-col: rgba(118, 185, 0, 0.32);
+    --nv-accent: #76b900;
+    --nv-glow-1: rgba(118, 185, 0, 0.18);
+    --nv-glow-2: rgba(16, 185, 129, 0.12);
+    --nv-table-stripe: rgba(255, 255, 255, 0.04);
+    --nv-table-hover: rgba(118, 185, 0, 0.14);
+}
+
+html[data-nv-skin="tet-festival"] {
+    --nv-bg-body: #160608;
+    --nv-bg-surface: rgba(43, 14, 18, 0.92);
+    --nv-bg-elevated: #3b1319;
+    --nv-bg-input: #22090d;
+    --nv-text-main: #fef2f2;
+    --nv-text-muted: #fde047;
+    --nv-border-col: rgba(250, 204, 21, 0.45);
+    --nv-accent: #facc15;
+    --nv-glow-1: rgba(220, 38, 38, 0.26);
+    --nv-glow-2: rgba(234, 179, 8, 0.20);
+}
+
+html[data-nv-skin="christmas-snow"] {
+    --nv-bg-body: #06131c;
+    --nv-bg-surface: rgba(15, 34, 48, 0.92);
+    --nv-bg-elevated: #16364d;
+    --nv-bg-input: #091d2b;
+    --nv-text-main: #f0f9ff;
+    --nv-text-muted: #bae6fd;
+    --nv-border-col: rgba(56, 189, 248, 0.42);
+    --nv-accent: #38bdf8;
+    --nv-glow-1: rgba(239, 68, 68, 0.20);
+    --nv-glow-2: rgba(16, 185, 129, 0.22);
+}
+
+html[data-nv-skin="football-cup"] {
+    --nv-bg-body: #04170d;
+    --nv-bg-surface: rgba(10, 38, 23, 0.92);
+    --nv-bg-elevated: #114228;
+    --nv-bg-input: #062113;
+    --nv-text-main: #f0fdf4;
+    --nv-text-muted: #86efac;
+    --nv-border-col: rgba(34, 197, 94, 0.45);
+    --nv-accent: #22c55e;
+    --nv-glow-1: rgba(34, 197, 94, 0.24);
+    --nv-glow-2: rgba(250, 204, 21, 0.18);
+}
+
+html[data-nv-skin="cyber-halloween"] {
+    --nv-bg-body: #0d0618;
+    --nv-bg-surface: rgba(28, 15, 48, 0.92);
+    --nv-bg-elevated: #2a1747;
+    --nv-bg-input: #150b26;
+    --nv-text-main: #faf5ff;
+    --nv-text-muted: #fdba74;
+    --nv-border-col: rgba(249, 115, 22, 0.45);
+    --nv-accent: #f97316;
+    --nv-glow-1: rgba(249, 115, 22, 0.22);
+    --nv-glow-2: rgba(168, 85, 247, 0.22);
+}
+
+@keyframes nvPageSmoothFade {
+    from { opacity: 0.85; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nvProductRadiantPulse {
+    0% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.03) translateY(-4px);
+    }
+    50% {
+        box-shadow: 0 0 0 7px #facc15, 0 0 55px rgba(250, 204, 21, 1), 0 0 95px rgba(118, 185, 0, 0.95);
+        transform: scale(1.06) translateY(-7px);
+    }
+    100% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.03) translateY(-4px);
+    }
+}
+
+.nv-cat-target-glow,
+.cat-target-glow {
+    position: relative !important;
+    z-index: 1055 !important;
+    outline: 3px solid #76b900 !important;
+    border-color: #facc15 !important;
+    animation: nvProductRadiantPulse 0.65s infinite ease-in-out !important;
+}
+
+/* Ẩn triệt để mọi con mèo giả từ các bản B cũ, chỉ giữ lại Mèo Lỏng Gốc (#nividaLiquidCatCanvas) */
+#nvLiquidCatWidget,
+#nvMasterCatActor,
+#nvUnifiedCatStation,
+#nvCompanionCatAvatar {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--nv-bg-body, #f1f5f9) !important;
+}
+
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: clip;
+    background-color: var(--nv-bg-body, #f1f5f9) !important;
+    background-image:
+        radial-gradient(circle at 12% 18%, var(--nv-glow-1), transparent 38%),
+        radial-gradient(circle at 88% 22%, var(--nv-glow-2), transparent 40%),
+        radial-gradient(circle at 50% 85%, var(--nv-glow-1), transparent 45%) !important;
+    background-attachment: fixed !important;
+    color: var(--nv-text-main) !important;
+    transition: background-color 0.25s ease, color 0.2s ease;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    position: relative;
+    z-index: 2;
+    flex: 1 0 auto;
+    animation: nvPageSmoothFade 0.22s ease-out;
+}
+
+#nvSeasonalCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 1;
+}
+
+/* ==========================================================================
+   HEADER & FOOTER LUÔN MÀU SẪM SANG TRỌNG (#090D16) & CHỮ SÁNG RÕ NÉT 100%
+   ========================================================================== */
+#header-placeholder {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1065 !important;
+    width: 100% !important;
+    display: block;
+}
+
+:root,
+html[data-theme="light"],
+html[data-nv-skin="pure-daylight"] {
+    --nv-bg-body: #f1f5f9;
+    --nv-bg-surface: #ffffff;
+    --nv-bg-elevated: #f8fafc;
+    --nv-bg-input: #ffffff;
+    --nv-text-main: #0f172a;
+    --nv-text-muted: #475569;
+    --nv-border-col: #cbd5e1;
+    --nv-accent: #65a30d;
+    --nv-glow-1: rgba(118, 185, 0, 0.08);
+    --nv-glow-2: rgba(14, 165, 233, 0.06);
+    --nv-table-stripe: rgba(15, 23, 42, 0.03);
+    --nv-table-hover: rgba(118, 185, 0, 0.08);
+}
+
+html[data-theme="dark"],
+body[data-theme="dark"],
+body.dark-mode,
+html[data-nv-skin="nvidia-emerald"] {
+    --nv-bg-body: #070b12;
+    --nv-bg-surface: rgba(18, 25, 38, 0.94);
+    --nv-bg-elevated: #1e293b;
+    --nv-bg-input: #0f172a;
+    --nv-text-main: #f8fafc;
+    --nv-text-muted: #cbd5e1;
+    --nv-border-col: rgba(118, 185, 0, 0.32);
+    --nv-accent: #76b900;
+    --nv-glow-1: rgba(118, 185, 0, 0.18);
+    --nv-glow-2: rgba(16, 185, 129, 0.12);
+    --nv-table-stripe: rgba(255, 255, 255, 0.04);
+    --nv-table-hover: rgba(118, 185, 0, 0.14);
+}
+
+html[data-nv-skin="tet-festival"] {
+    --nv-bg-body: #160608;
+    --nv-bg-surface: rgba(43, 14, 18, 0.92);
+    --nv-bg-elevated: #3b1319;
+    --nv-bg-input: #22090d;
+    --nv-text-main: #fef2f2;
+    --nv-text-muted: #fde047;
+    --nv-border-col: rgba(250, 204, 21, 0.45);
+    --nv-accent: #facc15;
+    --nv-glow-1: rgba(220, 38, 38, 0.26);
+    --nv-glow-2: rgba(234, 179, 8, 0.20);
+}
+
+html[data-nv-skin="christmas-snow"] {
+    --nv-bg-body: #06131c;
+    --nv-bg-surface: rgba(15, 34, 48, 0.92);
+    --nv-bg-elevated: #16364d;
+    --nv-bg-input: #091d2b;
+    --nv-text-main: #f0f9ff;
+    --nv-text-muted: #bae6fd;
+    --nv-border-col: rgba(56, 189, 248, 0.42);
+    --nv-accent: #38bdf8;
+    --nv-glow-1: rgba(239, 68, 68, 0.20);
+    --nv-glow-2: rgba(16, 185, 129, 0.22);
+}
+
+html[data-nv-skin="football-cup"] {
+    --nv-bg-body: #04170d;
+    --nv-bg-surface: rgba(10, 38, 23, 0.92);
+    --nv-bg-elevated: #114228;
+    --nv-bg-input: #062113;
+    --nv-text-main: #f0fdf4;
+    --nv-text-muted: #86efac;
+    --nv-border-col: rgba(34, 197, 94, 0.45);
+    --nv-accent: #22c55e;
+    --nv-glow-1: rgba(34, 197, 94, 0.24);
+    --nv-glow-2: rgba(250, 204, 21, 0.18);
+}
+
+html[data-nv-skin="cyber-halloween"] {
+    --nv-bg-body: #0d0618;
+    --nv-bg-surface: rgba(28, 15, 48, 0.92);
+    --nv-bg-elevated: #2a1747;
+    --nv-bg-input: #150b26;
+    --nv-text-main: #faf5ff;
+    --nv-text-muted: #fdba74;
+    --nv-border-col: rgba(249, 115, 22, 0.45);
+    --nv-accent: #f97316;
+    --nv-glow-1: rgba(249, 115, 22, 0.22);
+    --nv-glow-2: rgba(168, 85, 247, 0.22);
+}
+
+@keyframes nvPageSmoothFade {
+    from { opacity: 0.85; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nvProductRadiantPulse {
+    0% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.03) translateY(-4px);
+    }
+    50% {
+        box-shadow: 0 0 0 7px #facc15, 0 0 55px rgba(250, 204, 21, 1), 0 0 95px rgba(118, 185, 0, 0.95);
+        transform: scale(1.06) translateY(-7px);
+    }
+    100% {
+        box-shadow: 0 0 0 4px #76b900, 0 0 32px rgba(118, 185, 0, 0.95), 0 0 68px rgba(250, 204, 21, 0.8);
+        transform: scale(1.03) translateY(-4px);
+    }
+}
+
+.nv-cat-target-glow,
+.cat-target-glow {
+    position: relative !important;
+    z-index: 1055 !important;
+    outline: 3px solid #76b900 !important;
+    border-color: #facc15 !important;
+    animation: nvProductRadiantPulse 0.65s infinite ease-in-out !important;
+}
+
+/* Ẩn triệt để mọi phần tử mèo giả hoặc khung rời rạc cũ */
+#nvLiquidCatWidget,
+#nvMasterCatActor,
+#nvUnifiedCatStation,
+#nvCompanionCatAvatar,
+#nividaCatControlDock,
+#nividaCatOpenBtn {
+    display: none !important;
+}
+
+html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: var(--nv-bg-body, #f1f5f9) !important;
+}
+
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: clip;
+    background-color: var(--nv-bg-body, #f1f5f9) !important;
+    background-image:
+        radial-gradient(circle at 12% 18%, var(--nv-glow-1), transparent 38%),
+        radial-gradient(circle at 88% 22%, var(--nv-glow-2), transparent 40%),
+        radial-gradient(circle at 50% 85%, var(--nv-glow-1), transparent 45%) !important;
+    background-attachment: fixed !important;
+    color: var(--nv-text-main) !important;
+    transition: background-color 0.25s ease, color 0.2s ease;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    position: relative;
+    z-index: 2;
+    flex: 1 0 auto;
+    animation: nvPageSmoothFade 0.22s ease-out;
+}
+
+#nvSeasonalCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 1;
+}
+
+/* ==========================================================================
+   HEADER & FOOTER LUÔN MÀU SẪM SANG TRỌNG (#090D16) & CHỮ SÁNG RÕ NÉT 100%
+   ========================================================================== */
+#header-placeholder {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1065 !important;
+    width: 100% !important;
+    display: block;
+}
+
 .nvidia-header-bar,
 #header-placeholder header {
     position: relative !important;
     top: 0 !important;
     margin-top: 0 !important;
     z-index: 1065;
-    background: rgba(8, 12, 20, 0.96) !important;
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: #090d16 !important;
     color: #f8fafc !important;
-    border-bottom: 1.5px solid var(--nv-accent, #76b900) !important;
+    border-bottom: 2px solid #76b900 !important;
     padding-top: 4px !important;
     padding-bottom: 4px !important;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55) !important;
+}
+
+.nvidia-header-shell {
+    width: 100% !important;
+    max-width: 1440px !important;
+    margin: 0 auto !important;
+    padding: 0 18px !important;
+}
+
+.nv-header-top-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 3px 0 !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
+    font-size: 11.5px !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+}
+
+.nv-header-top-row::-webkit-scrollbar {
+    display: none !important;
+}
+
+#header-placeholder header a:not(.btn):not(.badge),
+.nvidia-header-bar a:not(.btn):not(.badge),
+.nvidia-header-bar .nv-hdr-link,
+.nvidia-header-bar .text-light {
+    color: #f1f5f9 !important;
+    text-decoration: none !important;
+    font-weight: 500;
+    transition: color 0.15s ease;
+    white-space: nowrap !important;
+}
+
+#header-placeholder header a:not(.btn):not(.badge):hover,
+.nvidia-header-bar a:not(.btn):not(.badge):hover,
+.nvidia-header-bar .nv-hdr-link:hover {
+    color: #76b900 !important;
+}
+
+#header-placeholder header .text-nvidia,
+.nvidia-header-bar .text-nvidia {
+    color: #76b900 !important;
+}
+
+#header-placeholder header .text-warning,
+.nvidia-header-bar .text-warning {
+    color: #facc15 !important;
+}
+
+#header-placeholder header .text-secondary,
+#header-placeholder header .text-muted,
+.nvidia-header-bar .text-secondary,
+.nvidia-header-bar .text-muted {
+    color: #cbd5e1 !important;
+}
+
+.nv-header-main-row {
+    display: grid !important;
+    grid-template-columns: auto minmax(260px, 680px) auto !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 14px !important;
+    padding: 6px 0 !important;
+}
+
+.nv-header-search-col {
+    width: 100% !important;
+    margin: 0 auto !important;
+}
+
+#header-placeholder #globalSearchInput {
+    height: 34px !important;
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+    font-size: 13px !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #76b900 !important;
+}
+
+#header-placeholder #globalSearchInput::placeholder {
+    color: #64748b !important;
+}
+
+#nvSmartQuickSuggestRow {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-top: 3px !important;
+    margin-bottom: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+}
+
+#nvSmartQuickSuggestRow::-webkit-scrollbar {
+    display: none !important;
+}
+
+#nvSmartQuickSuggestRow a.badge {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(148, 163, 184, 0.45) !important;
+}
+
+#nvSmartQuickSuggestRow a.badge:hover {
+    border-color: #76b900 !important;
+    color: #a3e635 !important;
+}
+
+.nv-header-cat-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding-top: 4px !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
+    font-size: 11.5px !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+}
+
+.nv-header-cat-row::-webkit-scrollbar {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img.d-none {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img:not(.d-none) {
+    display: inline-block !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-height: 44px !important;
+    object-fit: contain !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-right: 8px !important;
+    filter: drop-shadow(0 2px 8px rgba(118, 185, 0, 0.45));
+}
+
+#footer-placeholder footer,
+.nvidia-unified-footer {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    background: #090d16 !important;
+    background-color: #090d16 !important;
+    color: #f8fafc !important;
+    border-top: 2.5px solid #76b900 !important;
+    padding: 28px 0 80px 0 !important;
+    margin-top: 44px !important;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45) !important;
+}
+
+#footer-placeholder footer h6,
+.nvidia-unified-footer h6 {
+    color: #76b900 !important;
+}
+
+#footer-placeholder footer p,
+#footer-placeholder footer .text-muted,
+.nvidia-unified-footer p,
+.nvidia-unified-footer .text-muted {
+    color: #cbd5e1 !important;
+}
+
+#footer-placeholder footer a:not(.btn):not(.badge),
+.nvidia-unified-footer a:not(.btn):not(.badge) {
+    color: #e2e8f0 !important;
+    text-decoration: none !important;
+    transition: color 0.15s ease;
+}
+
+#footer-placeholder footer a:not(.btn):not(.badge):hover,
+.nvidia-unified-footer a:not(.btn):not(.badge):hover {
+    color: #76b900 !important;
+}
+
+#footer-placeholder footer a.text-warning,
+.nvidia-unified-footer a.text-warning {
+    color: #facc15 !important;
+}
+
+#footer-placeholder footer a.text-info,
+.nvidia-unified-footer a.text-info {
+    color: #38bdf8 !important;
+}
+
+/* ==========================================================================
+   CSS CAO CẤP CHO HỘP THÔNG BÁO (NOTIFICATION DRAWER) & TOAST POPUP
+   ========================================================================== */
+@keyframes nvNotifSlideDown {
+    from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#nvGlobalNotifDrawer {
+    position: fixed !important;
+    top: 58px !important;
+    right: 18px !important;
+    width: 405px !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 510px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    z-index: 1098 !important;
+    background: rgba(9, 14, 24, 0.96) !important;
+    color: #f8fafc !important;
+    border: 1.5px solid rgba(118, 185, 0, 0.72) !important;
+    border-radius: 20px !important;
+    overflow: hidden !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 32px rgba(118, 185, 0, 0.16) !important;
+    backdrop-filter: blur(22px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+    animation: nvNotifSlideDown 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#nvGlobalNotifDrawer.d-none {
+    display: none !important;
+}
+
+.nv-notif-item-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border-radius: 13px;
+    background: rgba(24, 34, 52, 0.78) !important;
+    border: 1px solid rgba(148, 163, 184, 0.22) !important;
+    color: #f8fafc !important;
+    text-decoration: none !important;
+    transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.nv-notif-item-card:hover {
+    transform: translateX(3px);
+    background: rgba(30, 44, 68, 0.95) !important;
+    border-color: #76b900 !important;
+}
+
+.nv-notif-item-card .notif-title {
+    color: #ffffff !important;
+    font-weight: 700;
+    font-size: 12.2px;
+    line-height: 1.3;
+}
+
+.nv-notif-item-card .notif-desc {
+    color: #cbd5e1 !important;
+    font-size: 11.2px;
+    line-height: 1.38;
+    margin-top: 3px;
+}
+
+.nv-notif-item-card .notif-time {
+    color: #94a3b8 !important;
+    font-size: 10px;
+    margin-top: 4px;
+    display: block;
+}
+
+.nv-toast-card {
+    background: rgba(9, 14, 24, 0.96) !important;
+    color: #f8fafc !important;
+    border-radius: 14px !important;
+    padding: 11px 15px !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55) !important;
+    backdrop-filter: blur(14px) !important;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: nvNotifSlideDown 0.2s ease-out;
+}
+
+/* ==========================================================================
+   TRẠM HỢP NHẤT MÈO LỎNG AI & CHAT ĐA CỬA SỔ (UNIFIED MULTI-TAB HUB DOCK)
+   ========================================================================== */
+#nvUnifiedHubDock {
+    position: fixed;
+    bottom: 66px;
+    right: 18px;
+    width: 392px;
+    max-width: calc(100vw - 24px);
+    background: rgba(9, 14, 24, 0.88) !important;
+    color: #f8fafc !important;
+    border: 1.8px solid rgba(118, 185, 0, 0.78) !important;
+    border-radius: 22px !important;
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 36px rgba(118, 185, 0, 0.18) !important;
+    backdrop-filter: blur(22px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+    z-index: 10052;
+    transition: opacity 0.22s ease, transform 0.22s ease, background-color 0.22s ease;
+}
+
+#nvUnifiedHubDock.hub-translucent {
+    opacity: 0.45 !important;
+}
+
+#nvUnifiedHubDock.hub-translucent:hover {
+    opacity: 0.96 !important;
+}
+
+#nvUnifiedHubDock.d-none {
+    display: none !important;
+}
+
+.nv-hub-seg-bar {
+    display: flex;
+    gap: 5px;
+    padding: 6px 10px;
+    background: rgba(15, 23, 42, 0.75);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.nv-hub-seg-btn {
+    flex: 1;
+    border-radius: 99px !important;
+    font-size: 11.2px !important;
+    font-weight: 700 !important;
+    padding: 5px 8px !important;
+    border: 1px solid rgba(148, 163, 184, 0.3) !important;
+    background: rgba(30, 41, 59, 0.7) !important;
+    color: #cbd5e1 !important;
+    transition: all 0.16s ease;
+}
+
+.nv-hub-seg-btn.active {
+    background: #76b900 !important;
+    color: #090d16 !important;
+    border-color: #a3e635 !important;
+    box-shadow: 0 0 14px rgba(118, 185, 0, 0.45);
+}
+
+.cat-action-chip {
+    background: rgba(30, 41, 59, 0.88);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.38);
+    border-radius: 999px;
+    padding: 3.5px 9.5px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.cat-action-chip:hover {
+    background: #76b900;
+    color: #090d16;
+    border-color: #a3e635;
+    transform: translateY(-1px);
+}
+
+.nv-chat-contact-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(24, 34, 52, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #f8fafc;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.nv-chat-contact-item:hover {
+    border-color: #76b900;
+    background: rgba(30, 44, 68, 0.95);
+    transform: translateX(2px);
+}
+
+.nv-promo-ribbon {
+    background: linear-gradient(90deg, rgba(118, 185, 0, 0.16) 0%, rgba(250, 204, 21, 0.16) 100%);
+    border: 1px dashed rgba(118, 185, 0, 0.65);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--nv-text-main);
+}
+
+.nv-card-6col-title {
+    font-size: 12.5px !important;
+    line-height: 1.35 !important;
+    height: 34px !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    color: var(--nv-text-main) !important;
+}
+
+header a[href*="pc-builder"] .badge,
+nav a[href*="pc-builder"] .badge,
+#header-placeholder a[href*="pc-builder"] .badge {
+    display: none !important;
+}
+
+/* ==========================================================================
+   TƯƠNG THÍCH ĐA MÀN HÌNH TỰ NHIÊN (MULTI-SCREEN RESPONSIVE - KHÔNG GIẢ LẬP)
+   ========================================================================== */
+@media (max-width: 1399.98px) {
+    .nvidia-header-shell {
+        padding: 0 14px !important;
+    }
+    .nv-header-main-row {
+        grid-template-columns: auto minmax(220px, 540px) auto !important;
+        gap: 10px !important;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .nv-header-main-row {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+    .nv-header-search-col {
+        order: 3;
+        width: 100% !important;
+        flex: 0 0 100% !important;
+    }
+    #nvUnifiedHubDock {
+        width: 360px;
+        right: 12px;
+        bottom: 62px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .nvidia-header-shell {
+        padding: 0 10px !important;
+    }
+    #nvGlobalNotifDrawer {
+        right: 8px !important;
+        left: 8px !important;
+        width: auto !important;
+    }
+    #nvUnifiedHubDock {
+        right: 8px !important;
+        left: 8px !important;
+        width: auto !important;
+        bottom: 60px !important;
+    }
+    #nvMessengerWindowsSlot {
+        display: none !important;
+    }
+}
+
+.nvidia-header-shell {
+    width: 100% !important;
+    max-width: 1460px !important;
+    margin: 0 auto !important;
+    padding: 0 18px !important;
+}
+
+.nv-header-top-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 3px 0 !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
+    font-size: 11.5px !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+}
+
+.nv-header-top-row::-webkit-scrollbar {
+    display: none !important;
+}
+
+/* Ép toàn bộ chữ link trên Header luôn sáng rõ (#f1f5f9) trên nền sẫm */
+#header-placeholder header a:not(.btn):not(.badge),
+.nvidia-header-bar a:not(.btn):not(.badge),
+.nvidia-header-bar .nv-hdr-link,
+.nvidia-header-bar .text-light {
+    color: #f1f5f9 !important;
+    text-decoration: none !important;
+    font-weight: 500;
+    transition: color 0.15s ease;
+    white-space: nowrap !important;
+}
+
+#header-placeholder header a:not(.btn):not(.badge):hover,
+.nvidia-header-bar a:not(.btn):not(.badge):hover,
+.nvidia-header-bar .nv-hdr-link:hover {
+    color: #76b900 !important;
+}
+
+#header-placeholder header .text-nvidia,
+.nvidia-header-bar .text-nvidia {
+    color: #76b900 !important;
+}
+
+#header-placeholder header .text-warning,
+.nvidia-header-bar .text-warning {
+    color: #facc15 !important;
+}
+
+#header-placeholder header .text-secondary,
+#header-placeholder header .text-muted,
+.nvidia-header-bar .text-secondary,
+.nvidia-header-bar .text-muted {
+    color: #cbd5e1 !important;
+}
+
+.nv-header-main-row {
+    display: grid !important;
+    grid-template-columns: auto minmax(280px, 680px) auto !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    padding: 6px 0 !important;
+}
+
+@media (max-width: 991px) {
+    .nv-header-main-row {
+        display: flex !important;
+        flex-wrap: wrap !important;
+    }
+}
+
+.nv-header-search-col {
+    width: 100% !important;
+    margin: 0 auto !important;
+}
+
+#header-placeholder #globalSearchInput {
+    height: 34px !important;
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+    font-size: 13px !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #76b900 !important;
+}
+
+#header-placeholder #globalSearchInput::placeholder {
+    color: #64748b !important;
+}
+
+#nvSmartQuickSuggestRow {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-top: 3px !important;
+    margin-bottom: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+}
+
+#nvSmartQuickSuggestRow::-webkit-scrollbar {
+    display: none !important;
+}
+
+#nvSmartQuickSuggestRow a.badge {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(148, 163, 184, 0.45) !important;
+}
+
+#nvSmartQuickSuggestRow a.badge:hover {
+    border-color: #76b900 !important;
+    color: #a3e635 !important;
+}
+
+.nv-header-cat-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding-top: 4px !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
+    font-size: 11.5px !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+}
+
+.nv-header-cat-row::-webkit-scrollbar {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img.d-none {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img:not(.d-none) {
+    display: inline-block !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-height: 44px !important;
+    object-fit: contain !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-right: 8px !important;
+    filter: drop-shadow(0 2px 8px rgba(118, 185, 0, 0.45));
+}
+
+/* FOOTER LUÔN MÀU SẪM (#090D16) & CHỮ SÁNG ĐỒNG BỘ VỚI HEADER */
+#footer-placeholder footer,
+.nvidia-unified-footer {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    background: #090d16 !important;
+    background-color: #090d16 !important;
+    color: #f8fafc !important;
+    border-top: 2.5px solid #76b900 !important;
+    padding: 28px 0 76px 0 !important;
+    margin-top: 44px !important;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45) !important;
+}
+
+#footer-placeholder footer h6,
+.nvidia-unified-footer h6 {
+    color: #76b900 !important;
+}
+
+#footer-placeholder footer p,
+#footer-placeholder footer .text-muted,
+.nvidia-unified-footer p,
+.nvidia-unified-footer .text-muted {
+    color: #cbd5e1 !important;
+}
+
+#footer-placeholder footer a:not(.btn):not(.badge),
+.nvidia-unified-footer a:not(.btn):not(.badge) {
+    color: #e2e8f0 !important;
+    text-decoration: none !important;
+    transition: color 0.15s ease;
+}
+
+#footer-placeholder footer a:not(.btn):not(.badge):hover,
+.nvidia-unified-footer a:not(.btn):not(.badge):hover {
+    color: #76b900 !important;
+}
+
+#footer-placeholder footer a.text-warning,
+.nvidia-unified-footer a.text-warning {
+    color: #facc15 !important;
+}
+
+#footer-placeholder footer a.text-info,
+.nvidia-unified-footer a.text-info {
+    color: #38bdf8 !important;
+}
+
+.nv-promo-ribbon {
+    background: linear-gradient(90deg, rgba(118, 185, 0, 0.16) 0%, rgba(250, 204, 21, 0.16) 100%);
+    border: 1px dashed rgba(118, 185, 0, 0.65);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--nv-text-main);
+}
+
+.nv-card-6col-title {
+    font-size: 12.5px !important;
+    line-height: 1.35 !important;
+    height: 34px !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    color: var(--nv-text-main) !important;
+}
+
+header a[href*="pc-builder"] .badge,
+nav a[href*="pc-builder"] .badge,
+#header-placeholder a[href*="pc-builder"] .badge {
+    display: none !important;
+}
+
+body.mobile-app-sim-active {
+    max-width: 430px !important;
+    margin: 12px auto 82px auto !important;
+    border: 4px solid #334155 !important;
+    border-radius: 34px !important;
+    box-shadow: 0 0 0 8px #0f172a, 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 42px rgba(118, 185, 0, 0.25) !important;
+    overflow-x: hidden !important;
+    position: relative !important;
+}
+
+body.mobile-app-sim-active .nv-header-top-row,
+body.mobile-app-sim-active .nv-header-cat-row {
+    display: none !important;
+}
+
+body.mobile-app-sim-active .nv-header-main-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+}
+
+.nvidia-header-shell {
+    width: 100% !important;
+    max-width: 1460px !important;
+    margin: 0 auto !important;
+    padding: 0 18px !important;
+}
+
+.nv-header-top-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 3px 0 !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+    font-size: 11.5px !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+}
+
+.nv-header-top-row::-webkit-scrollbar {
+    display: none !important;
+}
+
+.nvidia-header-bar .nv-hdr-link {
+    color: #e2e8f0 !important;
+    text-decoration: none !important;
+    font-weight: 500;
+    transition: color 0.15s ease;
+    white-space: nowrap !important;
+}
+
+.nvidia-header-bar .nv-hdr-link:hover {
+    color: #76b900 !important;
+}
+
+.nv-header-main-row {
+    display: grid !important;
+    grid-template-columns: auto minmax(280px, 680px) auto !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    padding: 6px 0 !important;
+}
+
+@media (max-width: 991px) {
+    .nv-header-main-row {
+        display: flex !important;
+        flex-wrap: wrap !important;
+    }
+}
+
+.nv-header-search-col {
+    width: 100% !important;
+    margin: 0 auto !important;
+}
+
+#header-placeholder #globalSearchInput {
+    height: 34px !important;
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+    font-size: 13px !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #76b900 !important;
+}
+
+#header-placeholder #globalSearchInput::placeholder {
+    color: #64748b !important;
+}
+
+#nvSmartQuickSuggestRow {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-top: 3px !important;
+    margin-bottom: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+}
+
+#nvSmartQuickSuggestRow::-webkit-scrollbar {
+    display: none !important;
+}
+
+.nv-header-cat-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding-top: 4px !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.18) !important;
+    font-size: 11.5px !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+}
+
+.nv-header-cat-row::-webkit-scrollbar {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img.d-none {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img:not(.d-none) {
+    display: inline-block !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-height: 44px !important;
+    object-fit: contain !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-right: 8px !important;
+    filter: drop-shadow(0 2px 8px rgba(118, 185, 0, 0.45));
+}
+
+.nvidia-unified-footer {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    background: #090d16 !important;
+    color: #f8fafc !important;
+    border-top: 2.5px solid #76b900 !important;
+    padding: 28px 0 76px 0 !important;
+    margin-top: 44px !important;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45) !important;
+}
+
+.nvidia-unified-footer p,
+.nvidia-unified-footer .text-muted {
+    color: #cbd5e1 !important;
+}
+
+.nvidia-unified-footer a {
+    color: #e2e8f0 !important;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.nvidia-unified-footer a:hover {
+    color: #76b900 !important;
+}
+
+.nv-promo-ribbon {
+    background: linear-gradient(90deg, rgba(118, 185, 0, 0.16) 0%, rgba(250, 204, 21, 0.16) 100%);
+    border: 1px dashed rgba(118, 185, 0, 0.65);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--nv-text-main);
+}
+
+.nv-card-6col-title {
+    font-size: 12.5px !important;
+    line-height: 1.35 !important;
+    height: 34px !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    color: var(--nv-text-main) !important;
+}
+
+header a[href*="pc-builder"] .badge,
+nav a[href*="pc-builder"] .badge,
+#header-placeholder a[href*="pc-builder"] .badge {
+    display: none !important;
+}
+
+body.mobile-app-sim-active {
+    max-width: 430px !important;
+    margin: 12px auto 82px auto !important;
+    border: 4px solid #334155 !important;
+    border-radius: 34px !important;
+    box-shadow: 0 0 0 8px #0f172a, 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 42px rgba(118, 185, 0, 0.25) !important;
+    overflow-x: hidden !important;
+    position: relative !important;
+}
+
+body.mobile-app-sim-active .nv-header-top-row,
+body.mobile-app-sim-active .nv-header-cat-row {
+    display: none !important;
+}
+
+body.mobile-app-sim-active .nv-header-main-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+}
+
+body.mobile-app-sim-active .dashboard-layout {
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+body.mobile-app-sim-active .dashboard-sidebar {
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 8px 10px !important;
+    border-right: none !important;
+    border-bottom: 1.5px solid #76b900 !important;
+}
+
+body.mobile-app-sim-active .dashboard-sidebar .nav {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 6px !important;
+    scrollbar-width: none !important;
+}
+
+body.mobile-app-sim-active .dashboard-sidebar .nav-link {
+    white-space: nowrap !important;
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+}
+
+body.mobile-app-sim-active .row > [class*="col-lg-"],
+body.mobile-app-sim-active .row > [class*="col-md-"],
+body.mobile-app-sim-active .row > [class*="col-xl-"] {
+    width: 100% !important;
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+}
+
+body.mobile-app-sim-active #productList > [class*="col-"],
+body.mobile-app-sim-active #recommendedProducts > [class*="col-"],
+body.mobile-app-sim-active #storeProductsGrid > [class*="col-"],
+body.mobile-app-sim-active #relatedProductsGrid > [class*="col-"],
+body.mobile-app-sim-active #homeStoresStrip > [class*="col-"],
+body.mobile-app-sim-active #homeVoucherStrip > [class*="col-"],
+body.mobile-app-sim-active #speciesSelectorGrid > [class*="col-"] {
+    width: 50% !important;
+    flex: 0 0 50% !important;
+    max-width: 50% !important;
+}
+
+body.mobile-app-sim-active .sticky-top {
+    position: relative !important;
+    top: 0 !important;
+}
+
+body.mobile-app-sim-active #proceduralTreeCanvas {
+    height: 250px !important;
+}
+
+body.mobile-app-sim-active .wheel-stage-box {
+    width: 280px !important;
+    height: 280px !important;
+}
+
+body.mobile-app-sim-active #nvMessengerContactPopup {
+    width: 396px !important;
+    right: 50% !important;
+    transform: translateX(50%) !important;
+    bottom: 72px !important;
+}
+
+body.mobile-app-sim-active #nvUnifiedCatStation {
+    bottom: 70px !important;
+    right: 14px !important;
+    transform: scale(0.86) !important;
+}
+
+.nvidia-header-bar .nv-hdr-link {
+    color: var(--nv-header-text, #f8fafc) !important;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.15s ease;
+    white-space: nowrap;
+}
+
+.nvidia-header-bar .nv-hdr-link:hover {
+    color: #76b900 !important;
+}
+
+.nv-header-main-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 14px !important;
+    padding: 5px 0 !important;
+}
+
+@media (max-width: 991px) {
+    .nv-header-main-row {
+        flex-wrap: wrap !important;
+    }
+}
+
+.nv-header-search-col {
+    flex: 1 1 auto !important;
+    min-width: 240px !important;
+    max-width: 650px !important;
+}
+
+#header-placeholder #globalSearchInput {
+    height: 33px !important;
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+    font-size: 13px !important;
+}
+
+#nvSmartQuickSuggestRow {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-top: 3px !important;
+    margin-bottom: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+}
+
+#nvSmartQuickSuggestRow::-webkit-scrollbar {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img.d-none {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img:not(.d-none) {
+    display: inline-block !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-height: 44px !important;
+    object-fit: contain !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-right: 8px !important;
+    filter: drop-shadow(0 2px 8px rgba(118, 185, 0, 0.45));
+}
+
+.nvidia-unified-footer {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    background: var(--nv-footer-bg, rgba(10, 15, 26, 0.96)) !important;
+    color: var(--nv-header-text, #f8fafc) !important;
+    border-top: 2px solid #76b900 !important;
+    padding: 28px 0 74px 0 !important;
+    margin-top: 48px !important;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.16);
+    transition: background-color 0.25s ease, color 0.2s ease;
+}
+
+.nvidia-unified-footer a {
+    color: var(--nv-text-muted, #94a3b8);
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.nvidia-unified-footer a:hover {
+    color: #76b900 !important;
+}
+
+.nv-promo-ribbon {
+    background: linear-gradient(90deg, rgba(118, 185, 0, 0.16) 0%, rgba(250, 204, 21, 0.16) 100%);
+    border: 1px dashed rgba(118, 185, 0, 0.65);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--nv-text-main);
+}
+
+header a[href*="pc-builder"] .badge,
+nav a[href*="pc-builder"] .badge,
+#header-placeholder a[href*="pc-builder"] .badge {
+    display: none !important;
+}
+
+body.mobile-app-sim-active {
+    max-width: 430px !important;
+    margin: 12px auto 82px auto !important;
+    border: 4px solid #334155 !important;
+    border-radius: 34px !important;
+    box-shadow: 0 0 0 8px #0f172a, 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 42px rgba(118, 185, 0, 0.25) !important;
+    overflow-x: hidden !important;
+    position: relative !important;
+}
+
+body.mobile-app-sim-active #header-placeholder header .container > div:first-child,
+body.mobile-app-sim-active #header-placeholder header .container > div:last-child {
+    display: none !important;
+}
+
+body.mobile-app-sim-active .nv-header-main-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+}
+
+body.mobile-app-sim-active .dashboard-layout {
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+body.mobile-app-sim-active .dashboard-sidebar {
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 8px 10px !important;
+    border-right: none !important;
+    border-bottom: 1.5px solid #76b900 !important;
+}
+
+body.mobile-app-sim-active .dashboard-sidebar .nav {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 6px !important;
+    scrollbar-width: none !important;
+}
+
+body.mobile-app-sim-active .dashboard-sidebar .nav-link {
+    white-space: nowrap !important;
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+}
+
+body.mobile-app-sim-active .row > [class*="col-lg-"],
+body.mobile-app-sim-active .row > [class*="col-md-"],
+body.mobile-app-sim-active .row > [class*="col-xl-"] {
+    width: 100% !important;
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+}
+
+body.mobile-app-sim-active #productList > [class*="col-"],
+body.mobile-app-sim-active #storeProductsGrid > [class*="col-"],
+body.mobile-app-sim-active #relatedProductsGrid > [class*="col-"],
+body.mobile-app-sim-active #homeStoresStrip > [class*="col-"],
+body.mobile-app-sim-active #homeVoucherStrip > [class*="col-"],
+body.mobile-app-sim-active #speciesSelectorGrid > [class*="col-"] {
+    width: 50% !important;
+    flex: 0 0 50% !important;
+    max-width: 50% !important;
+}
+
+body.mobile-app-sim-active .sticky-top {
+    position: relative !important;
+    top: 0 !important;
+}
+
+body.mobile-app-sim-active #proceduralTreeCanvas {
+    height: 250px !important;
+}
+
+body.mobile-app-sim-active .wheel-stage-box {
+    width: 280px !important;
+    height: 280px !important;
+}
+
+body.mobile-app-sim-active #nvMessengerContactPopup {
+    width: 396px !important;
+    right: 50% !important;
+    transform: translateX(50%) !important;
+    bottom: 72px !important;
+}
+
+body.mobile-app-sim-active #nvUnifiedCatStation {
+    bottom: 70px !important;
+    right: 14px !important;
+    transform: scale(0.86) !important;
+}
+
+#header-placeholder form,
+.nvidia-header-bar form {
+    max-width: 720px !important;
+    width: 100% !important;
+    margin-bottom: 0 !important;
+}
+
+#header-placeholder #globalSearchInput {
+    height: 31px !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    font-size: 13px !important;
+}
+
+#nvSmartQuickSuggestRow {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-top: 2px !important;
+    margin-bottom: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    max-width: 720px !important;
+}
+
+#nvSmartQuickSuggestRow::-webkit-scrollbar {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img.d-none {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img:not(.d-none) {
+    display: inline-block !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-height: 44px !important;
+    object-fit: contain !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-right: 8px !important;
+    filter: drop-shadow(0 2px 8px rgba(118, 185, 0, 0.45));
+}
+
+header a[href*="pc-builder"] .badge,
+nav a[href*="pc-builder"] .badge,
+#header-placeholder a[href*="pc-builder"] .badge {
+    display: none !important;
+}
+
+body.mobile-app-sim-active {
+    max-width: 430px !important;
+    margin: 12px auto 82px auto !important;
+    border: 4px solid #334155 !important;
+    border-radius: 34px !important;
+    box-shadow: 0 0 0 8px #0f172a, 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 42px rgba(118, 185, 0, 0.25) !important;
+    overflow-x: hidden !important;
+    position: relative !important;
+}
+
+body.mobile-app-sim-active #header-placeholder header .container > div:first-child,
+body.mobile-app-sim-active #header-placeholder header .container > div:last-child {
+    display: none !important;
+}
+
+body.mobile-app-sim-active #header-placeholder header .container > div:nth-child(2) {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+}
+
+body.mobile-app-sim-active .dashboard-layout {
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+body.mobile-app-sim-active .dashboard-sidebar {
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 8px 10px !important;
+    border-right: none !important;
+    border-bottom: 1.5px solid #76b900 !important;
+}
+
+body.mobile-app-sim-active .dashboard-sidebar .nav {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 6px !important;
+    scrollbar-width: none !important;
+}
+
+body.mobile-app-sim-active .dashboard-sidebar .nav-link {
+    white-space: nowrap !important;
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+}
+
+body.mobile-app-sim-active .row > [class*="col-lg-"],
+body.mobile-app-sim-active .row > [class*="col-md-"],
+body.mobile-app-sim-active .row > [class*="col-xl-"] {
+    width: 100% !important;
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+}
+
+body.mobile-app-sim-active #productList > [class*="col-"],
+body.mobile-app-sim-active #storeProductsGrid > [class*="col-"],
+body.mobile-app-sim-active #relatedProductsGrid > [class*="col-"],
+body.mobile-app-sim-active #homeStoresStrip > [class*="col-"],
+body.mobile-app-sim-active #homeVoucherStrip > [class*="col-"],
+body.mobile-app-sim-active #speciesSelectorGrid > [class*="col-"] {
+    width: 50% !important;
+    flex: 0 0 50% !important;
+    max-width: 50% !important;
+}
+
+body.mobile-app-sim-active .sticky-top {
+    position: relative !important;
+    top: 0 !important;
+}
+
+body.mobile-app-sim-active #proceduralTreeCanvas {
+    height: 250px !important;
+}
+
+body.mobile-app-sim-active .wheel-stage-box {
+    width: 280px !important;
+    height: 280px !important;
+}
+
+body.mobile-app-sim-active #nvMessengerContactPopup {
+    width: 396px !important;
+    right: 50% !important;
+    transform: translateX(50%) !important;
+    bottom: 72px !important;
+}
+
+body.mobile-app-sim-active #nvUnifiedCatStation {
+    bottom: 70px !important;
+    right: 14px !important;
+    transform: scale(0.86) !important;
+}
+
+#header-placeholder form,
+.nvidia-header-bar form {
+    max-width: 720px !important;
+    width: 100% !important;
+    margin-bottom: 0 !important;
+}
+
+#header-placeholder #globalSearchInput {
+    height: 31px !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    font-size: 13px !important;
+}
+
+#nvSmartQuickSuggestRow {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-top: 2px !important;
+    margin-bottom: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    max-width: 720px !important;
+}
+
+#nvSmartQuickSuggestRow::-webkit-scrollbar {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img.d-none {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img:not(.d-none) {
+    display: inline-block !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-height: 44px !important;
+    object-fit: contain !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-right: 8px !important;
+    filter: drop-shadow(0 2px 8px rgba(118, 185, 0, 0.45));
+}
+
+header a[href*="pc-builder"] .badge,
+nav a[href*="pc-builder"] .badge,
+#header-placeholder a[href*="pc-builder"] .badge {
+    display: none !important;
+}
+
+#header-placeholder form,
+.nvidia-header-bar form {
+    max-width: 720px !important;
+    width: 100% !important;
+    margin-bottom: 0 !important;
+}
+
+#header-placeholder #globalSearchInput {
+    height: 31px !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    font-size: 13px !important;
+}
+
+#nvSmartQuickSuggestRow {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-top: 2px !important;
+    margin-bottom: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    max-width: 720px !important;
+}
+
+#nvSmartQuickSuggestRow::-webkit-scrollbar {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img.d-none {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img:not(.d-none) {
+    display: inline-block !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-height: 44px !important;
+    object-fit: contain !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-right: 8px !important;
+    filter: drop-shadow(0 2px 8px rgba(118, 185, 0, 0.45));
+}
+
+#cat-control-panel,
+#catCommandPanel,
+.cat-control-panel,
+.cat-command-box,
+#cat-widget-container,
+#nv-legacy-cat-box {
+    display: none !important;
+}
+
+header a[href*="pc-builder"] .badge,
+nav a[href*="pc-builder"] .badge,
+#header-placeholder a[href*="pc-builder"] .badge {
+    display: none !important;
+}
+
+#header-placeholder form,
+.nvidia-header-bar form {
+    max-width: 720px !important;
+    width: 100% !important;
+    margin-bottom: 0 !important;
+}
+
+#header-placeholder #globalSearchInput {
+    height: 31px !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    font-size: 13px !important;
+}
+
+#nvSmartQuickSuggestRow {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-top: 2px !important;
+    margin-bottom: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    max-width: 720px !important;
+}
+
+#nvSmartQuickSuggestRow::-webkit-scrollbar {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img.d-none {
+    display: none !important;
+}
+
+#header-placeholder a[href*="index.html"] img:not(.d-none) {
+    display: inline-block !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    max-height: 44px !important;
+    object-fit: contain !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-right: 8px !important;
+    filter: drop-shadow(0 2px 8px rgba(118, 185, 0, 0.45));
+}
+
+#cat-control-panel,
+#catCommandPanel,
+.cat-control-panel,
+.cat-command-box {
+    display: none !important;
+}
+
+#cat-speech-bubble,
+.cat-speech-bubble,
+.nv-cat-bubble {
+    background: rgba(11, 15, 25, 0.85) !important;
+    backdrop-filter: blur(8px) !important;
+    color: #f8fafc !important;
+    border: 1.5px solid #76b900 !important;
+    max-width: 220px !important;
+    font-size: 11.5px !important;
+    line-height: 1.3 !important;
+    padding: 6px 10px !important;
+    border-radius: 12px !important;
+    pointer-events: none !important;
+}
+
+header a[href*="pc-builder"] .badge,
+nav a[href*="pc-builder"] .badge,
+#header-placeholder a[href*="pc-builder"] .badge {
+    display: none !important;
 }
 
 #header-placeholder form,

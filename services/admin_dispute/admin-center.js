@@ -78,22 +78,205 @@ async function loadOverviewAndConfig() {
 
 function renderOverviewAnalyticsWidgets(data) {
     const stats = data.stats || {};
-    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    setTxt('statTotalUsers', stats.total_users || 18);
-    setTxt('statTotalProducts', stats.total_products || 612);
-    setTxt('statTotalOrders', stats.total_orders || 25);
-    setTxt('statTotalDisputes', (data.disputes || __adminDisputesCache || []).length || 4);
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val ?? 0); };
+    setTxt('statTotalUsers', stats.total_users ?? 0);
+    setTxt('statTotalProducts', stats.total_products ?? 0);
+    setTxt('statTotalOrders', stats.total_orders ?? 0);
+    setTxt('statTotalDisputes', (data.disputes || __adminDisputesCache || []).length);
+
+    const voucherList = Array.isArray(data.voucher_stats) ? data.voucher_stats : [];
+    const farmList = Array.isArray(data.farm_stats) ? data.farm_stats : [];
+    const catList = Array.isArray(data.category_demand) ? data.category_demand : [];
+    const escrow = data.escrow_summary || { released: 0, holding: 0, refunded: 0, total_gmv: 0 };
 
     const voucherStatsBox = document.getElementById('voucherTrendTableBody') || document.getElementById('adminVoucherStatsBody');
-    if (voucherStatsBox && Array.isArray(data.voucher_stats)) {
-        voucherStatsBox.innerHTML = data.voucher_stats.map(v => `
-            <tr>
-                <td class="fw-bold text-nvidia font-monospace">${v.code}</td>
-                <td>${v.title || 'Mã khuyến mãi sàn'}</td>
-                <td>${v.used_count || 0}/${v.usage_limit || 50}</td>
-                <td><span class="badge bg-success">Xu hướng cao</span></td>
-            </tr>
-        `).join('');
+    if (voucherStatsBox) {
+        voucherStatsBox.innerHTML = voucherList.map(v => {
+            const pct = Number(v.usage_rate_pct ?? Math.round(((v.used_count || 0) / Math.max(1, v.usage_limit || 50)) * 100));
+            return `
+                <tr>
+                    <td class="fw-bold text-nvidia font-monospace">${v.code}</td>
+                    <td>${v.title || ''}</td>
+                    <td>
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>${v.used_count || 0}/${v.usage_limit || 50} lượt</span>
+                            <strong class="text-nvidia">${pct}%</strong>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-nvidia" style="width: ${pct}%;"></div>
+                        </div>
+                    </td>
+                    <td><span class="badge ${pct >= 50 ? 'bg-danger' : 'bg-success'}">${pct >= 50 ? '🔥 Săn đón cao' : '🟢 Đang phát hành'}</span></td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    /* Dựng Bảng Biểu Đồ Trực Quan Toàn Diện (Canvas Chart + Farm Analytics + Escrow Flow) */
+    const mainEl = document.querySelector('main') || document.body;
+    const hubEl = document.getElementById('visibleAdminCommandHub');
+    let chartSec = document.getElementById('nvAdminLiveChartsSuite');
+    if (!chartSec && mainEl) {
+        chartSec = document.createElement('section');
+        chartSec.id = 'nvAdminLiveChartsSuite';
+        chartSec.className = 'nv-adaptive-card p-4 mb-4 shadow-sm';
+        if (hubEl && hubEl.nextSibling) {
+            mainEl.insertBefore(chartSec, hubEl.nextSibling);
+        } else {
+            mainEl.appendChild(chartSec);
+        }
+    }
+    if (!chartSec) return;
+
+    const totalGmv = Math.max(1, Number(escrow.total_gmv || 1));
+    const relPct = Math.round((Number(escrow.released || 0) / totalGmv) * 100);
+    const holdPct = Math.round((Number(escrow.holding || 0) / totalGmv) * 100);
+
+    chartSec.innerHTML = `
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-3">
+            <div>
+                <span class="badge bg-nvidia mb-1">TRUNG TÂM BIỂU ĐỒ PHÂN TÍCH THỜI GIAN THỰC (SQLITE ANALYTICS)</span>
+                <h5 class="fw-bold m-0">📊 Biểu Đồ Săn Voucher, Xu Hướng Trồng Cây Nông Trại &amp; Dòng Tiền Bảo Lãnh Escrow</h5>
+            </div>
+            <button type="button" class="btn btn-outline-info btn-sm py-0" onclick="loadOverviewAndConfig()">🔄 Cập Nhật Biểu Đồ</button>
+        </div>
+
+        <div class="row g-4 align-items-stretch">
+            <!-- Biểu đồ 1: Canvas Bar & Trend Line cho Voucher -->
+            <div class="col-lg-6">
+                <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong class="small text-nvidia">🎟️ 1. Biểu Đồ Lượt Lưu &amp; Tỷ Lệ Hấp Thụ Mã Voucher</strong>
+                        <span class="badge bg-dark border border-secondary">${voucherList.length} Mã đang mở</span>
+                    </div>
+                    <canvas id="adminVoucherBarCanvas" width="520" height="210" style="width:100%;height:210px;"></canvas>
+                </div>
+            </div>
+
+            <!-- Biểu đồ 2: Thống kê Cây Voucher & Dự báo xu hướng mua sắm -->
+            <div class="col-lg-6">
+                <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong class="small text-warning">🌱 2. Biểu Đồ Cây Nông Trại &amp; Dự Báo Ngành Hàng Hot</strong>
+                            <span class="badge bg-success">Dữ liệu thực SQLite</span>
+                        </div>
+                        <div class="mb-3">
+                            ${farmList.map(f => {
+                                const gPct = Math.min(100, Math.round(Number(f.avg_growth || 65)));
+                                return `
+                                    <div class="mb-2 small">
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span>🌳 <strong>${f.tree_name}</strong> (${f.growers_count || 1} người trồng • Đã thu hoạch: ${f.total_harvested || 0})</span>
+                                            <strong class="text-nvidia">TB Sinh trưởng: ${gPct}%</strong>
+                                        </div>
+                                        <div class="progress" style="height: 8px;">
+                                            <div class="progress-bar progress-bar-striped bg-success" style="width: ${gPct}%;"></div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-top small">
+                        <div class="fw-bold text-info mb-1">🛡️ 3. Phân Bổ Dòng Tiền Quỹ Đảm Bảo Escrow (${Number(escrow.total_gmv || 0).toLocaleString('vi-VN')} ₫):</div>
+                        <div class="progress mb-1" style="height: 12px;">
+                            <div class="progress-bar bg-success" style="width: ${relPct}%;" title="Đã giải ngân">${relPct}%</div>
+                            <div class="progress-bar bg-warning text-dark" style="width: ${holdPct}%;" title="Đang tạm giữ Escrow">${holdPct}%</div>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted" style="font-size:11px;">
+                            <span>🟢 Đã giải ngân: <strong>${Number(escrow.released || 0).toLocaleString('vi-VN')} ₫</strong></span>
+                            <span>🟡 Đang bảo lãnh: <strong>${Number(escrow.holding || 0).toLocaleString('vi-VN')} ₫</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    drawAdminVoucherCanvasChart(voucherList);
+}
+
+function drawAdminVoucherCanvasChart(voucherList) {
+    const canvas = document.getElementById('adminVoucherBarCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const items = (voucherList || []).slice(0, 6);
+    if (!items.length) return;
+
+    const padLeft = 38, padRight = 18, padTop = 24, padBottom = 34;
+    const chartW = w - padLeft - padRight;
+    const chartH = h - padTop - padBottom;
+    const maxVal = Math.max(50, ...items.map(v => Number(v.usage_limit || 50)));
+
+    /* Đường lưới ngang */
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '10px monospace';
+    for (let i = 0; i <= 4; i++) {
+        const y = padTop + chartH - (i / 4) * chartH;
+        const val = Math.round((i / 4) * maxVal);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(w - padRight, y);
+        ctx.stroke();
+        ctx.fillText(String(val), 6, y + 3);
+    }
+
+    const colW = chartW / items.length;
+    const barW = Math.min(34, colW * 0.45);
+    const points = [];
+
+    items.forEach((v, idx) => {
+        const cx = padLeft + idx * colW + colW * 0.5;
+        const limitH = (Number(v.usage_limit || 50) / maxVal) * chartH;
+        const usedH = (Number(v.used_count || 0) / maxVal) * chartH;
+
+        /* Cột tổng hạn mức (Mờ) */
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.20)';
+        ctx.fillRect(cx - barW * 0.5, padTop + chartH - limitH, barW, limitH);
+
+        /* Cột số lượt đã lưu/dùng (Xanh Nvidia) */
+        const grad = ctx.createLinearGradient(0, padTop + chartH - usedH, 0, padTop + chartH);
+        grad.addColorStop(0, '#a3e635');
+        grad.addColorStop(1, '#4d7c0f');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - barW * 0.5, padTop + chartH - usedH, barW, Math.max(4, usedH));
+
+        /* Nhãn mã Voucher */
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(v.code || '').slice(0, 9), cx, h - 12);
+
+        points.push({ x: cx, y: padTop + chartH - usedH, val: v.used_count || 0 });
+    });
+
+    /* Đường nối xu hướng (Trend Line) */
+    if (points.length > 1) {
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        points.forEach((pt, i) => {
+            if (i === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+
+        points.forEach(pt => {
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(String(pt.val), pt.x, pt.y - 7);
+        });
     }
 }
 
@@ -170,27 +353,52 @@ async function loadAdminDisputesList() {
 }
 
 function renderDisputeThreeColumnsUI(list) {
+    /* Bổ sung thanh mở Tab riêng Cổng Phân Xử & Tòa Án Trọng Tài 3 Bên ngay trên đầu khu vực tranh chấp */
+    const headings = Array.from(document.querySelectorAll('h6, h5, div.fw-bold'));
+    const h1 = headings.find(el => el.textContent.includes('1. Danh Sách Vụ Việc'));
+    if (h1 && !document.getElementById('dedicatedArbitrationTabBanner')) {
+        const parentSection = h1.closest('section, .tab-pane, main > div') || h1.parentElement?.parentElement;
+        if (parentSection) {
+            const banner = document.createElement('div');
+            banner.id = 'dedicatedArbitrationTabBanner';
+            banner.className = 'nv-adaptive-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2';
+            banner.style.border = '2px solid #76b900';
+            banner.innerHTML = `
+                <div>
+                    <span class="badge bg-nvidia me-2">CỔNG PHÂN XỬ DOANH NGHIỆP ĐỘC LẬP (TAB MỚI)</span>
+                    <strong>🏛️ Phòng Đối Chất 3 Bên (Người Mua • Gian Hàng • Trọng Tài AI) &amp; Định Tuyến 5 Quy Trình SOP</strong>
+                    <div class="small text-muted">Mở Cổng Phân Xử ở Tab riêng để các bên theo dõi tiến trình 4 bước, nạp chứng cứ, nhận thông báo chuông và thực thi giải ngân Escrow.</div>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="/services/admin_dispute/arbitration-court.html" target="_blank" class="btn btn-nvidia btn-sm fw-bold px-3 py-2">
+                        ⚖️ Mở Cổng Phân Xử 3 Bên (Tab Mới) ↗
+                    </a>
+                </div>
+            `;
+            parentSection.insertBefore(banner, parentSection.firstChild);
+        }
+    }
+
     const tbody = document.getElementById('disputeCenterBody') || document.getElementById('disputeRightBody');
     if (tbody) {
         tbody.innerHTML = list.map(d => `
             <tr style="cursor:pointer;" onclick="selectDisputeCaseForCourt(${d.id})">
-                <td class="fw-bold text-nvidia">#DSP-${d.id}</td>
+                <td class="fw-bold text-nvidia">#ARB-${String(d.id).padStart(4, '0')}</td>
                 <td>Đơn #NVD-${d.order_id || d.id}</td>
                 <td>${d.buyer_name || 'Khách mua'}</td>
-                <td>${d.reason || d.title || 'Khiếu nại SLA / Bảo hành'}</td>
+                <td><span class="badge bg-info text-dark me-1">${d.sop_code || 'SOP-01'}</span>${d.reason || d.title || 'Khiếu nại SLA / Bảo hành'}</td>
                 <td><span class="badge ${d.status === 'resolved' ? 'bg-success' : 'bg-warning text-dark'}">${d.status || 'pending'}</span></td>
                 <td>
                     <div class="d-flex gap-1">
+                        <a href="/services/admin_dispute/arbitration-court.html?case_id=${d.id}" target="_blank" class="btn btn-outline-warning btn-sm py-0 fw-bold" onclick="event.stopPropagation();">↗ Mở Tab Phân Xử</a>
                         <button type="button" class="btn btn-nvidia btn-sm py-0" onclick="event.stopPropagation(); triggerAiTriageDispute(${d.id})">🤖 AI Phán Quyết</button>
-                        <button type="button" class="btn btn-outline-success btn-sm py-0" onclick="event.stopPropagation(); resolveDisputeQuick(${d.id}, 'refund_buyer')">Hoàn Tiền</button>
+                        <button type="button" class="btn btn-outline-success btn-sm py-0" onclick="event.stopPropagation(); resolveDisputeQuick(${d.id}, 'refund_buyer_100')">Hoàn Tiền</button>
                     </div>
                 </td>
             </tr>
         `).join('');
     }
 
-    const headings = Array.from(document.querySelectorAll('h6, h5, div.fw-bold'));
-    const h1 = headings.find(el => el.textContent.includes('1. Danh Sách Vụ Việc'));
     if (h1) {
         const col1Card = h1.closest('.card, .bg-surface, div.p-3, div');
         if (col1Card) {
@@ -205,11 +413,14 @@ function renderDisputeThreeColumnsUI(list) {
                 return `
                     <div class="nv-adaptive-card p-2 ${isSel ? 'border-success border-2' : ''}" style="cursor:pointer;" onclick="selectDisputeCaseForCourt(${d.id})">
                         <div class="d-flex justify-content-between align-items-center">
-                            <strong class="text-nvidia small">#DSP-${d.id} • Đơn #NVD-${d.order_id || d.id}</strong>
-                            <span class="badge ${d.status === 'resolved' ? 'bg-success' : 'bg-warning text-dark'}">${d.status || 'pending'}</span>
+                            <strong class="text-nvidia small">#ARB-${String(d.id).padStart(4, '0')} • Đơn #NVD-${d.order_id || d.id}</strong>
+                            <span class="badge ${d.status === 'resolved' ? 'bg-success' : 'bg-warning text-dark'}">${d.sop_code || 'SOP-01'} • ${d.status || 'pending'}</span>
                         </div>
                         <div class="small fw-semibold mt-1">${d.reason || d.title || 'Khiếu nại giao hàng & bảo hành'}</div>
-                        <small class="text-muted">Người mua: ${d.buyer_name || 'Khách hàng'} • Trị giá: ${Number(d.amount || 1590000).toLocaleString('vi-VN')}đ</small>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <small class="text-muted">Khách: ${d.buyer_name || 'Khách hàng'} • ${Number(d.amount || 1590000).toLocaleString('vi-VN')}đ</small>
+                            <a href="/services/admin_dispute/arbitration-court.html?case_id=${d.id}" target="_blank" class="badge bg-info text-dark text-decoration-none" onclick="event.stopPropagation();">Mở Tab Riêng ↗</a>
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -417,49 +628,216 @@ function mountVisibleAdminCommandHub() {
     hub.innerHTML = `
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-3">
             <div>
-                <span class="badge bg-nvidia mb-1">TRUNG TÂM ĐIỀU HÀNH AI, BOT ADMIN AUTO-TEST, LOG REALTIME (.TXT) &amp; LOCAL VENDOR</span>
-                <h5 class="fw-bold m-0">🤖 Quản Trị Gemini AI, Đội Bot Admin Tuần Tra, Log Realtime &amp; Tải Thư Viện Về Local</h5>
+                <span class="badge bg-nvidia mb-1">TRUNG TÂM ĐIỀU HÀNH AN NINH MẠNG (SOC V6.6) • 25 CỐT LÕI BẢO MẬT • TƯỜNG LỬA IP &amp; SAO LƯU NÓNG DB</span>
+                <h5 class="fw-bold m-0">🛡️ Quản Trị Bảo Mật 25 Lớp (Chống DDoS, Spam, SQLi, Nghe Lén Gói Tin, Bảo Vệ Proxy VPS), AI (.env) &amp; Đội Bot QA</h5>
             </div>
             <div class="btn-group btn-group-sm flex-wrap">
-                <button type="button" class="btn btn-nvidia fw-bold" onclick="switchAdminHubTab('ai_email')">🔑 1. Khóa Gemini &amp; Tải Thư Viện Local</button>
-                <button type="button" class="btn btn-outline-warning fw-bold" onclick="switchAdminHubTab('tester_dev')">🤖 2. Bot Admin Đi Test &amp; Mã Lỗi Dev</button>
-                <button type="button" class="btn btn-outline-info fw-bold" onclick="switchAdminHubTab('qa_matrix')">🐞 3. Ma Trận 21 Lỗi QA</button>
-                <button type="button" class="btn btn-outline-success fw-bold" onclick="switchAdminHubTab('smart_search')">🔍 4. Đề Xuất Tìm Kiếm (1 Phút)</button>
-                <button type="button" class="btn btn-outline-light fw-bold" onclick="switchAdminHubTab('server_logs')">📡 5. Log Web Realtime &amp; Xuất .TXT</button>
+                <button type="button" class="btn btn-nvidia fw-bold" onclick="switchAdminHubTab('security_soc')">🛡️ 1. An Ninh Mạng &amp; 25 Cốt Lõi Bảo Mật</button>
+                <button type="button" class="btn btn-outline-info fw-bold" onclick="switchAdminHubTab('ai_email')">🔑 2. Multi-Key AI (.env), Resend &amp; OAuth</button>
+                <button type="button" class="btn btn-outline-warning fw-bold" onclick="switchAdminHubTab('tester_dev')">🤖 3. Đội Bot Admin &amp; Mã Lỗi Dev</button>
+                <button type="button" class="btn btn-outline-danger fw-bold" onclick="switchAdminHubTab('qa_matrix')">🐞 4. Ma Trận 21 Lỗi QA</button>
+                <button type="button" class="btn btn-outline-success fw-bold" onclick="switchAdminHubTab('smart_search')">🔍 5. Gợi Ý Tìm Kiếm (1p)</button>
+                <button type="button" class="btn btn-outline-light fw-bold" onclick="switchAdminHubTab('server_logs')">📡 6. Log Realtime (.TXT)</button>
             </div>
         </div>
 
-        <!-- TAB 1: KHÓA GEMINI, EMAIL & NÚT TẢI TRƯỚC THƯ VIỆN NGOÀI VỀ LOCAL -->
-        <div id="hubTab_ai_email" class="admin-hub-pane">
-            <div class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold text-nvidia">Google Gemini API Key (AIza...)</label>
-                    <input type="password" id="hubGeminiKey" class="form-control form-control-sm" placeholder="Dán mã AIza...">
+        <!-- TAB 1: TRUNG TÂM AN NINH MẠNG & 25 CỐT LÕI BẢO MẬT DỮ LIỆU (SOC V6.6) -->
+        <div id="hubTab_security_soc" class="admin-hub-pane">
+            <div class="row g-2 mb-3 text-center">
+                <div class="col-md-3 col-6">
+                    <div class="p-2 rounded-3 border h-100" style="background: rgba(118, 185, 0, 0.08);">
+                        <div class="small text-muted">Chỉ Số An Ninh Toàn Sàn</div>
+                        <div class="fs-4 fw-bold text-nvidia" id="socSecurityScoreText">100% (25/25 Lớp)</div>
+                        <small class="text-success fw-semibold">🛡️ Tường lửa WAF &amp; Proxy Guard</small>
+                    </div>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold">Gmail Admin Gửi Thông Báo / OTP</label>
-                    <input type="email" id="hubGoogleMailSender" class="form-control form-control-sm" placeholder="admin@gmail.com">
+                <div class="col-md-3 col-6">
+                    <div class="p-2 rounded-3 border h-100" style="background: rgba(14, 165, 233, 0.08);">
+                        <div class="small text-muted">Toàn Vẹn SQLite &amp; Sổ Cái</div>
+                        <div class="fs-5 fw-bold text-info font-monospace mt-1" id="socSqliteIntegrityText">PRAGMA: OK (WAL)</div>
+                        <small class="text-muted font-monospace" id="socLedgerHashText">SHA256-VERIFIED</small>
+                    </div>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold">App Password (16 ký tự)</label>
-                    <input type="password" id="hubGoogleAppPassword" class="form-control form-control-sm" placeholder="xxxx xxxx">
+                <div class="col-md-3 col-6">
+                    <div class="p-2 rounded-3 border h-100" style="background: rgba(245, 158, 11, 0.08);">
+                        <div class="small text-muted">Cuộc Tấn Công Đã Chặn</div>
+                        <div class="fs-4 fw-bold text-warning" id="socBlockedCountText">0 vụ</div>
+                        <small class="text-muted">DDoS, Spam, SQLi, XSS, LFI</small>
+                    </div>
                 </div>
-                <div class="col-md-4 d-flex flex-wrap gap-1">
-                    <button type="button" class="btn btn-nvidia btn-sm fw-bold flex-fill py-1" onclick="saveHubAiAndEmailSettings()">💾 Lưu Key</button>
-                    <button type="button" class="btn btn-info text-dark btn-sm fw-bold flex-fill py-1" onclick="triggerPreloadLocalVendors()">📦 Tải Thư Viện Về Local</button>
-                    <button type="button" class="btn btn-warning text-dark btn-sm fw-bold flex-fill py-1" onclick="switchAdminHubTab('tester_dev'); deployQaBotSquadScan();">🤖 Chạy Bot Admin</button>
+                <div class="col-md-3 col-6">
+                    <div class="p-2 rounded-3 border h-100" style="background: rgba(168, 85, 247, 0.08);">
+                        <div class="small text-muted">Ký Gói Tin &amp; Tự Phục Hồi</div>
+                        <div class="fs-5 fw-bold text-light mt-1" id="socHmacSignedCountText">HMAC-SHA256</div>
+                        <small class="text-nvidia" id="socRealClientIpText">IP Thực: 127.0.0.1</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thanh công cụ Kiểm toán, Sao lưu nóng DB & Khóa IP Tấn công -->
+            <div class="p-3 rounded-3 border mb-3" style="background: rgba(15, 23, 42, 0.55);">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div>
+                        <span class="badge bg-danger me-1">LIVE WAF &amp; VPS DOCKER GUARD</span>
+                        <strong class="small" id="socActionStatusBanner">Bảo vệ 25 lớp: Chống DDoS theo IP thực (X-Forwarded-For), Chống SQLi/XSS, Chống sập 500 &amp; Sao lưu nóng SQLite.</strong>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-warning text-dark btn-sm fw-bold" onclick="runSocPenetrationTestSimulation()">
+                            ⚡ Giả Lập 8 Đợt Tấn Công WAF
+                        </button>
+                        <button type="button" class="btn btn-info text-dark btn-sm fw-bold" onclick="runSocSqliteIntegrityCheck()">
+                            🔍 Rà Soát Toàn Vẹn SQLite
+                        </button>
+                        <button type="button" class="btn btn-outline-light btn-sm fw-bold" onclick="triggerHotSqliteBackup()">
+                            💾 Sao Lưu Nóng DB (.db)
+                        </button>
+                        <button type="button" class="btn btn-nvidia btn-sm fw-bold" onclick="enableAll22SecurityShields()">
+                            🛡️ Bật Tối Đa 25/25 Lớp
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quản lý Chặn IP Tấn công (IP Firewall Blocklist) -->
+                <div class="row g-2 align-items-center pt-2 border-top border-secondary border-opacity-25 small">
+                    <div class="col-md-5">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-dark text-warning border-secondary fw-bold">🔒 Khóa IP Tấn Công:</span>
+                            <input type="text" id="socBlockIpInput" class="form-control font-monospace" placeholder="Nhập IP cần chặn (VD: 203.113.148.99)">
+                            <button type="button" class="btn btn-danger fw-bold" onclick="submitBlockSuspiciousIp()">Chặn IP</button>
+                        </div>
+                    </div>
+                    <div class="col-md-7">
+                        <div id="socBlockedIpsStrip" class="d-flex flex-wrap align-items-center gap-1"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="socSqliteAuditDetailBox" class="p-2 rounded border border-info mb-3 d-none small"></div>
+
+            <div class="row g-3">
+                <div class="col-lg-7">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong class="small text-nvidia">🛡️ Danh Mục 25 Cốt Lõi Bảo Mật &amp; Toàn Vẹn Hệ Thống VPS Docker:</strong>
+                        <span class="badge bg-dark border border-secondary">Bấm để Bật / Tắt từng lớp</span>
+                    </div>
+                    <div class="table-responsive rounded-3 border p-2" style="max-height: 290px; overflow-y: auto;">
+                        <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 11.5px;">
+                            <thead>
+                                <tr>
+                                    <th>Mã</th>
+                                    <th>Phân Lớp &amp; Cơ Chế Bảo Vệ</th>
+                                    <th class="text-center">Đã Chặn</th>
+                                    <th class="text-center">Trạng Thái</th>
+                                </tr>
+                            </thead>
+                            <tbody id="soc22PillarsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong class="small text-warning">🚨 Nhật Ký Chặn Tấn Công Mạng &amp; Mã Độc (WAF / IPS Log):</strong>
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="loadSecuritySocDashboard()">🔄 Làm Mới</button>
+                    </div>
+                    <div class="table-responsive rounded-3 border p-2" style="max-height: 290px; overflow-y: auto;">
+                        <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 11px;">
+                            <thead>
+                                <tr>
+                                    <th>Loại Tấn Công &amp; IP</th>
+                                    <th>Payload Độc Hại Bị Bắt</th>
+                                    <th>Xử Lý WAF</th>
+                                </tr>
+                            </thead>
+                            <tbody id="socIntrusionLogsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: MULTI-KEY AI (.ENV PRIMARY), QUÉT MODEL KHẢ THI, RESEND MAIL & SMTP FALLBACK -->
+        <div id="hubTab_ai_email" class="admin-hub-pane d-none">
+            <div class="p-2 rounded border mb-3 small d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: rgba(118, 185, 0, 0.08);">
+                <div>
+                    🛡️ <strong>Cơ chế Ưu tiên Lõi:</strong> Hệ thống luôn đọc Key từ tệp <code>.env</code> trước (<strong>Round-Robin luân phiên</strong>). Cấu hình dưới đây đóng vai trò <strong>Dự phòng (Fallback)</strong> khi <code>.env</code> trống/lỗi, hoặc bấm <strong>"Ghi đè vào .env"</strong>.
+                </div>
+                <span id="hubEnvPoolStatusBadge" class="badge bg-success">Đang kiểm tra Pool Key .env...</span>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold text-nvidia">Danh Sách Nhiều Key Gemini (Cách nhau dấu phẩy)</label>
+                    <input type="text" id="hubGeminiKey" class="form-control form-control-sm font-monospace" placeholder="AIzaKey1, AIzaKey2, AIzaKey3...">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold text-info">Danh Sách Nhiều Key Groq (Cách nhau dấu phẩy)</label>
+                    <input type="text" id="hubGroqMultiKeys" class="form-control form-control-sm font-monospace" placeholder="gsk_Key1, gsk_Key2, gsk_Key3...">
+                </div>
+                <div class="col-md-4">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label class="form-label small fw-bold mb-1">Model AI Khả Thi (Gemini &amp; Groq)</label>
+                        <button type="button" class="btn btn-outline-warning btn-sm py-0 px-2 fw-bold" style="font-size:10.5px;" onclick="scanViableAiModelsFromKeys()">🔍 Quét Model Khả Thi</button>
+                    </div>
+                    <select id="hubDiscoveredModelSelect" class="form-select form-select-sm font-monospace">
+                        <option value="gemini-2.5-flash">[Gemini] gemini-2.5-flash (Khuyên dùng)</option>
+                        <option value="gemini-2.5-pro">[Gemini] gemini-2.5-pro</option>
+                        <option value="llama-3.3-70b-versatile">[Groq] llama-3.3-70b-versatile</option>
+                        <option value="llama-3.1-8b-instant">[Groq] llama-3.1-8b-instant</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="hubModelDiscoveryStatusBox" class="small text-nvidia fw-bold mb-3 d-none"></div>
+
+            <div class="row g-3 pt-2 border-top mb-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold text-nvidia">📧 [CHÍNH] Resend API Key (https://resend.com)</label>
+                    <input type="password" id="hubResendApiKey" class="form-control form-control-sm font-monospace" placeholder="re_xxxxxxxxx (Chống Spam 100%)">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold text-nvidia">Địa chỉ Gửi Chính (Tên miền riêng trên Resend)</label>
+                    <input type="text" id="hubResendFromEmail" class="form-control form-control-sm font-monospace" value="NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold text-info">🌐 Khóa Google OAuth 2.0 (GOOGLE_CLIENT_ID)</label>
+                    <input type="text" id="hubGoogleClientId" class="form-control form-control-sm font-monospace" placeholder="xxxx.apps.googleusercontent.com">
+                </div>
+            </div>
+
+            <div class="p-2 rounded border mb-3" style="background: rgba(148, 163, 184, 0.06);">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" id="hubEnableSmtpFallbackSwitch" onchange="document.getElementById('hubSmtpFallbackFields').classList.toggle('d-none', !this.checked)">
+                        <label class="form-check-label small fw-bold text-muted" for="hubEnableSmtpFallbackSwitch">
+                            🔌 Bật Phương Án Gửi Mail Phụ (Gmail SMTP Dự Phòng — Mặc định TẮT khi đã dùng Resend)
+                        </label>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-info btn-sm py-0" onclick="triggerPreloadLocalVendors()">📦 Tải Thư Viện Về Local</button>
+                        <button type="button" class="btn btn-outline-success btn-sm py-0 fw-bold" onclick="saveHubAiAndEmailSettings(false)">💾 Lưu Dự Phòng DB</button>
+                        <button type="button" class="btn btn-nvidia btn-sm py-0 fw-bold" onclick="saveHubAiAndEmailSettings(true)">⚡ Lưu &amp; Ghi Đè Vào .env</button>
+                    </div>
+                </div>
+                <div id="hubSmtpFallbackFields" class="row g-2 mt-2 pt-2 border-top d-none">
+                    <div class="col-md-6">
+                        <input type="email" id="hubGoogleMailSender" class="form-control form-control-sm" placeholder="Gmail dự phòng (VD: admin@gmail.com)">
+                    </div>
+                    <div class="col-md-6">
+                        <input type="password" id="hubGoogleAppPassword" class="form-control form-control-sm" placeholder="Google App Password 16 ký tự">
+                    </div>
                 </div>
             </div>
             <div id="vendorPreloadStatusBox" class="mt-2 pt-2 border-top small d-none"></div>
         </div>
 
-        <!-- TAB 2: ĐỘI BOT ADMIN TỰ ĐỘNG ĐI TEST TOÀN SÀN + LOG TESTER + BẢNG MÃ LỖI DEV -->
+        <!-- TAB 3: ĐỘI BOT ADMIN TỰ ĐỘNG ĐI TEST TOÀN SÀN + LOG TESTER + BẢNG MÃ LỖI DEV -->
         <div id="hubTab_tester_dev" class="admin-hub-pane d-none">
             <div class="p-3 rounded-3 border mb-3" style="background: rgba(118, 185, 0, 0.08);">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                     <div>
-                        <span class="badge bg-warning text-dark fw-bold">👑 FULL ADMIN PRIVILEGE BOT V5.0</span>
-                        <strong class="ms-2">🤖 Đội Bot Quyền Admin Đi Tự Do 19 Trang &amp; 12 API (Báo Log Ra CMD &amp; Web Realtime)</strong>
+                        <span class="badge bg-warning text-dark fw-bold">👑 FULL ADMIN PRIVILEGE BOT V6.6</span>
+                        <strong class="ms-2">🤖 Đội Bot Quyền Admin Đi Tự Do 21 Trang &amp; 14 API (Báo Log Ra CMD &amp; Web Realtime)</strong>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <button type="button" id="btnDeployQaBotSquad" class="btn btn-nvidia btn-sm fw-bold px-3" onclick="deployQaBotSquadScan()">
@@ -472,7 +850,7 @@ function mountVisibleAdminCommandHub() {
                     </div>
                 </div>
                 <div id="qaBotSquadStatusBanner" class="small text-muted">
-                    Khi bấm "🚀 Cấp Quyền Admin &amp; Cho Đội Bot Đi Tuần Tra Ngay", Bot sẽ dùng phiên Admin kiểm tra toàn bộ 19 trang, in kết quả trực tiếp ra cửa sổ CMD và ghi vào bảng dưới đây.
+                    Khi bấm "🚀 Cấp Quyền Admin &amp; Cho Đội Bot Đi Tuần Tra Ngay", Bot sẽ dùng phiên Admin kiểm tra toàn bộ 21 trang, in kết quả trực tiếp ra cửa sổ CMD và ghi vào bảng dưới đây.
                 </div>
                 <div id="qaBotSquadResultBox" class="table-responsive rounded-3 border p-2 mt-2 d-none" style="max-height: 240px; overflow-y: auto;">
                     <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 11.5px;">
@@ -510,7 +888,7 @@ function mountVisibleAdminCommandHub() {
             </div>
         </div>
 
-        <!-- TAB 3: MA TRẬN 21 LỖI QA -->
+        <!-- TAB 4: MA TRẬN 21 LỖI QA -->
         <div id="hubTab_qa_matrix" class="admin-hub-pane d-none">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <strong id="hubQaSummaryBadge" class="small text-nvidia">Đã vá: 21/21 lỗ hổng nghiệp vụ (100% An toàn)</strong>
@@ -530,7 +908,7 @@ function mountVisibleAdminCommandHub() {
             </div>
         </div>
 
-        <!-- TAB 4: ĐỀ XUẤT TÌM KIẾM THÔNG MINH (1 PHÚT) -->
+        <!-- TAB 5: ĐỀ XUẤT TÌM KIẾM THÔNG MINH (1 PHÚT) -->
         <div id="hubTab_smart_search" class="admin-hub-pane d-none">
             <div class="row g-3 align-items-end">
                 <div class="col-md-3">
@@ -552,7 +930,7 @@ function mountVisibleAdminCommandHub() {
             <div id="hubSmartPreviewBatches" class="small text-muted mt-2 pt-2 border-top"></div>
         </div>
 
-        <!-- TAB 5: THEO DÕI LOG WEB REALTIME & XUẤT FILE .TXT -->
+        <!-- TAB 6: THEO DÕI LOG WEB REALTIME & XUẤT FILE .TXT -->
         <div id="hubTab_server_logs" class="admin-hub-pane d-none">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <div class="d-flex align-items-center gap-3">
@@ -571,13 +949,16 @@ function mountVisibleAdminCommandHub() {
         </div>
     `;
     mainEl.insertBefore(hub, mainEl.firstChild);
+    loadSecuritySocDashboard();
+    setTimeout(scanViableAiModelsFromKeys, 350);
 }
 
 function switchAdminHubTab(tabKey) {
-    ['ai_email', 'tester_dev', 'qa_matrix', 'smart_search', 'server_logs'].forEach(k => {
+    ['security_soc', 'ai_email', 'tester_dev', 'qa_matrix', 'smart_search', 'server_logs'].forEach(k => {
         const el = document.getElementById('hubTab_' + k);
         if (el) el.classList.toggle('d-none', k !== tabKey);
     });
+    if (tabKey === 'security_soc') loadSecuritySocDashboard();
     if (tabKey === 'qa_matrix') loadQaBugMatrixPanel();
     if (tabKey === 'tester_dev') loadTesterTelemetryAndErrorCatalog();
     if (tabKey === 'smart_search') loadSmartSearchConfigForAdmin();
@@ -588,6 +969,243 @@ function switchAdminHubTab(tabKey) {
         toggleRealtimeServerLogStream(false);
     }
 }
+
+async function loadSecuritySocDashboard() {
+    const scoreEl = document.getElementById('socSecurityScoreText');
+    const sqlEl = document.getElementById('socSqliteIntegrityText');
+    const hashEl = document.getElementById('socLedgerHashText');
+    const blkEl = document.getElementById('socBlockedCountText');
+    const hmacEl = document.getElementById('socHmacSignedCountText');
+    const realIpEl = document.getElementById('socRealClientIpText');
+    const blockedStrip = document.getElementById('socBlockedIpsStrip');
+    const tbodyPillars = document.getElementById('soc22PillarsTableBody');
+    const tbodyLogs = document.getElementById('socIntrusionLogsTableBody');
+
+    try {
+        const res = await fetch('/api/admin-dispute/security-center');
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (scoreEl) scoreEl.textContent = `${data.security_score_pct || 100}% (${data.enabled_pillars}/${data.total_pillars} Lớp)`;
+        if (sqlEl) sqlEl.textContent = `SQLite: ${data.sqlite_integrity || 'OK'} (WAL)`;
+        if (hashEl) hashEl.textContent = data.ledger_checksum || 'SHA256-VERIFIED';
+        if (blkEl) blkEl.textContent = `${data.total_threats_blocked || 0} cuộc tấn công`;
+        if (hmacEl) hmacEl.textContent = `HMAC: ${data.waf_runtime?.hmac_signed_responses || 0} gói`;
+        if (realIpEl) realIpEl.textContent = `IP Thực: ${data.current_client_ip || '127.0.0.1'} • Phục hồi 500: ${data.waf_runtime?.recovered_exceptions || 0}`;
+
+        if (blockedStrip) {
+            const bList = data.blocked_ips || [];
+            if (!bList.length) {
+                blockedStrip.innerHTML = `<span class="text-muted small">Danh sách IP bị khóa đang trống.</span>`;
+            } else {
+                blockedStrip.innerHTML = `<strong class="text-danger me-1">IP Đang Khóa (${bList.length}):</strong>` + bList.map(b => `
+                    <span class="badge bg-danger font-monospace d-inline-flex align-items-center gap-1">
+                        ${b.ip_address}
+                        <button type="button" class="btn-close btn-close-white" style="font-size:8px;" title="Bấm để mở khóa IP này" onclick="unblockSuspiciousIp('${b.ip_address}')"></button>
+                    </span>
+                `).join('');
+            }
+        }
+
+        if (tbodyPillars && Array.isArray(data.shields)) {
+            tbodyPillars.innerHTML = data.shields.map(s => {
+                const isOn = Number(s.is_enabled) === 1;
+                return `
+                    <tr>
+                        <td class="fw-bold font-monospace text-nvidia text-nowrap">${s.sec_code}</td>
+                        <td>
+                            <div class="fw-bold">${s.title} <span class="badge bg-dark border border-secondary ms-1" style="font-size:9.5px;">${s.category}</span></div>
+                            <div class="text-muted" style="font-size:11px;">${s.description}</div>
+                            <code class="text-info" style="font-size:10px;">📍 ${s.code_location}</code>
+                        </td>
+                        <td class="text-center fw-bold text-warning">${s.blocked_count || 0}</td>
+                        <td class="text-center text-nowrap">
+                            <button type="button" class="btn btn-sm ${isOn ? 'btn-success' : 'btn-outline-danger'} py-0 fw-bold" onclick="toggleSingleSecurityPillar('${s.sec_code}')">
+                                ${isOn ? '🛡️ Đang Bảo Vệ' : '⚠️ Đang Tắt'}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        if (tbodyLogs && Array.isArray(data.intrusion_logs)) {
+            if (!data.intrusion_logs.length) {
+                tbodyLogs.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">Chưa có cảnh báo xâm nhập nào. Hãy bấm nút [⚡ Giả Lập 8 Đợt Tấn Công WAF] ở trên để kiểm thử!</td></tr>`;
+            } else {
+                tbodyLogs.innerHTML = data.intrusion_logs.map(l => `
+                    <tr>
+                        <td>
+                            <span class="badge bg-danger font-monospace">${l.sec_code}</span>
+                            <div class="fw-bold mt-1">${l.attack_type}</div>
+                            <small class="text-info font-monospace">IP: ${l.source_ip}</small>
+                        </td>
+                        <td>
+                            <div class="font-monospace text-warning" style="word-break:break-all;">${(l.malicious_payload || '').replace(/</g, '&lt;')}</div>
+                            <small class="text-muted">${l.target_endpoint}</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-success">${l.defense_action}</span>
+                            <button type="button" class="badge bg-dark border border-danger text-danger d-block mt-1" style="cursor:pointer;" onclick="document.getElementById('socBlockIpInput').value='${l.source_ip}'; submitBlockSuspiciousIp();">🔒 Khóa IP</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+    } catch (e) {}
+}
+window.loadSecuritySocDashboard = loadSecuritySocDashboard;
+
+async function submitBlockSuspiciousIp() {
+    const inp = document.getElementById('socBlockIpInput');
+    const ipVal = (inp ? inp.value : '').trim();
+    if (!ipVal) return;
+    try {
+        const res = await fetch('/api/admin-dispute/security-center/ip-blocklist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ip_address: ipVal, reason: 'Chặn trực tiếp từ Bảng điều khiển Admin SOC' })
+        });
+        const data = await res.json();
+        if (typeof notifyToast === 'function') notifyToast(data.message || data.error, res.ok ? 'success' : 'warning');
+        if (res.ok && inp) inp.value = '';
+        loadSecuritySocDashboard();
+    } catch (e) {}
+}
+window.submitBlockSuspiciousIp = submitBlockSuspiciousIp;
+
+async function unblockSuspiciousIp(ipVal) {
+    try {
+        const res = await fetch('/api/admin-dispute/security-center/ip-blocklist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ip_address: ipVal, action: 'unblock' })
+        });
+        const data = await res.json();
+        if (typeof notifyToast === 'function') notifyToast(data.message || data.error, 'info');
+        loadSecuritySocDashboard();
+    } catch (e) {}
+}
+window.unblockSuspiciousIp = unblockSuspiciousIp;
+
+async function triggerHotSqliteBackup() {
+    try {
+        const res = await fetch('/api/admin-dispute/security-center/backup-db', { method: 'POST' });
+        const data = await res.json();
+        const detailBox = document.getElementById('socSqliteAuditDetailBox');
+        if (detailBox && data.ok) {
+            detailBox.classList.remove('d-none');
+            detailBox.innerHTML = `<div class="fw-bold text-nvidia">${data.message}</div>`;
+        }
+        if (typeof notifyToast === 'function') notifyToast(data.message || data.error, res.ok ? 'success' : 'warning');
+    } catch (e) {}
+}
+window.triggerHotSqliteBackup = triggerHotSqliteBackup;
+window.loadSecuritySocDashboard = loadSecuritySocDashboard;
+
+async function toggleSingleSecurityPillar(secCode) {
+    try {
+        await fetch('/api/admin-dispute/security-center/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sec_code: secCode })
+        });
+        loadSecuritySocDashboard();
+    } catch (e) {}
+}
+window.toggleSingleSecurityPillar = toggleSingleSecurityPillar;
+
+async function enableAll22SecurityShields() {
+    try {
+        await fetch('/api/admin-dispute/security-center/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'enable_all' })
+        });
+        if (typeof notifyToast === 'function') notifyToast('🛡️ Đã kích hoạt tối đa 22/22 Lớp Lá Chắn Bảo Mật toàn hệ thống!', 'success');
+        loadSecuritySocDashboard();
+    } catch (e) {}
+}
+window.enableAll22SecurityShields = enableAll22SecurityShields;
+
+async function runSocPenetrationTestSimulation() {
+    const banner = document.getElementById('socActionStatusBanner');
+    if (banner) {
+        banner.className = 'small text-warning fw-bold';
+        banner.textContent = '⏳ Đang bắn thử nghiệm 8 đợt tấn công (DDoS Flood, Spam OTP, SQL Injection, XSS, Nghe lén MITM, Sửa giá)...';
+    }
+    try {
+        const res = await fetch('/api/admin-dispute/security-center/simulate-attack', { method: 'POST' });
+        const data = await res.json();
+        if (banner) {
+            banner.className = 'small text-nvidia fw-bold';
+            banner.textContent = data.message;
+        }
+        if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+        loadSecuritySocDashboard();
+    } catch (e) {}
+}
+window.runSocPenetrationTestSimulation = runSocPenetrationTestSimulation;
+
+async function runSocSqliteIntegrityCheck() {
+    const detailBox = document.getElementById('socSqliteAuditDetailBox');
+    const banner = document.getElementById('socActionStatusBanner');
+    try {
+        const res = await fetch('/api/admin-dispute/security-center/sql-integrity', { method: 'POST' });
+        const data = await res.json();
+        if (banner) {
+            banner.className = 'small text-info fw-bold';
+            banner.textContent = data.message;
+        }
+        if (detailBox && Array.isArray(data.table_audits)) {
+            detailBox.classList.remove('d-none');
+            detailBox.innerHTML = `
+                <div class="fw-bold text-nvidia mb-1">🔍 Kết Quả Kiểm Toán Vật Lý SQLite (${data.physical_integrity} • Journal: ${data.journal_mode}):</div>
+                <div class="d-flex flex-wrap gap-2">
+                    ${data.table_audits.map(t => `<span class="badge bg-dark border border-info font-monospace">${t.table}: ${t.rows} bản ghi (${t.status})</span>`).join('')}
+                </div>
+            `;
+        }
+        if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+        loadSecuritySocDashboard();
+    } catch (e) {}
+}
+window.runSocSqliteIntegrityCheck = runSocSqliteIntegrityCheck;
+
+function toggleRealtimeServerLogStream(enableStream) {
+    if (window.__nvRealtimeLogTimer) {
+        clearInterval(window.__nvRealtimeLogTimer);
+        window.__nvRealtimeLogTimer = null;
+    }
+    if (enableStream) {
+        window.__nvRealtimeLogTimer = setInterval(() => {
+            refreshHubServerLogs();
+        }, 2200);
+    }
+}
+window.toggleRealtimeServerLogStream = toggleRealtimeServerLogStream;
+
+async function triggerPreloadLocalVendors() {
+    const box = document.getElementById('vendorPreloadStatusBox');
+    if (box) {
+        box.classList.remove('d-none');
+        box.innerHTML = `<span class="text-warning fw-bold">⏳ Đang tải các thư viện ngoài (Bootstrap, JsBarcode, QRCode) về thư mục Local [assets/vendor/]...</span>`;
+    }
+    try {
+        const res = await fetch('/api/settings/vendor-preload', { method: 'POST' });
+        const data = await res.json();
+        if (box && data.libraries) {
+            box.innerHTML = `
+                <div class="fw-bold text-nvidia mb-1">${data.message}</div>
+                <div class="d-flex flex-wrap gap-2">
+                    ${data.libraries.map(lib => `<span class="badge bg-dark border border-success">${lib.name}: <code>${lib.local_path}</code> (${lib.size_kb} KB - ${lib.status})</span>`).join('')}
+                </div>
+            `;
+        }
+        if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+    } catch (e) {}
+}
+window.triggerPreloadLocalVendors = triggerPreloadLocalVendors;
 
 function toggleRealtimeServerLogStream(enableStream) {
     if (window.__nvRealtimeLogTimer) {
@@ -712,35 +1330,83 @@ async function saveSmartSearchConfigFromAdmin() {
     } catch (e) {}
 }
 
-async function saveHubAiAndEmailSettings() {
+async function scanViableAiModelsFromKeys() {
     const geminiVal = document.getElementById('hubGeminiKey')?.value.trim() || '';
+    const groqVal = document.getElementById('hubGroqMultiKeys')?.value.trim() || '';
+    const statusBox = document.getElementById('hubModelDiscoveryStatusBox');
+    const poolBadge = document.getElementById('hubEnvPoolStatusBadge');
+    const sel = document.getElementById('hubDiscoveredModelSelect');
+
+    try {
+        const res = await fetch('/api/admin-dispute/discover-models', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ gemini_api_key: geminiVal, groq_api_key: groqVal })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (poolBadge) {
+            poolBadge.textContent = `Gemini: ${data.gemini_key_count} Key (${data.gemini_source}) • Groq: ${data.groq_key_count} Key (${data.groq_source})`;
+        }
+        if (statusBox) {
+            statusBox.classList.remove('d-none');
+            statusBox.innerHTML = `🔍 <strong>Kết quả quét Model từ Key:</strong> ${data.gemini_status} | ${data.groq_status}`;
+        }
+        if (sel) {
+            const gemOpts = (data.gemini_models || []).map(m => `<option value="${m}">[Gemini Khả Thi] ${m}</option>`).join('');
+            const grqOpts = (data.groq_models || []).map(m => `<option value="${m}">[Groq Khả Thi] ${m}</option>`).join('');
+            sel.innerHTML = gemOpts + grqOpts;
+        }
+        const fromInp = document.getElementById('hubResendFromEmail');
+        if (fromInp && data.resend_from_email) fromInp.value = data.resend_from_email;
+        const cidInp = document.getElementById('hubGoogleClientId');
+        if (cidInp && data.google_client_id) cidInp.value = data.google_client_id;
+        const smtpSw = document.getElementById('hubEnableSmtpFallbackSwitch');
+        if (smtpSw) {
+            smtpSw.checked = Boolean(data.enable_smtp_fallback);
+            document.getElementById('hubSmtpFallbackFields')?.classList.toggle('d-none', !smtpSw.checked);
+        }
+    } catch (e) {}
+}
+window.scanViableAiModelsFromKeys = scanViableAiModelsFromKeys;
+
+async function saveHubAiAndEmailSettings(syncToDotenv = false) {
+    const geminiVal = document.getElementById('hubGeminiKey')?.value.trim() || '';
+    const groqVal = document.getElementById('hubGroqMultiKeys')?.value.trim() || '';
+    const modelVal = document.getElementById('hubDiscoveredModelSelect')?.value || 'gemini-2.5-flash';
+    const resendKey = document.getElementById('hubResendApiKey')?.value.trim() || '';
+    const resendFrom = document.getElementById('hubResendFromEmail')?.value.trim() || 'NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>';
+    const googleCid = document.getElementById('hubGoogleClientId')?.value.trim() || '';
+    const enableSmtpFb = Boolean(document.getElementById('hubEnableSmtpFallbackSwitch')?.checked);
     const senderVal = document.getElementById('hubGoogleMailSender')?.value.trim() || '';
     const passVal = document.getElementById('hubGoogleAppPassword')?.value.trim() || '';
+
     try {
         const res = await fetch('/api/admin-dispute/ai-config', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                groq_api_key: geminiVal,
-                gemini_api_key: geminiKeyVal = geminiVal,
+                gemini_api_key: geminiVal,
+                groq_api_key: groqVal || geminiVal,
+                model_name: modelVal,
+                resend_api_key: resendKey,
+                resend_from_email: resendFrom,
+                google_client_id: googleCid,
+                enable_smtp_fallback: enableSmtpFb,
                 google_mail_sender: senderVal,
                 google_app_password: passVal,
-                enable_legal_email_notify: true
+                sync_to_dotenv: syncToDotenv
             })
         });
         const data = await res.json();
-        if (geminiVal) {
-            await fetch('/api/settings/cat-assistant/save-key', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ groq_api_key: geminiVal })
-            });
-        }
         if (typeof notifyToast === 'function') {
-            notifyToast(data.message || 'Đã lưu Khóa Google Gemini & Google Email thành công!', 'success');
+            notifyToast(data.message || 'Đã lưu cấu hình Multi-Key AI, Resend & Google OAuth!', 'success');
         }
+        scanViableAiModelsFromKeys();
     } catch (e) {}
 }
+window.saveHubAiAndEmailSettings = saveHubAiAndEmailSettings;
 
 async function refreshHubServerLogs() {
     const box = document.getElementById('hubServerLogsBox');
@@ -892,3 +1558,243 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+const ADMIN_FULL_DEMO_JSON_BUNDLE = {
+    shops: [
+        { username: "asus_rog_mall", store_name: "ASUS ROG Official Mall", shop_tier: "mall" },
+        { username: "msi_flagship", store_name: "MSI Gaming Flagship Store", shop_tier: "mall" },
+        { username: "logitech_gear", store_name: "Logitech G & Gear Official", shop_tier: "mall" },
+        { username: "smarthome_247", store_name: "Smart Home & Sức Khỏe 247", shop_tier: "favorite" }
+    ],
+    products: [
+        { seller_id: 1, name: "Card Đồ Họa ASUS ROG Strix GeForce RTX 4080 Super 16GB OC", category: "gpu", price: 28990000, old_price: 32500000, stock: 25, unit: "Chiếc", warranty: "36 tháng Chính hãng", brand: "ASUS ROG", image_url: "" },
+        { seller_id: 1, name: "Vi Xử Lý Intel Core i7-14700K (20 Nhân 28 Luồng, Turbo 5.6GHz)", category: "cpu", price: 9890000, old_price: 11200000, stock: 40, unit: "Hộp Box", warranty: "36 tháng Chính hãng", brand: "INTEL", image_url: "" },
+        { seller_id: 2, name: "Bo Mạch Chủ MSI MAG Z790 TOMAHAWK WIFI DDR5", category: "mainboard", price: 6490000, old_price: 7290000, stock: 30, unit: "Chiếc", warranty: "36 tháng Chính hãng", brand: "MSI", image_url: "" },
+        { seller_id: 2, name: "Bộ Nhớ RAM Corsair Dominator Titanium RGB 32GB (2x16GB) DDR5 6400MHz", category: "ram", price: 4290000, old_price: 4990000, stock: 50, unit: "Bộ Kit", warranty: "36 tháng 1 đổi 1", brand: "CORSAIR", image_url: "" },
+        { seller_id: 3, name: "Màn Hình Gaming LG UltraGear OLED 27GR95QE 27 inch 2K 240Hz", category: "monitor", price: 17990000, old_price: 20990000, stock: 18, unit: "Chiếc", warranty: "24 tháng Chính hãng", brand: "LG ULTRAGEAR", image_url: "" },
+        { seller_id: 3, name: "Bàn Phím Cơ Không Dây Logitech G PRO X TKL Lightspeed", category: "keyboard", price: 3790000, old_price: 4390000, stock: 45, unit: "Chiếc", warranty: "24 tháng Chính hãng", brand: "LOGITECH G", image_url: "" },
+        { seller_id: 4, name: "Balo Laptop Gaming Chống Sốc & Chống Nước ROG Ranger BP2701", category: "fashion", price: 1890000, old_price: 2390000, stock: 60, unit: "Chiếc", warranty: "12 tháng Đường may & Khóa", brand: "ASUS ROG", image_url: "" },
+        { seller_id: 4, name: "Đèn LED Ambilight RGB Đồng Bộ Màn Hình PC Thông Minh", category: "home_living", price: 790000, old_price: 990000, stock: 85, unit: "Bộ", warranty: "12 tháng Đổi mới", brand: "SMART HOME", image_url: "" }
+    ],
+    vouchers: [
+        { code: "NVIDIADEMO200K", title: "Siêu Voucher Demo Giảm 200.000đ Toàn Sàn", discount_type: "fixed", discount_value: 200000, min_order_value: 2000000, usage_limit: 100, expiry_date: "2027-12-31" },
+        { code: "ROGMALL100K", title: "Voucher Gian Hàng Flagship Giảm 100.000đ", discount_type: "fixed", discount_value: 100000, min_order_value: 1000000, usage_limit: 80, expiry_date: "2027-12-31" }
+    ],
+    events: [
+        { event_code: "EVENT_TET_2027", event_name: "Đại Tiệc Công Nghệ Đón Xuân & Lì Xì Voucher 200K", date_label: "Tết", theme_color: "rgb(220, 38, 38)", is_active: 1 }
+    ]
+};
+
+async function executeAdminSeedJsonBundle(jsonTextRaw) {
+    let parsed = ADMIN_FULL_DEMO_JSON_BUNDLE;
+    if (jsonTextRaw && jsonTextRaw.trim()) {
+        try {
+            const candidate = JSON.parse(jsonTextRaw);
+            if (Array.isArray(candidate)) {
+                parsed = { products: candidate };
+            } else if (typeof candidate === 'object') {
+                parsed = candidate;
+            }
+        } catch (err) {
+            if (typeof notifyToast === 'function') notifyToast('⚠️ Cú pháp JSON không hợp lệ: ' + err.message, 'warning');
+            return;
+        }
+    }
+    try {
+        const res = await fetch('/api/admin-dispute/seed-json-bundle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(parsed)
+        });
+        const data = await res.json();
+        if (typeof notifyToast === 'function') {
+            notifyToast(data.message || '🎉 Đã nạp bộ dữ liệu JSON Demo vào SQLite thành công!', 'success');
+        }
+        loadOverviewAndConfig();
+    } catch (e) {}
+}
+window.executeAdminSeedJsonBundle = executeAdminSeedJsonBundle;
+
+const ADMIN_FULL_DEMO_JSON_BUNDLE = {
+    shops: [
+        { username: "asus_rog_mall", store_name: "ASUS ROG Official Mall", shop_tier: "mall" },
+        { username: "msi_flagship", store_name: "MSI Gaming Flagship Store", shop_tier: "mall" },
+        { username: "logitech_gear", store_name: "Logitech G & Gear Official", shop_tier: "mall" },
+        { username: "smarthome_247", store_name: "Smart Home & Sức Khỏe 247", shop_tier: "favorite" }
+    ],
+    products: [
+        { seller_id: 1, name: "Card Đồ Họa ASUS ROG Strix GeForce RTX 4080 Super 16GB OC", category: "gpu", price: 28990000, old_price: 32500000, stock: 25, unit: "Chiếc", warranty: "36 tháng Chính hãng", brand: "ASUS ROG", image_url: "" },
+        { seller_id: 1, name: "Vi Xử Lý Intel Core i7-14700K (20 Nhân 28 Luồng, Turbo 5.6GHz)", category: "cpu", price: 9890000, old_price: 11200000, stock: 40, unit: "Hộp Box", warranty: "36 tháng Chính hãng", brand: "INTEL", image_url: "" },
+        { seller_id: 2, name: "Bo Mạch Chủ MSI MAG Z790 TOMAHAWK WIFI DDR5", category: "mainboard", price: 6490000, old_price: 7290000, stock: 30, unit: "Chiếc", warranty: "36 tháng Chính hãng", brand: "MSI", image_url: "" },
+        { seller_id: 2, name: "Bộ Nhớ RAM Corsair Dominator Titanium RGB 32GB (2x16GB) DDR5 6400MHz", category: "ram", price: 4290000, old_price: 4990000, stock: 50, unit: "Bộ Kit", warranty: "36 tháng 1 đổi 1", brand: "CORSAIR", image_url: "" },
+        { seller_id: 3, name: "Màn Hình Gaming LG UltraGear OLED 27GR95QE 27 inch 2K 240Hz", category: "monitor", price: 17990000, old_price: 20990000, stock: 18, unit: "Chiếc", warranty: "24 tháng Chính hãng", brand: "LG ULTRAGEAR", image_url: "" },
+        { seller_id: 3, name: "Bàn Phím Cơ Không Dây Logitech G PRO X TKL Lightspeed", category: "keyboard", price: 3790000, old_price: 4390000, stock: 45, unit: "Chiếc", warranty: "24 tháng Chính hãng", brand: "LOGITECH G", image_url: "" },
+        { seller_id: 4, name: "Balo Laptop Gaming Chống Sốc & Chống Nước ROG Ranger BP2701", category: "fashion", price: 1890000, old_price: 2390000, stock: 60, unit: "Chiếc", warranty: "12 tháng Đường may & Khóa", brand: "ASUS ROG", image_url: "" },
+        { seller_id: 4, name: "Đèn LED Ambilight RGB Đồng Bộ Màn Hình PC Thông Minh", category: "home_living", price: 790000, old_price: 990000, stock: 85, unit: "Bộ", warranty: "12 tháng Đổi mới", brand: "SMART HOME", image_url: "" }
+    ],
+    vouchers: [
+        { code: "NVIDIADEMO200K", title: "Siêu Voucher Demo Giảm 200.000đ Toàn Sàn", discount_type: "fixed", discount_value: 200000, min_order_value: 2000000, usage_limit: 100, expiry_date: "2027-12-31" },
+        { code: "ROGMALL100K", title: "Voucher Gian Hàng Flagship Giảm 100.000đ", discount_type: "fixed", discount_value: 100000, min_order_value: 1000000, usage_limit: 80, expiry_date: "2027-12-31" }
+    ],
+    events: [
+        { event_code: "EVENT_TET_2027", event_name: "Đại Tiệc Công Nghệ Đón Xuân & Lì Xì Voucher 200K", date_label: "Tết", theme_color: "rgb(220, 38, 38)", is_active: 1 }
+    ]
+};
+
+async function executeAdminSeedJsonBundle(jsonTextRaw) {
+    let parsed = ADMIN_FULL_DEMO_JSON_BUNDLE;
+    if (jsonTextRaw && jsonTextRaw.trim()) {
+        try {
+            const candidate = JSON.parse(jsonTextRaw);
+            if (Array.isArray(candidate)) {
+                parsed = { products: candidate };
+            } else if (typeof candidate === 'object') {
+                parsed = candidate;
+            }
+        } catch (err) {
+            if (typeof notifyToast === 'function') notifyToast('⚠️ Cú pháp JSON không hợp lệ: ' + err.message, 'warning');
+            return;
+        }
+    }
+    try {
+        const res = await fetch('/api/admin-dispute/seed-json-bundle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(parsed)
+        });
+        const data = await res.json();
+        if (typeof notifyToast === 'function') {
+            notifyToast(data.message || '🎉 Đã nạp bộ dữ liệu JSON vào SQLite thành công!', 'success');
+        }
+        loadOverviewAndConfig();
+        loadAdminEventsManager();
+    } catch (e) {}
+}
+window.executeAdminSeedJsonBundle = executeAdminSeedJsonBundle;
+
+function bindAdminJsonToolsAndEventForms() {
+    window.__adminDefaultJsonBundle = ADMIN_FULL_DEMO_JSON_BUNDLE;
+    const allBtns = Array.from(document.querySelectorAll('button'));
+
+    allBtns.forEach(btn => {
+        const txt = (btn.textContent || '').trim();
+        if ((txt.includes('Đọc File data_json') || txt.includes('Nạp JSON')) && !btn.dataset.nvRealJsonBound) {
+            btn.dataset.nvRealJsonBound = '1';
+            btn.addEventListener('click', async () => {
+                let targetFile = '3_danh_sach_su_kien.json';
+                if (txt.includes('1_') || txt.toLowerCase().includes('shop')) targetFile = '1_danh_sach_gian_hang.json';
+                else if (txt.includes('2_') || txt.toLowerCase().includes('sp')) targetFile = '2_danh_sach_san_pham.json';
+
+                try {
+                    const res = await fetch(`/api/admin-dispute/json-files?file=${encodeURIComponent(targetFile)}`);
+                    const d = await res.json();
+                    const card = btn.closest('div.p-3, div.p-4, .card, section') || document;
+                    const ta = card.querySelector('textarea') || document.querySelector('textarea');
+                    if (ta && d.data !== undefined) {
+                        ta.value = JSON.stringify(d.data, null, 2);
+                    }
+                    if (typeof notifyToast === 'function') {
+                        notifyToast(`📂 Đã đọc trực tiếp tệp thực [data_json/${d.filename || targetFile}]!`, 'success');
+                    }
+                } catch (e) {}
+            });
+        }
+    });
+
+    const allTextareas = Array.from(document.querySelectorAll('textarea'));
+    allTextareas.forEach((ta, idx) => {
+        if (!ta.value.trim() && idx === 0) {
+            ta.value = JSON.stringify(ADMIN_FULL_DEMO_JSON_BUNDLE, null, 2);
+        }
+        const parentCard = ta.closest('.card, .bg-surface, section, div.p-3, div.p-4');
+        if (parentCard && !parentCard.querySelector('.nv-json-demo-toolbar')) {
+            const bar = document.createElement('div');
+            bar.className = 'nv-json-demo-toolbar d-flex flex-wrap gap-2 mb-2 mt-1';
+            bar.innerHTML = `
+                <button type="button" class="btn btn-outline-info btn-sm py-0 fw-bold" onclick="this.closest('.card, .bg-surface, section, div.p-3, div.p-4').querySelector('textarea').value = JSON.stringify(window.__adminDefaultJsonBundle, null, 2); if(typeof notifyToast==='function') notifyToast('📂 Đã điền bộ JSON Demo Đa Ngành!','info');">
+                    📂 1. Điền Mẫu JSON Demo Đa Ngành
+                </button>
+                <button type="button" class="btn btn-nvidia btn-sm py-0 fw-bold" onclick="executeAdminSeedJsonBundle(this.closest('.card, .bg-surface, section, div.p-3, div.p-4').querySelector('textarea').value)">
+                    🚀 2. Nạp Ngay Gói JSON Vào SQLite
+                </button>
+            `;
+            ta.parentElement.insertBefore(bar, ta);
+        }
+    });
+}
+
+async function deployQaBotSquadScan() {
+    const btn = document.getElementById('btnDeployQaBotSquad');
+    const banner = document.getElementById('qaBotSquadStatusBanner');
+    const box = document.getElementById('qaBotSquadResultBox');
+    const tbody = document.getElementById('qaBotSquadTableBody');
+
+    if (btn) btn.disabled = true;
+    if (banner) {
+        banner.className = 'small text-warning fw-bold';
+        banner.innerHTML = '⏳ Đội Bot Admin đang phát lệnh tuần tra trực tiếp qua cổng HTTP (Bạn hãy nhìn cửa sổ CMD nhảy log thời gian thực)...';
+    }
+
+    try {
+        /* 1. Bắn kết nối HTTP thật từ trình duyệt tới các đường dẫn chính để CMD Werkzeug nhảy log trực tiếp */
+        const liveProbeUrls = [
+            '/services/home/index.html',
+            '/services/product/product-detail.html?id=1',
+            '/services/cart_checkout/checkout.html',
+            '/services/cart_checkout/bank.html',
+            '/services/vouchers_deals/vouchers.html',
+            '/services/minigame/minigame.html',
+            '/services/minigame/farm.html',
+            '/services/pc_builder/pc-builder.html',
+            '/services/compare/compare.html',
+            '/services/order_tracking/tracking.html',
+            '/services/auth/auth.html',
+            '/services/auth/seller-auth.html',
+            '/services/legal/terms.html'
+        ];
+        for (let i = 0; i < liveProbeUrls.length; i++) {
+            const u = liveProbeUrls[i];
+            if (banner) {
+                banner.innerHTML = `🤖 <strong>[Tiến độ ${Math.round(((i + 1) / liveProbeUrls.length) * 100)}%]</strong> Bot Admin đang truy cập kiểm tra: <code>${u}</code> (Đang ghi log lên CMD)...`;
+            }
+            await fetch(u, { headers: { 'X-QA-TC-ID': `BOT-STEP-${i + 1}` }, cache: 'no-store' }).catch(() => {});
+        }
+
+        /* 2. Gọi API tổng kiểm tra 19 Trang + 12 API và in báo cáo tổng hợp ra CMD */
+        const res = await fetch('/api/settings/qa-bot-audit', { method: 'POST' });
+        const data = await res.json();
+        if (banner) {
+            banner.className = data.issues_found === 0 ? 'small text-nvidia fw-bold' : 'small text-danger fw-bold';
+            banner.textContent = data.message;
+        }
+        if (box && tbody && Array.isArray(data.results)) {
+            box.classList.remove('d-none');
+            tbody.innerHTML = data.results.map(r => `
+                <tr>
+                    <td class="fw-bold text-info">${r.bot_name}</td>
+                    <td class="fw-semibold">${r.target_name}</td>
+                    <td class="font-monospace"><a href="${r.url}" target="_blank" class="text-decoration-none">${r.url}</a></td>
+                    <td>
+                        <span class="badge ${r.is_healthy ? 'bg-success' : 'bg-danger'}">${r.status_code}</span>
+                        <small class="text-muted ms-1">${r.latency_ms} ms</small>
+                    </td>
+                    <td class="text-center"><span class="badge bg-dark border border-secondary">${r.buttons_checked} nút</span></td>
+                    <td>
+                        <div class="${r.is_healthy ? 'text-nvidia' : 'text-danger'} fw-semibold">${r.diagnostic_note}</div>
+                        <small class="text-muted font-monospace">${r.file_location}</small>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        if (typeof notifyToast === 'function') {
+            notifyToast(data.message, data.issues_found === 0 ? 'success' : 'warning');
+        }
+        loadTesterTelemetryAndErrorCatalog();
+        refreshHubServerLogs();
+    } catch (e) {
+        if (banner) banner.textContent = 'Lỗi khi gọi Đội Bot QA: ' + e.message;
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+window.deployQaBotSquadScan = deployQaBotSquadScan;

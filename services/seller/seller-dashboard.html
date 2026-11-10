@@ -345,23 +345,61 @@
 
     <!-- MODAL TEM QR VẬN ĐƠN NVX KHÉP KÍN -->
     <div id="orderQrModal" class="custom-modal-backdrop d-none">
-        <div class="nv-adaptive-card p-4 shadow-lg text-center" style="width: 460px; max-width: 95vw;">
-            <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
-                <h6 class="fw-bold text-nvidia m-0" id="qrModalOrderTitle">Tem QR Vận Đơn NVIDIA XPRESS</h6>
-                <button type="button" class="btn-close" onclick="closeOrderQrModal()"></button>
-            </div>
-            <div class="qr-clean-box my-2 p-3 bg-white rounded-3 border border-2 border-success d-inline-block">
-                <div id="orderQrContainer" class="d-flex justify-content-center"></div>
-            </div>
-            <div id="orderQrMetaBox" class="small text-start p-2 rounded border mb-2"></div>
-            <input type="text" id="orderQrUrlInput" class="form-control form-control-sm text-center mb-3 font-monospace" readonly>
-            <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-outline-info btn-sm flex-fill" onclick="downloadQrCanvasImage('orderQrContainer', 'Tem_QR_Van_Don_NVX.png')">⬇️ Tải Tem QR (.PNG)</button>
-                <a id="orderQrOpenLinkBtn" href="#" target="_blank" class="btn btn-nvidia btn-sm flex-fill fw-bold">🧾 Mở Phiếu Vận Đơn &amp; Tác Nghiệp</a>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="closeOrderQrModal()">Đóng</button>
-            </div>
+    <div class="nv-adaptive-card p-4 shadow-lg text-center" style="width: 460px; max-width: 95vw;">
+        <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
+            <h6 class="fw-bold text-nvidia m-0" id="qrModalOrderTitle">Tem QR Vận Đơn NVIDIA XPRESS</h6>
+            <button type="button" class="btn-close" onclick="closeOrderQrModal()"></button>
+        </div>
+        <div class="qr-clean-box my-2 p-3 bg-white rounded-3 border border-2 border-success d-inline-block">
+            <div id="orderQrContainer" class="d-flex justify-content-center"></div>
+        </div>
+        <div id="orderQrMetaBox" class="small text-start p-2 rounded border mb-2"></div>
+        <input type="text" id="orderQrUrlInput" class="form-control form-control-sm text-center mb-3 font-monospace" readonly>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-info btn-sm flex-fill" onclick="downloadQrCanvasImage('orderQrContainer', 'Tem_QR_Van_Don_NVX.png')">⬇️ Tải Tem QR (.PNG)</button>
+            <a id="orderQrOpenLinkBtn" href="#" target="_blank" class="btn btn-nvidia btn-sm flex-fill fw-bold">🧾 Mở Phiếu Vận Đơn &amp; Tác Nghiệp</a>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeOrderQrModal()">Đóng</button>
         </div>
     </div>
+</div>
+
+<div id="packagingProofModal" class="custom-modal-backdrop d-none">
+    <div class="nv-adaptive-card p-4 shadow-lg" style="width: 540px; max-width: 96vw; border: 2px solid #76b900 !important;">
+        <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+            <div>
+                <span class="badge bg-nvidia">CHỐNG GIAN LẬN &amp; ĐỐI CHIẾU TRANH CHẤP ESCROW</span>
+                <h6 class="fw-bold m-0 mt-1" id="pkgModalTitle">📸 Chụp Ảnh Minh Chứng Đóng Gói Hàng Hóa</h6>
+            </div>
+            <button type="button" class="btn-close" onclick="closePackagingProofModal()"></button>
+        </div>
+
+        <input type="hidden" id="pkgModalOrderId">
+        <div class="text-center mb-3">
+            <video id="pkgCameraVideo" playsinline autoplay muted class="w-100 rounded-3 border border-success d-none" style="max-height: 230px; object-fit: cover; background: #000;"></video>
+            <canvas id="pkgCameraCanvas" width="480" height="320" class="d-none"></canvas>
+            <img id="pkgPreviewImage" src="/assets/icons/icon.png" alt="Preview" class="img-fluid rounded-3 border" style="max-height: 210px; object-fit: contain;">
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button" class="btn btn-info text-dark btn-sm fw-bold flex-fill" onclick="startSellerPackagingCamera()">🎥 1. Bật Camera Chụp Kiện Hàng</button>
+            <button type="button" id="btnSnapPackagingFrame" class="btn btn-warning text-dark btn-sm fw-bold flex-fill d-none" onclick="captureSellerPackagingPhoto()">📸 2. Chụp Khung Hình &amp; Đóng Dấu Giờ</button>
+        </div>
+
+        <div class="mb-2">
+            <label class="form-label small fw-bold mb-1">Hoặc chọn ảnh chụp kiện hàng từ máy:</label>
+            <input type="file" id="pkgUploadFileInput" class="form-control form-control-sm" accept="image/*" onchange="uploadPackagingProofFile(this)">
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-bold mb-1">Ghi chú tình trạng niêm phong kiện hàng:</label>
+            <input type="text" id="pkgNoteInput" class="form-control form-control-sm" value="Đã kiểm tra đủ phụ kiện, bọc xốp chống sốc 3 lớp & dán tem niêm phong NVX.">
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closePackagingProofModal()">Hủy</button>
+            <button type="button" class="btn btn-nvidia btn-sm fw-bold px-3" onclick="submitPackagingProofToServer()">💾 Lưu Minh Chứng &amp; Xác Nhận Đóng Gói</button>
+        </div>
+    </div>
+</div>
 
     <div id="footer-placeholder"></div>
 

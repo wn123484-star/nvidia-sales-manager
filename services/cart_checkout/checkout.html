@@ -30,12 +30,9 @@
                     <button type="button" id="checkoutTabBtn_escrow" class="btn btn-outline-warning fw-bold px-3 py-2" onclick="switchCheckoutMainTab('escrow')">
                         🛡️ 3. Biên Lai &amp; Bảo Lãnh Escrow
                     </button>
-                    <a href="/services/cart_checkout/bank.html" class="btn btn-outline-success fw-bold px-2 py-2">
-                        💰 Mở App Ngân Hàng
+                    <a href="/services/cart_checkout/bank.html" class="btn btn-outline-success fw-bold px-3 py-2">
+                        🏦 Mở Trang Ngân Hàng Đầy Đủ
                     </a>
-                    <button type="button" class="btn btn-outline-secondary px-2 py-2" onclick="toggleMobileShoppingAppMode()">
-                        📱 App Mode
-                    </button>
                 </div>
             </div>
         </div>
@@ -120,88 +117,100 @@
 
                 <!-- TAB 2: NGÂN HÀNG SỐ NVIDIA PAY, NẠP TIỀN TỰ DO & BẢO MẬT MUA HÀNG 2 LỚP -->
                 <div id="bankTransferSimBox" class="nv-adaptive-card p-4 shadow-sm mb-3" style="border: 2px solid #76b900 !important;">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-2 mb-3">
-                        <div>
-                            <span class="badge bg-nvidia">NGÂN HÀNG SỐ NVIDIA PAY • QUÉT QR &amp; NẠP TIỀN TỰ DO</span>
-                            <h5 class="fw-bold m-0 mt-1">🏦 Số Dư Ngân Hàng NVIDIA PAY, Nạp Tiền Nhanh &amp; Bảo Mật Mua Hàng</h5>
-                        </div>
-                        <span id="transferConfirmBadge" class="badge bg-warning text-dark p-2">⏳ Chờ xác thực bảo mật &amp; Quét QR</span>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-2 mb-3">
+        <div>
+            <span class="badge bg-nvidia">CAMERA QR SCANNER &amp; ATOMIC BALANCE VERIFICATION</span>
+            <h5 class="fw-bold m-0 mt-1">🏦 Quét QR Bằng Camera Thật &amp; Kiểm Tra Số Dư Khả Dụng NVIDIA PAY</h5>
+        </div>
+        <span id="transferConfirmBadge" class="badge bg-warning text-dark p-2">⏳ Chờ Camera quét QR / Xác nhận CK</span>
+    </div>
+
+    <div class="p-3 rounded-3 border mb-3" style="background: rgba(118, 185, 0, 0.08);">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <div class="small text-muted">Số dư khả dụng NVIDIA PAY:</div>
+                <div class="fs-4 fw-bold text-nvidia" id="chkLiveBankBalanceText">25.000.000 ₫</div>
+                <a href="/services/cart_checkout/bank.html" class="small text-info text-decoration-none fw-bold">🏦 Mở App Ngân Hàng &amp; Sao Kê ↗</a>
+            </div>
+            <div class="col-md-7">
+                <label class="small fw-bold mb-1 d-block">➕ Nạp Thêm Tiền Tự Do Tại Chỗ (Nếu số dư thiếu):</label>
+                <div class="input-group input-group-sm mb-1">
+                    <input type="number" id="chkQuickTopupAmount" class="form-control fw-bold" value="20000000" min="1000" step="1000">
+                    <button type="button" class="btn btn-nvidia fw-bold" onclick="quickTopupFromCheckout()">➕ Nạp Vào Số Dư</button>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                    <button type="button" class="btn btn-outline-success btn-sm py-0" style="font-size:11px;" onclick="document.getElementById('chkQuickTopupAmount').value=5000000; quickTopupFromCheckout();">+5 Triệu</button>
+                    <button type="button" class="btn btn-outline-success btn-sm py-0" style="font-size:11px;" onclick="document.getElementById('chkQuickTopupAmount').value=20000000; quickTopupFromCheckout();">+20 Triệu</button>
+                    <button type="button" class="btn btn-outline-warning btn-sm py-0" style="font-size:11px;" onclick="document.getElementById('chkQuickTopupAmount').value=50000000; quickTopupFromCheckout();">+50 Triệu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KHUNG CAMERA QUÉT MÃ QR TRỰC TIẾP TRÊN TRANG THANH TOÁN -->
+    <div id="checkoutCameraQrBox" class="p-3 rounded-3 border border-success mb-3 text-center d-none" style="background:#050811;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-bold text-nvidia">🎥 Camera Đang Hoạt Động — Đưa Mã QR Vào Khung Hình</span>
+            <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="stopCheckoutCameraQr()">⏹️ Đóng Camera</button>
+        </div>
+        <video id="checkoutQrVideoEl" playsinline autoplay muted style="width:100%;max-width:340px;height:220px;object-fit:cover;border:2px solid #76b900;border-radius:12px;"></video>
+        <canvas id="checkoutQrCanvasEl" class="d-none"></canvas>
+    </div>
+
+    <div class="row g-3 align-items-center">
+        <div class="col-md-5 text-center">
+            <div class="qr-clean-box p-3 bg-white text-dark rounded-4 border border-2 border-success shadow-sm d-inline-block">
+                <div class="small fw-bold text-success mb-1">⚡ MÃ QR ĐƠN HÀNG ĐỘNG</div>
+                <div id="vietQrDynamicBox" class="d-flex justify-content-center my-2"></div>
+                <div class="small fw-bold text-dark font-monospace" id="nvxBankRefCode">NVXPAY-2026</div>
+                <div class="small text-muted mt-1">Số tiền cần trả: <strong id="transferAmountText" class="text-danger fs-6">0đ</strong></div>
+            </div>
+        </div>
+
+        <div class="col-md-7">
+            <div class="p-3 rounded-3 border mb-2" style="border-color: #f59e0b !important;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-warning">🔐 Mã PIN Bảo Mật Mua Hàng (Chống Trừ Tiền Trái Phép)</span>
+                    <button type="button" class="btn btn-outline-warning btn-sm py-0" style="font-size:11px;" onclick="generateCheckoutPurchaseOtp()">📩 Điền PIN Chuẩn</button>
+                </div>
+                <div class="input-group input-group-sm mb-2">
+                    <span class="input-group-text fw-bold">Mã PIN</span>
+                    <input type="password" id="chkPurchaseSecurityPin" class="form-control font-monospace text-center fw-bold" value="123456" placeholder="Nhập PIN (Mặc định: 123456)">
+                    <button type="button" class="btn btn-outline-secondary" onclick="const p=document.getElementById('chkPurchaseSecurityPin'); p.type=p.type==='password'?'text':'password';">👁️</button>
+                </div>
+                <div class="form-check small">
+                    <input class="form-check-input" type="checkbox" id="chkEscrowProtectionCheck" checked>
+                    <label class="form-check-label text-muted" for="chkEscrowProtectionCheck">Bảo lãnh Escrow (Tính tổng tiền chuẩn từ SQLite &amp; chống trừ trùng lặp)</label>
+                </div>
+            </div>
+
+            <div class="p-3 rounded-3 border">
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <button type="button" class="btn btn-info text-dark btn-sm fw-bold py-2" onclick="startCheckoutCameraQr()">
+                        🎥 Bật Camera Quét QR
+                    </button>
+                    <button type="button" id="btnSimulateBankTransfer" class="btn btn-nvidia btn-sm flex-fill fw-bold py-2" onclick="confirmSimulatedBankTransfer()">
+                        📷 Quét QR &amp; Gửi Request Trừ Số Dư Ngay
+                    </button>
+                </div>
+                <div class="mb-2">
+                    <input type="file" id="billUploadFileInput" class="form-control form-control-sm" accept="image/*" onchange="scanUploadedBillReceipt(this)">
+                </div>
+                <div id="qrScanStatusText" class="small text-muted">
+                    Hệ thống sẽ gửi request kiểm tra số dư khả dụng thực tế trong SQLite trước khi báo chuyển khoản thành công.
+                </div>
+                <div class="row g-2 mt-1">
+                    <div class="col-6">
+                        <div class="p-2 rounded border small">Mã GD: <strong id="qrScannedInvoiceCode" class="font-monospace">Chưa quét</strong></div>
                     </div>
-
-                    <div class="p-3 rounded-3 border mb-3" style="background: rgba(118, 185, 0, 0.08);">
-                        <div class="row g-2 align-items-center">
-                            <div class="col-md-5">
-                                <div class="small text-muted">Số dư Ngân hàng NVIDIA PAY của bạn:</div>
-                                <div class="fs-4 fw-bold text-nvidia" id="chkLiveBankBalanceText">25.000.000 ₫</div>
-                                <a href="/services/cart_checkout/bank.html" class="small text-info text-decoration-none fw-bold">🏦 Mở Trang Ngân Hàng Đầy Đủ ↗</a>
-                            </div>
-                            <div class="col-md-7">
-                                <label class="small fw-bold mb-1 d-block">➕ Nạp Thêm Tiền Tự Do Tại Chỗ (Nhập số bất kỳ):</label>
-                                <div class="input-group input-group-sm mb-1">
-                                    <input type="number" id="chkQuickTopupAmount" class="form-control fw-bold" value="20000000" min="1000" step="1000" placeholder="Nhập số tiền muốn nạp...">
-                                    <button type="button" class="btn btn-nvidia fw-bold" onclick="quickTopupFromCheckout()">➕ Nạp Ngay Vào Số Dư</button>
-                                </div>
-                                <div class="d-flex flex-wrap gap-1">
-                                    <button type="button" class="btn btn-outline-success btn-sm py-0" style="font-size:11px;" onclick="document.getElementById('chkQuickTopupAmount').value=5000000; quickTopupFromCheckout();">+5 Triệu</button>
-                                    <button type="button" class="btn btn-outline-success btn-sm py-0" style="font-size:11px;" onclick="document.getElementById('chkQuickTopupAmount').value=20000000; quickTopupFromCheckout();">+20 Triệu</button>
-                                    <button type="button" class="btn btn-outline-warning btn-sm py-0" style="font-size:11px;" onclick="document.getElementById('chkQuickTopupAmount').value=50000000; quickTopupFromCheckout();">+50 Triệu</button>
-                                    <button type="button" class="btn btn-outline-info btn-sm py-0" style="font-size:11px;" onclick="document.getElementById('chkQuickTopupAmount').value=100000000; quickTopupFromCheckout();">+100 Triệu</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row g-3 align-items-center">
-                        <div class="col-md-5 text-center">
-                            <div class="qr-clean-box p-3 bg-white text-dark rounded-4 border border-2 border-success shadow-sm d-inline-block">
-                                <div class="small fw-bold text-success mb-1">⚡ MÃ QR NVIDIA PAY ĐỘNG</div>
-                                <div id="vietQrDynamicBox" class="d-flex justify-content-center my-2"></div>
-                                <div class="small fw-bold text-dark font-monospace" id="nvxBankRefCode">NVXPAY-2026</div>
-                                <div class="small text-muted mt-1">Khấu trừ đơn: <strong id="transferAmountText" class="text-danger fs-6">0đ</strong></div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-7">
-                            <div class="p-3 rounded-3 border mb-2" style="border-color: #f59e0b !important;">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small fw-bold text-warning">🔐 Bảo Mật Mua Hàng 2 Lớp (PIN Giao Dịch / OTP)</span>
-                                    <button type="button" class="btn btn-outline-warning btn-sm py-0" style="font-size:11px;" onclick="generateCheckoutPurchaseOtp()">📩 Lấy Smart OTP</button>
-                                </div>
-                                <div class="input-group input-group-sm mb-2">
-                                    <span class="input-group-text fw-bold">Mã PIN / OTP</span>
-                                    <input type="password" id="chkPurchaseSecurityPin" class="form-control font-monospace text-center fw-bold" value="123456" placeholder="Nhập PIN (Mặc định: 123456)">
-                                    <button type="button" class="btn btn-outline-secondary" onclick="const p=document.getElementById('chkPurchaseSecurityPin'); p.type=p.type==='password'?'text':'password';">👁️</button>
-                                </div>
-                                <div class="form-check small">
-                                    <input class="form-check-input" type="checkbox" id="chkEscrowProtectionCheck" checked>
-                                    <label class="form-check-label text-muted" for="chkEscrowProtectionCheck">Kích hoạt Hợp đồng Bảo lãnh Escrow (Chỉ giải ngân cho Shop khi nhận hàng nguyên vẹn)</label>
-                                </div>
-                            </div>
-
-                            <div class="p-3 rounded-3 border">
-                                <div class="d-flex flex-wrap gap-2 mb-2">
-                                    <button type="button" id="btnSimulateBankTransfer" class="btn btn-nvidia btn-sm flex-fill fw-bold py-2" onclick="confirmSimulatedBankTransfer()">
-                                        📷 Quét Mã QR &amp; Khấu Trừ Số Dư Ngân Hàng NVIDIA PAY
-                                    </button>
-                                </div>
-                                <div class="mb-2">
-                                    <input type="file" id="billUploadFileInput" class="form-control form-control-sm" accept="image/*" onchange="scanUploadedBillReceipt(this)">
-                                </div>
-                                <div id="qrScanStatusText" class="small text-muted">
-                                    Bấm "📷 Quét Mã QR &amp; Khấu Trừ Số Dư" để xác thực Mã PIN bảo mật và thanh toán tức thì.
-                                </div>
-                                <div class="row g-2 mt-1">
-                                    <div class="col-6">
-                                        <div class="p-2 rounded border small">Mã GD: <strong id="qrScannedInvoiceCode" class="font-monospace">Chưa quét</strong></div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="p-2 rounded border small">Đã khớp: <strong id="qrScannedAmountAuto" class="text-nvidia">0đ</strong></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="col-6">
+                        <div class="p-2 rounded border small">Trạng thái: <strong id="qrScannedAmountAuto" class="text-nvidia">Chờ quét</strong></div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
 
                 <!-- TAB 3: BẢO LÃNH ESCROW -->
                 <div id="tabPaneEscrowHistory" class="nv-adaptive-card p-4 shadow-sm d-none">

@@ -122,12 +122,13 @@ function renderFilteredSellerProducts() {
 
     pBody.innerHTML = filtered.map(p => {
         const isFlash = Number(p.is_flash_sale) === 1;
+        const resolvedImg = typeof getProductImageUrl === 'function' ? getProductImageUrl(p) : (p.image_url || '/assets/icons/icon.png');
         return `
             <tr>
                 <td class="fw-bold font-monospace">#NVD-${p.id}</td>
                 <td>
                     <div class="d-flex align-items-center gap-2">
-                        <img src="${p.image_url || '/assets/icons/icon.png'}" style="width:38px; height:38px; object-fit:cover;" class="rounded border">
+                        <img src="${resolvedImg}" style="width:42px; height:42px; object-fit:cover;" class="rounded border">
                         <div>
                             <a href="/services/product/product-detail.html?id=${p.id}" target="_blank" class="fw-bold text-decoration-none">${p.name}</a>
                             <div>
@@ -189,6 +190,154 @@ function setSellerOrderFilter(stKey) {
     renderFilteredSellerOrders();
 }
 
+let __pkgCamStream = null;
+let __pkgCapturedDataUrl = '';
+
+function openPackagingProofModal(orderId) {
+    const ord = sellerOrdersList.find(x => Number(x.order_id || x.id) === Number(orderId)) || {};
+    document.getElementById('pkgModalOrderId').value = orderId;
+    document.getElementById('pkgModalTitle').textContent = `📸 Minh Chứng Đóng Gói Đơn #NVD-2611-${String(orderId).padStart(4, '0')}`;
+    const prevImg = document.getElementById('pkgPreviewImage');
+    __pkgCapturedDataUrl = ord.packaging_proof_url || '';
+    if (prevImg) {
+        prevImg.src = __pkgCapturedDataUrl || (typeof buildCategoryDefaultSvgDataUri === 'function' ? buildCategoryDefaultSvgDataUri('gpu', 'Kien Hang NVX #' + orderId) : '/assets/icons/icon.png');
+        prevImg.classList.remove('d-none');
+    }
+    if (ord.packaging_note) {
+        document.getElementById('pkgNoteInput').value = ord.packaging_note;
+    }
+    document.getElementById('packagingProofModal')?.classList.remove('d-none');
+}
+window.openPackagingProofModal = openPackagingProofModal;
+
+function closePackagingProofModal() {
+    if (__pkgCamStream) {
+        __pkgCamStream.getTracks().forEach(t => t.stop());
+        __pkgCamStream = null;
+    }
+    document.getElementById('pkgCameraVideo')?.classList.add('d-none');
+    document.getElementById('btnSnapPackagingFrame')?.classList.add('d-none');
+    document.getElementById('packagingProofModal')?.classList.add('d-none');
+}
+window.closePackagingProofModal = closePackagingProofModal;
+
+async function startSellerPackagingCamera() {
+    const video = document.getElementById('pkgCameraVideo');
+    const snapBtn = document.getElementById('btnSnapPackagingFrame');
+    const prevImg = document.getElementById('pkgPreviewImage');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (typeof notifyToast === 'function') notifyToast('Thiết bị không có Camera, đang tạo ảnh đóng dấu niêm phong tự động!', 'info');
+        captureSellerPackagingPhoto(true);
+        return;
+    }
+    try {
+        __pkgCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = __pkgCamStream;
+        await video.play();
+        video.classList.remove('d-none');
+        snapBtn?.classList.remove('d-none');
+        prevImg?.classList.add('d-none');
+    } catch (e) {
+        if (typeof notifyToast === 'function') notifyToast('Không mở được Camera (' + e.message + '), đã tạo ảnh đóng dấu minh chứng!', 'info');
+        captureSellerPackagingPhoto(true);
+    }
+}
+window.startSellerPackagingCamera = startSellerPackagingCamera;
+
+function captureSellerPackagingPhoto(useSimulatedSeal = false) {
+    const oid = document.getElementById('pkgModalOrderId')?.value || '1';
+    const video = document.getElementById('pkgCameraVideo');
+    const canvas = document.getElementById('pkgCameraCanvas');
+    const prevImg = document.getElementById('pkgPreviewImage');
+    const ctx = canvas.getContext('2d');
+
+    if (!useSimulatedSeal && video && video.readyState === video.HAVE_ENOUGH_DATA) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    } else {
+        const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#76b900';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+        ctx.fillStyle = '#76b900';
+        ctx.font = 'bold 20px Arial';
+        ctx.fillText(`KIỆN HÀNG NIÊM PHONG #NVD-${oid}`, 32, 95);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '15px Arial';
+        ctx.fillText('✔ Đã kiểm tra ngoại quan & Serial chính hãng', 32, 135);
+        ctx.fillText('✔ Đã bọc xốp chống sốc 3 lớp & dán mã QR NVX', 32, 165);
+    }
+
+    ctx.fillStyle = 'rgba(11, 15, 25, 0.82)';
+    ctx.fillRect(0, canvas.height - 44, canvas.width, 44);
+    ctx.fillStyle = '#a3e635';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText(`📸 CAM-PROOF NVX-${String(oid).padStart(4, '0')} | ${new Date().toLocaleString('vi-VN')}`, 16, canvas.height - 16);
+
+    __pkgCapturedDataUrl = canvas.toDataURL('image/png');
+    if (prevImg) {
+        prevImg.src = __pkgCapturedDataUrl;
+        prevImg.classList.remove('d-none');
+    }
+    if (__pkgCamStream) {
+        __pkgCamStream.getTracks().forEach(t => t.stop());
+        __pkgCamStream = null;
+    }
+    video?.classList.add('d-none');
+}
+window.captureSellerPackagingPhoto = captureSellerPackagingPhoto;
+
+async function uploadPackagingProofFile(fileInput) {
+    if (!fileInput.files || !fileInput.files.length) return;
+    const fd = new FormData();
+    fd.append('file', fileInput.files[0]);
+    try {
+        const res = await fetch('/api/seller/upload-image', { method: 'POST', body: fd });
+        if (res.ok) {
+            const data = await res.json();
+            if (data.image_url) {
+                __pkgCapturedDataUrl = data.image_url;
+                const prevImg = document.getElementById('pkgPreviewImage');
+                if (prevImg) {
+                    prevImg.src = __pkgCapturedDataUrl;
+                    prevImg.classList.remove('d-none');
+                }
+            }
+        }
+    } catch (e) {}
+}
+window.uploadPackagingProofFile = uploadPackagingProofFile;
+
+async function submitPackagingProofToServer() {
+    const oid = document.getElementById('pkgModalOrderId')?.value || '1';
+    if (!__pkgCapturedDataUrl) {
+        captureSellerPackagingPhoto(true);
+    }
+    const note = document.getElementById('pkgNoteInput')?.value.trim() || 'Đã đóng gói kèm ảnh minh chứng Camera';
+    try {
+        const res = await fetch(`/api/seller/orders/${oid}/packaging-proof`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                packaging_proof_url: __pkgCapturedDataUrl,
+                packaging_note: note,
+                auto_confirm: true
+            })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            closePackagingProofModal();
+            if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+            const u = getAuthUser();
+            if (u) loadDashboardData(u.id, u.role);
+        }
+    } catch (e) {}
+}
+window.submitPackagingProofToServer = submitPackagingProofToServer;
+
 function renderFilteredSellerOrders() {
     const oBody = document.getElementById('sellerOrdersBody');
     if (!oBody) return;
@@ -220,14 +369,19 @@ function renderFilteredSellerOrders() {
         const totalCod = Number(o.total_amount ?? (Number(o.unit_price || 0) * Number(o.quantity || 1)));
         const uniqueOrderUrl = `/services/seller/order-detail.html?id=${encodeURIComponent(oid)}`;
         const st = (o.status || 'pending').toLowerCase();
+        const hasProof = Boolean(o.packaging_proof_url);
 
         const itemsListHtml = Array.isArray(o.items) && o.items.length
             ? o.items.map(it => `<div class="small">• ${it.product_name} <strong>(x${it.quantity})</strong></div>`).join('')
             : `<div class="fw-semibold">${o.product_name} <span class="badge bg-dark">x${o.quantity || 1}</span></div>`;
 
+        const proofBadgeHtml = hasProof
+            ? `<div class="mt-1 d-flex align-items-center gap-2"><img src="${o.packaging_proof_url}" style="width:42px;height:32px;object-fit:cover;" class="rounded border border-success"><span class="badge bg-success" style="font-size:10px;">📸 Đã có ảnh đóng gói (${o.packaged_at || 'Đã lưu'})</span></div>`
+            : `<div class="mt-1"><span class="badge bg-secondary" style="font-size:10px;">📷 Chưa chụp ảnh minh chứng đóng gói</span></div>`;
+
         let nextStepActionHtml = '';
         if (st === 'pending') {
-            nextStepActionHtml = `<button type="button" class="btn btn-warning text-dark btn-sm fw-bold w-100 mb-1" onclick="changeOrderStatus(${oid}, 'confirmed')">📦 Bước 1: Xác Nhận &amp; Đóng Gói</button>`;
+            nextStepActionHtml = `<button type="button" class="btn btn-warning text-dark btn-sm fw-bold w-100 mb-1" onclick="openPackagingProofModal(${oid})">📸 Bước 1: Chụp Ảnh &amp; Đóng Gói</button>`;
         } else if (st === 'confirmed') {
             nextStepActionHtml = `<button type="button" class="btn btn-info text-dark btn-sm fw-bold w-100 mb-1" onclick="notifyShipperPartner(${oid})">🚚 Bước 2: Bàn Giao Shipper NVX</button>`;
         } else if (st === 'shipping') {
@@ -250,6 +404,7 @@ function renderFilteredSellerOrders() {
             <td>
                 ${itemsListHtml}
                 <small class="text-muted d-block mt-1">Tổng SL: <strong>${o.quantity || 1} món</strong> • KL: <strong>${weightG}g</strong></small>
+                ${proofBadgeHtml}
             </td>
             <td>
                 <div class="text-nvidia fw-bold fs-6">${formatVND(totalCod)}</div>
@@ -257,14 +412,12 @@ function renderFilteredSellerOrders() {
                     ${o.escrow_status === 'released' || st === 'completed' ? '🔓 Đã giải ngân về Ví' : '🛡️ Escrow đang bảo lãnh'}
                 </span>
             </td>
-            <td style="min-width: 215px;">
+            <td style="min-width: 220px;">
                 ${nextStepActionHtml}
-                <select class="form-select form-select-sm" onchange="changeOrderStatus(${oid}, this.value)">
-                    <option value="pending" ${st === 'pending' ? 'selected' : ''}>Trạng thái: Chờ xác nhận</option>
-                    <option value="confirmed" ${st === 'confirmed' ? 'selected' : ''}>Trạng thái: Đã đóng gói</option>
-                    <option value="shipping" ${st === 'shipping' ? 'selected' : ''}>Trạng thái: Đang giao NVX</option>
-                    <option value="completed" ${st === 'completed' ? 'selected' : ''}>Trạng thái: Đã giao (POD)</option>
-                </select>
+                <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-outline-warning btn-sm py-0 flex-fill" onclick="openPackagingProofModal(${oid})">📸 Ảnh Đóng Gói</button>
+                    <button type="button" class="btn btn-outline-info btn-sm py-0" onclick="if(typeof openMessengerChatWindow==='function') openMessengerChatWindow(${oid}, '${(o.customer_name || 'Khách đơn #' + oid).replace(/'/g, '')}', 'Kênh Người Bán', 'human');" title="Mở cửa sổ Messenger chat với khách đơn này">💬 Chat</button>
+                </div>
             </td>
             <td class="text-end">
                 <div class="d-flex flex-column gap-1">

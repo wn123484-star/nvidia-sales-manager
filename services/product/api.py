@@ -19,7 +19,7 @@ def ensure_product_detail_schema():
         "brand TEXT DEFAULT ''",
         "old_price REAL DEFAULT 0",
         "sold_count INTEGER DEFAULT 0",
-        "views INTEGER DEFAULT 50"
+        "views INTEGER DEFAULT 120"
     ]:
         try:
             cursor.execute(f"ALTER TABLE products ADD COLUMN {prod_col}")
@@ -59,7 +59,48 @@ def ensure_product_detail_schema():
         """
     )
 
-    # 1. Khử trùng lặp sản phẩm trong cùng 1 hãng / cùng seller_id
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS product_reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL,
+            user_name TEXT DEFAULT 'Khách hàng',
+            rating INTEGER DEFAULT 5,
+            quality_rating INTEGER DEFAULT 5,
+            warranty_rating INTEGER DEFAULT 5,
+            shipping_rating INTEGER DEFAULT 5,
+            service_rating INTEGER DEFAULT 5,
+            comment TEXT,
+            images_json TEXT DEFAULT '[]',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    for rev_col in [
+        "quality_rating INTEGER DEFAULT 5",
+        "warranty_rating INTEGER DEFAULT 5",
+        "shipping_rating INTEGER DEFAULT 5",
+        "service_rating INTEGER DEFAULT 5",
+        "images_json TEXT DEFAULT '[]'"
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE product_reviews ADD COLUMN {rev_col}")
+        except Exception:
+            pass
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS product_media_gallery (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL,
+            image_url TEXT NOT NULL,
+            caption TEXT DEFAULT 'Ảnh góc máy thực tế',
+            uploaded_by TEXT DEFAULT 'Khách hàng / Shop',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
     try:
         cursor.execute(
             """
@@ -74,43 +115,6 @@ def ensure_product_detail_schema():
     except Exception:
         pass
 
-    # 2. Đồng bộ dữ liệu thực từ các tệp JSON trong thư mục data_json vào SQLite
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    json_dir = os.path.join(base_dir, "data_json")
-    if os.path.isdir(json_dir):
-        for fn in sorted(os.listdir(json_dir)):
-            if not fn.endswith(".json"):
-                continue
-            fpath = os.path.join(json_dir, fn)
-            try:
-                with open(fpath, "r", encoding="utf-8") as jf:
-                    jdata = json.load(jf)
-                prod_items = jdata if isinstance(jdata, list) else (jdata.get("products") or jdata.get("items") or [])
-                for item in prod_items:
-                    if not isinstance(item, dict) or not item.get("name"):
-                        continue
-                    pname = str(item.get("name")).strip()
-                    p_unit = str(item.get("unit") or "").strip()
-                    p_war = str(item.get("warranty") or "").strip()
-                    p_orig = str(item.get("origin") or "").strip()
-                    p_ret = str(item.get("return_policy") or "").strip()
-                    p_brand = str(item.get("brand") or "").strip()
-                    if any([p_unit, p_war, p_orig, p_ret, p_brand]):
-                        cursor.execute(
-                            """
-                            UPDATE products
-                            SET unit = COALESCE(NULLIF(?, ''), NULLIF(unit, ''), 'Chiếc'),
-                                warranty = COALESCE(NULLIF(?, ''), NULLIF(warranty, '')),
-                                origin = COALESCE(NULLIF(?, ''), NULLIF(origin, '')),
-                                return_policy = COALESCE(NULLIF(?, ''), NULLIF(return_policy, '')),
-                                brand = COALESCE(NULLIF(?, ''), NULLIF(brand, ''))
-                            WHERE LOWER(TRIM(name)) = LOWER(?)
-                            """,
-                            (p_unit, p_war, p_orig, p_ret, p_brand, pname)
-                        )
-            except Exception:
-                pass
-
     conn.commit()
     conn.close()
 
@@ -120,6 +124,12 @@ def get_product_detail(product_id):
     ensure_product_detail_schema()
     conn = get_db()
     cursor = conn.cursor()
+    try:
+        cursor.execute("UPDATE products SET views = COALESCE(views, 120) + 1 WHERE id = ?", (product_id,))
+        conn.commit()
+    except Exception:
+        pass
+
     try:
         cursor.execute(
             """
@@ -180,12 +190,19 @@ def get_product_detail(product_id):
     prod["warranty"] = real_warranty
     prod["origin"] = real_origin
     prod["return_policy"] = real_return
+    prod["views"] = int(prod.get("views") or 125)
 
     try:
         cursor.execute("SELECT * FROM product_reviews WHERE product_id = ? ORDER BY id DESC", (product_id,))
         reviews = [dict(r) for r in cursor.fetchall()]
     except Exception:
         reviews = []
+
+    try:
+        cursor.execute("SELECT * FROM product_media_gallery WHERE product_id = ? ORDER BY id DESC LIMIT 20", (product_id,))
+        gallery_media = [dict(r) for r in cursor.fetchall()]
+    except Exception:
+        gallery_media = []
 
     cursor.execute("SELECT * FROM product_policy_history WHERE product_id = ? ORDER BY version DESC, id DESC", (product_id,))
     policy_history = [dict(r) for r in cursor.fetchall()]
@@ -255,6 +272,7 @@ def get_product_detail(product_id):
         {"code": "CRIT_AUDIT_LOG", "label": "6. Lịch sử chỉnh sửa mô tả & chính sách", "value": f"Đã lưu vết {len(policy_history)} phiên bản trong SQLite (Mới nhất: v{latest_ver} lúc {latest_ts})", "passed": True}
     ]
     prod["reviews"] = reviews
+    prod["gallery_media"] = gallery_media
     prod["policy_history"] = policy_history
     prod["transparency_criteria"] = transparency_criteria
     prod["transparency_score"] = 100
@@ -343,26 +361,69 @@ def update_product(product_id):
 
 @bp.route("/<int:product_id>/reviews", methods=["POST"])
 def add_product_review(product_id):
+    import json
     ensure_product_detail_schema()
-    existing = query_db("SELECT id FROM products WHERE id = ?", (product_id,), one=True)
-    if not existing:
-        return jsonify({"error": f"Không tìm thấy sản phẩm ID={product_id} để đánh giá"}), 404
+    data = request.get_json(silent=True) or {}
+    user_name = (data.get("user_name") or "Khách hàng xác thực").strip()
+    q_rate = max(1, min(5, int(data.get("quality_rating") or data.get("rating") or 5)))
+    w_rate = max(1, min(5, int(data.get("warranty_rating") or q_rate)))
+    s_rate = max(1, min(5, int(data.get("shipping_rating") or q_rate)))
+    v_rate = max(1, min(5, int(data.get("service_rating") or q_rate)))
+    overall_rating = round((q_rate + w_rate + s_rate + v_rate) / 4.0)
+    comment = (data.get("comment") or "Sản phẩm chính hãng chất lượng tốt, đóng gói cẩn thận.").strip()
+    images_list = data.get("images") if isinstance(data.get("images"), list) else []
+    images_json = json.dumps(images_list, ensure_ascii=False)
 
-    data = request.get_json() or {}
-    user_name = data.get("user_name", "Khách hàng").strip()
-    rating = max(1, min(5, int(data.get("rating", 5))))
-    comment = data.get("comment", "").strip()
-    if not comment:
-        return jsonify({"error": "Vui lòng nhập nội dung đánh giá"}), 400
-    execute_db(
-        "INSERT INTO product_reviews (product_id, user_name, rating, comment) VALUES (?, ?, ?, ?)",
-        (product_id, user_name, rating, comment)
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO product_reviews (
+            product_id, user_name, rating, quality_rating, warranty_rating, shipping_rating, service_rating, comment, images_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (product_id, user_name, overall_rating, q_rate, w_rate, s_rate, v_rate, comment, images_json)
     )
-    avg_row = query_db("SELECT AVG(rating) as avg_r, COUNT(*) as cnt FROM product_reviews WHERE product_id = ?", (product_id,), one=True)
-    new_rating = round(avg_row["avg_r"], 1) if (avg_row and avg_row["avg_r"]) else float(rating)
-    execute_db("UPDATE products SET rating = ? WHERE id = ?", (new_rating, product_id))
+    for img_url in images_list:
+        if img_url and str(img_url).strip():
+            cursor.execute(
+                "INSERT INTO product_media_gallery (product_id, image_url, caption, uploaded_by) VALUES (?, ?, ?, ?)",
+                (product_id, str(img_url).strip(), comment[:80], user_name)
+            )
+
+    cursor.execute("SELECT AVG(rating) FROM product_reviews WHERE product_id = ?", (product_id,))
+    avg_row = cursor.fetchone()
+    new_avg = round(float(avg_row[0] or overall_rating), 1) if avg_row else float(overall_rating)
+    try:
+        cursor.execute("UPDATE products SET rating = ? WHERE id = ?", (new_avg, product_id))
+    except Exception:
+        pass
+    conn.commit()
+    conn.close()
     return jsonify({
-        "message": "Đã gửi đánh giá sản phẩm!",
-        "new_rating": new_rating,
-        "total_reviews": avg_row["cnt"] if avg_row else 1
-    })
+        "ok": True,
+        "product_id": product_id,
+        "new_rating": new_avg,
+        "message": "🎉 Đã ghi nhận đánh giá 4 tiêu chí & hình ảnh thực tế vào hồ sơ sản phẩm!"
+    }), 201
+
+
+@bp.route("/<int:product_id>/media", methods=["POST"])
+def upload_product_showcase_media(product_id):
+    ensure_product_detail_schema()
+    data = request.get_json(silent=True) or {}
+    image_url = (data.get("image_url") or "").strip()
+    caption = (data.get("caption") or "Ảnh thực tế góc máy khách hàng / Shop").strip()
+    uploaded_by = (data.get("uploaded_by") or "Thành viên Nvidia").strip()
+    if not image_url:
+        return jsonify({"error": "Vui lòng chọn hoặc dán đường dẫn ảnh!"}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO product_media_gallery (product_id, image_url, caption, uploaded_by) VALUES (?, ?, ?, ?)",
+        (product_id, image_url, caption, uploaded_by)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "message": "📸 Đã đăng tải ảnh vào thư viện View thực tế của sản phẩm!"}), 201

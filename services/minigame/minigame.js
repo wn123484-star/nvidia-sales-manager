@@ -1,518 +1,352 @@
-document.addEventListener("DOMContentLoaded", () => {
-    const leaderboardBody = document.getElementById("leaderboard-body");
-    const walletBalance = document.getElementById("farm-wallet-balance");
-    const spinTicketsEl = document.getElementById("farm-spin-tickets");
-    const seedShop = document.getElementById("shop-items");
-    const gardenGrid = document.getElementById("garden-grid");
-    const gardenCount = document.getElementById("garden-count");
-    const message = document.getElementById("farm-message");
-    const loginPrompt = document.getElementById("farm-login-prompt");
-    const missionsGrid = document.getElementById("missionsGrid");
-
-    let farmState = null;
-    let countdownTimer = null;
-    let actionPending = false;
-    let wheelRotation = 0;
-
-    function toggleLoginBanner(show) {
-        if (!loginPrompt) return;
-        if (show) {
-            loginPrompt.classList.remove("d-none");
-            loginPrompt.classList.add("d-flex");
-        } else {
-            loginPrompt.classList.add("d-none");
-            loginPrompt.classList.remove("d-flex");
-        }
-    }
-
-    function getCurrentUserId() {
-        const u = typeof getAuthUser === "function" ? getAuthUser() : null;
-        return u && u.id ? u.id : null;
-    }
-
-    function authHeaders() {
-        const uid = getCurrentUserId();
-        const h = { "Content-Type": "application/json" };
-        if (uid) h["X-User-Id"] = String(uid);
-        return h;
-    }
-
-    function syncUserBalanceLocal(newBalance) {
-        if (typeof getAuthUser === "function" && typeof setAuthUser === "function") {
-            const u = getAuthUser();
-            if (u && newBalance !== undefined) {
-                u.wallet_balance = newBalance;
-                setAuthUser(u);
-                if (typeof setupHeaderState === "function") setupHeaderState();
-            }
-        }
-    }
-
-    function formatXu(value) {
-        return Number(value || 0).toLocaleString("vi-VN");
-    }
-
-    function formatDuration(seconds) {
-        const safeSeconds = Math.max(0, Math.ceil(Number(seconds) || 0));
-        const minutes = Math.floor(safeSeconds / 60);
-        const remainingSeconds = safeSeconds % 60;
-        if (minutes > 0) return `${minutes} phút ${remainingSeconds}s`;
-        return `${remainingSeconds} giây`;
-    }
-
-    function setFarmMessage(text, isError = false) {
-        if (!message) return;
-        message.textContent = text;
-        message.classList.toggle("error", isError);
-    }
-
-    function createElement(tagName, className, text) {
-        const element = document.createElement(tagName);
-        if (className) element.className = className;
-        if (text !== undefined) element.textContent = text;
-        return element;
-    }
-
-    function createActionButton(label, action, values, className = "") {
-        const button = createElement("button", `farm-action-button ${className}`.trim(), label);
-        button.type = "button";
-        button.dataset.farmAction = action;
-        Object.entries(values).forEach(([key, value]) => {
-            button.dataset[key] = String(value);
-        });
-        return button;
-    }
-
-    function renderMissions() {
-        if (!missionsGrid || !farmState || !farmState.missions) return;
-        missionsGrid.innerHTML = farmState.missions.map((m) => {
-            const pct = Math.min(100, Math.round((m.progress / m.target_progress) * 100));
-            let btnLabel = `Tiến độ: ${m.progress}/${m.target_progress}`;
-            let btnDisabled = "disabled";
-            if (m.claimed) {
-                btnLabel = "✅ Đã Nhận Thưởng";
-            } else if (m.completed) {
-                btnLabel = `🎁 Nhận +${m.reward_spins} Vé Quay & +${formatXu(m.reward_xu)} Xu`;
-                btnDisabled = "";
-            }
-            return `
-                <div class="col-md-4">
-                    <div class="seed-card h-100">
-                        <div>
-                            <span class="seed-rarity">${m.sponsor_brand}</span>
-                            <h3 class="mt-2">${m.title}</h3>
-                            <p class="small text-muted mt-1 mb-2">${m.description}</p>
-                            <div class="progress mb-2" style="height: 6px;">
-                                <div class="progress-bar bg-nvidia" style="width: ${pct}%;"></div>
-                            </div>
-                        </div>
-                        <button type="button" class="farm-action-button" data-mission-claim="${m.code}" ${btnDisabled}>
-                            ${btnLabel}
-                        </button>
-                    </div>
-                </div>
-            `;
-        }).join("");
-    }
-
-    function renderShop() {
-        if (!seedShop || !farmState) return;
-        seedShop.replaceChildren();
-        farmState.crops.forEach((crop) => {
-            const count = Number(farmState.inventory[crop.id] || 0);
-            const card = createElement("article", "seed-card");
-            const top = createElement("div", "seed-card-top");
-            top.append(createElement("span", "seed-emoji", crop.emoji));
-            const titleGroup = createElement("div");
-            titleGroup.append(
-                createElement("h3", "", crop.name),
-                createElement("span", "seed-rarity", crop.seed_price === 0 ? "VỐN 0 XU • MIỄN PHÍ" : `GIỐNG CÓ PHÍ: ${formatXu(crop.seed_price)} XU`)
-            );
-            top.appendChild(titleGroup);
-
-            const details = createElement("div", "seed-details");
-            details.innerHTML = `
-                <span>📦 Đang có trong kho: <strong>${count} hạt giống</strong></span>
-                <span>⏱ Thời gian lớn: <strong>${formatDuration(crop.grow_seconds)}</strong></span>
-                <span>🎁 Thu hoạch nhận: <strong class="text-nvidia">+${formatXu(crop.reward)} Xu &amp; Mã ${crop.voucher_code} (-${formatXu(crop.voucher_discount)} Xu)</strong></span>
-            `;
-
-            const btnText = crop.seed_price === 0
-                ? "🎁 Nhận Giống 0 Xu (Miễn Phí)"
-                : `🛒 Mua Hạt Giống (${formatXu(crop.seed_price)} Xu)`;
-            card.append(top, details, createActionButton(btnText, "buy", { cropId: crop.id }));
-            seedShop.appendChild(card);
-        });
-    }
-
-    function renderEmptyPlot(plot) {
-        const card = createElement("article", "garden-plot");
-        card.innerHTML = `
-            <div class="plot-topline">
-                <strong>Ô đất số ${plot.plot_number}</strong>
-                <span class="plot-status">Đất trống</span>
-            </div>
-            <div class="plot-stage"><span class="empty-prompt">🌱</span></div>
-            <h3>Chọn giống Cây Voucher để gieo</h3>
-        `;
-        const availableCrops = farmState.crops.filter(
-            (crop) => Number(farmState.inventory[crop.id] || 0) > 0
-        );
-        const actions = createElement("div", "plot-actions");
-        const select = document.createElement("select");
-        select.dataset.plotSelect = String(plot.plot_number);
-        if (availableCrops.length) {
-            availableCrops.forEach((crop) => {
-                const option = document.createElement("option");
-                option.value = crop.id;
-                option.textContent = `${crop.emoji} ${crop.name} (Kho: ${farmState.inventory[crop.id]})`;
-                select.appendChild(option);
-            });
-        } else {
-            const option = document.createElement("option");
-            option.textContent = "Chưa có hạt (Nhận ở Bước 1)";
-            select.appendChild(option);
-            select.disabled = true;
-        }
-        const plantButton = createActionButton("🌱 Gieo Cây", "plant", { plotNumber: plot.plot_number });
-        plantButton.disabled = availableCrops.length === 0;
-        plantButton.style.width = "auto";
-        actions.append(select, plantButton);
-        card.appendChild(actions);
-        return card;
-    }
-
-    function renderOccupiedPlot(plot) {
-        const crop = plot.crop;
-        const card = createElement("article", `garden-plot${plot.ready ? " garden-plot-ready" : ""}`);
-        card.innerHTML = `
-            <div class="plot-topline">
-                <strong>Ô đất số ${plot.plot_number}</strong>
-                <span class="plot-status">${plot.ready ? "🎉 Đã chín!" : crop.voucher_code}</span>
-            </div>
-            <div class="plot-stage" data-plot-stage="${plot.plot_number}">
-                <span class="plot-plant">${plot.ready ? crop.emoji : "🌿"}</span>
-            </div>
-            <h3>${crop.emoji} ${crop.name}</h3>
-            <p class="plot-countdown ${plot.ready ? "is-ready" : ""}" data-plot-countdown="${plot.plot_number}">
-                ${plot.ready ? "Sẵn sàng thu hoạch Xu & Voucher!" : `Còn ${formatDuration(plot.seconds_remaining)}`}
-            </p>
-            <p class="plot-reward">Quà: <strong>+${formatXu(crop.reward)} Xu + Mã ${crop.voucher_code}</strong></p>
-        `;
-        const actions = createElement("div", "plot-actions");
-        if (plot.ready) {
-            actions.appendChild(
-                createActionButton("🎁 THU HOẠCH XU & VOUCHER NGAY", "harvest", { plotNumber: plot.plot_number })
-            );
-        } else {
-            const waterButton = createActionButton(
-                plot.watered ? "✅ Đã tưới nước (-25% tg)" : "💧 Tưới Nước Giảm 25% Thời Gian",
-                "water",
-                { plotNumber: plot.plot_number },
-                "secondary"
-            );
-            waterButton.disabled = plot.watered;
-            actions.appendChild(waterButton);
-        }
-        card.appendChild(actions);
-        return card;
-    }
-
-    function renderGarden() {
-        if (!gardenGrid || !farmState) return;
-        gardenGrid.replaceChildren();
-        let growingCount = 0;
-        farmState.plots.forEach((plot) => {
-            if (plot.crop) growingCount += 1;
-            gardenGrid.appendChild(plot.crop ? renderOccupiedPlot(plot) : renderEmptyPlot(plot));
-        });
-        if (gardenCount) gardenCount.textContent = `🌱 ${growingCount}/9 ô đang trồng`;
-    }
-
-    function startCountdown() {
-        if (countdownTimer) window.clearInterval(countdownTimer);
-        countdownTimer = window.setInterval(() => {
-            if (!farmState || !farmState.plots) return;
-            let becameReady = false;
-            farmState.plots.forEach((plot) => {
-                if (!plot.crop || plot.ready) return;
-                plot.seconds_remaining = Math.max(0, plot.seconds_remaining - 1);
-                if (plot.seconds_remaining === 0) {
-                    plot.ready = true;
-                    becameReady = true;
-                }
-                if (gardenGrid) {
-                    const cd = gardenGrid.querySelector(`[data-plot-countdown="${plot.plot_number}"]`);
-                    if (cd) {
-                        cd.textContent = plot.ready
-                            ? "Sẵn sàng thu hoạch Xu & Voucher!"
-                            : `Còn ${formatDuration(plot.seconds_remaining)}`;
-                    }
-                }
-            });
-            if (becameReady) renderGarden();
-        }, 1000);
-    }
-
-    function renderFarm() {
-        if (!farmState) return;
-        toggleLoginBanner(false);
-        if (walletBalance) walletBalance.textContent = `${formatXu(farmState.wallet_balance)} Xu`;
-        if (spinTicketsEl) spinTicketsEl.textContent = `Lượt quay: ${farmState.spin_tickets || 0}`;
-        syncUserBalanceLocal(farmState.wallet_balance);
-        renderMissions();
-        renderShop();
-        renderGarden();
-        startCountdown();
-    }
-
-    async function loadFarm() {
-        const uid = getCurrentUserId();
-        if (!uid) {
-            toggleLoginBanner(true);
-            return false;
-        }
-        toggleLoginBanner(false);
-        const url = `/api/minigame/farm?user_id=${uid}`;
-        const response = await fetch(url, { headers: authHeaders() });
-        if (response.status === 401) {
-            toggleLoginBanner(true);
-            return false;
-        }
-        farmState = await response.json();
-        renderFarm();
-        return true;
-    }
-
-    async function sendFarmAction(action, extraPayload = {}) {
-        const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
-        const uid = user ? user.id : 1;
-        const endpoint = action === 'buy' ? '/api/minigame/farm/buy' : '/api/minigame/farm';
-        try {
-            const res = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(Object.assign({ user_id: uid, action: action }, extraPayload))
-            });
-            const data = await res.json();
-            if (typeof loadFarm === 'function') loadFarm();
-            return data;
-        } catch (e) {
-            return null;
-        }
-    }
-
-    async function loadLeaderboard() {
-        if (!leaderboardBody) return;
-        try {
-            const response = await fetch("/api/minigame/leaderboard");
-            const list = await response.json();
-            leaderboardBody.innerHTML = list.map((item, idx) => `
-                <tr>
-                    <td class="fw-bold">${idx === 0 ? "🥇 #1" : idx === 1 ? "🥈 #2" : idx === 2 ? "🥉 #3" : `#${idx + 1}`}</td>
-                    <td class="fw-semibold">${item.username || "Thành viên"}</td>
-                    <td>🔥 ${item.streak} ngày</td>
-                    <td class="text-nvidia fw-bold">🪙 ${formatXu(item.wallet_balance)} Xu</td>
-                    <td><span class="badge bg-nvidia">Voucher ${formatXu(item.reward)} Xu</span></td>
-                </tr>
-            `).join("");
-        } catch {}
-    }
-
-    async function setupStandaloneWheelPage() {
-        const btnSpinPage = document.getElementById("btnPageSpinWheel");
-        const wheelDisc = document.getElementById("standaloneWheelDisc");
-        const balEl = document.getElementById("page-wheel-balance");
-        const tickEl = document.getElementById("page-wheel-tickets");
-        const msgEl = document.getElementById("pageSpinResultMsg");
-        if (!btnSpinPage) return;
-
-        const uid = getCurrentUserId();
-        if (uid) {
-            const stRes = await fetch(`/api/minigame/status?user_id=${uid}`, { headers: authHeaders() });
-            if (stRes.ok) {
-                const stData = await stRes.json();
-                if (balEl) balEl.textContent = `${formatXu(stData.wallet_balance)} Xu`;
-                if (tickEl) tickEl.textContent = `Lượt quay miễn phí: ${stData.spin_tickets}`;
-            }
-        }
-
-        btnSpinPage.addEventListener("click", async () => {
-            const currentUid = getCurrentUserId();
-            if (!currentUid) {
-                showNividaXPopup("Vui lòng đăng nhập tài khoản để tham gia Vòng Quay May Mắn!", "Cần Đăng Nhập", "🎡", () => {
-                    window.location.href = "/services/auth/auth.html?next=%2Fservices%2Fminigame%2Fminigame.html";
-                });
-                return;
-            }
-            btnSpinPage.disabled = true;
-            if (msgEl) msgEl.textContent = "🎡 Đang quay thưởng...";
-            try {
-                const res = await fetch("/api/minigame/spin", {
-                    method: "POST",
-                    headers: authHeaders(),
-                    body: JSON.stringify({ user_id: currentUid })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    btnSpinPage.disabled = false;
-                    showNividaXPopup(data.error || "Không thể quay thưởng", "Hết Lượt Quay", "⚠️");
-                    return;
-                }
-
-                const prizeIdx = Number(data.prize_index || 0);
-                const sliceAngle = 360 / 8;
-                const prizeCenter = prizeIdx * sliceAngle + sliceAngle / 2;
-                const targetOrientation = (360 - prizeCenter) % 360;
-                const currentOrientation = ((wheelRotation % 360) + 360) % 360;
-                const alignment = (targetOrientation - currentOrientation + 360) % 360;
-                wheelRotation += 360 * 5 + alignment;
-
-                if (wheelDisc) {
-                    wheelDisc.style.transform = `rotate(${wheelRotation}deg)`;
-                }
-
-                setTimeout(() => {
-                    btnSpinPage.disabled = false;
-                    if (balEl) balEl.textContent = `${formatXu(data.wallet_balance)} Xu`;
-                    if (tickEl) tickEl.textContent = `Lượt quay miễn phí: ${data.spin_tickets}`;
-                    syncUserBalanceLocal(data.wallet_balance);
-                    const prizeNote = data.prize.type === "voucher"
-                        ? `Bạn đã trúng ${data.prize.label} (Mã ${data.prize.code} đã lưu vào Ví Voucher)!`
-                        : `Bạn đã trúng +${data.prize.label} cộng trực tiếp vào Ví Xu!`;
-                    if (msgEl) msgEl.textContent = `🎉 ${prizeNote}`;
-                    showNividaXPopup(prizeNote, "🎉 Chúc Mừng Trúng Thưởng Vòng Quay!", "🎁");
-                    loadLeaderboard();
-                }, 4200);
-            } catch {
-                btnSpinPage.disabled = false;
-            }
-        });
-    }
-
-    if (seedShop && gardenGrid) {
-        seedShop.addEventListener("click", (event) => {
-            const button = event.target.closest("[data-farm-action='buy']");
-            if (!button || button.disabled) return;
-            sendFarmAction("buy", { crop_id: button.dataset.cropId }, button);
-        });
-
-        gardenGrid.addEventListener("click", (event) => {
-            const button = event.target.closest("[data-farm-action]");
-            if (!button || button.disabled) return;
-            const plotNumber = Number(button.dataset.plotNumber);
-            const action = button.dataset.farmAction;
-            if (action === "plant") {
-                const select = gardenGrid.querySelector(`[data-plot-select="${plotNumber}"]`);
-                if (!select || !select.value) return;
-                sendFarmAction("plant", { crop_id: select.value, plot_number: plotNumber }, button);
-            } else if (action === "water" || action === "harvest") {
-                sendFarmAction(action, { plot_number: plotNumber }, button);
-            }
-        });
-
-        missionsGrid?.addEventListener("click", async (event) => {
-            const btn = event.target.closest("[data-mission-claim]");
-            if (!btn || btn.disabled) return;
-            btn.disabled = true;
-            const res = await fetch("/api/minigame/missions/claim", {
-                method: "POST",
-                headers: authHeaders(),
-                body: JSON.stringify({ mission_code: btn.dataset.missionClaim, user_id: getCurrentUserId() })
-            });
-            const data = await res.json();
-            if (res.ok) {
-                showNividaXPopup(data.message, "🎁 Nhận Thưởng Nhiệm Vụ", "✨");
-                await loadFarm();
-            } else {
-                setFarmMessage(data.error, true);
-                btn.disabled = false;
-            }
-        });
-
-        document.getElementById("btnSponsorVisit")?.addEventListener("click", async () => {
-            const uid = getCurrentUserId();
-            if (!uid) return;
-            await fetch("/api/minigame/missions/progress", {
-                method: "POST",
-                headers: authHeaders(),
-                body: JSON.stringify({ mission_code: "visit_sponsor", add_progress: 1, category_tag: "watch", user_id: uid })
-            });
-            showNividaXPopup("Đã ghi nhận ghé thăm Gian hàng đối tác! Hãy bấm nút 'Nhận +1 Vé Quay' ở thẻ nhiệm vụ bên dưới.", "✨ Hoàn Thành Nhiệm Vụ", "🎁");
-            await loadFarm();
-        });
-
-        loadFarm();
-    }
-
-    if (leaderboardBody) loadLeaderboard();
-    setupStandaloneWheelPage();
-});
-
 let __isWheelSpinningNow = false;
+let __currentWheelRotation = 0;
+
+const WHEEL_SECTORS_DRAW = [
+    { label: "50.000 Xu", sub: "JACKPOT", c1: "#15803d", c2: "#166534" },
+    { label: "GEAR50K", sub: "VOUCHER", c1: "#1d4ed8", c2: "#1e40af" },
+    { label: "20.000 Xu", sub: "COINS", c1: "#b45309", c2: "#92400e" },
+    { label: "BRAND30K", sub: "VOUCHER", c1: "#6d28d9", c2: "#5b21b6" },
+    { label: "10.000 Xu", sub: "COINS", c1: "#0f766e", c2: "#115e59" },
+    { label: "START15K", sub: "VOUCHER", c1: "#be123c", c2: "#9f1239" },
+    { label: "5.000 Xu", sub: "COINS", c1: "#334155", c2: "#1e293b" },
+    { label: "1.000 Xu", sub: "COINS", c1: "#4d7c0f", c2: "#3f6212" }
+];
+
+function renderWheelSvgDisk() {
+    const ring = document.getElementById('wheelOuterRing');
+    if (ring && !ring.querySelector('.wheel-led-dot')) {
+        for (let i = 0; i < 16; i++) {
+            const angle = (i * 22.5) * (Math.PI / 180);
+            const rx = 174 + Math.cos(angle) * 165 - 5;
+            const ry = 174 + Math.sin(angle) * 165 - 5;
+            const dot = document.createElement('div');
+            dot.className = 'wheel-led-dot';
+            dot.style.left = rx.toFixed(1) + 'px';
+            dot.style.top = ry.toFixed(1) + 'px';
+            ring.appendChild(dot);
+        }
+    }
+
+    const svg = document.getElementById('wheelSvgDisk');
+    if (!svg) return;
+    const cx = 150, cy = 150, r = 146;
+    let defsHtml = '<defs>';
+    let pathsHtml = '';
+
+    for (let i = 0; i < 8; i++) {
+        const sec = WHEEL_SECTORS_DRAW[i];
+        defsHtml += `
+            <linearGradient id="wGrad${i}" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="${sec.c1}"/>
+                <stop offset="100%" stop-color="${sec.c2}"/>
+            </linearGradient>
+        `;
+        const startAngle = (i * 45 - 90 - 22.5) * (Math.PI / 180);
+        const endAngle = ((i + 1) * 45 - 90 - 22.5) * (Math.PI / 180);
+        const x1 = cx + r * Math.cos(startAngle);
+        const y1 = cy + r * Math.sin(startAngle);
+        const x2 = cx + r * Math.cos(endAngle);
+        const y2 = cy + r * Math.sin(endAngle);
+        const midAngleDeg = i * 45;
+        const midRad = (midAngleDeg - 90) * (Math.PI / 180);
+        const tx = cx + (r * 0.65) * Math.cos(midRad);
+        const ty = cy + (r * 0.65) * Math.sin(midRad);
+
+        pathsHtml += `
+            <path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z"
+                  fill="url(#wGrad${i})" stroke="#fde047" stroke-width="1.8"></path>
+            <g transform="rotate(${midAngleDeg}, ${tx.toFixed(2)}, ${ty.toFixed(2)})">
+                <text x="${tx.toFixed(2)}" y="${(ty - 5).toFixed(2)}" fill="#ffffff" font-size="11.5" font-weight="900"
+                      text-anchor="middle" dominant-baseline="middle">${sec.label}</text>
+                <text x="${tx.toFixed(2)}" y="${(ty + 9).toFixed(2)}" fill="#fde047" font-size="8.5" font-weight="bold"
+                      text-anchor="middle" dominant-baseline="middle">${sec.sub}</text>
+            </g>
+        `;
+    }
+    defsHtml += '</defs>';
+    svg.innerHTML = defsHtml + pathsHtml;
+}
+
+function fireWinConfettiBurst() {
+    const canvas = document.getElementById('wheelConfettiCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const pieces = Array.from({ length: 75 }, () => ({
+        x: canvas.width / 2,
+        y: canvas.height / 2 - 40,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -(4 + Math.random() * 10),
+        size: 5 + Math.random() * 6,
+        color: ['#76b900', '#facc15', '#38bdf8', '#f43f5e', '#a855f7'][Math.floor(Math.random() * 5)],
+        rot: Math.random() * Math.PI,
+        vRot: (Math.random() - 0.5) * 0.2,
+        life: 95
+    }));
+
+    function step() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        pieces.forEach(p => {
+            if (p.life <= 0) return;
+            alive = true;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.28;
+            p.rot += p.vRot;
+            p.life -= 1;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+        });
+        if (alive) requestAnimationFrame(step);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    requestAnimationFrame(step);
+}
+
+async function loadMinigameStatus() {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    const uid = user ? user.id : 1;
+    try {
+        const res = await fetch(`/api/minigame/status?user_id=${uid}`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const spinsEl = document.getElementById('wheelSpinsLeft');
+        if (spinsEl) spinsEl.textContent = String(data.spins_left ?? 0);
+
+        const coinsEl = document.getElementById('wheelUserCoins');
+        if (coinsEl) coinsEl.textContent = Number(data.coins || 0).toLocaleString('vi-VN') + ' Xu';
+
+        const streakEl = document.getElementById('wheelUserStreak');
+        if (streakEl) streakEl.textContent = `🔥 ${data.streak_days || 1} ngày`;
+
+        const checkinBtn = document.getElementById('btnDailyCheckinWheel');
+        if (checkinBtn) {
+            checkinBtn.textContent = data.checked_in_today ? '✅ Đã Điểm Danh' : '📅 Điểm Danh (+1 Lượt)';
+        }
+
+        const histBox = document.getElementById('wheelHistoryList');
+        if (histBox && Array.isArray(data.history)) {
+            if (!data.history.length) {
+                histBox.innerHTML = '<span class="text-muted">Chưa có lượt quay nào. Hãy bấm QUAY ngay!</span>';
+            } else {
+                histBox.innerHTML = data.history.map(h => `
+                    <span class="badge bg-dark border border-secondary me-1 mb-1 p-2">
+                        🎉 ${h.reward_label} <small class="text-muted">(${String(h.created_at || '').slice(11, 16) || 'Vừa xong'})</small>
+                    </span>
+                `).join('');
+            }
+        }
+    } catch (e) {}
+}
+
+async function loadLeaderboardTable() {
+    const tbody = document.getElementById('leaderboardTableBody');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/minigame/leaderboard');
+        const data = await res.json();
+        const rawList = data.leaderboard || [];
+        const cleanBuyers = rawList.filter(u => {
+            const r = String(u.role || 'buyer').toLowerCase();
+            const n = String(u.full_name || '').toLowerCase();
+            return r !== 'admin' && r !== 'seller' && !n.includes('quản trị') && !n.includes('official');
+        });
+
+        tbody.innerHTML = cleanBuyers.map((u, idx) => {
+            const rankMedal = idx === 0 ? '🥇 #1' : (idx === 1 ? '🥈 #2' : (idx === 2 ? '🥉 #3' : `#${idx + 1}`));
+            const memberBadge = idx === 0 ? '<span class="badge bg-warning text-dark">👑 Kim Cương</span>' : (idx < 3 ? '<span class="badge bg-info text-dark">💎 Bạch Kim</span>' : '<span class="badge bg-secondary">⭐ Thành Viên</span>');
+            const tierReward = idx < 3 ? 'Voucher 80.000 Xu' : 'Voucher 30.000 Xu';
+            return `
+                <tr>
+                    <td class="fw-bold">${rankMedal}</td>
+                    <td class="fw-semibold">👤 ${u.full_name}</td>
+                    <td>${memberBadge}</td>
+                    <td>🔥 ${u.streak_days || 1} ngày</td>
+                    <td class="fw-bold text-warning">🪙 ${Number(u.coins || 0).toLocaleString('vi-VN')} Xu</td>
+                    <td class="text-end"><span class="badge bg-nvidia">${tierReward}</span></td>
+                </tr>
+            `;
+        }).join('');
+    } catch (e) {}
+}
 
 async function spinWheel() {
     if (__isWheelSpinningNow) return;
     const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
-    if (!user || !user.id) {
-        if (typeof notifyToast === 'function') notifyToast('Vui lòng đăng nhập để quay thưởng!', 'warning');
-        window.location.href = '/services/auth/auth.html';
-        return;
-    }
+    const uid = user ? user.id : 1;
 
-    const spinsBadge = document.getElementById('spinsLeftCount') || document.getElementById('userSpinsLeft') || document.querySelector('[data-spins-left]');
-    const currentSpins = spinsBadge ? parseInt(spinsBadge.textContent || '0', 10) : null;
-    if (currentSpins !== null && !isNaN(currentSpins) && currentSpins <= 0) {
-        if (typeof notifyToast === 'function') {
-            notifyToast('⚠️ Bạn đã hết lượt quay (0 lượt)! Hãy Điểm danh hoặc xem sản phẩm 30s để nhận thêm lượt nhé!', 'warning');
-        } else {
-            alert('Bạn đã hết lượt quay (0 lượt)!');
-        }
-        return;
-    }
+    const spinsEl = document.getElementById('wheelSpinsLeft');
+    const bannerEl = document.getElementById('wheelResultBanner');
+    const pointer = document.getElementById('wheelPointerArrow');
 
     __isWheelSpinningNow = true;
     try {
         const res = await fetch('/api/minigame/wheel/spin', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ user_id: user.id })
+            body: JSON.stringify({ user_id: uid })
         });
         const data = await res.json();
         if (!res.ok || data.ok === false) {
-            if (typeof notifyToast === 'function') {
-                notifyToast(data.error || 'Bạn đã hết lượt quay!', 'warning');
-            } else {
-                alert(data.error || 'Bạn đã hết lượt quay!');
+            const msg = data.error || 'Bạn đã hết lượt quay (0 lượt)!';
+            if (bannerEl) {
+                bannerEl.className = 'mt-3 p-2 rounded border small fw-bold text-danger';
+                bannerEl.textContent = '⚠️ ' + msg;
             }
-            if (spinsBadge) spinsBadge.textContent = '0';
+            if (typeof notifyToast === 'function') notifyToast(msg, 'warning');
             __isWheelSpinningNow = false;
             return;
         }
 
-        const wheelEl = document.getElementById('luckyWheelCanvas') || document.getElementById('wheelCanvas') || document.querySelector('canvas');
         const prizeIdx = Number(data.prize_index || 0);
-        const targetDeg = 360 * 5 + (360 - prizeIdx * 45);
-        if (wheelEl) {
-            wheelEl.style.transition = 'transform 3.2s cubic-bezier(0.18, 0.89, 0.32, 1.08)';
-            wheelEl.style.transform = `rotate(${targetDeg}deg)`;
+        const extraSpins = 360 * 6;
+        const targetMod = (360 - prizeIdx * 45) % 360;
+        const currentMod = __currentWheelRotation % 360;
+        const delta = (targetMod - currentMod + 360) % 360;
+        __currentWheelRotation += extraSpins + delta;
+
+        const svgDisk = document.getElementById('wheelSvgDisk');
+        if (svgDisk) {
+            svgDisk.style.transform = `rotate(${__currentWheelRotation}deg)`;
+        }
+        if (pointer) {
+            pointer.style.transform = 'translateX(-50%) rotate(-14deg)';
+            setTimeout(() => { pointer.style.transform = 'translateX(-50%) rotate(0deg)'; }, 3100);
+        }
+        if (bannerEl) {
+            bannerEl.className = 'mt-3 p-2 rounded border small fw-bold text-warning';
+            bannerEl.textContent = '🎡 Vòng quay LED đang xoay... Chờ đón phần thưởng!';
         }
 
         setTimeout(() => {
-            if (spinsBadge && data.spins_left !== undefined) {
-                spinsBadge.textContent = String(data.spins_left);
+            if (spinsEl && data.spins_left !== undefined) spinsEl.textContent = String(data.spins_left);
+            if (bannerEl) {
+                bannerEl.className = 'mt-3 p-2 rounded border small fw-bold text-nvidia';
+                bannerEl.textContent = data.message || `🎉 Trúng: ${data.reward_label}!`;
             }
+            fireWinConfettiBurst();
             if (typeof notifyToast === 'function') {
                 notifyToast(data.message || `🎉 Trúng: ${data.reward_label}!`, 'success');
-            } else {
-                alert(data.message || `🎉 Trúng: ${data.reward_label}!`);
             }
-            if (typeof loadMinigameStatus === 'function') loadMinigameStatus();
-            if (typeof loadWheelStatus === 'function') loadWheelStatus();
+            loadMinigameStatus();
+            loadLeaderboardTable();
             __isWheelSpinningNow = false;
-        }, 3250);
+        }, 3450);
     } catch (e) {
         __isWheelSpinningNow = false;
     }
 }
 window.spinWheel = spinWheel;
+
+async function claimDailyCheckinFromWheel() {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    const uid = user ? user.id : 1;
+    try {
+        const res = await fetch('/api/minigame/checkin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: uid })
+        });
+        const data = await res.json();
+        if (typeof notifyToast === 'function') notifyToast(data.message || 'Đã điểm danh!', 'success');
+        const bannerEl = document.getElementById('wheelResultBanner');
+        if (bannerEl && data.message) bannerEl.textContent = data.message;
+        loadMinigameStatus();
+        loadLeaderboardTable();
+    } catch (e) {}
+}
+
+async function exchangeCoinsForSpin() {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    const uid = user ? user.id : 1;
+    try {
+        const res = await fetch('/api/minigame/buy-spins', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: uid })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            if (typeof notifyToast === 'function') notifyToast(data.error || 'Không đủ Xu!', 'warning');
+            return;
+        }
+        if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+        const bannerEl = document.getElementById('wheelResultBanner');
+        if (bannerEl) bannerEl.textContent = data.message;
+        loadMinigameStatus();
+    } catch (e) {}
+}
+
+async function claimQuickMissionSpins() {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    const uid = user ? user.id : 1;
+    try {
+        const res = await fetch('/api/minigame/missions/progress', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: uid, mission_code: 'browse_30s', progress_delta: 30 })
+        });
+        const data = await res.json();
+        if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+        const bannerEl = document.getElementById('wheelResultBanner');
+        if (bannerEl) bannerEl.textContent = data.message;
+        loadMinigameStatus();
+    } catch (e) {}
+}
+
+async function loadFarm() {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    const uid = user ? user.id : 1;
+    try {
+        const res = await fetch(`/api/minigame/farm?user_id=${uid}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const progBar = document.querySelector('#farmGrowthBar, .progress-bar');
+        if (progBar) {
+            progBar.style.width = `${data.growth_pct || 30}%`;
+            progBar.textContent = `${data.growth_pct || 30}%`;
+        }
+        const msgEl = document.querySelector('#farm-message, #farmStatusText');
+        if (msgEl && data.message) msgEl.textContent = data.message;
+    } catch (e) {}
+}
+
+async function sendFarmAction(action, extraPayload = {}) {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    const uid = user ? user.id : 1;
+    const endpoint = action === 'buy' ? '/api/minigame/farm/buy' : '/api/minigame/farm';
+    try {
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({ user_id: uid, action: action }, extraPayload))
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            if (typeof notifyToast === 'function') notifyToast(data.error || 'Chưa đủ điều kiện!', 'warning');
+            return data;
+        }
+        if (typeof notifyToast === 'function') notifyToast(data.message || 'Đã chăm sóc cây!', 'success');
+        loadFarm();
+        loadMinigameStatus();
+        return data;
+    } catch (e) {
+        return null;
+    }
+}
+window.sendFarmAction = sendFarmAction;
+window.loadFarm = loadFarm;
+
+document.addEventListener('DOMContentLoaded', () => {
+    renderWheelSvgDisk();
+    loadMinigameStatus();
+    loadLeaderboardTable();
+    loadFarm();
+});

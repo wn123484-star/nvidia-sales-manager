@@ -1,23 +1,81 @@
-import re
-from datetime import datetime, timedelta
-from flask import Blueprint, request, jsonify
-from database.db_manager import get_db, query_db, execute_db
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
+import os
+import json
+import time
+import hashlib
+from flask import Blueprint, jsonify, request
+from database.db_manager import get_db
 
-bp = Blueprint("legal_service", __name__)
+legal_bp = Blueprint("legal_service", __name__)
+bp = legal_bp
 
-
-def get_timestamps(delay_days=3):
-    now = datetime.now()
-    eff = now + timedelta(days=int(delay_days))
-    return now.strftime("%H:%M %d/%m/%Y"), eff.strftime("%H:%M %d/%m/%Y")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+LEGAL_JSON_FILE = os.path.join(BASE_DIR, "data_json", "4_dieu_khoan_phap_ly.json")
 
 
 def ensure_legal_notification_table():
     conn = get_db()
     cursor = conn.cursor()
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS legal_clauses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            article_code TEXT UNIQUE NOT NULL,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            audience TEXT DEFAULT 'all',
+            version INTEGER DEFAULT 1,
+            effective_date TEXT DEFAULT '2026-11-10',
+            change_note TEXT DEFAULT '',
+            sop_reference TEXT DEFAULT 'SOP-GENERAL',
+            source_file TEXT DEFAULT 'data_json/4_dieu_khoan_phap_ly.json',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    for col_def in [
+        "audience TEXT DEFAULT 'all'",
+        "version INTEGER DEFAULT 1",
+        "effective_date TEXT DEFAULT '2026-11-10'",
+        "change_note TEXT DEFAULT ''",
+        "sop_reference TEXT DEFAULT 'SOP-GENERAL'",
+        "source_file TEXT DEFAULT 'data_json/4_dieu_khoan_phap_ly.json'",
+        "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE legal_clauses ADD COLUMN {col_def}")
+        except Exception:
+            pass
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS legal_clause_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            clause_id INTEGER,
+            article_code TEXT NOT NULL,
+            version INTEGER DEFAULT 1,
+            title TEXT,
+            content TEXT,
+            audience TEXT DEFAULT 'all',
+            change_note TEXT DEFAULT '',
+            edited_by TEXT DEFAULT 'Admin',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS legal_user_acceptances (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            user_name TEXT,
+            role TEXT DEFAULT 'buyer',
+            clauses_version_hash TEXT,
+            accepted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
     cursor.execute(
         """
         CREATE TABLE IF NOT EXISTS user_notifications (
@@ -32,6 +90,7 @@ def ensure_legal_notification_table():
         )
         """
     )
+
     cursor.execute(
         """
         CREATE TABLE IF NOT EXISTS legal_email_logs (
@@ -49,6 +108,520 @@ def ensure_legal_notification_table():
     conn.close()
 
 
+def sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=False):
+    """
+    Đảm bảo 100% Điều khoản được đồng bộ hai chiều giữa tệp JSON (data_json/4_dieu_khoan_phap_ly.json)
+    và bảng SQLite (legal_clauses + legal_clause_history), không dùng mảng mẫu tĩnh trong code.
+    """
+    ensure_legal_notification_table()
+    os.makedirs(os.path.dirname(LEGAL_JSON_FILE), exist_ok=True)
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM legal_clauses ORDER BY article_code ASC, id ASC")
+    db_rows = [dict(r) for r in cursor.fetchall()]
+
+    json_clauses = []
+    if os.path.isfile(LEGAL_JSON_FILE):
+        try:
+            with open(LEGAL_JSON_FILE, "r", encoding="utf-8") as jf:
+                parsed = json.load(jf)
+            json_clauses = parsed if isinstance(parsed, list) else (parsed.get("clauses") or parsed.get("items") or [])
+        except Exception:
+            json_clauses = []
+
+    # Nếu tệp JSON đã có dữ liệu và (DB đang trống hoặc yêu cầu nạp lại từ JSON)
+    if json_clauses and (not db_rows or force_reload_from_json):
+        for item in json_clauses:
+            if not isinstance(item, dict):
+                continue
+            code = str(item.get("article_code") or item.get("code") or "").strip().upper()
+            title = str(item.get("title") or "").strip()
+            content = str(item.get("content") or item.get("description") or "").strip()
+            if not code or not title:
+                continue
+            aud = str(item.get("audience") or "all").strip().lower()
+            ver = int(item.get("version") or 1)
+            eff = str(item.get("effective_date") or "2026-11-10")[:10]
+            note = str(item.get("change_note") or "Đồng bộ từ tệp JSON hệ thống").strip()
+            sop = str(item.get("sop_reference") or f"SOP-{code}").strip()
+
+            cursor.execute("SELECT id, version FROM legal_clauses WHERE UPPER(article_code) = ?", (code,))
+            ex = cursor.fetchone()
+            if ex:
+                cursor.execute(
+                    """
+                    UPDATE legal_clauses
+                    SET title = ?, content = ?, audience = ?, version = ?, effective_date = ?,
+                        change_note = ?, sop_reference = ?, source_file = 'data_json/4_dieu_khoan_phap_ly.json',
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                    """,
+                    (title, content, aud, ver, eff, note, sop, ex[0])
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO legal_clauses (
+                        article_code, title, content, audience, version, effective_date,
+                        change_note, sop_reference, source_file
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'data_json/4_dieu_khoan_phap_ly.json')
+                    """,
+                    (code, title, content, aud, ver, eff, note, sop)
+                )
+                cid = cursor.lastrowid
+                cursor.execute(
+                    """
+                    INSERT INTO legal_clause_history (clause_id, article_code, version, title, content, audience, change_note, edited_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'JSON Auto-Sync')
+                    """,
+                    (cid, code, ver, title, content, aud, note)
+                )
+        conn.commit()
+        cursor.execute("SELECT * FROM legal_clauses ORDER BY article_code ASC, id ASC")
+        db_rows = [dict(r) for r in cursor.fetchall()]
+
+    # Ghi ngược trạng thái mới nhất từ SQLite ra tệp JSON để tệp JSON luôn đầy đủ 100%
+    if db_rows:
+        try:
+            export_list = []
+            for r in db_rows:
+                export_list.append({
+                    "id": r.get("id"),
+                    "article_code": r.get("article_code"),
+                    "title": r.get("title"),
+                    "content": r.get("content"),
+                    "audience": r.get("audience") or "all",
+                    "version": int(r.get("version") or 1),
+                    "effective_date": r.get("effective_date") or "2026-11-10",
+                    "change_note": r.get("change_note") or "",
+                    "sop_reference": r.get("sop_reference") or "SOP-GENERAL",
+                    "updated_at": str(r.get("updated_at") or "")
+                })
+            with open(LEGAL_JSON_FILE, "w", encoding="utf-8") as wf:
+                json.dump(export_list, wf, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    conn.close()
+    return db_rows
+
+
+def send_transactional_email_v2(recipient_email, subject, html_body, plain_text_body="", tag_ref="NVX-MAIL"):
+    import uuid
+    import smtplib
+    import urllib.request
+    from email.mime.text import MIMEText
+    from email.mime.multipart import MIMEMultipart
+    from services.admin_dispute.api import load_env_and_ai_pool
+
+    pool = load_env_and_ai_pool()
+    env_map = pool["env_map"]
+    db_cfg = pool["db_cfg"]
+
+    resend_key = (env_map.get("RESEND_API_KEY") or db_cfg.get("resend_api_key") or "").strip()
+    from_addr = (env_map.get("RESEND_FROM_EMAIL") or db_cfg.get("resend_from_email") or "NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>").strip()
+    reply_to = (env_map.get("RESEND_REPLY_TO") or db_cfg.get("resend_reply_to") or "cskh@nvidia.castle-tech.cloud").strip()
+
+    raw_smtp_toggle = env_map.get("ENABLE_SMTP_FALLBACK")
+    if raw_smtp_toggle is not None and str(raw_smtp_toggle).strip() != "":
+        enable_smtp_fallback = str(raw_smtp_toggle).strip() in ("1", "true", "True", "yes")
+    else:
+        enable_smtp_fallback = bool(int(db_cfg.get("enable_smtp_fallback") or 0) == 1)
+
+    if not plain_text_body:
+        import re
+        plain_text_body = re.sub(r"<[^>]+>", "", html_body).strip()
+
+    entity_ref = f"{tag_ref}-{uuid.uuid4().hex[:10].upper()}"
+
+    if resend_key and resend_key.startswith("re_") and "@" in str(recipient_email or ""):
+        try:
+            payload = {
+                "from": from_addr,
+                "to": [recipient_email],
+                "reply_to": reply_to,
+                "subject": subject,
+                "text": plain_text_body,
+                "html": html_body,
+                "headers": {
+                    "X-Entity-Ref-ID": entity_ref,
+                    "List-Unsubscribe": f"<mailto:{reply_to}?subject=unsubscribe>",
+                    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+                }
+            }
+            req = urllib.request.Request(
+                "https://api.resend.com/emails",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Authorization": f"Bearer {resend_key}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "NvidiaStore-ResendMailer/5.3"
+                },
+                method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                resp_json = json.loads(resp.read().decode("utf-8"))
+            return {
+                "sent": True,
+                "channel": f"RESEND_PRIMARY ({from_addr})",
+                "status": f"DELIVERED_ID_{resp_json.get('id', 'OK')}"
+            }
+        except Exception as ex:
+            if not enable_smtp_fallback:
+                return {
+                    "sent": False,
+                    "channel": "RESEND_PRIMARY_ERROR (SMTP Fallback OFF)",
+                    "status": f"RESEND_ERR: {str(ex)[:80]}"
+                }
+
+    if enable_smtp_fallback and "@" in str(recipient_email or ""):
+        smtp_sender = (env_map.get("GOOGLE_MAIL_SENDER") or db_cfg.get("google_mail_sender") or "").strip()
+        smtp_pass = (env_map.get("GOOGLE_APP_PASSWORD") or db_cfg.get("google_app_password") or "").strip()
+        if smtp_sender and smtp_pass:
+            try:
+                mime_msg = MIMEMultipart("alternative")
+                mime_msg["Subject"] = subject
+                mime_msg["From"] = f"NVIDIA Store CSKH <{smtp_sender}>"
+                mime_msg["To"] = recipient_email
+                mime_msg["Reply-To"] = reply_to
+                mime_msg["X-Entity-Ref-ID"] = entity_ref
+                mime_msg["List-Unsubscribe"] = f"<mailto:{smtp_sender}?subject=unsubscribe>"
+                mime_msg.attach(MIMEText(plain_text_body, "plain", "utf-8"))
+                mime_msg.attach(MIMEText(html_body, "html", "utf-8"))
+                with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=7) as server:
+                    server.login(smtp_sender, smtp_pass)
+                    server.sendmail(smtp_sender, [recipient_email], mime_msg.as_string())
+                return {
+                    "sent": True,
+                    "channel": f"GMAIL_SMTP_FALLBACK ({smtp_sender})",
+                    "status": "SENT_SMTP_250_OK"
+                }
+            except Exception as ex:
+                return {
+                    "sent": False,
+                    "channel": "GMAIL_SMTP_FALLBACK_ERR",
+                    "status": f"SMTP_ERR: {str(ex)[:80]}"
+                }
+
+    return {
+        "sent": False,
+        "channel": "IN_APP_NOTIFICATION",
+        "status": "LOGGED_ON_SYSTEM"
+    }
+
+
+def broadcast_legal_update_notification(article_code, title, audience="all", version=1, change_note=""):
+    ensure_legal_notification_table()
+    conn = get_db()
+    cursor = conn.cursor()
+
+    if audience == "buyer":
+        cursor.execute("SELECT id, email, full_name, role FROM users WHERE role = 'buyer'")
+    elif audience == "seller":
+        cursor.execute("SELECT id, email, full_name, role FROM users WHERE role = 'seller'")
+    else:
+        cursor.execute("SELECT id, email, full_name, role FROM users")
+    users = [dict(r) for r in cursor.fetchall()]
+
+    notif_title = f"⚖️ Cập nhật Điều khoản [{article_code}] (Phiên bản v{version})"
+    notif_msg = f"{title} — Nội dung cập nhật: {change_note or 'Đồng bộ quy chuẩn mới trên sàn.'}"
+
+    email_sent_count = 0
+    for u in users:
+        uid = u["id"]
+        u_email = (u.get("email") or f"user{uid}@nvidia.castle-tech.cloud").strip()
+        u_name = u.get("full_name") or f"Thành viên #{uid}"
+
+        cursor.execute(
+            """
+            INSERT INTO user_notifications (user_id, notif_type, title, message, is_read)
+            VALUES (?, 'legal_update', ?, ?, 0)
+            """,
+            (uid, notif_title, notif_msg)
+        )
+
+        subject = f"[Nivida CSKH] Thông báo cập nhật {article_code} (v{version}) - {title}"
+        plain_body = f"Xin chào {u_name},\nNivida thông báo cập nhật {article_code} (v{version}): {title}.\nChi tiết: {change_note}"
+        html_body = f"""
+        <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;color:#0f172a;">
+            <h3 style="color:#76b900;margin-top:0;">THÔNG BÁO CẬP NHẬT ĐIỀU KHOẢN — NIVIDA</h3>
+            <p>Xin chào <strong>{u_name}</strong>,</p>
+            <div style="background:#f8fafc;padding:14px;border-left:4px solid #76b900;border-radius:6px;margin:14px 0;">
+                <div><strong>Mã điều khoản:</strong> {article_code} (Phiên bản v{version})</div>
+                <div><strong>Tiêu đề:</strong> {title}</div>
+                <div><strong>Nội dung điều chỉnh:</strong> {change_note}</div>
+            </div>
+        </div>
+        """
+        mail_res = send_transactional_email_v2(u_email, subject, html_body, plain_body, tag_ref=article_code)
+        if mail_res.get("sent"):
+            email_sent_count += 1
+
+        cursor.execute(
+            """
+            INSERT INTO legal_email_logs (article_code, recipient_email, audience, delivery_mode, status)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (article_code, u_email, audience, mail_res["channel"], mail_res["status"])
+        )
+
+    conn.commit()
+    conn.close()
+    return {"notified_users": len(users), "emails_sent": email_sent_count}
+
+
+def _is_request_from_strict_admin(data_payload=None):
+    from flask import session
+    data = data_payload or request.get_json(silent=True) or {}
+    uid = session.get("user_id") or data.get("admin_user_id") or request.args.get("admin_user_id", type=int)
+    if not uid:
+        return False
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT role FROM users WHERE id = ?", (uid,))
+    row = cursor.fetchone()
+    conn.close()
+    return bool(row and str(row[0] or "").strip().lower() == "admin")
+
+
+def _is_request_from_strict_admin(data_payload=None):
+    from flask import session
+    data = data_payload or request.get_json(silent=True) or {}
+    uid = session.get("user_id") or data.get("admin_user_id") or request.args.get("admin_user_id", type=int)
+    if not uid:
+        return False
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT role FROM users WHERE id = ?", (uid,))
+    row = cursor.fetchone()
+    conn.close()
+    return bool(row and str(row[0] or "").strip().lower() == "admin")
+
+
+@bp.route("/clauses", methods=["GET", "POST"])
+def handle_legal_clauses():
+    all_rows = sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=False)
+
+    if request.method == "GET":
+        audience = (request.args.get("audience") or "all").strip().lower()
+        q = (request.args.get("q") or "").strip().casefold()
+        user_id = request.args.get("user_id", type=int)
+
+        filtered = []
+        for r in all_rows:
+            if audience not in ("all", "") and (r.get("audience") or "all").lower() not in (audience, "all"):
+                continue
+            if q:
+                hay = f"{r.get('article_code', '')} {r.get('title', '')} {r.get('content', '')} {r.get('change_note', '')}".casefold()
+                if q not in hay:
+                    continue
+            filtered.append(r)
+
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM legal_user_acceptances")
+        total_acceptances = int(cursor.fetchone()[0] or 0)
+        user_accepted = None
+        if user_id:
+            cursor.execute("SELECT * FROM legal_user_acceptances WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user_id,))
+            ar = cursor.fetchone()
+            if ar:
+                user_accepted = dict(ar)
+        conn.close()
+
+        return jsonify({
+            "ok": True,
+            "source_json_file": "data_json/4_dieu_khoan_phap_ly.json",
+            "total_clauses": len(all_rows),
+            "filtered_count": len(filtered),
+            "total_acceptances": total_acceptances,
+            "user_accepted": user_accepted,
+            "clauses": filtered
+        }), 200
+
+    # POST: Chỉ Quản trị viên (Admin) mới được phép ban hành hoặc sửa đổi điều khoản
+    data = request.get_json(silent=True) or {}
+    if not _is_request_from_strict_admin(data):
+        return jsonify({"error": "🔒 Từ chối truy cập: Chỉ Quản trị viên (Admin) mới có quyền ban hành hoặc chỉnh sửa điều khoản pháp lý!"}), 403
+
+    code = (data.get("article_code") or "").strip().upper()
+    title = (data.get("title") or "").strip()
+    content = (data.get("content") or "").strip()
+    audience = (data.get("audience") or "all").strip().lower()
+    eff_date = (data.get("effective_date") or "2026-11-15").strip()[:10]
+    change_note = (data.get("change_note") or "Cập nhật quy định pháp lý").strip()
+    sop_ref = (data.get("sop_reference") or f"SOP-{code}").strip()
+    edited_by = (data.get("edited_by") or "Quản Trị Viên").strip()
+
+    if not code or not title or not content:
+        return jsonify({"error": "Vui lòng nhập đầy đủ Mã điều khoản, Tiêu đề và Nội dung!"}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM legal_clauses WHERE UPPER(article_code) = ? OR id = ?", (code, data.get("id") or -1))
+    existing = cursor.fetchone()
+
+    if existing:
+        ex_dict = dict(existing)
+        new_ver = int(ex_dict.get("version") or 1) + 1
+        cid = ex_dict["id"]
+        cursor.execute(
+            """
+            UPDATE legal_clauses
+            SET article_code = ?, title = ?, content = ?, audience = ?, version = ?,
+                effective_date = ?, change_note = ?, sop_reference = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (code, title, content, audience, new_ver, eff_date, change_note, sop_ref, cid)
+        )
+    else:
+        new_ver = 1
+        cursor.execute(
+            """
+            INSERT INTO legal_clauses (
+                article_code, title, content, audience, version, effective_date, change_note, sop_reference
+            ) VALUES (?, ?, ?, ?, 1, ?, ?, ?)
+            """,
+            (code, title, content, audience, eff_date, change_note, sop_ref)
+        )
+        cid = cursor.lastrowid
+
+    cursor.execute(
+        """
+        INSERT INTO legal_clause_history (clause_id, article_code, version, title, content, audience, change_note, edited_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (cid, code, new_ver, title, content, audience, change_note, edited_by)
+    )
+    conn.commit()
+    conn.close()
+
+    sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=False)
+    b_res = broadcast_legal_update_notification(code, title, audience, new_ver, change_note)
+
+    return jsonify({
+        "ok": True,
+        "clause_id": cid,
+        "article_code": code,
+        "version": new_ver,
+        "broadcast": b_res,
+        "message": f"⚖️ Đã lưu [{code}] (v{new_ver}) vào SQLite & tệp JSON, đồng thời phát thông báo tới {b_res['notified_users']} thành viên!"
+    }), 200
+
+
+@bp.route("/clauses/<int:clause_id>", methods=["PUT", "DELETE"])
+def handle_single_legal_clause(clause_id):
+    ensure_legal_notification_table()
+    data = request.get_json(silent=True) or {}
+    if not _is_request_from_strict_admin(data):
+        return jsonify({"error": "🔒 Chỉ Quản trị viên (Admin) mới có quyền xóa hoặc sửa điều khoản!"}), 403
+
+    if request.method == "DELETE":
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM legal_clauses WHERE id = ?", (clause_id,))
+        conn.commit()
+        conn.close()
+        sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=False)
+        return jsonify({"ok": True, "message": f"Đã xóa điều khoản ID #{clause_id} và đồng bộ tệp JSON!"}), 200
+
+    return handle_legal_clauses()
+
+
+@bp.route("/history/<string:article_code>", methods=["GET"])
+def get_clause_version_history(article_code):
+    ensure_legal_notification_table()
+    code = article_code.strip().upper()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM legal_clause_history WHERE UPPER(article_code) = ? ORDER BY version DESC, id DESC", (code,))
+    rows = [dict(r) for r in cursor.fetchall()]
+    if not rows:
+        cursor.execute("SELECT * FROM legal_clauses WHERE UPPER(article_code) = ?", (code,))
+        c_row = cursor.fetchone()
+        if c_row:
+            cd = dict(c_row)
+            rows = [{
+                "article_code": cd.get("article_code"),
+                "version": cd.get("version") or 1,
+                "title": cd.get("title"),
+                "content": cd.get("content"),
+                "audience": cd.get("audience"),
+                "change_note": cd.get("change_note") or "Bản ghi gốc từ tệp JSON hệ thống",
+                "edited_by": "JSON / Admin",
+                "updated_at": cd.get("updated_at")
+            }]
+    conn.close()
+    return jsonify({"ok": True, "article_code": code, "history": rows}), 200
+
+
+@bp.route("/sync-json", methods=["POST", "GET"])
+def sync_or_import_legal_json():
+    ensure_legal_notification_table()
+    if request.method == "GET":
+        rows = sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=True)
+        return jsonify({
+            "ok": True,
+            "count": len(rows),
+            "clauses": rows,
+            "message": f"📂 Đã tự động đọc và đồng bộ {len(rows)} điều khoản từ tệp data_json/4_dieu_khoan_phap_ly.json vào SQLite!"
+        }), 200
+
+    data = request.get_json(silent=True) or {}
+    raw_items = data.get("clauses") if isinstance(data, dict) else data
+    if not isinstance(raw_items, list) or not raw_items:
+        rows = sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=True)
+        return jsonify({
+            "ok": True,
+            "count": len(rows),
+            "clauses": rows,
+            "message": f"📂 Đã đồng bộ {len(rows)} điều khoản từ data_json/4_dieu_khoan_phap_ly.json!"
+        }), 200
+
+    os.makedirs(os.path.dirname(LEGAL_JSON_FILE), exist_ok=True)
+    with open(LEGAL_JSON_FILE, "w", encoding="utf-8") as wf:
+        json.dump(raw_items, wf, ensure_ascii=False, indent=2)
+
+    rows = sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=True)
+    return jsonify({
+        "ok": True,
+        "count": len(rows),
+        "clauses": rows,
+        "message": f"✅ Đã nạp thủ công {len(rows)} điều khoản từ JSON vào SQLite và lưu vào data_json/4_dieu_khoan_phap_ly.json!"
+    }), 200
+
+
+@bp.route("/accept", methods=["POST"])
+def record_user_legal_acceptance():
+    ensure_legal_notification_table()
+    data = request.get_json(silent=True) or {}
+    user_id = int(data.get("user_id") or 1)
+    user_name = (data.get("user_name") or "Thành viên xác thực").strip()
+    role = (data.get("role") or "buyer").strip()
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT article_code, version FROM legal_clauses ORDER BY article_code ASC")
+    ver_str = "|".join(f"{r[0]}:v{r[1]}" for r in cursor.fetchall())
+    ver_hash = "NVX-LEGAL-" + hashlib.sha256(ver_str.encode("utf-8")).hexdigest()[:10].upper()
+
+    cursor.execute(
+        """
+        INSERT INTO legal_user_acceptances (user_id, user_name, role, clauses_version_hash)
+        VALUES (?, ?, ?, ?)
+        """,
+        (user_id, user_name, role, ver_hash)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({
+        "ok": True,
+        "signature_hash": ver_hash,
+        "message": f"✍️ Đã ghi nhận chữ ký xác nhận tuân thủ Điều khoản sàn (Mã chứng thực: {ver_hash})!"
+    }), 200
+
+
 @bp.route("/email-logs", methods=["GET"])
 def get_legal_email_audit_logs():
     ensure_legal_notification_table()
@@ -64,370 +637,3 @@ def get_legal_email_audit_logs():
         "email_logs": logs,
         "total_broadcast_notifications": notif_count
     }), 200
-
-
-def broadcast_legal_update_notification(article_code, title, audience, version, effective_date, change_note):
-    ensure_legal_notification_table()
-    conn = get_db()
-    cursor = conn.cursor()
-    if audience == "seller":
-        cursor.execute("SELECT id, email, full_name FROM users WHERE role IN ('seller', 'admin')")
-        aud_label = "Người Bán (Shop)"
-    elif audience == "buyer":
-        cursor.execute("SELECT id, email, full_name FROM users WHERE role IN ('buyer', 'admin')")
-        aud_label = "Người Mua Hàng"
-    else:
-        cursor.execute("SELECT id, email, full_name FROM users")
-        aud_label = "Toàn bộ Thành viên & Đạo đức AI"
-    users = [dict(r) for r in cursor.fetchall()]
-    notif_title = f"⚖️ Cập nhật Điều khoản {article_code} (v{version}) - Hiệu lực: {effective_date}"
-    notif_msg = (
-        f"Điều khoản [{article_code}: {title}] dành cho {aud_label} vừa được cập nhật lên phiên bản v{version}. "
-        f"Ghi chú sửa đổi: {change_note or 'Chuẩn hóa quy định minh bạch sàn'}. "
-        f"Thời điểm có hiệu lực: {effective_date}."
-    )
-    for u in users:
-        cursor.execute(
-            """
-            INSERT INTO user_notifications (user_id, notif_type, title, message, is_read)
-            VALUES (?, 'legal_update', ?, ?, 0)
-            """,
-            (u["id"], notif_title, notif_msg)
-        )
-    cursor.execute("SELECT * FROM ai_settings WHERE id = 1")
-    ai_row = cursor.fetchone()
-    ai_cfg = dict(ai_row) if ai_row else {}
-    sender_email = (ai_cfg.get("google_mail_sender") or "").strip()
-    app_password = (ai_cfg.get("google_app_password") or "").strip()
-    enable_email = int(ai_cfg.get("enable_legal_email_notify", 1) or 1)
-    if enable_email:
-        smtp_ready = bool(sender_email and app_password and "@" in sender_email)
-        for u in users:
-            recipient = (u.get("email") or "").strip()
-            if not recipient or "@" not in recipient:
-                continue
-            delivery_mode = "GOOGLE_SMTP_KEY" if smtp_ready else "SIMULATED_EMAIL_QUEUE"
-            delivery_status = "sent"
-            if smtp_ready:
-                try:
-                    mime_msg = MIMEMultipart("alternative")
-                    mime_msg["Subject"] = notif_title
-                    mime_msg["From"] = sender_email
-                    mime_msg["To"] = recipient
-                    html_body = f"""
-                    <div style="font-family:Arial,sans-serif;padding:18px;border:2px solid rgb(118,185,0);border-radius:10px;">
-                        <h3 style="color:rgb(118,185,0);margin-top:0;">THÔNG BÁO CẬP NHẬT ĐIỀU KHOẢN - NVIDIA STORE</h3>
-                        <p>Xin chào <strong>{u.get('full_name') or recipient}</strong>,</p>
-                        <p>{notif_msg}</p>
-                        <p style="font-size:12px;color:rgb(100,116,139);">Email tự động từ hệ thống Pháp lý & Minh bạch Nivida Store.</p>
-                    </div>
-                    """
-                    mime_msg.attach(MIMEText(html_body, "html", "utf-8"))
-                    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=6) as server:
-                        server.login(sender_email, app_password)
-                        server.sendmail(sender_email, [recipient], mime_msg.as_string())
-                except Exception:
-                    delivery_mode = "GOOGLE_KEY_FALLBACK_LOG"
-                    delivery_status = "logged_fallback"
-            cursor.execute(
-                """
-                INSERT INTO legal_email_logs (article_code, recipient_email, audience, delivery_mode, status)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (article_code, recipient, audience, delivery_mode, delivery_status)
-            )
-    conn.commit()
-    conn.close()
-    return len(users)
-
-
-def classify_clause_audience(chapter, article_code, title, content):
-    combined = f"{chapter} {article_code} {title} {content}".lower()
-
-    if any(k in combined for k in ("acm", "ieee", "đạo đức", "nguyên tắc")):
-        return "ethics"
-
-    m = re.search(r"điều\s+(\d+)", f"{article_code} {title}".lower())
-    art_num = int(m.group(1)) if m else 0
-
-    seller_title_kws = (
-        "người bán", "gian hàng", "nhà bán", "seller", "thuế", "khấu trừ",
-        "hàng giả", "đăng bán", "xuất kho", "đối tác bán hàng", "kyc"
-    )
-    buyer_title_kws = (
-        "người mua", "khách hàng", "người tiêu dùng", "buyer", "đặt hàng",
-        "thanh toán", "nhận hàng", "đổi trả", "hoàn tiền", "bảo hành", "đồng kiểm"
-    )
-
-    title_lower = f"{chapter} {title}".lower()
-    if any(k in title_lower for k in seller_title_kws) and "người mua" not in title_lower:
-        return "seller"
-    if any(k in title_lower for k in buyer_title_kws) and "người bán" not in title_lower:
-        return "buyer"
-
-    if art_num in (4, 7, 8, 9, 10, 11, 16, 17):
-        return "seller"
-    if art_num in (3, 5, 6, 12, 13, 14, 15, 18):
-        return "buyer"
-
-    seller_score = sum(1 for k in seller_title_kws if k in combined)
-    buyer_score = sum(1 for k in buyer_title_kws if k in combined)
-    if seller_score > buyer_score and seller_score >= 2:
-        return "seller"
-    if buyer_score > seller_score and buyer_score >= 2:
-        return "buyer"
-
-    return "all"
-
-
-def ensure_legal_clauses_classified():
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("SELECT id, chapter, article_code, title, audience, content FROM legal_clauses ORDER BY id ASC")
-    rows = cur.fetchall()
-
-    now_str, eff_str = get_timestamps(3)
-
-    if not rows:
-        default_clauses = [
-            ("I. PHẦN MỞ ĐẦU & ĐỊNH NGHĨA", "Điều 1", "Chấp thuận và Phạm vi áp dụng", "all",
-             "Chào mừng bạn đến với Nền tảng Thương mại điện tử Nivida. Khi truy cập và sử dụng dịch vụ, bạn xác nhận đã đọc, hiểu và đồng ý với các quy định của Nền tảng."),
-            ("I. PHẦN MỞ ĐẦU & ĐỊNH NGHĨA", "Điều 2", "Giải thích thuật ngữ", "all",
-             "Đơn vị Xu trên sàn được dùng để khấu trừ trực tiếp vào giá trị đơn hàng cùng với Mã giảm giá Voucher."),
-            ("II. QUY ĐỊNH DÀNH CHO NGƯỜI MUA", "Điều 3", "Quyền lợi và Nghĩa vụ của Người Mua", "buyer",
-             "Người mua được tự do xem sản phẩm, thêm vào giỏ hàng, tham gia Nông trại Cây Voucher và được bảo vệ 100% giá trị thanh toán cho đến khi nhận hàng thành công."),
-            ("II. QUY ĐỊNH DÀNH CHO NGƯỜI MUA", "Điều 5", "Chính sách Kiểm tra hàng, Đổi trả & Hoàn Xu cho Người Mua", "buyer",
-             "Người mua có quyền đồng kiểm khi nhận hàng và yêu cầu đổi trả / hoàn 100% Xu trong vòng 07 ngày nếu sản phẩm lỗi kỹ thuật, vỡ hỏng hoặc giao sai đơn vị tính (Chiếc/Cái/Set/Bộ)."),
-            ("II. QUY ĐỊNH DÀNH CHO NGƯỜI MUA", "Điều 6", "Chính sách Đền bù Giao hàng Chậm cho Người Mua", "buyer",
-             "Trường hợp đơn hàng giao trễ hơn thời gian dự kiến, Sàn sẽ tiến hành điều tra nguyên nhân với đơn vị vận chuyển và tặng ngay Voucher Ship Hỏa Tốc (HOATOC50K) cho đơn tiếp theo của Người mua."),
-            ("III. QUY ĐỊNH DÀNH CHO NGƯỜI BÁN (GIAN HÀNG)", "Điều 4", "Điều kiện Mở Gian hàng & Phân hạng Shop", "seller",
-             "Người bán được phép tùy chỉnh màu sắc thương hiệu, khẩu hiệu, chính sách bảo hành riêng của Shop và đăng ký nâng hạng lên Shop Yêu Thích hoặc Shop Mall chính hãng."),
-            ("III. QUY ĐỊNH DÀNH CHO NGƯỜI BÁN (GIAN HÀNG)", "Điều 7", "Nghĩa vụ Đóng gói Đúng Định lượng & Bàn giao Vận chuyển của Người Bán", "seller",
-             "Người bán phải xác nhận nhận đơn, đóng gói đúng phân loại đơn vị tính (Chiếc, Cái, Set, Bộ, Hộp) và bàn giao cho đơn vị vận chuyển kèm Mã vận đơn đúng thời hạn cam kết."),
-            ("III. QUY ĐỊNH DÀNH CHO NGƯỜI BÁN (GIAN HÀNG)", "Điều 9", "Bảo vệ Người Bán trước hành vi Bom hàng COD & Tráo hàng", "seller",
-             "Nền tảng bảo vệ quyền lợi hợp pháp của Người bán: hỗ trợ 100% phí hoàn kho nếu khách bom hàng COD và từ chối hoàn tiền nếu người mua gian lận tráo hàng khác mã Serial."),
-            ("IV. BỘ QUY TẮC ĐẠO ĐỨC AI & MINH BẠCH (ACM / IEEE)", "Nguyên tắc 1", "Công bằng, Minh bạch và Không thiên vị (ACM 1.4)", "ethics",
-             "Hệ thống gợi ý sản phẩm và hỗ trợ phân xử tranh chấp hoạt động dựa trên dữ liệu thực tế, không thiên vị và luôn đặt dưới sự giám sát cuối cùng của Quản trị viên con người."),
-            ("IV. BỘ QUY TẮC ĐẠO ĐỨC AI & MINH BẠCH (ACM / IEEE)", "Nguyên tắc 2", "Bảo vệ Dữ liệu và Quyền riêng tư người dùng (IEEE 3)", "ethics",
-             "Mọi thông tin tài khoản, sổ địa chỉ và lịch sử giao dịch của người dùng đều được bảo mật tuyệt đối trên hệ thống.")
-        ]
-        for ch, code, title, aud, content in default_clauses:
-            cur.execute(
-                """INSERT INTO legal_clauses (doc_group, chapter, article_code, title, audience, content, version, updated_at, effective_date)
-                   VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)""",
-                ("ethics" if aud == "ethics" else "terms", ch, code, title, aud, content, now_str, eff_str)
-            )
-        conn.commit()
-        conn.close()
-        return
-
-    for r in rows:
-        new_content = (r["content"] or "").replace("Nvidia Sales Manager", "Nivida").replace("Nvidia Store", "Nivida")
-        new_title = (r["title"] or "").replace("Nvidia Sales Manager", "Nivida").replace("Nvidia Store", "Nivida")
-        cur_aud = (r["audience"] or "all").strip().lower()
-        inferred_aud = classify_clause_audience(r["chapter"] or "", r["article_code"] or "", new_title, new_content)
-        final_aud = inferred_aud if cur_aud == "all" and inferred_aud != "all" else cur_aud
-
-        if new_content != r["content"] or new_title != r["title"] or final_aud != r["audience"]:
-            cur.execute(
-                "UPDATE legal_clauses SET title = ?, content = ?, audience = ? WHERE id = ?",
-                (new_title, new_content, final_aud, r["id"])
-            )
-
-    conn.commit()
-    conn.close()
-
-
-@bp.route("/clauses", methods=["GET"])
-def get_all_clauses():
-    ensure_legal_clauses_classified()
-    audience = request.args.get("audience", "all").strip().lower()
-    chapter = request.args.get("chapter", "").strip()
-    q = request.args.get("q", "").strip()
-
-    sql = "SELECT * FROM legal_clauses WHERE 1=1"
-    params = []
-
-    if audience and audience != "all":
-        sql += " AND audience = ?"
-        params.append(audience)
-    if chapter:
-        sql += " AND chapter = ?"
-        params.append(chapter)
-    if q:
-        sql += " AND (article_code LIKE ? OR title LIKE ? OR content LIKE ?)"
-        params.extend([f"%{q}%", f"%{q}%", f"%{q}%"])
-
-    sql += " ORDER BY id ASC"
-    clauses = query_db(sql, params)
-    for c in clauses:
-        c["history"] = query_db(
-            "SELECT * FROM legal_clause_history WHERE clause_id = ? ORDER BY id DESC",
-            (c["id"],)
-        )
-
-    if audience and audience != "all":
-        ch_rows = query_db(
-            "SELECT DISTINCT chapter FROM legal_clauses WHERE audience = ? ORDER BY id ASC",
-            (audience,)
-        )
-    else:
-        ch_rows = query_db("SELECT DISTINCT chapter FROM legal_clauses ORDER BY id ASC")
-
-    chapters = [r["chapter"] for r in ch_rows]
-    counts_raw = query_db("SELECT audience, COUNT(*) as cnt FROM legal_clauses GROUP BY audience")
-    audience_counts = {r["audience"]: r["cnt"] for r in counts_raw}
-
-    return jsonify({
-        "clauses": clauses,
-        "chapters": chapters,
-        "audience_counts": audience_counts
-    })
-
-
-@bp.route("/clauses", methods=["POST"])
-def create_clause():
-    data = request.get_json() or {}
-    delay_days = int(data.get("delay_days", 3))
-    now_str, eff_str = get_timestamps(delay_days)
-    chapter = data.get("chapter", "I. QUY ĐỊNH CHUNG").strip()
-    article_code = data.get("article_code", "Điều mới").strip()
-    title = data.get("title", "").strip()
-    content = data.get("content", "").strip()
-    audience = data.get("audience", "").strip().lower()
-    if not audience or audience == "auto":
-        audience = classify_clause_audience(chapter, article_code, title, content)
-
-    cid = execute_db(
-        """INSERT INTO legal_clauses (doc_group, chapter, article_code, title, audience, content, version, updated_at, effective_date)
-           VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)""",
-        (
-            "ethics" if audience == "ethics" else data.get("doc_group", "terms"),
-            chapter,
-            article_code,
-            title,
-            audience,
-            content,
-            now_str,
-            eff_str
-        )
-    )
-    notified_users = broadcast_legal_update_notification(
-        article_code, title, audience, 1, eff_str, data.get("change_note", "Ban hành điều khoản mới")
-    )
-    return jsonify({
-        "message": f"Đã thêm {article_code} (Có hiệu lực từ {eff_str}) & Phát thông báo đặc biệt tới {notified_users} tài khoản!",
-        "id": cid,
-        "notified_users": notified_users
-    })
-
-
-@bp.route("/clauses/<int:clause_id>", methods=["PUT", "DELETE"])
-def modify_clause(clause_id):
-    if request.method == "DELETE":
-        execute_db("DELETE FROM legal_clause_history WHERE clause_id = ?", (clause_id,))
-        execute_db("DELETE FROM legal_clauses WHERE id = ?", (clause_id,))
-        return jsonify({"message": "Đã xóa điều khoản"})
-
-    data = request.get_json() or {}
-    old = query_db("SELECT * FROM legal_clauses WHERE id = ?", (clause_id,), one=True)
-    if not old:
-        return jsonify({"error": "Không tìm thấy điều khoản"}), 404
-
-    delay_days = int(data.get("delay_days", 3))
-    now_str, eff_str = get_timestamps(delay_days)
-    change_note = data.get("change_note", "Cập nhật nội dung điều khoản").strip() or "Cập nhật nội dung điều khoản"
-
-    execute_db(
-        """INSERT INTO legal_clause_history (clause_id, version, old_title, old_content, modified_by, modified_at, effective_date, change_note)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            clause_id,
-            old["version"],
-            old["title"],
-            old["content"],
-            data.get("modified_by", "Quản trị viên"),
-            now_str,
-            eff_str,
-            change_note
-        )
-    )
-
-    new_ver = int(old["version"]) + 1
-    new_code = data.get("article_code", old["article_code"]).strip()
-    new_title = data.get("title", old["title"]).strip()
-    new_aud = data.get("audience", old["audience"]).strip().lower()
-
-    execute_db(
-        """UPDATE legal_clauses
-           SET chapter = ?, article_code = ?, title = ?, audience = ?, content = ?,
-               version = ?, updated_at = ?, effective_date = ?
-           WHERE id = ?""",
-        (
-            data.get("chapter", old["chapter"]).strip(),
-            new_code,
-            new_title,
-            new_aud,
-            data.get("content", old["content"]).strip(),
-            new_ver,
-            now_str,
-            eff_str,
-            clause_id
-        )
-    )
-    notified_users = broadcast_legal_update_notification(
-        new_code, new_title, new_aud, new_ver, eff_str, change_note
-    )
-    return jsonify({
-        "message": f"Đã lưu phiên bản v{new_ver} (Hiệu lực vào {eff_str}) & Gửi thông báo pháp lý đặc biệt tới {notified_users} tài khoản!",
-        "version": new_ver,
-        "notified_users": notified_users
-    })
-
-
-@bp.route("/import-bulk", methods=["POST"])
-def import_bulk_clauses():
-    data = request.get_json() or {}
-    items = data.get("clauses", [])
-    delay_days = int(data.get("delay_days", 3))
-    now_str, eff_str = get_timestamps(delay_days)
-
-    if not items:
-        return jsonify({"error": "Danh sách điều khoản trống"}), 400
-
-    execute_db("DELETE FROM legal_clause_history")
-    execute_db("DELETE FROM legal_clauses")
-
-    count = 0
-    for c in items:
-        ch = c.get("chapter", "I. QUY ĐỊNH CHUNG")
-        code = c.get("code") or c.get("article_code") or f"Điều {count + 1}"
-        title = c.get("title", "")
-        content = c.get("content", "")
-        raw_aud = (c.get("audience") or "").strip().lower()
-        aud = raw_aud if raw_aud in ("buyer", "seller", "ethics") else classify_clause_audience(ch, code, title, content)
-
-        execute_db(
-            """INSERT INTO legal_clauses (doc_group, chapter, article_code, title, audience, content, version, updated_at, effective_date)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                "ethics" if aud == "ethics" else "terms",
-                ch,
-                code,
-                title,
-                aud,
-                content,
-                int(c.get("version", 1)),
-                c.get("updated_at", now_str),
-                c.get("effective_date", eff_str)
-            )
-        )
-        count += 1
-
-    notified_users = broadcast_legal_update_notification(
-        f"Bộ {count} Điều khoản", "Cập nhật Bộ Điều Khoản Dịch Vụ Toàn Sàn", "all", 1, eff_str, "Đồng bộ văn bản pháp lý mới"
-    )
-    return jsonify({
-        "message": f"Đã nạp thành công {count} điều khoản & Phát thông báo đặc biệt tới {notified_users} người dùng!",
-        "notified_users": notified_users
-    })

@@ -432,6 +432,14 @@ def compute_hybrid_recommendations(all_products, user_id, viewed_ids, cart_categ
     return diversified, reason, algo_meta
 
 
+def strip_vn_accents(text):
+    import unicodedata
+    s = str(text or "")
+    s = s.replace("đ", "d").replace("Đ", "D")
+    norm = unicodedata.normalize("NFD", s)
+    return "".join(ch for ch in norm if unicodedata.category(ch) != "Mn").casefold()
+
+
 @bp.route("/products", methods=["GET"])
 def get_home_products():
     conn = get_db()
@@ -442,7 +450,8 @@ def get_home_products():
         "warranty TEXT DEFAULT '24 tháng'",
         "old_price REAL DEFAULT 0",
         "sold_count INTEGER DEFAULT 15",
-        "is_flash_sale INTEGER DEFAULT 0"
+        "is_flash_sale INTEGER DEFAULT 0",
+        "views INTEGER DEFAULT 120"
     ]:
         try:
             cursor.execute(f"ALTER TABLE products ADD COLUMN {col_def}")
@@ -482,7 +491,6 @@ def get_home_products():
     )
     raw_rows = [dict(r) for r in cursor.fetchall()]
 
-    # Khử trùng lặp sản phẩm trong cùng 1 hãng / gian hàng
     seen_keys = set()
     rows = []
     for p in raw_rows:
@@ -511,7 +519,10 @@ def get_home_products():
     stores = [dict(s) for s in cursor.fetchall()]
     conn.close()
 
-    tokens = [tok.casefold() for tok in q_raw.split() if tok.strip()]
+    q_folded = q_raw.casefold()
+    q_unaccent = strip_vn_accents(q_raw)
+    tokens_folded = [tok.casefold() for tok in q_raw.split() if tok.strip()]
+    tokens_unaccent = [strip_vn_accents(tok) for tok in q_raw.split() if tok.strip()]
 
     filtered = []
     for p in rows:
@@ -530,17 +541,42 @@ def get_home_products():
         if flash_only and int(p.get("is_flash_sale") or 0) != 1 and float(p.get("old_price") or 0) <= price_val:
             continue
 
-        if tokens:
-            searchable_text = " ".join([
-                str(p.get("name") or ""),
-                str(p.get("description") or ""),
-                str(p.get("category") or ""),
-                str(p.get("brand") or ""),
-                str(p.get("store_name") or "")
-            ]).casefold()
-            if not all(tok in searchable_text for tok in tokens):
+        relevance_score = 0
+        if tokens_folded:
+            name_str = str(p.get("name") or "")
+            cat_str = str(p.get("category") or "")
+            brand_str = str(p.get("brand") or "")
+            store_str = str(p.get("store_name") or "")
+            desc_str = str(p.get("description") or "")
+
+            full_folded = " ".join([name_str, desc_str, cat_str, brand_str, store_str]).casefold()
+            full_unaccent = strip_vn_accents(full_folded)
+            name_folded = name_str.casefold()
+            name_unaccent = strip_vn_accents(name_str)
+
+            exact_match = all(tok in full_folded for tok in tokens_folded)
+            unaccent_match = all(tok in full_unaccent for tok in tokens_unaccent if tok)
+
+            if not exact_match and not unaccent_match:
                 continue
 
+            if q_folded in name_folded:
+                relevance_score += 120
+            elif q_unaccent and q_unaccent in name_unaccent:
+                relevance_score += 95
+            if name_folded.startswith(tokens_folded[0]) or (tokens_unaccent[0] and name_unaccent.startswith(tokens_unaccent[0])):
+                relevance_score += 50
+            for t_f in tokens_folded:
+                if t_f in name_folded:
+                    relevance_score += 30
+                elif t_f in brand_str.casefold() or t_f in cat_str.casefold():
+                    relevance_score += 20
+                else:
+                    relevance_score += 8
+            if exact_match:
+                relevance_score += 25
+
+        p["search_score"] = relevance_score
         filtered.append(p)
 
     if sort_by == "price_asc":
@@ -550,7 +586,10 @@ def get_home_products():
     elif sort_by == "rating_desc":
         filtered.sort(key=lambda x: (float(x.get("rating") or 4.9), int(x.get("sold_count") or 0)), reverse=True)
     else:
-        filtered.sort(key=lambda x: (int(x.get("sold_count") or 0), float(x.get("rating") or 4.9)), reverse=True)
+        if tokens_folded:
+            filtered.sort(key=lambda x: (int(x.get("search_score") or 0), int(x.get("sold_count") or 0), float(x.get("rating") or 4.9)), reverse=True)
+        else:
+            filtered.sort(key=lambda x: (int(x.get("sold_count") or 0), float(x.get("rating") or 4.9)), reverse=True)
 
     return jsonify({
         "ok": True,
@@ -559,5 +598,5 @@ def get_home_products():
         "products": filtered,
         "recommended": filtered[:8],
         "stores": stores,
-        "recommendation_reason": f"Tìm thấy {len(filtered)} sản phẩm duy nhất khớp từ khóa '{q_raw}'" if q_raw else "Đồng bộ trực tiếp từ JSON/SQLite (Đã lọc chống trùng lặp sản phẩm theo hãng)"
+        "recommendation_reason": f"Tìm thấy {len(filtered)} sản phẩm khớp thông minh với '{q_raw}'" if q_raw else "Đề xuất thông minh từ CSDL SQLite (Đã khử trùng lặp & chuẩn hóa 6 tiêu chí)"
     }), 200

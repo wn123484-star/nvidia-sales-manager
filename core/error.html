@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thông Báo Điều Hướng &amp; Trợ Lý Tìm Đường - Nivida Store</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/core/global.css">
+    <style>
+        .nv-error-hero-wrap {
+            position: relative;
+            border-radius: 24px;
+            overflow: hidden;
+            background: rgba(9, 14, 24, 0.88);
+            border: 2px solid rgba(118, 185, 0, 0.65);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 40px rgba(118, 185, 0, 0.16);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            color: #f8fafc;
+            padding: 36px 28px;
+            margin: 18px auto;
+            max-width: 960px;
+        }
+        #nvErrorPortalCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .nv-error-content-layer {
+            position: relative;
+            z-index: 2;
+        }
+        .nv-error-code-giant {
+            font-size: clamp(3.4rem, 7vw, 5.5rem);
+            font-weight: 900;
+            line-height: 1;
+            background: linear-gradient(135deg, #a3e635 0%, #38bdf8 50%, #facc15 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 6px 20px rgba(118, 185, 0, 0.35));
+        }
+        .nv-route-suggest-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            background: rgba(20, 30, 48, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            color: #f8fafc;
+            text-decoration: none;
+            transition: all 0.18s ease;
+        }
+        .nv-route-suggest-card:hover {
+            border-color: #76b900;
+            background: rgba(28, 42, 66, 0.96);
+            color: #a3e635;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(118, 185, 0, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container py-4">
+        <div class="nv-error-hero-wrap">
+            <canvas id="nvErrorPortalCanvas"></canvas>
+
+            <div class="nv-error-content-layer">
+                <div class="row g-4 align-items-center">
+                    <div class="col-lg-7">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="badge bg-warning text-dark fw-bold px-3 py-1" id="errStatusBadge">⚠️ MÃ NGOẠI LỆ: HTTP 404</span>
+                            <span class="badge bg-dark border border-secondary font-monospace" id="errRequestedPathBadge">/duong-dan-khong-ton-tai</span>
+                        </div>
+
+                        <div class="nv-error-code-giant mb-2" id="errGiantCodeText">404 LOST</div>
+                        <h3 class="fw-bold text-white mb-2" id="errHeadlineText">Liên Kết Không Tồn Tại Hoặc Đã Được Di Chuyển!</h3>
+                        <p class="small mb-3" style="color: #cbd5e1; line-height: 1.6;" id="errSubDescText">
+                            Đường dẫn bạn vừa truy cập không có trên hệ thống hoặc bị gõ sai chính tả. Đừng lo, Trợ lý Điều hướng thông minh đã tìm thấy các trang gần giống nhất cho bạn ngay bên dưới!
+                        </p>
+
+                        <!-- GỢI Ý ĐƯỜNG DẪN THÔNG MINH KHỚP VỚI URL GÕ SAI -->
+                        <div id="errSmartMatchBox" class="p-3 rounded-4 mb-3" style="background: rgba(118, 185, 0, 0.14); border: 1.5px dashed #76b900;">
+                            <div class="small fw-bold text-nvidia mb-1">💡 Gợi Ý Đường Dẫn Chính Xác Dành Cho Bạn:</div>
+                            <div id="errClosestRouteSlot"></div>
+                        </div>
+
+                        <!-- CỤM NÚT ĐIỀU HƯỚNG NHANH -->
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2 shadow">
+                                🏠 Quay Về Trang Chủ
+                            </a>
+                            <button type="button" class="btn btn-outline-light fw-bold px-3 py-2" onclick="if(window.history.length > 1) window.history.back(); else window.location.href='/services/home/index.html';">
+                                ⬅️ Quay Lại Trang Trước
+                            </button>
+                            <button type="button" class="btn btn-warning text-dark fw-bold px-3 py-2" onclick="if(typeof openMessengerWithTab==='function') openMessengerWithTab('cat');">
+                                🐾 Gọi Mèo Lỏng AI Dẫn Đường
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- CỘT PHẢI: TÌM KIẾM NHANH & DANH MỤC TRANG CHÍNH -->
+                    <div class="col-lg-5">
+                        <div class="p-3 rounded-4 border border-secondary border-opacity-50" style="background: rgba(15, 23, 42, 0.78);">
+                            <h6 class="fw-bold text-nvidia mb-2">🔍 Tìm Nhanh Sản Phẩm Hoặc Tính Năng</h6>
+                            <form onsubmit="handleErrorPageSearch(event)" class="d-flex gap-1 mb-3">
+                                <input type="search" id="errQuickSearchInput" class="form-control form-control-sm" style="background:#090d16;color:#fff;border-color:#76b900;" placeholder="Nhập tên sản phẩm (VD: RTX 4070, Bàn phím)...">
+                                <button type="submit" class="btn btn-nvidia btn-sm fw-bold px-3">Tìm</button>
+                            </form>
+
+                            <div class="small fw-bold text-light mb-2">🧭 Các Phân Hệ Trọng Tâm Trên Sàn:</div>
+                            <div class="d-flex flex-column gap-2">
+                                <a href="/services/cart_checkout/bank.html" class="nv-route-suggest-card py-2">
+                                    <span>🏦 Ngân Hàng Số NVIDIA PAY &amp; Nạp Tiền</span>
+                                    <span class="badge bg-nvidia text-dark">Mở ngay ➔</span>
+                                </a>
+                                <a href="/services/cart_checkout/checkout.html" class="nv-route-suggest-card py-2">
+                                    <span>💳 Cổng Thanh Toán Đơn Hàng &amp; Quét QR</span>
+                                    <span class="badge bg-info text-dark">Mở ngay ➔</span>
+                                </a>
+                                <a href="/services/vouchers_deals/vouchers.html" class="nv-route-suggest-card py-2">
+                                    <span>🎟️ Trung Tâm Săn Siêu Voucher</span>
+                                    <span class="badge bg-warning text-dark">Mở ngay ➔</span>
+                                </a>
+                                <a href="/services/minigame/farm.html" class="nv-route-suggest-card py-2">
+                                    <span>🌱 Nông Trại 7 Giống Cây Voucher</span>
+                                    <span class="badge bg-success">Mở ngay ➔</span>
+                                </a>
+                                <a href="/services/order_tracking/tracking.html" class="nv-route-suggest-card py-2">
+                                    <span>🚚 Tra Cứu Mã Vận Đơn NVX</span>
+                                    <span class="badge bg-secondary">Mở ngay ➔</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script src="/core/cat_widget.js"></script>
+    <script>
+        const VALID_PLATFORM_ROUTES = [
+            { url: '/services/home/index.html', title: '🏠 Trang Chủ Mua Sắm Nivida Store', keywords: ['home', 'index', 'trang-chu', 'shop', 'mua-sam'] },
+            { url: '/services/cart_checkout/bank.html', title: '🏦 Ngân Hàng Số NVIDIA PAY & Nạp Tiền Tự Do', keywords: ['bank', 'banks', 'ngan-hang', 'nap-tien', 'wallet', 'pay', 'qr'] },
+            { url: '/services/cart_checkout/checkout.html', title: '💳 Thanh Toán Đơn Hàng & Bảo Mật PIN 6 Số', keywords: ['checkout', 'thanh-toan', 'pay', 'order'] },
+            { url: '/services/cart_checkout/cart.html', title: '🛒 Giỏ Hàng Đa Ngành Của Bạn', keywords: ['cart', 'gio-hang', 'bag'] },
+            { url: '/services/vouchers_deals/vouchers.html', title: '🎟️ Trung Tâm Săn Siêu Voucher & Ví Ưu Đãi', keywords: ['voucher', 'vouchers', 'deal', 'ma-giam-gia', 'sale'] },
+            { url: '/services/minigame/farm.html', title: '🌱 Nông Trại Chăm Cây Săn Voucher & Siêu Xu', keywords: ['farm', 'tree', 'nong-trai', 'trong-cay'] },
+            { url: '/services/minigame/minigame.html', title: '🎡 Vòng Quay May Mắn & Điểm Danh Hàng Ngày', keywords: ['minigame', 'wheel', 'vong-quay', 'spin'] },
+            { url: '/services/pc_builder/pc-builder.html', title: '🛠️ Tự Build Cấu Hình PC & Kiểm Tra Nghẽn Cổ Chai', keywords: ['pc', 'build', 'builder', 'linh-kien'] },
+            { url: '/services/compare/compare.html', title: '⚖️ So Sánh Sản Phẩm 2 Luồng & Danh Sách Yêu Thích', keywords: ['compare', 'wishlist', 'so-sanh', 'yeu-thich'] },
+            { url: '/services/order_tracking/tracking.html', title: '🚚 Tra Cứu Vận Đơn NVIDIA XPRESS & Đền Bù SLA', keywords: ['track', 'tracking', 'order', 'van-don', 'don-hang'] },
+            { url: '/services/auth/auth.html', title: '🔑 Đăng Nhập, Đăng Ký & Khôi Phục Mật Khẩu OTP', keywords: ['auth', 'login', 'register', 'dang-nhap', 'dang-ky'] },
+            { url: '/services/auth/seller-auth.html', title: '🏪 Cổng Đăng Nhập & Mở Gian Hàng Đối Tác', keywords: ['seller-auth', 'kenh-nguoi-ban', 'mo-shop'] },
+            { url: '/services/seller/seller-dashboard.html', title: '📊 Kênh Người Bán — Quản Lý Kho & Vận Đơn NVX', keywords: ['seller', 'dashboard', 'quan-ly-shop'] },
+            { url: '/services/legal/terms.html', title: '📜 Điều Khoản Pháp Lý, Quy Chuẩn SOP & Bảo Lãnh', keywords: ['legal', 'terms', 'dieu-khoan', 'phap-ly', 'policy'] },
+            { url: '/services/admin_dispute/admin-center.html', title: '🛡️ Trung Tâm Quản Trị Admin & An Ninh Mạng 22 Lớp', keywords: ['admin', 'quantri', 'dispute', 'security'] },
+            { url: '/services/admin_dispute/arbitration-court.html', title: '⚖️ Cổng Phân Xử & Tòa Án Trọng Tài Doanh Nghiệp 3 Bên', keywords: ['court', 'arbitration', 'toa-an', 'phan-xu', 'tranh-chap'] },
+            { url: '/services/settings/settings.html', title: '⚙️ Cài Đặt Tài Khoản & Hồ Sơ Bảo Mật 100%', keywords: ['setting', 'settings', 'cai-dat', 'profile'] }
+        ];
+
+        function handleErrorPageSearch(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const q = (document.getElementById('errQuickSearchInput')?.value || '').trim();
+            window.location.href = `/services/home/index.html?q=${encodeURIComponent(q)}`;
+        }
+
+        function initErrorPageDiagnostics() {
+            const params = new URLSearchParams(window.location.search);
+            const injectedCode = window.__NVX_ERROR_CODE || params.get('code') || '404';
+            const rawPath = window.__NVX_ERROR_PATH || params.get('path') || window.location.pathname;
+
+            const badgeEl = document.getElementById('errStatusBadge');
+            const pathEl = document.getElementById('errRequestedPathBadge');
+            const giantEl = document.getElementById('errGiantCodeText');
+            const headEl = document.getElementById('errHeadlineText');
+
+            if (pathEl) pathEl.textContent = rawPath;
+            if (giantEl) giantEl.textContent = `${injectedCode} ERROR`;
+            if (badgeEl) badgeEl.textContent = `⚠️ MÃ NGOẠI LỆ: HTTP ${injectedCode}`;
+
+            if (String(injectedCode) === '403') {
+                if (headEl) headEl.textContent = 'Truy Cập Bị Từ Chối Bởi Tường Lửa Bảo Mật WAF!';
+            } else if (String(injectedCode) === '500') {
+                if (headEl) headEl.textContent = 'Hệ Thống Đang Tự Phục Hồi Ngoại Lệ Máy Chủ!';
+            }
+
+            /* Tìm đường dẫn khớp nhất với URL người dùng gõ sai */
+            const lowPath = String(rawPath || '').toLowerCase();
+            let bestMatch = VALID_PLATFORM_ROUTES[0];
+            let bestScore = 0;
+
+            VALID_PLATFORM_ROUTES.forEach(rt => {
+                let score = 0;
+                rt.keywords.forEach(kw => {
+                    if (lowPath.includes(kw)) score += 10;
+                });
+                const rtParts = rt.url.toLowerCase().replace('.html', '').split('/');
+                rtParts.forEach(part => {
+                    if (part && lowPath.includes(part)) score += 6;
+                });
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMatch = rt;
+                }
+            });
+
+            const slot = document.getElementById('errClosestRouteSlot');
+            if (slot && bestMatch) {
+                slot.innerHTML = `
+                    <a href="${bestMatch.url}" class="nv-route-suggest-card mt-1" style="border-color:#76b900;">
+                        <div>
+                            <div class="fw-bold text-white">${bestMatch.title}</div>
+                            <small class="font-monospace" style="color:#a3e635;">${bestMatch.url}</small>
+                        </div>
+                        <span class="btn btn-nvidia btn-sm fw-bold text-nowrap">Chuyển Tới Ngay ➔</span>
+                    </a>
+                `;
+            }
+        }
+
+        function initErrorPortalCanvas() {
+            const canvas = document.getElementById('nvErrorPortalCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const resize = () => {
+                const r = canvas.parentElement.getBoundingClientRect();
+                canvas.width = Math.max(320, r.width);
+                canvas.height = Math.max(380, r.height);
+            };
+            resize();
+            window.addEventListener('resize', resize);
+
+            const rings = Array.from({ length: 4 }, (_, i) => ({
+                radius: 45 + i * 38,
+                speed: (i % 2 === 0 ? 1 : -1) * (0.008 + i * 0.003),
+                angle: i * 0.9
+            }));
+
+            const stars = Array.from({ length: 45 }, () => ({
+                x: Math.random(),
+                y: Math.random(),
+                r: 0.8 + Math.random() * 1.8,
+                phase: Math.random() * Math.PI * 2
+            }));
+
+            let tick = 0;
+            function loop() {
+                tick += 0.016;
+                const w = canvas.width, h = canvas.height;
+                ctx.clearRect(0, 0, w, h);
+
+                /* Vẽ sao lấp lánh và cổng không gian Radar ở góc trái */
+                for (const st of stars) {
+                    ctx.fillStyle = `rgba(163, 230, 53, ${(0.18 + 0.45 * Math.abs(Math.sin(tick * 2 + st.phase))).toFixed(2)})`;
+                    ctx.beginPath();
+                    ctx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                const cx = w * 0.25;
+                const cy = h * 0.42;
+                const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 180);
+                glow.addColorStop(0, 'rgba(118, 185, 0, 0.22)');
+                glow.addColorStop(0.5, 'rgba(56, 189, 248, 0.10)');
+                glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 180, 0, Math.PI * 2);
+                ctx.fill();
+
+                for (const rg of rings) {
+                    rg.angle += rg.speed;
+                    ctx.save();
+                    ctx.translate(cx, cy);
+                    ctx.rotate(rg.angle);
+                    ctx.strokeStyle = 'rgba(118, 185, 0, 0.28)';
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash([12, 8]);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rg.radius, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                requestAnimationFrame(loop);
+            }
+            loop();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initErrorPageDiagnostics();
+            initErrorPortalCanvas();
+        });
+    </script>
+</body>
+</html>

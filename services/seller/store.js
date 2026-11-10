@@ -1,5 +1,6 @@
 let __currentStoreSellerId = 1;
 let __storeProductsCache = [];
+let __storeCurrentAccent = '#76b900';
 
 const STORE_BRAND_NAMES_MAP = {
     1: "ASUS ROG Official Mall",
@@ -15,15 +16,12 @@ const STORE_BRAND_NAMES_MAP = {
 async function initSellerStorefront() {
     const params = new URLSearchParams(window.location.search);
     __currentStoreSellerId = Number(params.get('seller_id') || params.get('id') || 1);
-    renderStoreVouchersStrip();
-    await reloadStorefrontProducts();
-
-    const currentUser = typeof getAuthUser === 'function' ? getAuthUser() : null;
     const editLink = document.getElementById('editStoreCustomLink');
-    if (editLink && currentUser && (Number(currentUser.id) === Number(__currentStoreSellerId) || currentUser.role === 'admin')) {
-        editLink.classList.remove('d-none');
+    if (editLink) {
         editLink.href = `/services/seller/store-customization.html?seller_id=${__currentStoreSellerId}`;
     }
+    renderStoreVouchersStrip();
+    await reloadStorefrontProducts();
 }
 
 function renderStoreVouchersStrip() {
@@ -68,22 +66,101 @@ async function claimShopVoucherQuick(code) {
     } catch (e) {}
 }
 
+function applyCustomStoreVisualTheme(storeInfo, auditLogs) {
+    const brandTitle = storeInfo.store_name || STORE_BRAND_NAMES_MAP[__currentStoreSellerId] || `Nvidia Partner Flagship #${__currentStoreSellerId}`;
+    const brandSlogan = storeInfo.slogan || 'Gian hàng chính hãng phân phối linh kiện phần cứng cao cấp.';
+    const brandTheme = storeInfo.theme_color || 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #15803d 100%)';
+    const accent = storeInfo.accent_color || '#76b900';
+    const bgUrl = (storeInfo.bg_image_url || '').trim();
+    __storeCurrentAccent = accent;
+
+    const titleEl = document.getElementById('storeBannerTitle');
+    if (titleEl) { titleEl.textContent = brandTitle; titleEl.style.color = accent; }
+    const sloganEl = document.getElementById('storeBannerSlogan');
+    if (sloganEl) sloganEl.textContent = brandSlogan;
+
+    const verBadge = document.getElementById('storePolicyVerBadge');
+    if (verBadge) verBadge.textContent = `📜 Chính sách v${storeInfo.policy_version || 1} (Cập nhật: ${String(storeInfo.updated_at || '').slice(0, 10)})`;
+
+    const marqueeEl = document.getElementById('storeWelcomeMarquee');
+    if (marqueeEl && storeInfo.welcome_msg) marqueeEl.textContent = '🔥 ' + storeInfo.welcome_msg;
+
+    const wEl = document.getElementById('storeLiveWarrantyText');
+    if (wEl && storeInfo.warranty_policy) wEl.textContent = storeInfo.warranty_policy;
+    const rEl = document.getElementById('storeLiveReturnText');
+    if (rEl && storeInfo.return_policy) rEl.textContent = storeInfo.return_policy;
+    const sEl = document.getElementById('storeLiveShippingText');
+    if (sEl && storeInfo.shipping_commitment) sEl.textContent = storeInfo.shipping_commitment;
+
+    const heroBanner = document.getElementById('storeDynamicHeroBanner');
+    if (heroBanner) {
+        heroBanner.style.background = brandTheme;
+        heroBanner.style.borderColor = accent;
+    }
+
+    const bodyEl = document.getElementById('storePageBody') || document.body;
+    if (bgUrl) {
+        bodyEl.style.backgroundImage = `linear-gradient(180deg, rgba(7,11,18,0.82) 0%, rgba(11,15,25,0.90) 100%), url('${bgUrl}')`;
+        bodyEl.style.backgroundSize = 'cover';
+        bodyEl.style.backgroundAttachment = 'fixed';
+    }
+
+    const logsBox = document.getElementById('publicStorePolicyLogsList');
+    if (logsBox) {
+        if (!Array.isArray(auditLogs) || !auditLogs.length) {
+            logsBox.innerHTML = `<div class="p-2 rounded border text-muted">Phiên bản v1 (Chính sách gốc từ ngày mở gian hàng): ${storeInfo.warranty_policy || 'Bảo hành 36 tháng'}</div>`;
+        } else {
+            logsBox.innerHTML = auditLogs.map(l => `
+                <div class="p-2 rounded border mb-2" style="background: rgba(118,185,0,0.05);">
+                    <div class="d-flex justify-content-between">
+                        <span class="badge bg-nvidia">Phiên bản v${l.version}</span>
+                        <small class="text-muted font-monospace">🕒 ${l.created_at}</small>
+                    </div>
+                    <div class="fw-bold text-warning mt-1">${l.change_summary}</div>
+                    <div class="text-muted" style="font-size:11px;">🛡️ BH: ${l.warranty_policy} | 🔄 Đổi trả: ${l.return_policy}</div>
+                </div>
+            `).join('');
+        }
+    }
+}
+
+async function verifyStorePolicyForBuyerOrder() {
+    const oDate = document.getElementById('buyerVerifyOrderDate')?.value || '';
+    const oId = document.getElementById('buyerVerifyOrderId')?.value || '';
+    const box = document.getElementById('buyerPolicyMatchResult');
+    try {
+        const res = await fetch(`/api/seller/store-customization/match-order?seller_id=${__currentStoreSellerId}&order_date=${encodeURIComponent(oDate)}&order_id=${encodeURIComponent(oId)}`);
+        const data = await res.json();
+        if (box && data.matched_policy) {
+            const mp = data.matched_policy;
+            box.innerHTML = `
+                <div class="fw-bold text-nvidia mb-1">✅ Khớp Chính Sách Phiên Bản v${mp.version || 1} (Có hiệu lực lúc: ${mp.created_at || 'Khi đặt đơn'})</div>
+                <div>• <strong>Cam kết Bảo hành:</strong> ${mp.warranty_policy}</div>
+                <div>• <strong>Chính sách Đổi trả:</strong> ${mp.return_policy}</div>
+                <div>• <strong>Cam kết Giao hàng:</strong> ${mp.shipping_commitment}</div>
+            `;
+        }
+    } catch (e) {}
+}
+window.verifyStorePolicyForBuyerOrder = verifyStorePolicyForBuyerOrder;
+
 async function reloadStorefrontProducts() {
     const q = (document.getElementById('storeSearchInput')?.value || '').trim();
     const cat = (document.getElementById('storeCategoryFilter')?.value || '').trim();
     const sortBy = (document.getElementById('storeSortSelect')?.value || 'bestseller').trim();
     const grid = document.getElementById('storeProductsGrid');
     const countBadge = document.getElementById('storeProductCountBadge');
-    const heroBanner = document.getElementById('storeDynamicHeroBanner');
 
     try {
         const res = await fetch(`/api/seller/storefront/${__currentStoreSellerId}?category=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}&sort_by=${encodeURIComponent(sortBy)}`);
         let products = [];
         let storeInfo = {};
+        let auditLogs = [];
         if (res.ok) {
             const data = await res.json();
             products = data.products || [];
             storeInfo = data.store || data.seller || {};
+            auditLogs = data.audit_logs || [];
         }
         if (!products.length) {
             const fallbackRes = await fetch(`/api/home/products?category=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}`);
@@ -92,45 +169,51 @@ async function reloadStorefrontProducts() {
         }
 
         __storeProductsCache = products;
-        const brandTitle = storeInfo.store_name || storeInfo.company_name || 'ASUS ROG Official Mall';
-        const brandSlogan = storeInfo.slogan || 'Gian hàng chính hãng phân phối linh kiện phần cứng cao cấp.';
-        const brandTheme = storeInfo.theme_color || 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #15803d 100%)';
-
-        const titleEl = document.getElementById('storeBannerTitle');
-        if (titleEl) titleEl.textContent = brandTitle;
-        const sloganEl = document.getElementById('storeBannerSlogan');
-        if (sloganEl) sloganEl.textContent = brandSlogan;
-        if (heroBanner) heroBanner.style.background = brandTheme;
+        applyCustomStoreVisualTheme(storeInfo, auditLogs);
         if (countBadge) countBadge.textContent = `${products.length} sản phẩm`;
 
         if (!grid) return;
-        grid.innerHTML = products.map(p => {
+        const brandTitle = storeInfo.store_name || STORE_BRAND_NAMES_MAP[__currentStoreSellerId] || 'ASUS ROG Official Mall';
+
+        grid.innerHTML = products.map((p) => {
             const imgUrl = typeof getProductImageUrl === 'function' ? getProductImageUrl(p) : (p.image_url || '/assets/icons/icon.png');
+            const price = Number(p.price || 0);
+            const oldPrice = Number(p.old_price) > price ? Number(p.old_price) : Math.round((price * 1.18) / 10000) * 10000;
+            const discountPct = oldPrice > price && price > 0 ? Math.max(5, Math.round(((oldPrice - price) / oldPrice) * 100)) : 15;
+            const detailUrl = `/services/product/product-detail.html?id=${p.id}`;
+
             return `
-                <div class="col-6 col-md-4 col-lg-3">
-                    <div class="nv-adaptive-card h-100 overflow-hidden d-flex flex-column justify-content-between nv-product-card" data-product-id="${p.id}" data-product-name="${(p.name || '').replace(/"/g, '&quot;')}">
+                <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                    <div class="nv-adaptive-card h-100 overflow-hidden d-flex flex-column justify-content-between nv-product-card" style="border-color: ${__storeCurrentAccent}44 !important;" data-product-id="${p.id}" data-product-name="${(p.name || '').replace(/"/g, '&quot;')}">
                         <div>
-                            <a href="/services/product/product-detail.html?id=${p.id}">
-                                <img src="${imgUrl}" alt="${p.name}" class="w-100" style="height: 180px; object-fit: cover;">
-                            </a>
-                            <div class="p-3 pb-0">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="badge bg-danger" style="font-size:10px;">👑 ${brandTitle.slice(0, 18)}</span>
-                                    <span class="badge bg-success" style="font-size:10px;">🛡️ Minh bạch 100%</span>
+                            <div class="position-relative">
+                                <a href="${detailUrl}">
+                                    <img src="${imgUrl}" alt="${p.name}" class="w-100" style="height: 145px; object-fit: cover;">
+                                </a>
+                                <div class="position-absolute top-0 start-0 m-1 d-flex gap-1">
+                                    <span class="badge bg-danger" style="font-size:9px;">👑 ${brandTitle.slice(0, 12)}</span>
+                                    <span class="badge bg-warning text-dark fw-bold" style="font-size:9px;">-${discountPct}%</span>
                                 </div>
-                                <a href="/services/product/product-detail.html?id=${p.id}" class="fw-bold text-decoration-none d-block text-truncate mb-1" title="${p.name}">${p.name}</a>
-                                <div class="small text-muted mb-2">ĐVT: <strong>${p.unit || 'Chiếc'}</strong> • BH: <strong>${p.warranty || '36 tháng'}</strong></div>
+                            </div>
+                            <div class="p-2 pb-0">
+                                <a href="${detailUrl}" class="fw-bold text-decoration-none nv-card-6col-title mb-1" title="${p.name}">${p.name}</a>
+                                <div class="text-muted mb-1" style="font-size:10.5px;">ĐVT: <strong>${p.unit || 'Chiếc'}</strong> • BH: <strong>${p.warranty || '36T'}</strong></div>
+                                <div class="nv-promo-ribbon mb-1 text-truncate">
+                                    🎟️ KM Shop: Giảm 100K • Freeship NVX
+                                </div>
                             </div>
                         </div>
-                        <div class="p-3 pt-0">
-                            <div class="d-flex justify-content-between align-items-baseline mb-2">
-                                <span class="fw-bold fs-6 text-nvidia">${formatVND(p.price)}</span>
-                                <small class="text-muted">⭐ ${Number(p.rating || 4.9).toFixed(1)}</small>
+                        <div class="p-2 pt-1">
+                            <div class="mb-1">
+                                <div class="fw-bold" style="color: ${__storeCurrentAccent}; font-size:13.5px;">${formatVND(price)}</div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <del class="text-muted" style="font-size:10px;">${formatVND(oldPrice)}</del>
+                                    <small class="text-muted" style="font-size:10px;">⭐${Number(p.rating || 4.9).toFixed(1)}</small>
+                                </div>
                             </div>
-                            <div class="d-flex gap-1">
-                                <button type="button" class="btn btn-nvidia btn-sm flex-fill fw-bold" onclick="addStoreItemToCart(${p.id})">+ Giỏ hàng</button>
-                                <a href="/services/product/product-detail.html?id=${p.id}" class="btn btn-outline-secondary btn-sm">Chi tiết</a>
-                            </div>
+                            <a href="${detailUrl}" class="btn btn-nvidia btn-sm w-100 fw-bold py-1" style="font-size:11px;">
+                                🔍 Xem &amp; Chọn Loại
+                            </a>
                         </div>
                     </div>
                 </div>

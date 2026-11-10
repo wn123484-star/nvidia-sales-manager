@@ -3,237 +3,116 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nivida - Sàn Thương Mại Công Nghệ &amp; Đời Sống</title>
+    <title>Nivida Store — Sàn Thương Mại Công Nghệ &amp; Đời Sống Minh Bạch 6 Tiêu Chí</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/home/home.css">
 </head>
 <body>
     <div id="header-placeholder"></div>
-    <main class="container py-3">
-        <div id="guestWelcomePromoBanner" class="p-3 mb-3 rounded-3 text-white d-none" style="background: linear-gradient(90deg, rgb(27, 67, 50) 0%, rgb(78, 131, 0) 65%, rgb(118, 185, 0) 100%); border: 1px solid rgb(165, 233, 79);">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <div>
-                    <span class="badge bg-warning text-dark fw-bold me-2">QUÀ TẶNG THÀNH VIÊN MỚI</span>
-                    <strong>Đăng ký tài khoản nhận ngay 100.000 Xu + Voucher 100.000 Xu &amp; 3 Lượt Quay May Mắn!</strong>
-                    <span class="small d-block opacity-90">Thoải mái xem hàng và thêm vào giỏ hàng trước, hoặc đăng ký nhanh để tham gia Trồng Cây Săn Voucher.</span>
-                </div>
-                <a href="/services/auth/auth.html?tab=register" class="btn btn-warning btn-sm fw-bold text-dark px-3">🎁 Đăng Ký Nhận 100K Xu</a>
-            </div>
-        </div>
 
-        <section id="activeEventHeroBanner" class="mb-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge bg-dark text-warning fw-bold px-3 py-1" id="bannerCampaignCode">🔥 THÔNG BÁO SÀN NVIDIA STORE</span>
-                <span class="badge bg-light text-dark fw-bold">🛡️ Bảo vệ Escrow 100%</span>
-            </div>
-            <h4 class="fw-bold m-0 text-white" id="bannerCampaignTitle">Siêu Hội Công Nghệ &amp; Đời Sống — Tặng Ngay Voucher 100.000đ &amp; Miễn Phí Ship Hỏa Tốc</h4>
-            <div class="small text-white opacity-90 mt-1" id="bannerCampaignDesc">
-                Áp dụng đồng thời Xu tích lũy + Voucher Gian hàng. Tự động đền bù mã HOATOC50K nếu đơn hàng giao trễ cam kết SLA!
-            </div>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="#allProductsSection" class="btn btn-dark btn-sm fw-bold px-3 py-2">🛒 Săn Deal Ngay</a>
-            <a href="/services/vouchers_deals/vouchers.html" class="btn btn-warning btn-sm fw-bold text-dark px-3 py-2">🎟️ Kho Voucher</a>
-        </div>
-    </div>
-</section>
-
-        <section id="customSellerBannerBox" class="mb-3 d-none"></section>
-
-        <div class="row g-3 mb-3">
-            <div class="col-lg-8">
-                <div id="mainHeroBox" class="rounded-4 p-4 h-100 d-flex flex-column justify-content-between shadow-sm">
-    <div>
-        <span id="heroEventBadge" class="badge bg-warning text-dark fw-bold mb-2 px-3 py-2">MUA SẮM ĐA NGÀNH HÀNG &amp; CÔNG NGHỆ</span>
-        <h2 id="heroEventTitle" class="fw-bold mb-2">Thiết Bị Công Nghệ, Gia Dụng &amp; Phụ Kiện Đời Sống</h2>
-        <p id="heroEventSlogan" class="mb-4">Quy tụ hệ thống Shop Mall, Shop Yêu Thích và các Gian hàng uy tín. Áp dụng trực tiếp Xu + Mã Giảm Giá khi thanh toán, giao hàng nhanh kèm chính sách tặng Voucher Ship Hỏa Tốc nếu giao trễ.</p>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-warning btn-sm fw-bold text-dark px-3 py-2" onclick="triggerAiCatCatchVisibleProduct()">🐾 Mèo AI Bắt SP Trên Màn Hình Vào Giỏ</button>
-        <a href="/services/minigame/farm.html" class="btn btn-nvidia btn-sm px-3 py-2">🌱 Vào Nông Trại Cây Voucher (0 Xu)</a>
-        <a href="/services/minigame/minigame.html" class="btn btn-outline-light btn-sm px-3 py-2">🎡 Vòng Quay May Mắn</a>
-        <a href="/services/pc_builder/pc-builder.html" class="btn btn-outline-light btn-sm px-3 py-2">🛠️ Tự Build Cấu Hình PC</a>
-        <a href="/services/cart_checkout/checkout.html?mode=mobile_app" class="btn btn-info btn-sm fw-bold text-dark px-3 py-2">📱 App Mua Hàng &amp; Quét QR</a>
-        <a href="/services/order_tracking/shipper.html" class="btn btn-outline-light btn-sm px-3 py-2">🚚 Kênh Shipper (Đang PT)</a>
-    </div>
-</div>
-            </div>
-            <div class="col-lg-4 d-flex flex-column gap-2">
-                <div class="sub-promo-card rounded-3 p-3 text-white flex-fill d-flex flex-column justify-content-between" style="border-left: 4px solid rgb(245, 158, 11);">
-                    <div>
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="badge bg-warning text-dark">NHIỆM VỤ HÀNG NGÀY</span>
-                            <span class="badge bg-dark text-nvidia" id="homeBrowseTimerBadge">⏱ 0/30s</span>
-                        </div>
-                        <h6 class="fw-bold mb-1">Xem Sản Phẩm Nhận Lượt Quay</h6>
-                        <p class="small mb-2 text-secondary" id="homeBrowseMissionText">Dạo xem sản phẩm đủ 30 giây để nhận +2 Lượt quay &amp; +5.000 Xu miễn phí!</p>
+    <main class="nvidia-header-shell py-3">
+        <div id="mainHeroBox" class="p-3 mb-3 rounded-4 shadow-sm" style="background: linear-gradient(135deg, #090d16 0%, #1e293b 60%, #14532d 100%); border: 1.5px solid #76b900; color: #f8fafc;">
+            <div class="row g-3 align-items-center">
+                <div class="col-lg-7">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span class="badge bg-nvidia text-dark fw-bold" id="heroEventBadge">🔥 ĐẠI TIỆC CÔNG NGHỆ &amp; ĐỜI SỐNG</span>
+                        <span class="badge bg-dark border border-secondary">🛡️ Bảo lãnh Escrow 100%</span>
+                        <span class="badge bg-warning text-dark fw-bold">🚚 Đền bù 50K nếu trễ SLA</span>
                     </div>
-                    <div class="d-flex gap-2">
-                        <a href="/services/minigame/minigame.html" class="btn btn-nvidia btn-sm flex-fill">🎡 Quay Thưởng</a>
-                        <a href="/services/minigame/farm.html" class="btn btn-outline-warning btn-sm">🌱 Vườn Voucher</a>
-                    </div>
+                    <h4 class="fw-bold text-nvidia mb-1" id="heroEventTitle">Sàn Mua Sắm Minh Bạch 6 Tiêu Chí — Chọn Phân Loại &amp; Áp Mã Trực Tiếp</h4>
+                    <p class="small text-light opacity-90 mb-0" id="heroEventSlogan">
+                        Mọi sản phẩm đều niêm yết rõ Đơn vị tính, Hạn bảo hành, Khuyến mãi của Gian hàng và Lịch sử giá chống tăng giá ảo.
+                    </p>
                 </div>
-                <div class="sub-promo-card rounded-3 p-3 text-white flex-fill d-flex flex-column justify-content-center">
-                    <span class="badge bg-info text-dark align-self-start mb-1">GIAO HÀNG ĐÚNG HẸN &amp; ĐỔI TRẢ DỄ DÀNG</span>
-                    <h6 class="fw-bold mb-1">Theo Dõi Thời Gian Nhận Hàng Trực Tuyến</h6>
-                    <p class="small mb-1 text-secondary">Bảo hành theo đúng cam kết của từng Shop. Tặng ngay Voucher Ship Hỏa Tốc nếu đơn giao trễ hẹn.</p>
-                    <a href="/services/order_tracking/tracking.html" class="text-nvidia fw-bold small text-decoration-none">Tra Cứu Đơn Hàng Ngay →</a>
+                <div class="col-lg-5">
+                    <div class="d-flex flex-wrap justify-content-lg-end gap-2">
+                        <button type="button" class="btn btn-warning text-dark btn-sm fw-bold px-3 py-2" onclick="executeGlobalCatSearchBarHunt('mua 2 RTX 4070')">
+                            🐾 Mèo AI Gắp Nhanh SP
+                        </button>
+                        <a href="/services/minigame/farm.html" class="btn btn-nvidia btn-sm fw-bold px-3 py-2">
+                            🌱 Trồng Cây Săn Voucher 200K
+                        </a>
+                        <a href="/services/pc_builder/pc-builder.html" class="btn btn-outline-info btn-sm fw-bold px-3 py-2">
+                            🛠️ Tự Build PC
+                        </a>
+                        <a href="/services/vouchers_deals/vouchers.html" class="btn btn-outline-light btn-sm px-3 py-2">
+                            🎟️ Kho Voucher
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <section id="featuredStoresStripSection" class="mb-3">
-            <div class="bg-surface border p-3 rounded-3 shadow-sm">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                    <div>
-                        <span class="badge bg-nvidia me-1">GIAN HÀNG NỔI BẬT</span>
-                        <strong class="small">Khám phá các Gian hàng: Shop Mall • Shop Yêu Thích • Shop Thường</strong>
-                    </div>
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="resetHomeFilters()">Xem tất cả sản phẩm</button>
-                </div>
-                <div id="homeStoresStrip" class="d-flex flex-wrap gap-2"></div>
-            </div>
-        </section>
-
-        <section id="voucherStripSection" class="mb-3">
-            <div class="row g-2" id="homeVoucherStrip"></div>
-        </section>
-
-        <section id="smartRecommendSection" class="mb-4">
-            <div class="bg-surface border p-3 rounded-3 shadow-sm">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 border-bottom pb-2">
-                    <div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-nvidia">GỢI Ý HÔM NAY</span>
-                            <h5 class="fw-bold m-0">✨ Sản Phẩm Đề Xuất Dành Cho Bạn</h5>
-                        </div>
-                        <small class="text-muted" id="recommendationReasonText">Các mặt hàng được yêu thích và phù hợp với nhu cầu mua sắm của bạn</small>
-                    </div>
-                    <div class="d-flex flex-wrap gap-1">
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="quickCategoryFilter('')">Tất cả</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="quickCategoryFilter('gpu')">🖥 Linh kiện &amp; GPU</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="quickCategoryFilter('keyboard')">⌨️ Phím &amp; Chuột</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="quickCategoryFilter('headphones')">🎧 Tai nghe</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="quickCategoryFilter('watch')">⌚ Đồng hồ &amp; Sức khỏe</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="quickCategoryFilter('speaker')">🔊 Gia dụng &amp; Đèn Decor</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="quickCategoryFilter('bag')">🎒 Balo &amp; Phụ kiện</button>
-                    </div>
-                </div>
-                <div id="recommendedProductGrid" class="row g-3"></div>
-            </div>
-        </section>
-
-        <section id="personalHistorySection" class="mb-4 d-none">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <h5 class="fw-bold m-0 text-nvidia">🕒 Sản Phẩm Từng Mua &amp; Vừa Xem</h5>
-                <button class="btn btn-outline-secondary btn-sm py-0" onclick="clearViewedHistory()">Xóa lịch sử</button>
-            </div>
-            <div id="personalHistoryGrid" class="row g-3"></div>
-        </section>
-
-        <section id="flashSaleSection" class="mb-4 d-none">
-            <div class="bg-surface border p-2 px-3 mb-2 d-flex flex-wrap justify-content-between align-items-center">
+        <section class="nv-adaptive-card p-3 mb-3 shadow-sm">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <div class="d-flex align-items-center gap-2">
-                    <h5 class="fw-bold text-nvidia m-0">⚡ ƯU ĐÃI GIỜ VÀNG (FLASH SALE)</h5>
-                    <div class="d-flex align-items-center gap-1 fw-bold small">
-                        <span class="badge bg-dark" id="cdHours">02</span>:
-                        <span class="badge bg-dark" id="cdMins">45</span>:
-                        <span class="badge bg-dark" id="cdSecs">19</span>
-                    </div>
+                    <span class="badge bg-nvidia">GIAN HÀNG CHÍNH HÃNG</span>
+                    <strong class="small">6 Gian Hàng Flagship &amp; Yêu Thích Nổi Bật</strong>
                 </div>
-                <a href="/services/vouchers_deals/vouchers.html" class="small text-nvidia fw-bold text-decoration-none">Săn thêm Voucher →</a>
+                <div class="d-flex gap-2 align-items-center">
+                    <span class="small text-muted d-none d-md-inline">Click vào gian hàng để xem ưu đãi riêng</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0" style="font-size: 11px;" onclick="resetHomeAllFilters()">Xem tất cả SP</button>
+                </div>
             </div>
-            <div id="flashSaleGrid" class="row g-3"></div>
+            <div id="homeStoresStrip" class="row g-2 mb-2"></div>
+            <div id="homeVoucherStrip" class="row g-2 pt-2 border-top"></div>
         </section>
 
-        <section id="allProductsSection" class="mb-5">
-    <div class="card border-0 shadow-sm rounded-4 p-3 mb-4">
-        <form onsubmit="applyHomeFilters(event)" class="row g-2 align-items-end">
-            <div class="col-6 col-md-2">
-                <label class="form-label small fw-bold mb-1">Ngành hàng</label>
-                <select id="homeFilterCategory" class="form-select form-select-sm">
-                    <option value="">Tất cả ngành</option>
-                    <option value="gpu">Card đồ họa (GPU)</option>
-                    <option value="cpu">Vi xử lý (CPU)</option>
-                    <option value="mainboard">Mainboard</option>
-                    <option value="ram">RAM &amp; SSD</option>
-                    <option value="keyboard">Bàn phím &amp; Chuột</option>
-                    <option value="monitor">Màn hình</option>
-                    <option value="fashion">Balo &amp; Phụ kiện</option>
-                    <option value="home_living">Đèn &amp; Gia dụng</option>
-                    <option value="health_care">Chăm sóc sức khỏe</option>
-                </select>
-            </div>
-            <div class="col-6 col-md-2">
-                <label class="form-label small fw-bold mb-1">Phân hạng Shop</label>
-                <select id="homeFilterShopTier" class="form-select form-select-sm">
-                    <option value="">Mọi Gian Hàng</option>
-                    <option value="mall">👑 Chỉ Shop Mall</option>
-                    <option value="favorite">⭐ Shop Yêu Thích</option>
-                    <option value="standard">🏪 Shop Thường</option>
-                </select>
-            </div>
-            <div class="col-6 col-md-2">
-                <label class="form-label small fw-bold mb-1">Khoảng giá</label>
-                <select id="filterPriceRange" class="form-select form-select-sm">
-                    <option value="">Mọi mức giá</option>
-                    <option value="0-500000">Dưới 500.000đ</option>
-                    <option value="300000-20000000">300K - 20 Triệu</option>
-                    <option value="20000000-999999999">Trên 20 Triệu</option>
-                </select>
-            </div>
-            <div class="col-6 col-md-2">
-                <label class="form-label small fw-bold mb-1">Đánh giá</label>
-                <select id="filterRating" class="form-select form-select-sm">
-                    <option value="">Mọi số sao</option>
-                    <option value="4.5">Từ 4.5 ⭐ trở lên</option>
-                    <option value="4.8">Từ 4.8 ⭐ trở lên</option>
-                </select>
-            </div>
-            <div class="col-6 col-md-2">
-                <label class="form-label small fw-bold mb-1">Sắp xếp theo</label>
-                <select id="homeFilterSortBy" class="form-select form-select-sm">
-                    <option value="popular">Phổ biến &amp; Minh bạch</option>
-                    <option value="price_asc">Giá thấp đến cao</option>
-                    <option value="price_desc">Giá cao xuống thấp</option>
-                    <option value="rating_desc">Đánh giá cao nhất</option>
-                </select>
-            </div>
-            <div class="col-6 col-md-2 d-flex gap-1">
-                <div class="form-check me-2 align-self-center">
-                    <input class="form-check-input" type="checkbox" id="homeFilterFlashOnly">
-                    <label class="form-check-label small fw-semibold" for="homeFilterFlashOnly">⚡ Sale</label>
+        <section id="allProductsSection" class="nv-adaptive-card p-3 shadow-sm">
+            <div class="row g-2 align-items-center border-bottom pb-3 mb-3">
+                <div class="col-lg-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-nvidia">KỆ HÀNG 6 CỘT</span>
+                        <h5 class="fw-bold m-0">✨ Danh Mục Sản Phẩm Chính Hãng</h5>
+                    </div>
+                    <small class="text-muted" id="recommendationReasonText">Bấm vào sản phẩm để xem khuyến mãi của Shop và chọn phân loại trước khi bỏ giỏ</small>
                 </div>
-                <button type="submit" class="btn btn-nvidia btn-sm flex-fill">Lọc</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetHomeFilters()">Đặt lại</button>
+
+                <div class="col-lg-8">
+                    <div class="d-flex flex-wrap justify-content-lg-end gap-2 align-items-center">
+                        <select id="homeFilterCategory" class="form-select form-select-sm" style="width: 165px;" onchange="loadProducts()">
+                            <option value="">Tất cả ngành hàng</option>
+                            <option value="gpu">Card đồ họa (GPU)</option>
+                            <option value="cpu">Vi xử lý (CPU)</option>
+                            <option value="mainboard">Mainboard</option>
+                            <option value="ram">RAM &amp; SSD</option>
+                            <option value="monitor">Màn hình</option>
+                            <option value="keyboard">Bàn phím</option>
+                            <option value="mouse">Chuột Gaming</option>
+                            <option value="headphones">Tai nghe</option>
+                            <option value="home_living">Đèn &amp; Gia dụng</option>
+                            <option value="health_care">Đồng hồ &amp; Sức khỏe</option>
+                            <option value="fashion">Balo &amp; Phụ kiện</option>
+                        </select>
+
+                        <select id="homeFilterShopTier" class="form-select form-select-sm" style="width: 145px;" onchange="loadProducts()">
+                            <option value="">Mọi phân hạng Shop</option>
+                            <option value="mall">👑 Shop Mall</option>
+                            <option value="favorite">⭐ Shop Yêu Thích</option>
+                        </select>
+
+                        <select id="homeFilterSortBy" class="form-select form-select-sm" style="width: 155px;" onchange="loadProducts()">
+                            <option value="popular">Phổ biến &amp; Bán chạy</option>
+                            <option value="price_asc">Giá: Thấp ➔ Cao</option>
+                            <option value="price_desc">Giá: Cao ➔ Thấp</option>
+                            <option value="rating_desc">Đánh giá cao nhất</option>
+                        </select>
+
+                        <div class="form-check form-switch m-0 ms-1">
+                            <input class="form-check-input" type="checkbox" id="homeFilterFlashSale" onchange="loadProducts()">
+                            <label class="form-check-label small fw-bold text-warning" for="homeFilterFlashSale">⚡ Flash Sale</label>
+                        </div>
+
+                        <span class="badge bg-dark border border-secondary py-2 px-2" id="homeTotalProductsBadge">0 SP</span>
+                    </div>
+                </div>
             </div>
-        </form>
-    </div>
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <span class="badge bg-nvidia me-2">DANH MỤC SẢN PHẨM</span>
-            <h5 class="fw-bold d-inline-block m-0">Tất Cả Sản Phẩm Minh Bạch Trên Sàn</h5>
-        </div>
-        <span id="homeTotalProductsBadge" class="badge bg-dark">0 sản phẩm</span>
-    </div>
-    <div id="mainProductGrid" class="row g-3"></div>
-    <div id="floatingCompareDrawer" class="mt-3"></div>
-</section>
+
+            <div id="recommendedProducts" class="d-none"></div>
+            <div id="productList" class="row g-2"></div>
+        </section>
     </main>
-
-    <div id="quickViewModal" class="qv-modal-backdrop d-none">
-        <div class="bg-surface border p-4 shadow-lg" style="width: 640px; max-width: 95vw;">
-            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
-                <h5 class="fw-bold text-nvidia m-0" id="qvName">Xem Nhanh Sản Phẩm</h5>
-                <button class="btn-close" onclick="closeQuickView()"></button>
-            </div>
-            <div id="qvBody"></div>
-        </div>
-    </div>
-
-    <div id="floatingCompareBar" class="d-none" style="display:none !important;"></div>
 
     <div id="footer-placeholder"></div>
     <script src="/core/main.js"></script>

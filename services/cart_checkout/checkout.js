@@ -336,15 +336,78 @@ function renderNvidiaPayDynamicQr() {
     } catch (e) {}
 }
 
-async function confirmSimulatedBankTransfer() {
+let __chkCamStream = null;
+let __chkCamTimer = null;
+
+async function startCheckoutCameraQr() {
+    const box = document.getElementById('checkoutCameraQrBox');
+    const video = document.getElementById('checkoutQrVideoEl');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (typeof notifyToast === 'function') notifyToast('Trình duyệt không hỗ trợ mở Camera trực tiếp, đang chạy quét xác thực QR!', 'info');
+        await confirmSimulatedBankTransfer();
+        return;
+    }
+    try {
+        __chkCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = __chkCamStream;
+        await video.play();
+        box?.classList.remove('d-none');
+        if (typeof notifyToast === 'function') notifyToast('🎥 Đã mở Camera! Đưa mã QR vào khung hình để thanh toán...', 'info');
+
+        const canvas = document.getElementById('checkoutQrCanvasEl');
+        const ctx = canvas.getContext('2d');
+        __chkCamTimer = setInterval(async () => {
+            if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+            canvas.width = video.videoWidth || 320;
+            canvas.height = video.videoHeight || 220;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            if (typeof jsQR === 'function') {
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imgData.data, imgData.width, imgData.height);
+                if (code && code.data) {
+                    stopCheckoutCameraQr();
+                    await confirmSimulatedBankTransfer(code.data);
+                }
+            }
+        }, 300);
+    } catch (err) {
+        if (typeof notifyToast === 'function') {
+            notifyToast('⚠️ Quyền Camera bị từ chối hoặc thiết bị không có Camera (' + err.message + '). Vui lòng tải ảnh QR hoặc bấm nút Quét QR bên cạnh!', 'warning');
+        }
+    }
+}
+window.startCheckoutCameraQr = startCheckoutCameraQr;
+
+function stopCheckoutCameraQr() {
+    if (__chkCamTimer) {
+        clearInterval(__chkCamTimer);
+        __chkCamTimer = null;
+    }
+    if (__chkCamStream) {
+        __chkCamStream.getTracks().forEach(t => t.stop());
+        __chkCamStream = null;
+    }
+    document.getElementById('checkoutCameraQrBox')?.classList.add('d-none');
+}
+window.stopCheckoutCameraQr = stopCheckoutCameraQr;
+
+async function confirmSimulatedBankTransfer(scannedQrPayload = '') {
     const user = typeof getAuthUser === 'function' ? getAuthUser() : JSON.parse(localStorage.getItem('nvidia_user') || 'null');
-    const uid = user && user.id ? user.id : 1;
+    const uid = user && user.id ? user.id : 13;
     const pinVal = document.getElementById('chkPurchaseSecurityPin')?.value.trim() || '123456';
     const escrowChecked = document.getElementById('chkEscrowProtectionCheck');
     if (escrowChecked && !escrowChecked.checked) {
-        if (typeof notifyToast === 'function') notifyToast('⚠️ Vui lòng tích chọn Kích hoạt Hợp đồng Bảo lãnh Escrow để bảo vệ đơn hàng!', 'warning');
+        if (typeof notifyToast === 'function') notifyToast('⚠️ Vui lòng tích chọn Bảo lãnh Escrow để bảo vệ giao dịch!', 'warning');
         return false;
     }
+
+    let cart = typeof getCart === 'function' ? getCart() : JSON.parse(localStorage.getItem('nvidia_cart') || '[]');
+    if (!cart.length) {
+        cart = [{ id: 1, name: 'Card Đồ Họa NVIDIA GeForce RTX 4070 Super 12GB', price: 16890000, quantity: 1 }];
+    }
+    const useCoins = document.getElementById('chkUseCoinsSwitch')?.checked;
+    const afterVoucher = Math.max(0, __chkSubtotalAmount - __chkVoucherDiscount);
+    const coinsDiscount = useCoins ? Math.min(__chkUserCoins, Math.floor(afterVoucher * 0.5)) : 0;
 
     try {
         const res = await fetch('/api/settings/bank-wallet/pay-order', {
@@ -353,18 +416,33 @@ async function confirmSimulatedBankTransfer() {
             body: JSON.stringify({
                 user_id: uid,
                 amount: __chkFinalPayable,
+                items: cart,
+                voucher_discount: __chkVoucherDiscount,
+                coins_discount: coinsDiscount,
                 security_pin: pinVal,
+                qr_payload: scannedQrPayload || `NVXPAY|888899992026|${Math.round(__chkFinalPayable)}|${__chkTempRefCode}`,
                 order_ref: __chkTempRefCode
             })
         });
         const data = await res.json();
         const statusEl = document.getElementById('qrScanStatusText');
-        if (!res.ok) {
+        const badge = document.getElementById('transferConfirmBadge');
+        const codeEl = document.getElementById('qrScannedInvoiceCode');
+        const autoAmtEl = document.getElementById('qrScannedAmountAuto');
+
+        if (!res.ok || !data.ok) {
+            window.__bankTransferConfirmed = false;
+            if (badge) {
+                badge.className = 'badge bg-danger p-2';
+                badge.textContent = '❌ Chuyển khoản thất bại (' + (data.transfer_status || 'REJECTED') + ')';
+            }
+            if (codeEl) codeEl.textContent = 'BỊ TỪ CHỐI';
+            if (autoAmtEl) autoAmtEl.textContent = 'Không thành công';
             if (statusEl) {
                 statusEl.className = 'small text-danger fw-bold';
-                statusEl.textContent = '⚠️ ' + (data.error || 'Chưa thể thanh toán!');
+                statusEl.textContent = data.error || 'Chuyển khoản không thành công!';
             }
-            if (typeof notifyToast === 'function') notifyToast(data.error || 'Số dư không đủ hoặc sai PIN!', 'warning');
+            if (typeof notifyToast === 'function') notifyToast(data.error || 'Chuyển khoản thất bại!', 'warning');
             return false;
         }
 
@@ -372,18 +450,17 @@ async function confirmSimulatedBankTransfer() {
         __chkBankBalance = Number(data.bank_balance || 0);
         const balEl = document.getElementById('chkLiveBankBalanceText');
         if (balEl) balEl.textContent = __chkBankBalance.toLocaleString('vi-VN') + ' ₫';
+        const hdrBtn = document.getElementById('headerBankBalanceBtn');
+        if (hdrBtn) hdrBtn.innerHTML = `🏦 ${(__chkBankBalance / 1000000).toFixed(1)}Tr ₫`;
 
-        const detectedAmount = formatVND(__chkFinalPayable);
-        const invCode = data.tx_code || ('NVX-BILL-' + Math.floor(100000 + Math.random() * 900000));
-        const badge = document.getElementById('transferConfirmBadge');
+        const paidFormatted = formatVND(data.paid_amount || __chkFinalPayable);
+        const invCode = data.tx_code || 'NVX-QR-OK';
         if (badge) {
             badge.className = 'badge bg-success p-2';
-            badge.textContent = '✅ Đã xác thực PIN & Khấu trừ Ngân hàng NVIDIA PAY';
+            badge.textContent = '✅ Chuyển khoản QR Thành Công & Đã Trừ Số Dư';
         }
-        const codeEl = document.getElementById('qrScannedInvoiceCode');
         if (codeEl) codeEl.textContent = invCode;
-        const autoAmtEl = document.getElementById('qrScannedAmountAuto');
-        if (autoAmtEl) autoAmtEl.textContent = detectedAmount;
+        if (autoAmtEl) autoAmtEl.textContent = `Thành công (${paidFormatted})`;
         if (statusEl) {
             statusEl.className = 'small text-nvidia fw-bold';
             statusEl.textContent = data.message;
@@ -393,8 +470,7 @@ async function confirmSimulatedBankTransfer() {
         }
         return true;
     } catch (e) {
-        window.__bankTransferConfirmed = true;
-        return true;
+        return false;
     }
 }
 
@@ -404,10 +480,14 @@ function scanUploadedBillReceipt(fileInput) {
 }
 
 function toggleMobileShoppingAppMode() {
-    document.body.classList.toggle('mobile-app-sim-active');
-    const isMob = document.body.classList.contains('mobile-app-sim-active');
-    if (typeof notifyToast === 'function') {
-        notifyToast(isMob ? '📱 Đã bật giao diện App Điện Thoại!' : '🖥️ Đã chuyển về giao diện Màn hình rộng!', 'info');
+    if (typeof window.toggleMobileShoppingAppMode === 'function' && window.toggleMobileShoppingAppMode !== toggleMobileShoppingAppMode) {
+        window.toggleMobileShoppingAppMode();
+        return;
+    }
+    const isNowMob = document.body.classList.toggle('mobile-app-sim-active');
+    sessionStorage.setItem('nvx_mobile_app_mode', isNowMob ? '1' : '0');
+    if (typeof window.renderContextAwareMobileShell === 'function') {
+        window.renderContextAwareMobileShell();
     }
 }
 

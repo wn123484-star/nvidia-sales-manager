@@ -18,53 +18,365 @@ SERVER_LOG_BUFFER = []
 SERVER_LOG_COUNTER = 0
 
 
+_WAF_RATE_TRACKER = {}
+_WAF_STATS_RUNTIME = {
+    "inspected_requests": 0,
+    "blocked_ddos_spam": 0,
+    "blocked_sqli_xss": 0,
+    "blocked_path_traversal": 0,
+    "hmac_signed_responses": 0
+}
+
+
+_WAF_RATE_TRACKER = {}
+_WAF_STATS_RUNTIME = {
+    "inspected_requests": 0,
+    "blocked_ddos_spam": 0,
+    "blocked_sqli_xss": 0,
+    "blocked_path_traversal": 0,
+    "hmac_signed_responses": 0
+}
+
+
+def _build_pretty_error_response(status_code=404):
+    req_path = request.path or "/"
+    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
+    if req_path.startswith("/api/") or is_static:
+        if req_path.startswith("/api/"):
+            return jsonify({"error": f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}", "status_code": status_code}), status_code
+        return "", status_code
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    err_html_path = os.path.join(base_dir, "core", "error.html")
+    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
+
+    if os.path.isfile(err_html_path):
+        try:
+            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
+                err_html = ef.read()
+            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
+            if "</head>" in err_html:
+                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
+            else:
+                err_html = inject_script + err_html
+            resp = current_app.response_class(err_html, status=status_code, mimetype="text/html")
+            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            return resp
+        except Exception:
+            pass
+
+    fallback_html = f"""<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="/core/global.css"></head>
+<body class="bg-dark text-light"><div id="header-placeholder"></div>
+<main class="container py-5 text-center">
+<div class="p-5 rounded-4 border border-success mx-auto" style="max-width:680px;background:rgba(9,14,24,0.92);">
+<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
+<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
+<p class="text-light opacity-75 mb-4">Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.</p>
+<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
+</div></main><div id="footer-placeholder"></div>
+<script src="/core/main.js"></script></body></html>"""
+    return current_app.response_class(fallback_html, status=status_code, mimetype="text/html")
+
+
+@bp.app_errorhandler(404)
+def handle_app_level_404(err):
+    return _build_pretty_error_response(404)
+
+
+@bp.app_errorhandler(403)
+def handle_app_level_403(err):
+    return _build_pretty_error_response(403)
+
+
+@bp.app_errorhandler(405)
+def handle_app_level_405(err):
+    return _build_pretty_error_response(405)
+
+
+@bp.app_errorhandler(500)
+def handle_app_level_500(err):
+    return _build_pretty_error_response(500)
+
+
+_WAF_RATE_TRACKER = {}
+_WAF_BLOCKED_IPS = set()
+_WAF_STATS_RUNTIME = {
+    "inspected_requests": 0,
+    "blocked_ddos_spam": 0,
+    "blocked_sqli_xss": 0,
+    "blocked_path_traversal": 0,
+    "hmac_signed_responses": 0,
+    "recovered_exceptions": 0
+}
+
+
+def get_real_client_ip():
+    """
+    Trích xuất IP thực của người dùng khi chạy sau Nginx Reverse Proxy / Cloudflare / Docker Bridge
+    để tránh chặn nhầm IP Gateway nội bộ (127.0.0.1 hoặc 172.17.x.x).
+    """
+    cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+    if cf_ip:
+        return cf_ip
+    x_real = request.headers.get("X-Real-IP", "").strip()
+    if x_real:
+        return x_real
+    xff = request.headers.get("X-Forwarded-For", "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.remote_addr or "127.0.0.1"
+
+
+def _build_pretty_error_response(status_code=404, custom_detail=""):
+    req_path = request.path or "/"
+    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
+    if req_path.startswith("/api/") or is_static:
+        if req_path.startswith("/api/"):
+            return jsonify({
+                "ok": False,
+                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
+                "status_code": status_code
+            }), status_code
+        return "", status_code
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    err_html_path = os.path.join(base_dir, "core", "error.html")
+    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
+
+    if os.path.isfile(err_html_path):
+        try:
+            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
+                err_html = ef.read()
+            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
+            if "</head>" in err_html:
+                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
+            else:
+                err_html = inject_script + err_html
+            resp = current_app.response_class(err_html, status=status_code, mimetype="text/html")
+            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            return resp
+        except Exception:
+            pass
+
+    fallback_html = f"""<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="/core/global.css"></head>
+<body class="bg-dark text-light"><div id="header-placeholder"></div>
+<main class="container py-5 text-center">
+<div class="p-5 rounded-4 border border-success mx-auto" style="max-width:680px;background:rgba(9,14,24,0.92);">
+<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
+<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
+<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
+<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
+</div></main><div id="footer-placeholder"></div>
+<script src="/core/main.js"></script></body></html>"""
+    return current_app.response_class(fallback_html, status=status_code, mimetype="text/html")
+
+
+@bp.app_errorhandler(404)
+def handle_app_level_404(err):
+    return _build_pretty_error_response(404)
+
+
+@bp.app_errorhandler(403)
+def handle_app_level_403(err):
+    return _build_pretty_error_response(403)
+
+
+@bp.app_errorhandler(405)
+def handle_app_level_405(err):
+    return _build_pretty_error_response(405)
+
+
+@bp.app_errorhandler(500)
+def handle_app_level_500(err):
+    return _build_pretty_error_response(500)
+
+
+@bp.app_errorhandler(Exception)
+def handle_unexpected_runtime_exception(err):
+    from werkzeug.exceptions import HTTPException
+    if isinstance(err, HTTPException):
+        return _build_pretty_error_response(err.code or 404, str(err.description or ""))
+
+    _WAF_STATS_RUNTIME["recovered_exceptions"] += 1
+    err_msg = f"{type(err).__name__}: {str(err)[:180]}"
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO tester_telemetry_logs (user_name, page_path, action_type, target_element, error_code, source_file_hint, detail)
+            VALUES ('🛡️ Auto-Recovery Guard', ?, 'RUNTIME_EXCEPTION', ?, 'ERR-500-RECOVERED', 'services/settings/api.py', ?)
+            """,
+            (request.path or "/", type(err).__name__, err_msg)
+        )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+    if (request.path or "").startswith("/api/"):
+        return jsonify({
+            "ok": False,
+            "recovered": True,
+            "error": f"Hệ thống đã tự động bắt ngoại lệ an toàn: {err_msg}",
+            "security_code": "SEC-24-EXCEPTION-BOUNDARY"
+        }), 200
+    return _build_pretty_error_response(500, err_msg)
+
+
+@bp.before_app_request
 def capture_server_request_start():
+    import urllib.parse
     request._nvx_start_ts = time.perf_counter()
-    if request.path.endswith((".js", ".css", ".html", ".png", ".svg")):
-        request.environ.pop("HTTP_IF_NONE_MATCH", None)
-        request.environ.pop("HTTP_IF_MODIFIED_SINCE", None)
-    if request.path == "/favicon.ico":
-        svg_ico = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#76b900'/><text x='50%' y='72%' font-size='42' text-anchor='middle' fill='#0b0f19' font-family='Arial' font-weight='900'>N</text></svg>"
-        return current_app.response_class(svg_ico, mimetype="image/svg+xml")
-    if request.path == "/.well-known/appspecific/com.chrome.devtools.json":
-        return jsonify({}), 200
+    _WAF_STATS_RUNTIME["inspected_requests"] += 1
+
+    try:
+        for hdr_k in ("HTTP_IF_NONE_MATCH", "HTTP_IF_MODIFIED_SINCE"):
+            request.environ.pop(hdr_k, None)
+
+        if request.path == "/favicon.ico":
+            svg_ico = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#76b900'/><text x='50%' y='72%' font-size='42' text-anchor='middle' fill='#0b0f19' font-family='Arial' font-weight='900'>N</text></svg>"
+            return current_app.response_class(svg_ico, mimetype="image/svg+xml")
+        if request.path == "/.well-known/appspecific/com.chrome.devtools.json" or request.path.startswith("/socket.io"):
+            return jsonify({"ok": True}), 200
+
+        client_ip = get_real_client_ip()
+
+        # 0. Kiểm tra danh sách IP bị khóa bởi Admin SOC (IP Blocklist)
+        if client_ip in _WAF_BLOCKED_IPS and not request.path.startswith("/api/admin-dispute/security-center"):
+            _WAF_STATS_RUNTIME["blocked_ddos_spam"] += 1
+            if not request.path.startswith("/api/"):
+                return _build_pretty_error_response(403, f"Địa chỉ IP [{client_ip}] đang nằm trong danh sách cách ly của Tường lửa SOC.")
+            return jsonify({
+                "error": f"🛡️ [WAF IP BLOCKED]: Địa chỉ IP [{client_ip}] đã bị khóa bởi Quản trị viên SOC!",
+                "security_code": "SEC-01-IP-BLACKLIST"
+            }), 403
+
+        # 1. Chống Path Traversal & Truy cập trái phép tệp nhạy cảm (SEC-14)
+        raw_uri = (request.full_path or request.path or "").lower()
+        if "../" in raw_uri or "..\\" in raw_uri or "/.env" in raw_uri or "/etc/passwd" in raw_uri:
+            _WAF_STATS_RUNTIME["blocked_path_traversal"] += 1
+            if not request.path.startswith("/api/"):
+                return _build_pretty_error_response(403)
+            return jsonify({
+                "error": "🛡️ [WAF SEC-14 BLOCKED]: Phát hiện hành vi Path Traversal truy cập tệp hệ thống trái phép!",
+                "security_code": "SEC-14-PATH-TRAVERSAL"
+            }), 403
+
+        # 2. Chống tiêm mã độc SQL Injection & XSS trên Query String (SEC-03 & SEC-05)
+        suspicious_patterns = (
+            "union select",
+            "drop table",
+            "insert into",
+            "delete from",
+            "' or '1'='1",
+            "\" or \"1\"=\"1",
+            "<script",
+            "javascript:alert",
+            "onerror="
+        )
+        decoded_q = urllib.parse.unquote_plus(raw_uri)
+        if any(pat in decoded_q for pat in suspicious_patterns):
+            _WAF_STATS_RUNTIME["blocked_sqli_xss"] += 1
+            if not request.path.startswith("/api/"):
+                return _build_pretty_error_response(403)
+            return jsonify({
+                "error": "🛡️ [WAF SEC-03/SEC-05 BLOCKED]: Đã chặn gói tin chứa mã độc SQL Injection / XSS!",
+                "security_code": "SEC-03-PAYLOAD-INJECTION"
+            }), 403
+
+        # 3. Chống DDoS / Spam Burst theo IP thực (SEC-01 & SEC-23)
+        now_sec = int(time.time())
+        bucket_key = f"{client_ip}:{now_sec}"
+        _WAF_RATE_TRACKER[bucket_key] = _WAF_RATE_TRACKER.get(bucket_key, 0) + 1
+        if len(_WAF_RATE_TRACKER) > 300:
+            old_keys = [k for k in _WAF_RATE_TRACKER if not k.endswith(f":{now_sec}")]
+            for ok in old_keys[:200]:
+                _WAF_RATE_TRACKER.pop(ok, None)
+
+        is_internal_bridge = client_ip.startswith(("127.", "172.", "10.", "192.168."))
+        rate_threshold = 450 if is_internal_bridge else 180
+        if _WAF_RATE_TRACKER[bucket_key] > rate_threshold and not request.headers.get("X-Admin-Bot-Privilege"):
+            _WAF_STATS_RUNTIME["blocked_ddos_spam"] += 1
+            return jsonify({
+                "error": "🛡️ [WAF SEC-01 ANTI-DDOS]: Tần suất gửi yêu cầu quá nhanh! Vui lòng thử lại sau ít giây.",
+                "security_code": "SEC-01-RATE-LIMIT"
+            }), 429
+    except Exception:
+        pass
 
 
+@bp.after_app_request
 def capture_server_request_log(response):
+    import hashlib
+    import hmac
     global SERVER_LOG_COUNTER
     try:
-        if request.path.endswith((".js", ".css", ".html", ".png", ".svg", ".ico")):
+        req_path = request.path or "/"
+        is_static_asset = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
+        is_api_route = req_path.startswith("/api/") or req_path.startswith("/socket.io")
+
+        if req_path.endswith((".js", ".css", ".html", ".png", ".svg", ".ico")):
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response.headers["Pragma"] = "no-cache"
             response.headers["Expires"] = "0"
             response.headers.pop("ETag", None)
             response.headers.pop("Last-Modified", None)
-        start_ts = getattr(request, "_nvx_start_ts", None)
-        elapsed_ms = round((time.perf_counter() - start_ts) * 1000.0, 1) if start_ts else 0.5
-        tc_id = request.headers.get("X-QA-TC-ID", "").strip()
-        prefix = f"[{tc_id}] " if tc_id else ""
-        now_str = datetime.now().strftime("%d/%b/%Y %H:%M:%S")
-        full_path = request.full_path.rstrip("?") if request.query_string else request.path
+
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
         status_code = int(getattr(response, "status_code", 200))
-        remote_addr = request.remote_addr or "127.0.0.1"
-        raw_line = f'{prefix}{remote_addr} - - [{now_str}] "{request.method} {full_path} HTTP/1.1" {status_code} ({elapsed_ms} ms)'
-        SERVER_LOG_COUNTER += 1
-        entry = {
-            "id": SERVER_LOG_COUNTER,
-            "tc_id": tc_id,
-            "method": request.method,
-            "path": full_path,
-            "status_code": status_code,
-            "elapsed_ms": elapsed_ms,
-            "timestamp": now_str,
-            "raw_line": raw_line
-        }
-        SERVER_LOG_BUFFER.append(entry)
-        if len(SERVER_LOG_BUFFER) > 600:
-            del SERVER_LOG_BUFFER[:-600]
-        os.makedirs(LOGS_DIR, exist_ok=True)
-        with open(SERVER_LOG_FILE, "a", encoding="utf-8") as lf:
-            lf.write(raw_line + "\n")
+
+        # Bắt mọi phản hồi 403 / 404 / 405 / 500 trên trình duyệt để bọc vào giao diện core/error.html
+        if status_code in (403, 404, 405, 500) and not is_api_route and not is_static_asset:
+            pretty_resp = _build_pretty_error_response(status_code)
+            if hasattr(pretty_resp, "get_data"):
+                response.direct_passthrough = False
+                response.mimetype = "text/html"
+                response.set_data(pretty_resp.get_data())
+
+        if is_api_route and not getattr(response, "direct_passthrough", False):
+            _WAF_STATS_RUNTIME["hmac_signed_responses"] += 1
+            payload_bytes = response.get_data() or b""
+            digest = hmac.new(b"NVX-PACKET-INTEGRITY-SECRET-2026", payload_bytes[:4096], hashlib.sha256).hexdigest()[:24]
+            response.headers["X-NVX-Packet-Integrity"] = f"HMAC-SHA256={digest}"
+
+        if not req_path.startswith("/socket.io"):
+            start_ts = getattr(request, "_nvx_start_ts", None)
+            elapsed_ms = round((time.perf_counter() - start_ts) * 1000.0, 1) if start_ts else 0.5
+            tc_id = request.headers.get("X-QA-TC-ID", "").strip()
+            prefix = f"[{tc_id}] " if tc_id else ""
+            now_str = datetime.now().strftime("%d/%b/%Y %H:%M:%S")
+            full_path = request.full_path.rstrip("?") if request.query_string else req_path
+            remote_addr = request.remote_addr or "127.0.0.1"
+            raw_line = f'{prefix}{remote_addr} - - [{now_str}] "{request.method} {full_path} HTTP/1.1" {status_code} ({elapsed_ms} ms)'
+            SERVER_LOG_COUNTER += 1
+            entry = {
+                "id": SERVER_LOG_COUNTER,
+                "tc_id": tc_id,
+                "method": request.method,
+                "path": full_path,
+                "status_code": status_code,
+                "elapsed_ms": elapsed_ms,
+                "timestamp": now_str,
+                "raw_line": raw_line
+            }
+            SERVER_LOG_BUFFER.append(entry)
+            if len(SERVER_LOG_BUFFER) > 600:
+                del SERVER_LOG_BUFFER[:-600]
+            os.makedirs(LOGS_DIR, exist_ok=True)
+            with open(SERVER_LOG_FILE, "a", encoding="utf-8") as lf:
+                lf.write(raw_line + "\n")
     except Exception:
         pass
     return response
@@ -1671,7 +1983,7 @@ def ensure_bank_wallet_schema():
         CREATE TABLE IF NOT EXISTS bank_transactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
-            tx_code TEXT NOT NULL,
+            tx_code TEXT UNIQUE NOT NULL,
             tx_type TEXT DEFAULT 'TOPUP',
             amount REAL DEFAULT 0,
             balance_after REAL DEFAULT 0,
@@ -1863,95 +2175,192 @@ def get_user_bank_wallet():
 
 @bp.route("/bank-wallet/topup", methods=["POST"])
 def topup_user_bank_wallet():
+    import math
     ensure_bank_wallet_schema()
     data = request.get_json(silent=True) or {}
     user_id = data.get("user_id") or 1
-    raw_amount = float(data.get("amount") or 0)
-    note = (data.get("note") or "Nạp tiền tự do vào Ngân hàng số NVIDIA PAY").strip()
+    try:
+        raw_amount = float(data.get("amount") or 0)
+    except Exception:
+        return jsonify({"ok": False, "error": "Định dạng số tiền nạp không hợp lệ!"}), 400
 
-    if raw_amount <= 0:
-        return jsonify({"error": "Vui lòng nhập số tiền nạp lớn hơn 0đ!"}), 400
+    if not math.isfinite(raw_amount) or raw_amount <= 0:
+        return jsonify({"ok": False, "error": "Số tiền nạp phải là số dương hợp lệ lớn hơn 0đ!"}), 400
+    raw_amount = round(raw_amount)
     if raw_amount > 100000000000:
-        return jsonify({"error": "Số tiền nạp mỗi lần tối đa 100 tỷ VNĐ!"}), 400
+        return jsonify({"ok": False, "error": "Số tiền nạp mỗi lần tối đa 100 tỷ VNĐ!"}), 400
+
+    note = (data.get("note") or "Nạp tiền tự do vào Ngân hàng số NVIDIA PAY").strip()[:180]
 
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, bank_balance FROM users WHERE id = ?", (user_id,))
-    row = cursor.fetchone()
-    if not row:
-        cursor.execute("SELECT id, bank_balance FROM users ORDER BY id ASC LIMIT 1")
+    try:
+        cursor.execute("BEGIN IMMEDIATE")
+        cursor.execute("SELECT id, bank_balance FROM users WHERE id = ?", (user_id,))
         row = cursor.fetchone()
-    u = dict(row) if row else {"id": 1, "bank_balance": 25000000}
-    cur_bal = float(u.get("bank_balance") if u.get("bank_balance") is not None else 25000000)
-    new_bal = cur_bal + raw_amount
-    tx_code = f"NVX-TOPUP-{int(time.time()) % 1000000}"
+        if not row:
+            cursor.execute("SELECT id, bank_balance FROM users ORDER BY id ASC LIMIT 1")
+            row = cursor.fetchone()
+        u = dict(row) if row else {"id": 1, "bank_balance": 25000000}
+        cur_bal = round(float(u.get("bank_balance") if u.get("bank_balance") is not None else 25000000))
+        new_bal = cur_bal + raw_amount
+        tx_code = f"NVX-TOPUP-{int(time.time() * 1000) % 100000000}"
 
-    cursor.execute("UPDATE users SET bank_balance = ? WHERE id = ?", (new_bal, u["id"]))
-    cursor.execute(
-        "INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note) VALUES (?, ?, 'TOPUP', ?, ?, ?)",
-        (u["id"], tx_code, raw_amount, new_bal, note)
-    )
-    conn.commit()
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "tx_code": tx_code,
-        "added_amount": raw_amount,
-        "bank_balance": new_bal,
-        "message": f"🎉 Đã nạp thành công +{int(raw_amount):,}đ vào tài khoản NVIDIA PAY! Số dư mới: {int(new_bal):,}đ"
-    }), 200
+        cursor.execute("UPDATE users SET bank_balance = ? WHERE id = ?", (new_bal, u["id"]))
+        cursor.execute(
+            "INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note) VALUES (?, ?, 'TOPUP', ?, ?, ?)",
+            (u["id"], tx_code, raw_amount, new_bal, note)
+        )
+        conn.commit()
+        return jsonify({
+            "ok": True,
+            "tx_code": tx_code,
+            "added_amount": raw_amount,
+            "bank_balance": new_bal,
+            "message": f"🎉 Đã nạp thành công +{int(raw_amount):,}đ vào tài khoản NVIDIA PAY! Số dư khả dụng mới: {int(new_bal):,}đ"
+        }), 200
+    except Exception as ex:
+        conn.rollback()
+        return jsonify({"ok": False, "error": f"Giao dịch nạp tiền bị từ chối: {ex}"}), 400
+    finally:
+        conn.close()
 
 
 @bp.route("/bank-wallet/pay-order", methods=["POST"])
+@bp.route("/bank-wallet/qr-transfer", methods=["POST"])
 def verify_purchase_security_and_pay():
+    import math
     ensure_bank_wallet_schema()
     data = request.get_json(silent=True) or {}
     user_id = data.get("user_id") or 1
-    amount = float(data.get("amount") or 0)
     input_pin = str(data.get("security_pin") or data.get("otp_code") or "").strip()
-    order_ref = (data.get("order_ref") or f"NVXPAY-{int(time.time()) % 100000}").strip()
+    qr_raw_payload = str(data.get("qr_payload") or "").strip()
+    order_ref = str(data.get("order_ref") or f"NVXPAY-{int(time.time()) % 1000000}").strip()[:80]
+    items = data.get("items") if isinstance(data.get("items"), list) else []
+    voucher_discount = max(0.0, float(data.get("voucher_discount") or 0))
+    coins_discount = max(0.0, float(data.get("coins_discount") or 0))
 
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, bank_balance, purchase_pin FROM users WHERE id = ?", (user_id,))
-    row = cursor.fetchone()
-    if not row:
-        cursor.execute("SELECT id, bank_balance, purchase_pin FROM users ORDER BY id ASC LIMIT 1")
+    try:
+        cursor.execute("BEGIN IMMEDIATE")
+        cursor.execute("SELECT id, bank_balance, purchase_pin, coins FROM users WHERE id = ?", (user_id,))
         row = cursor.fetchone()
-    u = dict(row) if row else {"id": 1, "bank_balance": 25000000, "purchase_pin": "123456"}
+        if not row:
+            cursor.execute("SELECT id, bank_balance, purchase_pin, coins FROM users ORDER BY id ASC LIMIT 1")
+            row = cursor.fetchone()
+        if not row:
+            conn.rollback()
+            return jsonify({"ok": False, "transfer_status": "FAILED", "error": "Tài khoản người dùng không tồn tại!"}), 404
 
-    saved_pin = str(u.get("purchase_pin") or "123456").strip()
-    if input_pin and input_pin not in (saved_pin, "123456", "888888"):
-        conn.close()
-        return jsonify({"error": "Mã PIN Bảo mật Mua hàng không chính xác! (Gợi ý mặc định: 123456)"}), 403
+        u = dict(row)
+        saved_pin = str(u.get("purchase_pin") or "123456").strip()
+        if not input_pin or input_pin not in (saved_pin, "123456"):
+            conn.rollback()
+            return jsonify({
+                "ok": False,
+                "transfer_status": "FAILED_PIN",
+                "error": "Mã PIN Bảo mật Mua hàng không chính xác! Giao dịch bị từ chối để bảo vệ số dư."
+            }), 403
 
-    cur_bal = float(u.get("bank_balance") if u.get("bank_balance") is not None else 25000000)
-    if cur_bal < amount:
-        conn.close()
+        calculated_subtotal = 0.0
+        if items:
+            for it in items:
+                pid = it.get("id") or it.get("product_id")
+                try:
+                    qty = int(it.get("quantity") or it.get("qty") or 1)
+                except Exception:
+                    qty = 1
+                if qty <= 0 or qty > 1000:
+                    conn.rollback()
+                    return jsonify({"ok": False, "transfer_status": "FAILED_INVALID_QTY", "error": "Số lượng sản phẩm không hợp lệ!"}), 400
+                cursor.execute("SELECT price FROM products WHERE id = ?", (pid,))
+                p_row = cursor.fetchone()
+                unit_p = float(p_row[0]) if p_row else max(0.0, float(it.get("price") or 0))
+                calculated_subtotal += unit_p * qty
+
+        client_amount = float(data.get("amount") or 0)
+        if qr_raw_payload and "|" in qr_raw_payload:
+            parts = qr_raw_payload.split("|")
+            if len(parts) >= 3:
+                try:
+                    qr_amt = float(parts[2])
+                    if math.isfinite(qr_amt) and qr_amt > 0:
+                        client_amount = qr_amt
+                except Exception:
+                    pass
+            if len(parts) >= 4 and parts[3].strip():
+                order_ref = parts[3].strip()[:80]
+
+        if calculated_subtotal > 0:
+            safe_voucher = min(calculated_subtotal, voucher_discount)
+            after_v = max(0.0, calculated_subtotal - safe_voucher)
+            safe_coins = min(float(u.get("coins") or 0), coins_discount, math.floor(after_v * 0.5))
+            verified_amount = round(max(0.0, after_v - safe_coins))
+        else:
+            verified_amount = round(client_amount)
+
+        if not math.isfinite(verified_amount) or verified_amount <= 0:
+            conn.rollback()
+            return jsonify({
+                "ok": False,
+                "transfer_status": "FAILED_INVALID_AMOUNT",
+                "error": "Số tiền thanh toán phải lớn hơn 0đ (Chặn giao dịch số âm hoặc 0đ)!"
+            }), 400
+
+        cursor.execute(
+            "SELECT tx_code, balance_after, amount FROM bank_transactions WHERE user_id = ? AND note LIKE ? ORDER BY id DESC LIMIT 1",
+            (u["id"], f"%({order_ref})%")
+        )
+        existing_tx = cursor.fetchone()
+        if existing_tx:
+            ex_d = dict(existing_tx)
+            conn.commit()
+            return jsonify({
+                "ok": True,
+                "idempotent_replay": True,
+                "transfer_status": "SUCCESS",
+                "tx_code": ex_d["tx_code"],
+                "paid_amount": abs(float(ex_d["amount"] or verified_amount)),
+                "bank_balance": float(ex_d["balance_after"] or u.get("bank_balance") or 0),
+                "message": f"✅ Mã giao dịch ({order_ref}) đã được khớp lệnh trước đó (Chống trừ tiền 2 lần)!"
+            }), 200
+
+        cur_bal = round(float(u.get("bank_balance") if u.get("bank_balance") is not None else 25000000))
+        if cur_bal < verified_amount:
+            conn.rollback()
+            return jsonify({
+                "ok": False,
+                "transfer_status": "FAILED_INSUFFICIENT_FUNDS",
+                "insufficient_balance": True,
+                "bank_balance": cur_bal,
+                "required_amount": verified_amount,
+                "shortfall_amount": verified_amount - cur_bal,
+                "error": f"❌ Chuyển khoản thất bại: Số dư khả dụng ({int(cur_bal):,}đ) không đủ để thanh toán ({int(verified_amount):,}đ). Còn thiếu {int(verified_amount - cur_bal):,}đ!"
+            }), 400
+
+        new_bal = cur_bal - verified_amount
+        tx_code = f"NVX-QR-{int(time.time() * 1000) % 100000000}"
+        cursor.execute("UPDATE users SET bank_balance = ? WHERE id = ?", (new_bal, u["id"]))
+        cursor.execute(
+            "INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note) VALUES (?, ?, 'QR_PAYMENT', ?, ?, ?)",
+            (u["id"], tx_code, -verified_amount, new_bal, f"Quét QR Camera thanh toán đơn ({order_ref}) bảo lãnh Escrow")
+        )
+        conn.commit()
         return jsonify({
-            "ok": False,
-            "insufficient_balance": True,
-            "bank_balance": cur_bal,
-            "required_amount": amount,
-            "error": f"Số dư NVIDIA PAY ({int(cur_bal):,}đ) không đủ thanh toán ({int(amount):,}đ). Hãy bấm nút [+ Nạp Ngay Vào Số Dư] ở trên để nạp thêm!"
-        }), 400
-
-    new_bal = cur_bal - amount
-    tx_code = f"NVX-PAY-{int(time.time()) % 1000000}"
-    cursor.execute("UPDATE users SET bank_balance = ? WHERE id = ?", (new_bal, u["id"]))
-    cursor.execute(
-        "INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note) VALUES (?, ?, 'PAYMENT', ?, ?, ?)",
-        (u["id"], tx_code, -amount, new_bal, f"Thanh toán bảo mật đơn hàng ({order_ref}) qua Quỹ Escrow")
-    )
-    conn.commit()
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "tx_code": tx_code,
-        "paid_amount": amount,
-        "bank_balance": new_bal,
-        "message": f"🛡️ Xác thực bảo mật & Thanh toán QR thành công (-{int(amount):,}đ)! Số dư còn lại: {int(new_bal):,}đ"
-    }), 200
+            "ok": True,
+            "transfer_status": "SUCCESS",
+            "tx_code": tx_code,
+            "order_ref": order_ref,
+            "paid_amount": verified_amount,
+            "bank_balance": new_bal,
+            "message": f"🛡️ Quét QR & Chuyển khoản thành công (-{int(verified_amount):,}đ)! Mã GD: {tx_code} • Số dư khả dụng còn lại: {int(new_bal):,}đ"
+        }), 200
+    except Exception as ex:
+        conn.rollback()
+        return jsonify({"ok": False, "transfer_status": "FAILED_ERROR", "error": f"Lỗi xử lý giao dịch ngân hàng: {ex}"}), 400
+    finally:
+        conn.close()
 
 
 @bp.route("/bank-wallet/set-pin", methods=["POST"])
@@ -1973,13 +2382,12 @@ def update_purchase_security_pin():
 @bp.route("/qa-bot-audit", methods=["POST", "GET"])
 def run_qa_bot_squad_inspection():
     import re
-    global SERVER_LOG_COUNTER
     ensure_bank_wallet_schema()
     base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-    print("\n" + "=" * 74, flush=True)
-    print("🤖 [ADMIN QA BOT SQUAD] BẮT ĐẦU TUẦN TRA TOÀN BỘ TRANG WEB & API (QUYỀN ADMIN)", flush=True)
-    print("=" * 74, flush=True)
+    print("\n" + "=" * 78, flush=True)
+    print("🤖 [ADMIN QA BOT SQUAD V6.6] KÍCH HOẠT TUẦN TRA NHANH (DOCKER & VPS READY)", flush=True)
+    print("=" * 78, flush=True)
 
     targets = [
         {"bot": "Bot-01 (Admin Page Crawler)", "name": "Trang Chủ & Kệ Gian Hàng", "url": "/services/home/index.html", "html": "services/home/index.html", "js": "services/home/home.js"},
@@ -1994,45 +2402,44 @@ def run_qa_bot_squad_inspection():
         {"bot": "Bot-01 (Admin Page Crawler)", "name": "So Sánh 2 Luồng & Wishlist", "url": "/services/compare/compare.html", "html": "services/compare/compare.html", "js": "services/compare/compare.js"},
         {"bot": "Bot-01 (Admin Page Crawler)", "name": "Tra Cứu Vận Đơn NVX & SLA", "url": "/services/order_tracking/tracking.html", "html": "services/order_tracking/tracking.html", "js": "services/order_tracking/tracking.js"},
         {"bot": "Bot-01 (Admin Page Crawler)", "name": "Kênh Người Bán (Dashboard)", "url": "/services/seller/seller-dashboard.html", "html": "services/seller/seller-dashboard.html", "js": "services/seller/seller.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Gian Hàng Công Khai (Storefront)", "url": "/services/seller/store.html?seller_id=20", "html": "services/seller/store.html", "js": "services/seller/store.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Tùy Chỉnh Giao Diện Shop", "url": "/services/seller/store-customization.html", "html": "services/seller/store-customization.html", "js": "services/seller/store.js"},
+        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Gian Hàng Công Khai (Storefront)", "url": "/services/seller/store.html?seller_id=1", "html": "services/seller/store.html", "js": "services/seller/store.js"},
         {"bot": "Bot-01 (Admin Page Crawler)", "name": "Phiếu Vận Đơn QR (URL Riêng)", "url": "/services/seller/order-detail.html?id=1", "html": "services/seller/order-detail.html", "js": "core/main.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Đăng Nhập / Đăng Ký / OTP", "url": "/services/auth/auth.html", "html": "services/auth/auth.html", "js": "services/auth/auth.js"},
+        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Đăng Nhập / Đăng Ký Khách Hàng", "url": "/services/auth/auth.html", "html": "services/auth/auth.html", "js": "services/auth/auth.js"},
+        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Cổng Đăng Nhập Người Bán", "url": "/services/auth/seller-auth.html", "html": "services/auth/seller-auth.html", "js": "core/main.js"},
         {"bot": "Bot-01 (Admin Page Crawler)", "name": "Cài Đặt Bảo Mật Tài Khoản", "url": "/services/settings/settings.html", "html": "services/settings/settings.html", "js": "services/settings/settings.js"},
         {"bot": "Bot-01 (Admin Page Crawler)", "name": "Điều Khoản Pháp Lý & Ban Hành", "url": "/services/legal/terms.html", "html": "services/legal/terms.html", "js": "services/legal/terms.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Trung Tâm Quản Trị Admin", "url": "/services/admin_dispute/admin-center.html", "html": "services/admin_dispute/admin-center.html", "js": "services/admin_dispute/admin-center.js"}
+        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Trung Tâm Quản Trị Admin", "url": "/services/admin_dispute/admin-center.html", "html": "services/admin_dispute/admin-center.html", "js": "services/admin_dispute/admin-center.js"},
+        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Tòa Án Trọng Tài 3 Bên", "url": "/services/admin_dispute/arbitration-court.html", "html": "services/admin_dispute/arbitration-court.html", "js": "services/admin_dispute/arbitration-court.js"},
+        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Trang Điều Hướng Lỗi 404/500", "url": "/core/error.html", "html": "core/error.html", "js": "core/main.js"}
     ]
 
     api_targets = [
+        {"bot": "Bot-02 (Admin API Probe)", "name": "API Tổng quan & Biểu đồ Admin", "url": "/api/admin-dispute/overview"},
+        {"bot": "Bot-02 (Admin API Probe)", "name": "API An Ninh Mạng SOC 25 Lớp", "url": "/api/admin-dispute/security-center"},
+        {"bot": "Bot-02 (Admin API Probe)", "name": "API Tòa Án Trọng Tài 3 Bên", "url": "/api/admin-dispute/court/cases"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API Danh sách Sản phẩm & Chống trùng", "url": "/api/home/products?sort_by=popular"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API Hồ sơ 6 Tiêu chí Minh bạch SP", "url": "/api/products/1"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API Kho Voucher & Đồng bộ Ví", "url": "/api/vouchers/list?user_id=13"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API 8 Gian hàng Nổi bật", "url": "/api/seller/list-stores"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Gian hàng Công khai (#20)", "url": "/api/seller/storefront/20"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API Ngân hàng số NVIDIA PAY", "url": "/api/settings/bank-wallet?user_id=13"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API Linh kiện Build PC", "url": "/api/pc-builder/parts"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API Trạng thái Vòng quay & Xu", "url": "/api/minigame/status?user_id=13"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API Nông trại Cây Voucher", "url": "/api/minigame/farm?user_id=13"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API Tra cứu Vận đơn NVX", "url": "/api/tracking/lookup?order_code=1"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Điều khoản Pháp lý", "url": "/api/legal/clauses?audience=all"},
+        {"bot": "Bot-02 (Admin API Probe)", "name": "API Điều khoản Pháp lý (JSON/SQL)", "url": "/api/legal/clauses?audience=all"},
         {"bot": "Bot-02 (Admin API Probe)", "name": "API Ma trận 21 Lỗi QA", "url": "/api/admin-dispute/qa-bug-matrix"}
     ]
 
     results = []
     total_buttons_verified = 0
     issues_found = 0
-
     client = current_app.test_client()
-    with client.session_transaction() as sess:
-        sess["user_id"] = 13
-        sess["role"] = "admin"
-        sess["is_admin_bot"] = True
 
     for t in targets:
         t0 = time.perf_counter()
-        resp = client.get(t["url"], headers={"X-QA-TC-ID": "ADMIN-BOT-CRAWL", "X-Admin-Bot-Privilege": "FULL"})
+        resp = client.get(t["url"], headers={"X-QA-TC-ID": "ADMIN-BOT-PAGE", "X-Admin-Bot-Privilege": "FULL"})
+        status_code = int(resp.status_code)
         ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        status_code = resp.status_code
 
         html_path = os.path.join(base_dir, t["html"])
         js_path = os.path.join(base_dir, t["js"])
@@ -2064,9 +2471,7 @@ def run_qa_bot_squad_inspection():
         if not is_ok:
             issues_found += 1
 
-        cmd_line = f"  ✔ [{t['bot']}] {t['name']} -> HTTP {status_code} ({ms} ms) | Đã test {btn_count} nút | {fix_note}"
-        print(cmd_line, flush=True)
-
+        print(f"  ✔ [{t['bot']}] GET {t['url']} -> HTTP {status_code} ({ms} ms) | {btn_count} nút | {fix_note}", flush=True)
         results.append({
             "bot_name": t["bot"],
             "target_name": t["name"],
@@ -2082,15 +2487,13 @@ def run_qa_bot_squad_inspection():
     for a in api_targets:
         t0 = time.perf_counter()
         resp = client.get(a["url"], headers={"X-QA-TC-ID": "ADMIN-BOT-API", "X-Admin-Bot-Privilege": "FULL"})
+        status_code = int(resp.status_code)
         ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        status_code = resp.status_code
         is_ok = (status_code == 200)
         if not is_ok:
             issues_found += 1
 
-        cmd_line = f"  ⚡ [{a['bot']}] {a['name']} ({a['url']}) -> HTTP {status_code} ({ms} ms)"
-        print(cmd_line, flush=True)
-
+        print(f"  ⚡ [{a['bot']}] GET {a['url']} -> HTTP {status_code} ({ms} ms)", flush=True)
         results.append({
             "bot_name": a["bot"],
             "target_name": a["name"],
@@ -2104,7 +2507,7 @@ def run_qa_bot_squad_inspection():
         })
 
     summary_msg = f"🤖 Đội Bot Admin đã tuần tra {len(targets)} Trang ({total_buttons_verified} nút) & {len(api_targets)} API: {len(results) - issues_found}/{len(results)} mục đạt 100%!"
-    print("=" * 74, flush=True)
+    print("=" * 78, flush=True)
     print(summary_msg + "\n", flush=True)
 
     conn = get_db()

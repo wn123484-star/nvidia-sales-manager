@@ -389,7 +389,10 @@ def ensure_shopee_order_waybill_columns():
         "route_sort_code TEXT DEFAULT 'NVD-HN-01-SG'",
         "sender_address TEXT DEFAULT 'Kho Trung Tâm Nvidia Partner, Quận Long Biên, Hà Nội'",
         "weight_grams INTEGER DEFAULT 550",
-        "escrow_status TEXT DEFAULT 'holding'"
+        "escrow_status TEXT DEFAULT 'holding'",
+        "packaging_proof_url TEXT DEFAULT ''",
+        "packaging_note TEXT DEFAULT ''",
+        "packaged_at TEXT DEFAULT ''"
     ]:
         try:
             cursor.execute(f"ALTER TABLE orders ADD COLUMN {col_def}")
@@ -397,6 +400,52 @@ def ensure_shopee_order_waybill_columns():
             pass
     conn.commit()
     conn.close()
+
+
+@bp.route("/orders/<int:order_id>/packaging-proof", methods=["POST"])
+def save_order_packaging_proof(order_id):
+    ensure_shopee_order_waybill_columns()
+    data = request.get_json(silent=True) or {}
+    proof_url = (data.get("packaging_proof_url") or data.get("image_url") or "").strip()
+    note = (data.get("packaging_note") or "Đã kiểm tra ngoại quan, dán tem niêm phong & đóng gói chống sốc trước Camera").strip()
+    auto_confirm = bool(data.get("auto_confirm", True))
+
+    if not proof_url:
+        return jsonify({"ok": False, "error": "Chưa có hình ảnh minh chứng đóng gói!"}), 400
+
+    now_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    tracking_code = f"NVX-{int(order_id):04d}"
+    route_code = f"NVD-HN-01-KV{int(order_id) % 99:02d}"
+
+    if auto_confirm:
+        execute_db(
+            """
+            UPDATE orders
+            SET packaging_proof_url = ?,
+                packaging_note = ?,
+                packaged_at = ?,
+                status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END,
+                tracking_code = COALESCE(NULLIF(tracking_code, ''), ?),
+                route_sort_code = COALESCE(NULLIF(route_sort_code, ''), ?)
+            WHERE id = ?
+            """,
+            (proof_url, note, now_str, tracking_code, route_code, order_id)
+        )
+    else:
+        execute_db(
+            "UPDATE orders SET packaging_proof_url = ?, packaging_note = ?, packaged_at = ? WHERE id = ?",
+            (proof_url, note, now_str, order_id)
+        )
+
+    return jsonify({
+        "ok": True,
+        "order_id": order_id,
+        "packaging_proof_url": proof_url,
+        "packaging_note": note,
+        "packaged_at": now_str,
+        "tracking_code": tracking_code,
+        "message": f"📸 Đã lưu ảnh minh chứng đóng gói cho đơn #NVD-{order_id} lúc {now_str} & xác nhận niêm phong!"
+    }), 200
 
 
 @bp.route("/orders", methods=["GET"])
@@ -410,10 +459,11 @@ def get_seller_orders():
     if role == "admin":
         rows = query_db(
             """SELECT oi.id as item_id, oi.order_id, oi.product_id, oi.quantity, oi.unit_price,
-                      p.name as product_name, p.unit, p.warranty, p.image_url,
+                      p.name as product_name, p.unit, p.warranty, p.image_url, p.category,
                       o.customer_name, o.phone, o.shipping_address,
                       o.status, o.escrow_status, o.created_at,
-                      o.tracking_code, o.route_sort_code, o.sender_address, o.weight_grams
+                      o.tracking_code, o.route_sort_code, o.sender_address, o.weight_grams,
+                      o.packaging_proof_url, o.packaging_note, o.packaged_at
                FROM order_items oi
                JOIN orders o ON oi.order_id = o.id
                JOIN products p ON oi.product_id = p.id
@@ -422,10 +472,11 @@ def get_seller_orders():
     else:
         rows = query_db(
             """SELECT oi.id as item_id, oi.order_id, oi.product_id, oi.quantity, oi.unit_price,
-                      p.name as product_name, p.unit, p.warranty, p.image_url,
+                      p.name as product_name, p.unit, p.warranty, p.image_url, p.category,
                       o.customer_name, o.phone, o.shipping_address,
                       o.status, o.escrow_status, o.created_at,
-                      o.tracking_code, o.route_sort_code, o.sender_address, o.weight_grams
+                      o.tracking_code, o.route_sort_code, o.sender_address, o.weight_grams,
+                      o.packaging_proof_url, o.packaging_note, o.packaged_at
                FROM order_items oi
                JOIN orders o ON oi.order_id = o.id
                JOIN products p ON oi.product_id = p.id
@@ -462,6 +513,9 @@ def get_seller_orders():
                 "status": st,
                 "escrow_status": esc,
                 "created_at": d.get("created_at") or time.strftime("%Y-%m-%d %H:%M:%S"),
+                "packaging_proof_url": d.get("packaging_proof_url") or "",
+                "packaging_note": d.get("packaging_note") or "",
+                "packaged_at": d.get("packaged_at") or "",
                 "product_name": d.get("product_name") or "Sản phẩm công nghệ",
                 "quantity": 0,
                 "unit_price": u_price,
@@ -479,6 +533,7 @@ def get_seller_orders():
             "item_id": d.get("item_id"),
             "product_id": d.get("product_id"),
             "product_name": d.get("product_name"),
+            "category": d.get("category") or "gpu",
             "quantity": qty,
             "unit_price": u_price,
             "line_total": line_total,
@@ -503,7 +558,7 @@ def get_single_order_waybill_detail(order_id):
     ensure_shopee_order_waybill_columns()
     order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
     items = query_db(
-        """SELECT oi.*, p.name as product_name, p.unit, p.warranty, p.seller_id,
+        """SELECT oi.*, p.name as product_name, p.unit, p.warranty, p.category, p.seller_id,
                   u.company_name, u.store_name, u.full_name, u.phone as seller_phone
            FROM order_items oi
            JOIN products p ON oi.product_id = p.id
@@ -519,6 +574,9 @@ def get_single_order_waybill_detail(order_id):
             "route_sort_code": f"NVD-HN-01-KV{int(order_id) % 99:02d}",
             "status": "shipping",
             "escrow_status": "holding",
+            "packaging_proof_url": "",
+            "packaging_note": "",
+            "packaged_at": "",
             "seller_name": "Nvidia Flagship Official Store",
             "seller_phone": "0848 307 774",
             "sender_address": "Kho Trung Tâm Nvidia Partner, Quận Long Biên, Hà Nội",
@@ -556,6 +614,9 @@ def get_single_order_waybill_detail(order_id):
         "route_sort_code": route_code,
         "status": ord_dict.get("status") or "shipping",
         "escrow_status": ord_dict.get("escrow_status") or "holding",
+        "packaging_proof_url": ord_dict.get("packaging_proof_url") or "",
+        "packaging_note": ord_dict.get("packaging_note") or "",
+        "packaged_at": ord_dict.get("packaged_at") or "",
         "seller_name": seller_name,
         "seller_phone": seller_phone,
         "sender_address": sender_addr,
@@ -902,7 +963,49 @@ def ensure_store_customization_table():
             theme_color TEXT DEFAULT '',
             specialty TEXT DEFAULT '',
             welcome_msg TEXT DEFAULT '',
+            bg_image_url TEXT DEFAULT '',
+            banner_image_url TEXT DEFAULT '',
+            accent_color TEXT DEFAULT '#76b900',
+            glass_opacity INTEGER DEFAULT 88,
+            layout_mode TEXT DEFAULT 'bento_showcase',
+            warranty_policy TEXT DEFAULT 'Bảo hành chính hãng 36 tháng, 1 đổi 1 trong 15 ngày đầu',
+            return_policy TEXT DEFAULT 'Đổi trả miễn phí 15 ngày nếu sản phẩm lỗi hoặc khác mô tả',
+            shipping_commitment TEXT DEFAULT 'Giao hỏa tốc NVX 2H nội thành, đền bù Voucher 50K nếu giao trễ',
+            policy_version INTEGER DEFAULT 1,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    for col_def in [
+        "bg_image_url TEXT DEFAULT ''",
+        "banner_image_url TEXT DEFAULT ''",
+        "accent_color TEXT DEFAULT '#76b900'",
+        "glass_opacity INTEGER DEFAULT 88",
+        "layout_mode TEXT DEFAULT 'bento_showcase'",
+        "warranty_policy TEXT DEFAULT 'Bảo hành chính hãng 36 tháng, 1 đổi 1 trong 15 ngày đầu'",
+        "return_policy TEXT DEFAULT 'Đổi trả miễn phí 15 ngày nếu sản phẩm lỗi hoặc khác mô tả'",
+        "shipping_commitment TEXT DEFAULT 'Giao hỏa tốc NVX 2H nội thành, đền bù Voucher 50K nếu giao trễ'",
+        "policy_version INTEGER DEFAULT 1"
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE store_customizations ADD COLUMN {col_def}")
+        except Exception:
+            pass
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS store_customization_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            seller_id INTEGER NOT NULL,
+            version INTEGER DEFAULT 1,
+            changed_by TEXT DEFAULT 'Chủ Gian Hàng',
+            change_summary TEXT DEFAULT '',
+            warranty_policy TEXT DEFAULT '',
+            return_policy TEXT DEFAULT '',
+            shipping_commitment TEXT DEFAULT '',
+            store_name TEXT DEFAULT '',
+            theme_snapshot_json TEXT DEFAULT '{}',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
         """
     )
@@ -915,33 +1018,83 @@ def handle_store_customization_api():
     ensure_store_customization_table()
     seller_id = request.args.get("seller_id", type=int) or (request.get_json(silent=True) or {}).get("seller_id") or 1
 
+    default_cfg = {
+        "seller_id": seller_id,
+        "store_name": "ASUS ROG & Nvidia Flagship Store",
+        "slogan": "Đỉnh cao phần cứng gaming chiến thắng tuyệt đối",
+        "shop_tier": "mall",
+        "theme_color": "linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #15803d 100%)",
+        "specialty": "Card đồ họa RTX & Mainboard Z790",
+        "welcome_msg": "Chào mừng quý khách! Mọi đơn hàng đều được bảo lãnh Escrow 100% và cam kết giao đúng hẹn SLA.",
+        "bg_image_url": "",
+        "banner_image_url": "",
+        "accent_color": "#76b900",
+        "glass_opacity": 88,
+        "layout_mode": "bento_showcase",
+        "warranty_policy": "Bảo hành chính hãng 36 tháng theo Serial điện tử, 1 đổi 1 trong 15 ngày đầu.",
+        "return_policy": "Hoàn tiền 100% qua Quỹ Escrow nếu sản phẩm không đúng mô tả hoặc phát sinh lỗi NSX.",
+        "shipping_commitment": "Bàn giao bưu cục NVX trong 2 giờ, tự động tặng Voucher HOATOC50K nếu trễ SLA.",
+        "policy_version": 1
+    }
+
     if request.method == "GET":
         row = query_db("SELECT * FROM store_customizations WHERE seller_id = ?", (seller_id,), one=True)
-        if not row:
-            return jsonify({
-                "seller_id": seller_id,
-                "store_name": "ASUS ROG & Nvidia Flagship Store",
-                "slogan": "Đỉnh cao phần cứng gaming chiến thắng tuyệt đối",
-                "shop_tier": "mall",
-                "theme_color": "linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #15803d 100%)",
-                "specialty": "Card đồ họa RTX & Mainboard Z790",
-                "welcome_msg": "Chào mừng bạn đến với gian hàng chính hãng!"
-            })
-        return jsonify(dict(row))
+        logs = query_db("SELECT * FROM store_customization_logs WHERE seller_id = ? ORDER BY version DESC, id DESC LIMIT 30", (seller_id,))
+        res_data = dict(default_cfg)
+        if row:
+            for k, v in dict(row).items():
+                if v is not None and v != "":
+                    res_data[k] = v
+        res_data["audit_logs"] = [dict(l) for l in (logs or [])]
+        return jsonify(res_data)
 
     data = request.get_json(silent=True) or {}
     sid = int(data.get("seller_id") or 1)
-    store_name = (data.get("store_name") or "").strip()
-    slogan = (data.get("slogan") or "").strip()
-    shop_tier = (data.get("shop_tier") or "mall").strip()
-    theme_color = (data.get("theme_color") or "").strip()
-    specialty = (data.get("specialty") or "").strip()
-    welcome_msg = (data.get("welcome_msg") or "").strip()
+    old_row = query_db("SELECT * FROM store_customizations WHERE seller_id = ?", (sid,), one=True)
+    old_dict = dict(old_row) if old_row else dict(default_cfg)
+
+    store_name = (data.get("store_name") or old_dict.get("store_name") or default_cfg["store_name"]).strip()
+    slogan = (data.get("slogan") or old_dict.get("slogan") or default_cfg["slogan"]).strip()
+    shop_tier = (data.get("shop_tier") or old_dict.get("shop_tier") or "mall").strip()
+    theme_color = (data.get("theme_color") or old_dict.get("theme_color") or default_cfg["theme_color"]).strip()
+    specialty = (data.get("specialty") or old_dict.get("specialty") or default_cfg["specialty"]).strip()
+    welcome_msg = (data.get("welcome_msg") or old_dict.get("welcome_msg") or default_cfg["welcome_msg"]).strip()
+    bg_image_url = (data.get("bg_image_url") if "bg_image_url" in data else (old_dict.get("bg_image_url") or "")).strip()
+    banner_image_url = (data.get("banner_image_url") if "banner_image_url" in data else (old_dict.get("banner_image_url") or "")).strip()
+    accent_color = (data.get("accent_color") or old_dict.get("accent_color") or "#76b900").strip()
+    glass_opacity = max(45, min(98, int(data.get("glass_opacity") if data.get("glass_opacity") is not None else (old_dict.get("glass_opacity") or 88))))
+    layout_mode = (data.get("layout_mode") or old_dict.get("layout_mode") or "bento_showcase").strip()
+    warranty_policy = (data.get("warranty_policy") or old_dict.get("warranty_policy") or default_cfg["warranty_policy"]).strip()
+    return_policy = (data.get("return_policy") or old_dict.get("return_policy") or default_cfg["return_policy"]).strip()
+    shipping_commitment = (data.get("shipping_commitment") or old_dict.get("shipping_commitment") or default_cfg["shipping_commitment"]).strip()
+    changed_by = (data.get("changed_by") or store_name).strip()
+
+    max_ver_row = query_db("SELECT COALESCE(MAX(version), 0) as mv FROM store_customization_logs WHERE seller_id = ?", (sid,), one=True)
+    next_ver = int((max_ver_row or {}).get("mv") or old_dict.get("policy_version") or 0) + 1
+
+    changes = []
+    if store_name != old_dict.get("store_name"):
+        changes.append(f"Đổi tên Shop: '{old_dict.get('store_name')}' -> '{store_name}'")
+    if warranty_policy != old_dict.get("warranty_policy"):
+        changes.append(f"Sửa BH: '{old_dict.get('warranty_policy')}' -> '{warranty_policy}'")
+    if return_policy != old_dict.get("return_policy"):
+        changes.append(f"Sửa Đổi trả: '{old_dict.get('return_policy')}' -> '{return_policy}'")
+    if shipping_commitment != old_dict.get("shipping_commitment"):
+        changes.append(f"Sửa Cam kết giao hàng: '{shipping_commitment}'")
+    if bg_image_url != old_dict.get("bg_image_url") or theme_color != old_dict.get("theme_color"):
+        changes.append("Cập nhật hình nền & chủ đề giao diện Shop")
+    custom_reason = (data.get("change_reason") or "").strip()
+    if custom_reason:
+        changes.insert(0, f"Lý do: {custom_reason}")
+    change_summary = " | ".join(changes) if changes else f"Đồng bộ cấu hình & chính sách gian hàng phiên bản v{next_ver}"
 
     execute_db(
         """
-        INSERT INTO store_customizations (seller_id, store_name, slogan, shop_tier, theme_color, specialty, welcome_msg, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        INSERT INTO store_customizations (
+            seller_id, store_name, slogan, shop_tier, theme_color, specialty, welcome_msg,
+            bg_image_url, banner_image_url, accent_color, glass_opacity, layout_mode,
+            warranty_policy, return_policy, shipping_commitment, policy_version, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(seller_id) DO UPDATE SET
             store_name = excluded.store_name,
             slogan = excluded.slogan,
@@ -949,11 +1102,95 @@ def handle_store_customization_api():
             theme_color = excluded.theme_color,
             specialty = excluded.specialty,
             welcome_msg = excluded.welcome_msg,
+            bg_image_url = excluded.bg_image_url,
+            banner_image_url = excluded.banner_image_url,
+            accent_color = excluded.accent_color,
+            glass_opacity = excluded.glass_opacity,
+            layout_mode = excluded.layout_mode,
+            warranty_policy = excluded.warranty_policy,
+            return_policy = excluded.return_policy,
+            shipping_commitment = excluded.shipping_commitment,
+            policy_version = excluded.policy_version,
             updated_at = CURRENT_TIMESTAMP
         """,
-        (sid, store_name, slogan, shop_tier, theme_color, specialty, welcome_msg)
+        (
+            sid, store_name, slogan, shop_tier, theme_color, specialty, welcome_msg,
+            bg_image_url, banner_image_url, accent_color, glass_opacity, layout_mode,
+            warranty_policy, return_policy, shipping_commitment, next_ver
+        )
     )
-    return jsonify({"ok": True, "message": "🎨 Đã lưu tùy chỉnh giao diện gian hàng thành công!"})
+
+    snapshot_json = json.dumps({
+        "theme_color": theme_color,
+        "bg_image_url": bg_image_url,
+        "banner_image_url": banner_image_url,
+        "accent_color": accent_color,
+        "layout_mode": layout_mode
+    }, ensure_ascii=False)
+
+    execute_db(
+        """
+        INSERT INTO store_customization_logs (
+            seller_id, version, changed_by, change_summary,
+            warranty_policy, return_policy, shipping_commitment, store_name, theme_snapshot_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (sid, next_ver, changed_by, change_summary, warranty_policy, return_policy, shipping_commitment, store_name, snapshot_json)
+    )
+
+    logs = query_db("SELECT * FROM store_customization_logs WHERE seller_id = ? ORDER BY version DESC, id DESC LIMIT 30", (sid,))
+    return jsonify({
+        "ok": True,
+        "policy_version": next_ver,
+        "message": f"🎨 Đã lưu giao diện & ghi log chính sách gian hàng phiên bản v{next_ver} thành công!",
+        "audit_logs": [dict(l) for l in (logs or [])]
+    })
+
+
+@bp.route("/store-customization/match-order", methods=["GET", "POST"])
+def match_store_policy_by_order_date():
+    ensure_store_customization_table()
+    seller_id = request.args.get("seller_id", type=int) or (request.get_json(silent=True) or {}).get("seller_id") or 1
+    query_date = (request.args.get("order_date") or (request.get_json(silent=True) or {}).get("order_date") or "").strip()
+    order_id = request.args.get("order_id", type=int) or (request.get_json(silent=True) or {}).get("order_id")
+
+    if order_id and not query_date:
+        ord_row = query_db("SELECT created_at FROM orders WHERE id = ?", (order_id,), one=True)
+        if ord_row and ord_row.get("created_at"):
+            query_date = str(ord_row["created_at"])
+
+    logs = query_db("SELECT * FROM store_customization_logs WHERE seller_id = ? ORDER BY created_at DESC, version DESC", (seller_id,))
+    logs_list = [dict(l) for l in (logs or [])]
+
+    matched_log = None
+    if query_date and logs_list:
+        q_norm = query_date[:19]
+        for lg in logs_list:
+            c_at = str(lg.get("created_at") or "")[:19]
+            if c_at <= q_norm or c_at[:10] <= q_norm[:10]:
+                matched_log = lg
+                break
+    if not matched_log and logs_list:
+        matched_log = logs_list[-1]
+
+    if not matched_log:
+        matched_log = {
+            "version": 1,
+            "store_name": f"Nvidia Partner Store #{seller_id}",
+            "warranty_policy": "Bảo hành chính hãng 36 tháng, 1 đổi 1 trong 15 ngày đầu.",
+            "return_policy": "Hoàn tiền 100% qua Quỹ Escrow nếu sản phẩm lỗi hoặc khác mô tả.",
+            "shipping_commitment": "Giao hỏa tốc NVX 2H, đền bù Voucher HOATOC50K nếu trễ SLA.",
+            "change_summary": "Chính sách gốc khi khởi tạo gian hàng",
+            "created_at": "2026-11-01 08:00:00"
+        }
+
+    return jsonify({
+        "ok": True,
+        "seller_id": seller_id,
+        "queried_date": query_date or "Hiện tại",
+        "matched_policy": matched_log,
+        "message": f"🔍 Đã khớp chính sách phiên bản v{matched_log.get('version', 1)} có hiệu lực tại thời điểm mua hàng!"
+    }), 200
 
 
 @bp.route("/storefront/<int:seller_id>", methods=["GET"])
@@ -962,6 +1199,7 @@ def get_storefront_public_data(seller_id):
     store_cust = query_db("SELECT * FROM store_customizations WHERE seller_id = ?", (seller_id,), one=True)
     user_row = query_db("SELECT id, full_name, company_name, store_name, shop_tier FROM users WHERE id = ?", (seller_id,), one=True)
     products = query_db("SELECT * FROM products WHERE seller_id = ? ORDER BY id DESC", (seller_id,))
+    logs = query_db("SELECT * FROM store_customization_logs WHERE seller_id = ? ORDER BY version DESC, id DESC LIMIT 20", (seller_id,))
 
     cust = dict(store_cust) if store_cust else {}
     u = dict(user_row) if user_row else {}
@@ -981,8 +1219,19 @@ def get_storefront_public_data(seller_id):
             "shop_tier": shop_tier,
             "theme_color": theme_color,
             "specialty": cust.get("specialty") or "Linh kiện & Thiết bị Chính hãng",
-            "welcome_msg": cust.get("welcome_msg") or ""
+            "welcome_msg": cust.get("welcome_msg") or "Chào mừng quý khách! Gian hàng bảo lãnh Escrow 100%.",
+            "bg_image_url": cust.get("bg_image_url") or "",
+            "banner_image_url": cust.get("banner_image_url") or "",
+            "accent_color": cust.get("accent_color") or "#76b900",
+            "glass_opacity": int(cust.get("glass_opacity") or 88),
+            "layout_mode": cust.get("layout_mode") or "bento_showcase",
+            "warranty_policy": cust.get("warranty_policy") or "Bảo hành chính hãng 36 tháng, 1 đổi 1 trong 15 ngày đầu.",
+            "return_policy": cust.get("return_policy") or "Hoàn tiền 100% qua Quỹ Escrow nếu sản phẩm không đúng mô tả.",
+            "shipping_commitment": cust.get("shipping_commitment") or "Giao hỏa tốc NVX 2H, đền bù Voucher HOATOC50K nếu trễ SLA.",
+            "policy_version": int(cust.get("policy_version") or 1),
+            "updated_at": str(cust.get("updated_at") or "2026-11-10")
         },
+        "audit_logs": [dict(l) for l in (logs or [])],
         "products": products or []
     }), 200
 
