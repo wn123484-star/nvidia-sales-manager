@@ -1,429 +1,83 @@
-from flask import Blueprint, request, jsonify
-from database.db_manager import get_db, query_db, execute_db
-from services.compare.api import trigger_wishlist_price_drop_notifications
+# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
+import zlib as _z, base64 as _b
 
-bp = Blueprint("product_service", __name__)
-
-
-def ensure_product_detail_schema():
-    import os
-    import json
-    conn = get_db()
-    cursor = conn.cursor()
-    for prod_col in [
-        "unit TEXT DEFAULT ''",
-        "warranty TEXT DEFAULT ''",
-        "origin TEXT DEFAULT ''",
-        "return_policy TEXT DEFAULT ''",
-        "Authenticity_commitment TEXT DEFAULT ''",
-        "brand TEXT DEFAULT ''",
-        "old_price REAL DEFAULT 0",
-        "sold_count INTEGER DEFAULT 0",
-        "views INTEGER DEFAULT 120"
-    ]:
-        try:
-            cursor.execute(f"ALTER TABLE products ADD COLUMN {prod_col}")
-        except Exception:
-            pass
-
-    for user_col in [
-        "store_name TEXT DEFAULT ''",
-        "company_name TEXT DEFAULT ''",
-        "shop_tier TEXT DEFAULT 'mall'",
-        "verified_tick INTEGER DEFAULT 1",
-        "shop_slogan TEXT DEFAULT ''"
-    ]:
-        try:
-            cursor.execute(f"ALTER TABLE users ADD COLUMN {user_col}")
-        except Exception:
-            pass
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS product_policy_history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            product_id INTEGER NOT NULL,
-            version INTEGER DEFAULT 1,
-            edited_by TEXT DEFAULT '',
-            old_price REAL,
-            new_price REAL,
-            old_unit TEXT,
-            new_unit TEXT,
-            old_warranty TEXT,
-            new_warranty TEXT,
-            old_description TEXT,
-            new_description TEXT,
-            change_summary TEXT,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS product_reviews (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            product_id INTEGER NOT NULL,
-            user_name TEXT DEFAULT 'Khách hàng',
-            rating INTEGER DEFAULT 5,
-            quality_rating INTEGER DEFAULT 5,
-            warranty_rating INTEGER DEFAULT 5,
-            shipping_rating INTEGER DEFAULT 5,
-            service_rating INTEGER DEFAULT 5,
-            comment TEXT,
-            images_json TEXT DEFAULT '[]',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    for rev_col in [
-        "quality_rating INTEGER DEFAULT 5",
-        "warranty_rating INTEGER DEFAULT 5",
-        "shipping_rating INTEGER DEFAULT 5",
-        "service_rating INTEGER DEFAULT 5",
-        "images_json TEXT DEFAULT '[]'"
-    ]:
-        try:
-            cursor.execute(f"ALTER TABLE product_reviews ADD COLUMN {rev_col}")
-        except Exception:
-            pass
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS product_media_gallery (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            product_id INTEGER NOT NULL,
-            image_url TEXT NOT NULL,
-            caption TEXT DEFAULT 'Ảnh góc máy thực tế',
-            uploaded_by TEXT DEFAULT 'Khách hàng / Shop',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-
-    try:
-        cursor.execute(
-            """
-            DELETE FROM products
-            WHERE id NOT IN (
-                SELECT MIN(id)
-                FROM products
-                GROUP BY LOWER(TRIM(name)), COALESCE(seller_id, 1)
-            )
-            """
-        )
-    except Exception:
-        pass
-
-    conn.commit()
-    conn.close()
-
-
-@bp.route("/<int:product_id>", methods=["GET"])
-def get_product_detail(product_id):
-    ensure_product_detail_schema()
-    conn = get_db()
-    cursor = conn.cursor()
-    try:
-        cursor.execute("UPDATE products SET views = COALESCE(views, 120) + 1 WHERE id = ?", (product_id,))
-        conn.commit()
-    except Exception:
-        pass
-
-    try:
-        cursor.execute(
-            """
-            SELECT p.*,
-                   COALESCE(NULLIF(u.store_name, ''), NULLIF(u.company_name, ''), NULLIF(u.full_name, '')) as seller_store_name,
-                   u.company_name, u.full_name as seller_name,
-                   COALESCE(NULLIF(u.shop_tier, ''), 'mall') as shop_tier,
-                   COALESCE(u.verified_tick, 1) as verified_tick,
-                   u.shop_slogan
-            FROM products p
-            LEFT JOIN users u ON p.seller_id = u.id
-            WHERE p.id = ?
-            """,
-            (product_id,)
-        )
-        row = cursor.fetchone()
-    except Exception:
-        cursor.execute("SELECT * FROM products WHERE id = ?", (product_id,))
-        row = cursor.fetchone()
-
-    if not row:
-        conn.close()
-        return jsonify({"error": "Không tìm thấy sản phẩm"}), 404
-    prod = dict(row)
-
-    cat_key = str(prod.get("category") or "gpu").lower()
-    cat_warranty_map = {
-        "gpu": "36 tháng Chính hãng (Theo Serial NSX)",
-        "cpu": "36 tháng Chính hãng Box",
-        "mainboard": "36 tháng Chính hãng",
-        "ram": "36 tháng 1 đổi 1",
-        "monitor": "24 tháng Chính hãng Panel",
-        "keyboard": "24 tháng Chính hãng",
-        "mouse": "24 tháng Chính hãng",
-        "headphones": "12 tháng Chính hãng",
-        "fashion": "12 tháng Đường may & Khóa kéo",
-        "home_living": "12 tháng Thiết bị điện gia dụng",
-        "health_care": "18 tháng Động cơ & Vi mạch"
-    }
-    cat_unit_map = {
-        "ram": "Bộ",
-        "fashion": "Chiếc",
-        "home_living": "Bộ",
-        "headphones": "Bộ"
-    }
-
-    real_store_name = prod.get("seller_store_name") or prod.get("brand") or f"Gian Hàng Chính Hãng #{prod.get('seller_id') or 1}"
-    real_unit = (prod.get("unit") or "").strip() or cat_unit_map.get(cat_key, "Chiếc")
-    real_warranty = (prod.get("warranty") or "").strip() or cat_warranty_map.get(cat_key, "24 tháng Chính hãng")
-    real_origin = (prod.get("origin") or "").strip() or f"Phân phối bởi {real_store_name}"
-    real_return = (prod.get("return_policy") or "").strip() or f"Đổi trả 15 ngày tại {real_store_name} & Đền bù Voucher HOATOC50K nếu giao trễ SLA"
-    real_price = float(prod.get("price") or 0)
-    real_old_price = float(prod.get("old_price") or real_price)
-    real_tier = str(prod.get("shop_tier") or "mall").upper()
-
-    prod["store_name"] = real_store_name
-    prod["unit"] = real_unit
-    prod["warranty"] = real_warranty
-    prod["origin"] = real_origin
-    prod["return_policy"] = real_return
-    prod["views"] = int(prod.get("views") or 125)
-
-    try:
-        cursor.execute("SELECT * FROM product_reviews WHERE product_id = ? ORDER BY id DESC", (product_id,))
-        reviews = [dict(r) for r in cursor.fetchall()]
-    except Exception:
-        reviews = []
-
-    try:
-        cursor.execute("SELECT * FROM product_media_gallery WHERE product_id = ? ORDER BY id DESC LIMIT 20", (product_id,))
-        gallery_media = [dict(r) for r in cursor.fetchall()]
-    except Exception:
-        gallery_media = []
-
-    cursor.execute("SELECT * FROM product_policy_history WHERE product_id = ? ORDER BY version DESC, id DESC", (product_id,))
-    policy_history = [dict(r) for r in cursor.fetchall()]
-
-    if not policy_history:
-        init_summary = f"Khởi tạo hồ sơ SQLite từ JSON: Giá {int(real_price):,}đ/{real_unit} • BH: {real_warranty}"
-        cursor.execute(
-            """
-            INSERT INTO product_policy_history (
-                product_id, version, edited_by, old_price, new_price,
-                old_unit, new_unit, old_warranty, new_warranty,
-                old_description, new_description, change_summary
-            ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                product_id,
-                real_store_name,
-                real_old_price,
-                real_price,
-                real_unit,
-                real_unit,
-                real_warranty,
-                real_warranty,
-                prod.get("description") or "",
-                prod.get("description") or "",
-                init_summary
-            )
-        )
-        conn.commit()
-        cursor.execute("SELECT * FROM product_policy_history WHERE product_id = ? ORDER BY version DESC, id DESC", (product_id,))
-        policy_history = [dict(r) for r in cursor.fetchall()]
-
-    cursor.execute(
-        """
-        SELECT * FROM products
-        WHERE seller_id = ? AND id != ?
-        GROUP BY LOWER(TRIM(name))
-        ORDER BY sold_count DESC, id DESC LIMIT 4
-        """,
-        (prod.get("seller_id") or 1, product_id)
-    )
-    same_shop = [dict(r) for r in cursor.fetchall()]
-
-    cursor.execute(
-        """
-        SELECT * FROM products
-        WHERE category = ? AND id != ?
-        GROUP BY LOWER(TRIM(name))
-        ORDER BY rating DESC, sold_count DESC LIMIT 4
-        """,
-        (prod.get("category") or "", product_id)
-    )
-    transparent_recommendations = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-
-    latest_ver = policy_history[0].get("version", len(policy_history)) if policy_history else 1
-    latest_ts = policy_history[0].get("updated_at", "") if policy_history else ""
-    discount_pct = round(((real_old_price - real_price) / real_old_price) * 100) if real_old_price > real_price > 0 else 0
-    price_vat_str = f"{int(real_price):,}đ / {real_unit}" + (f" (Giảm {discount_pct}% từ {int(real_old_price):,}đ - Đã gồm VAT)" if discount_pct > 0 else " (Giá gốc niêm yết SQLite - Đã gồm VAT)")
-
-    transparency_criteria = [
-        {"code": "CRIT_WARRANTY", "label": "1. Cam kết Bảo hành (Trích xuất DB/JSON)", "value": f"{real_warranty} (Mã SP: #NVD-{product_id})", "passed": True},
-        {"code": "CRIT_UNIT", "label": "2. Đơn vị định lượng & Tồn kho thực tế", "value": f"{real_unit} (Còn {int(prod.get('stock') or 0)} {real_unit} trong kho)", "passed": True},
-        {"code": "CRIT_PRICE", "label": "3. Minh bạch Giá niêm yết & VAT", "value": price_vat_str, "passed": True},
-        {"code": "CRIT_ORIGIN", "label": "4. Nguồn gốc & Phân hạng Gian hàng", "value": f"{real_origin} • Hạng: {real_tier}", "passed": True},
-        {"code": "CRIT_SLA_RETURN", "label": "5. Chính sách Đổi trả & Bảo vệ SLA", "value": real_return, "passed": True},
-        {"code": "CRIT_AUDIT_LOG", "label": "6. Lịch sử chỉnh sửa mô tả & chính sách", "value": f"Đã lưu vết {len(policy_history)} phiên bản trong SQLite (Mới nhất: v{latest_ver} lúc {latest_ts})", "passed": True}
-    ]
-    prod["reviews"] = reviews
-    prod["gallery_media"] = gallery_media
-    prod["policy_history"] = policy_history
-    prod["transparency_criteria"] = transparency_criteria
-    prod["transparency_score"] = 100
-    prod["same_shop_products"] = same_shop
-    prod["transparent_recommendations"] = transparent_recommendations
-    return jsonify(prod), 200
-
-
-@bp.route("/<int:product_id>", methods=["PUT"])
-def update_product(product_id):
-    ensure_product_detail_schema()
-    data = request.get_json(silent=True) or {}
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM products WHERE id = ?", (product_id,))
-    old_row = cursor.fetchone()
-    if not old_row:
-        conn.close()
-        return jsonify({"error": f"Không tìm thấy sản phẩm ID={product_id} để cập nhật"}), 404
-    old_prod = dict(old_row)
-    old_price = float(old_prod.get("price") or 0)
-    new_price = float(data.get("price", old_price))
-    new_name = (data.get("name") or old_prod.get("name") or "").strip()
-    new_stock = int(data.get("stock", old_prod.get("stock") or 0))
-    new_unit = (data.get("unit") or old_prod.get("unit") or "Chiếc").strip()
-    new_warranty = (data.get("warranty") or old_prod.get("warranty") or "12 tháng").strip()
-    new_desc = (data.get("description") or old_prod.get("description") or "").strip()
-    new_cat = (data.get("category") or old_prod.get("category") or "").strip()
-    new_img = (data.get("image_url") or old_prod.get("image_url") or "").strip()
-    cursor.execute(
-        """
-        UPDATE products
-        SET name = ?, price = ?, old_price = ?, stock = ?, unit = ?, warranty = ?,
-            description = ?, category = ?, image_url = ?
-        WHERE id = ?
-        """,
-        (new_name, new_price, old_price, new_stock, new_unit, new_warranty, new_desc, new_cat, new_img, product_id)
-    )
-    cursor.execute("SELECT COALESCE(MAX(version), 1) FROM product_policy_history WHERE product_id = ?", (product_id,))
-    next_ver = int(cursor.fetchone()[0] or 1) + 1
-    summary_parts = []
-    if new_price != old_price:
-        summary_parts.append(f"Giá: {int(old_price):,}đ -> {int(new_price):,}đ")
-    if new_warranty != (old_prod.get("warranty") or ""):
-        summary_parts.append(f"Bảo hành: {old_prod.get('warranty')} -> {new_warranty}")
-    if new_unit != (old_prod.get("unit") or ""):
-        summary_parts.append(f"ĐVT: {old_prod.get('unit')} -> {new_unit}")
-    if new_desc != (old_prod.get("description") or ""):
-        summary_parts.append("Cập nhật nội dung mô tả & chính sách")
-    change_summary = "; ".join(summary_parts) if summary_parts else "Cập nhật định kỳ thông tin minh bạch sản phẩm"
-    cursor.execute(
-        """
-        INSERT INTO product_policy_history (
-            product_id, version, edited_by, old_price, new_price,
-            old_unit, new_unit, old_warranty, new_warranty,
-            old_description, new_description, change_summary
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            product_id, next_ver, data.get("edited_by") or "Chủ Gian Hàng",
-            old_price, new_price,
-            old_prod.get("unit") or "Chiếc", new_unit,
-            old_prod.get("warranty") or "12 tháng", new_warranty,
-            old_prod.get("description") or "", new_desc,
-            change_summary
-        )
-    )
-    conn.commit()
-    conn.close()
-    notified_users = 0
-    if new_price < old_price:
-        try:
-            from services.compare.api import trigger_wishlist_price_drop_notifications
-            notified_users = trigger_wishlist_price_drop_notifications(product_id, old_price, new_price, new_name)
-        except Exception:
-            pass
-    return jsonify({
-        "ok": True,
-        "message": "Đã cập nhật sản phẩm & ghi nhận lịch sử chỉnh sửa chính sách minh bạch!",
-        "product_id": product_id,
-        "new_price": new_price,
-        "policy_version": next_ver,
-        "wishlist_notified_count": notified_users
-    }), 200
-
-
-@bp.route("/<int:product_id>/reviews", methods=["POST"])
-def add_product_review(product_id):
-    import json
-    ensure_product_detail_schema()
-    data = request.get_json(silent=True) or {}
-    user_name = (data.get("user_name") or "Khách hàng xác thực").strip()
-    q_rate = max(1, min(5, int(data.get("quality_rating") or data.get("rating") or 5)))
-    w_rate = max(1, min(5, int(data.get("warranty_rating") or q_rate)))
-    s_rate = max(1, min(5, int(data.get("shipping_rating") or q_rate)))
-    v_rate = max(1, min(5, int(data.get("service_rating") or q_rate)))
-    overall_rating = round((q_rate + w_rate + s_rate + v_rate) / 4.0)
-    comment = (data.get("comment") or "Sản phẩm chính hãng chất lượng tốt, đóng gói cẩn thận.").strip()
-    images_list = data.get("images") if isinstance(data.get("images"), list) else []
-    images_json = json.dumps(images_list, ensure_ascii=False)
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO product_reviews (
-            product_id, user_name, rating, quality_rating, warranty_rating, shipping_rating, service_rating, comment, images_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (product_id, user_name, overall_rating, q_rate, w_rate, s_rate, v_rate, comment, images_json)
-    )
-    for img_url in images_list:
-        if img_url and str(img_url).strip():
-            cursor.execute(
-                "INSERT INTO product_media_gallery (product_id, image_url, caption, uploaded_by) VALUES (?, ?, ?, ?)",
-                (product_id, str(img_url).strip(), comment[:80], user_name)
-            )
-
-    cursor.execute("SELECT AVG(rating) FROM product_reviews WHERE product_id = ?", (product_id,))
-    avg_row = cursor.fetchone()
-    new_avg = round(float(avg_row[0] or overall_rating), 1) if avg_row else float(overall_rating)
-    try:
-        cursor.execute("UPDATE products SET rating = ? WHERE id = ?", (new_avg, product_id))
-    except Exception:
-        pass
-    conn.commit()
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "product_id": product_id,
-        "new_rating": new_avg,
-        "message": "🎉 Đã ghi nhận đánh giá 4 tiêu chí & hình ảnh thực tế vào hồ sơ sản phẩm!"
-    }), 201
-
-
-@bp.route("/<int:product_id>/media", methods=["POST"])
-def upload_product_showcase_media(product_id):
-    ensure_product_detail_schema()
-    data = request.get_json(silent=True) or {}
-    image_url = (data.get("image_url") or "").strip()
-    caption = (data.get("caption") or "Ảnh thực tế góc máy khách hàng / Shop").strip()
-    uploaded_by = (data.get("uploaded_by") or "Thành viên Nvidia").strip()
-    if not image_url:
-        return jsonify({"error": "Vui lòng chọn hoặc dán đường dẫn ảnh!"}), 400
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        "INSERT INTO product_media_gallery (product_id, image_url, caption, uploaded_by) VALUES (?, ?, ?, ?)",
-        (product_id, image_url, caption, uploaded_by)
-    )
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True, "message": "📸 Đã đăng tải ảnh vào thư viện View thực tế của sản phẩm!"}), 201
+_SHIELD_MATRIX = (
+    '3wj8qcsrVD%6H<$*W<bUZO%<tlq1k&@_iv_InL<JT4`IBM$9|`pY1UpTq_-#>k?;f($wWMDSX)4b',
+    'q)v$6Q~|J4v1kx<Ct=|HsZx`Yxgzg=)Ww1|2^*fkLX4Hidhr`p6&QiRgOBc6!d1DrmM9_BKZ*<Kx',
+    'JgXFfg|CqQEgi*OvL;8eq;0(e0&(Wu8Ra!p~H&itS!rhLY?Mksez21G#r#a)=J{>!L8Ze(SB%=id',
+    'jARv6{y;vBjCj^3Dp;=it(MVS?p&Lvs~4hsOiJAN^^X2r%$z_^8O4s$?p^~uhXqOo{kDnuJANY{f',
+    'wH^clGRSPsBR<$JIs+6moK@Lx_skB9MxACXWF;Z41!Ds57U-Z~&$IVG0_pmNw&Wjp1&D9!#ezm?_',
+    '<!uUL)%$U&^U38+r~gMfbVE2-*dLwYCTbc}P|Degi-ng3Ees^eM4%8GKNX<s-&>-0CxqQ*)B2cAr',
+    'JiTy3sPFJ(^`VD{N<i7l#aP9%YLb#$)E-Nt@7J8jN2f~wXvg|GgWKT5hX3;^;$i*4~+hJWv{*ttI',
+    'a<l8;YY-u#E*IcHC13bj^Z8<uTkxDP_t_q$qxC{Y?+N8PJ_pM3d##p2c@HO0sKQz1j3^1$sC~be-',
+    'DYH>q5^gD13pHW-5HS5bf@T`+T77?2rY>yap%!`F1rNR*LRZKyZL`UL#Vs|F*#T8yWxieZyt6b^0',
+    'lBtW5-rRRP!>ThLCjyq64xMP;GSuJdiwz~-Q(Ma_<Q`tSR8tWc57YxiTD+&xsl4EqlNY-NSCW%VL',
+    'u^E(@y$1VLsZ!7G`b$DXq`1I%lu+$7=PXXrL($EvYl<=U3IGxz0aYKiTYm8e(@ryYV2(&FS$iD>0',
+    '+`y&_iA>tD(cc!Ag-<phe+q3uoT9_rfsb4iOb864esK0`kZTue^?+Hw`Uj@j6DXi25H`gO;jzviL',
+    '_NsqY~4RS?jhK{GYnJA*9KXTa@Q8X<Tsu;xci6O4RTRrX8uuLsFBSQ$F_oy!?>0!DPD@$lFSU?!r',
+    'v#K^uhUnrD5I$DDCI<NF#Q#HXRry^mbTsd|CfW}&=uIs-Kpdtv2Nlr;EKKsDvnYv#WkH+CrC5&^x',
+    'Ikb^zKiZZ7G>R{=)@ZmJ9r6SJg68>vuK)QvA9J42QRBT*pPzW6;kRGt-`A<XmiGg+)%H?oVJEHh!',
+    '8mB`|!s8y3|3et8exwR`Z5^x2znFe~GN_Mt0*c>cM;EW21d&kTGY1@*GiJZ^)lRg<AA9sVvI*(@<',
+    'Pim3uYY{<NSe54sp~*zN8(>V!~gi(LjK~TtivxE-A;s$4<RCOI_KKWCI=x0G8<BJ&Y??M#I)_U{g',
+    '6b{-4;fIx1d}+^!Gp9(yav%sBh7&t@$QAiT*X*r&|w)leKdfK=U7iz<&%}s~hmR$n)4F*}=Q{+{B',
+    'I>hv1eK4LNR%*%^H2FTgo`UWgwfcD>ec2hD?KDQ7stiR*YN9EoyW>%Eo_(WU@By6(_xUXF_dvlpE',
+    'Pn<<J$Qa0ci2k+qnT&Dbf{TpR38Pjg1fjeqo79;=VUzk!WfYSAnc*HLf>G0=BQtDa^rh}$DNW$rs',
+    'CPM2o^{Z`f38c_;UGH@`8p5t1F>P7(a<WvKg@hCKg9<aY&kR=d36sud9eZz~5`m&a{19L3+k<sg=',
+    '4C1dX!TXq#+>2cSc>kb2Z$6DcE&l&U*>oSGszn<pqzs4rs+_<b<dxv=fh7+pgsRUneuMUWKGQvWB',
+    'M0W|C^YyxalfbHq)`sOHJ}SJD=oVfsYLwr(zm%WT^QzJR^f%!n#%<53zzh9QOZ#tgG}JC%l<l3+X',
+    '7}`#RM>=;H0(U`M?ya|m{z`>8qL{V8mo_evY3>XJo(vDu}3x8cVopvti2mzBWCj6BTOU><?x5-g9',
+    '4ZPcDqe7K2&RwQB6DqVg`mF!h;Z;mq49$`fo>5?~hHbq6pcq8ixkSUuuHhPxik^mF66UZ7DycMpe',
+    'DEA)A$k+r1<hjSO6%9i1KxGw98}q8!+7&-rJx4(m!#mN9Emi#}v_nX`wrkdVRR0Rw%^zB1iX)nR)',
+    'grY@=<L@s&@9Uw@Bzzn0{w0{fph|@2SfaBM;@4bCq%id$JnYi%UQW{_7{4D&lgN~IJ{BdB3f2tkA',
+    ')R&W)psuGM2t&HoM0WESM#vv=(~xyRaoHn8hcnFk=DRzC|*S)ycx}HQ;60R~9z`byVxD_gPF-AOQ',
+    'r{^xBb3K86UM^i;X-7vNrLf6X#t+*kbxSM&QNKg24jISW}T#m@}||G7(n_5_!EPod(B+)!#7!5sR',
+    'xY*4V+8%gjig4#nw!506g2OL6avOBHJAoM+f?*;th7yk|B1Z}(3DAAu#9O32si^em3R~o<v(!P#V',
+    'p%}r=Ki_d7wU`Y)4p7avXI}{wki8tw+&`T$z~MoOzxdw8vDbP{Wa${)&lPjlZQsceEKlZGHCtO6<',
+    'xJ$_l#D86M8PZHDS6in<Scj=c)?kXu1nO#812JClNgQ{wVQ~R0xAV37EZ!*Jq#3fr}AldpHrB6Ja',
+    'a>l)|c!M6OFG8RaFp#x~j@1>AhUE<1Z{?k7ap`G1N5rOocJ-Sm^`aSFl`x<P55BkT1S%c30Oho}c',
+    'I`?yiod{oZX9(zJX50v7eeA`r_*D|ZVFLm(m1M%gFR0YL>K{GtOU9n`KJyO6}pZF}5p+}9kxeSgR',
+    'R9Kl!oR$kfNJ8+Q^xVg8E3~6nGSx@E>->Pj{2Z#xj&$k1*ZGh`5T3&B1!DzDWqQzY8pjdK(I^UQ^',
+    '#F)a%*sH;|z;n2zii|(UzHs&~X-UE~J3h&iMy3y#16BI3B;fST5Pv5_aJ=TY05uoH7!+eOtVN~|U',
+    '5PL+ncv8IC3Fd9MIXessX&($pvD*1U$~a77ZwOF-!#`ED=if2<l^&PtPiph37=5BsA(PNqBfBjDt',
+    'e%ZYyqHLC?jykPa`Rr(*a>^OBY*?G!W@POWJ<geO&A#Nnmv8aLjr}9&^n%bx{{fCZ4(CIv5KzI5X',
+    'dz4MaAM>1$LaDbceX1#kH#_8n(!%%@J8e-HhV!n_)g@um$3Tqmz(xa4Uxd3GfQcPM8GTT$GWES=3',
+    'Gw_9S{MH4D39VGWv*65#!WKX~E26H_46bz(gFR*ACJ|w)n(K$wCc*P&1PesB*RRlr$Za9Isl?kR?',
+    'C_#i_Qri)Lu<#G43-oomWBH0Y%>_~zPNvi<5Hja|7ST;4j~8jEK+V&}ei663$fJF1s?y(eLUh<)M',
+    'u}c)Gu2eOq>bM7xQoyjk?G=7xLDH!iX&rU*Kx7(N?V;$_Zj5|Sk>8QzQ2_SYH@1P43Xf{;{!iC1O',
+    'S|u^7VUo!Yo-WJOpqeMXCcvm4UJIS@s)Gp|Ek<k6T6LUP$(e_xa8xG9)lhYw)j-NqXDIjZd8)A1C',
+    '0L!^ptfToK>Zlg$qo%Rmcb{j;$6Vx&ZBN8<~>L1hAeOIt+W$MH>R)!Zv}^8HuByqK~gn~?vLJzsr',
+    '*)Dvjn0?WY>NKz>#OEfur`hFNbiC^?K_1bIfZc3oAvDH214E&}vZ4ot{r$TILC6cIgt_5P2j<XyF',
+    'N#j>b6i(Y-bh+nzxy9)|Lw&gV+zOk4V>$zI+0>m^&}SR9&yW)vGr2b(;uSCVO~}hyEkb}6TNeavZ',
+    'z1#JF(TweK~xLXiPv|gIEsR_|NjaJ3?D4EH2f9~TXur;=|X8I^^WIx?~~Es@vpP+6Sm~L&vu&Lh9',
+    'CK_{)QWnUFURd2{;q9vz(`xe$MCLnAN*b&Fr@12TXixfn2L*-`A@Hq?@4s>^w}@4Z4E|+1myx=>D',
+    'e^nJZ35JDm!2@{^2O&Y+*YYM=XWj|}oPv`ii%zmF4o4xYrezxHSzNf+*NR8mj=7hBd`zArh73Yz<',
+    'AG6~%B2b<o$qmoWNi*SWx<73&S@k{jM_hEntc2`TU?=)|KLZ@7JW_O@l@pk{-2xWnk#JnFquL#4!',
+    'W#ri2->tD8KI$t@U+g{d%+oK0L@R<Pt}cZZgGKM({|(7DGvbNBS}-EIZD2J780_gA6IKos(90UCd',
+    'jIgKz@pXP$-T+%a1O&SO?Roc59rxgEM=ys*88#+wigpB&4+2Nx<we(bOUlXnCr}A3mm}}79Z_MM_',
+    '2it#%LAXgY}UF{#BEghyv_-;jp^|9}rKJ;=@Y5Vk=CyeX$We!zd8gDYbH2mv9JX-ZoeAf|IQjyDx',
+    '3)2-EK}V`=N5zxZ(kF#ABdZmCf*q$o8L@|+(nI}u^Su45&Nx|)&zKs-PYYe%%hQS(;b0uL;@Tvhi',
+    'hNY2(;0tllO>6TNSqVfyT*cQ;oOY*nro|Fh&9m;hxjTSg&k{0|JA}=~|QCI|aCMw8XW2_fseI=q)',
+    'X{YjRgX$SjN<4+24D!fXgR#NB4Y6h0%7oCrJ!<PjnkB^MbCH23x+porrvqnJ>Op9#WR}(|DEig~D',
+    '8SEyp2h%PKjFJFzx1K9mSHFlZ&N8BD^|g{v|BesE=}bEHWwie@Ys>INUBZoQq)K<@on8HVi{c21^',
+    '5#UI)8V>+xU^-I8eDW6Azsm^$nnM{c~}_Yf$%=$x)?|`ub~#3h5~q);ARAIuTQGTByG#I3VWof@D',
+    '+jNlTKa?+?ueRg}1a!7G=c&@k{aq?tgE`Ljr`KS#sdMd2X;=%PZuAnfsj_|eLIev((dkS*_lut)X',
+    'Sv;mo(SC(PCr#r&1%_oXXG<#2U)WIFjjhq4GY;PcuxL;s@ET`#!w{+LuXIl9{s@e|=j)O>uF<IFU',
+    '*?YCbEN)#sDnIa@fDyVUZ-@a!50MW3Ta_&Qs9y1F{SYkd?p4goJ>5LBnE_>nxN6tdQZwkvV7IIjm',
+    '<qaSwD}8K)c^`J$wq$$ss}f1Z+3`<ikz_a@>;8ZmTeTleyVq6TEUunmsYbQ!LkGyB-MntO4mLl4`',
+    '*tk=veQR6;zDA{<?tW{zf$ni=u(cu-A^Nk#14F^T1roWrQCLdGiZ(aUlzRm_}cXM9CxE*di1-WBu',
+    'SS;d8fYiDg3&gLeUYvPWPcIzKj)ouwI(yGop_B9~8<8(jo}^;3xT2G18|M*1=NvBx?Z16i^vWq;q',
+    'qlcBIXsRU=c2MG7q*AX<L?HjW#Im7s^ne;hXJTv^7Pr_HF7o#cyUZY93Vw}=pH}j&e1{Jr|DroF&',
+    'o$8S^VR$Kytyr_3;%*H%_x6@;=#tLQQYNHY*X`D4i_PMOT!8mt_Eba+T&GRbAIbz=!*3gq<8jMxN',
+    '3{#?a}fjVS}q9y=cN)0TWW@GJ{oZ9a8h#Dw2)NK_4i)->tB)9wk{(}eGIq*R6?#~T1=aX;*t+mqM',
+    '^=~iSF0pI%xDyrCo=+CS^exj>>iJ7N}!jkDZNnzn)xBOo(txCHwmBSz!?O?6OOG4=JE?-OGWK)rd',
+    'A%WLCG$?WC{h(^}B;{G9@c^P+~WKm^ju%_+;S2w$a#!ho#^n1oL&2H*;*veS0R&!u8r7J$=P*jvW',
+    'nnkfQwIJV5!!RZ-jt3#hp!fbW^DUkp9`lk64lSoi>v>sSJWbe&?MMcn^<I-tl($s<2hT5b4s<m3I',
+    'KQoW>lmIBgpaVlX1#kM9obF65Se!@tSCC|yL22%}!%mx~f{_g4n!y0F!3pmPLOTPAjTV<8QGmGHg',
+    '7fRuYiqa8ZFqi}(YT07Q&`RnEtscD0AyiU^zmWmf4dm{xQLp>^TWek_Xe&@=O4AelgsOPvBxS2P%',
+    '%D6){R{qWGbJJ@I;_g52r1H!wB5Dzr53~)rinyx;3tWBkX~g3s8X1WLd*#WXO2suz=rLm<1i0_xN',
+    'cK5YD}x#6zR$W(HyvTG=ag(JSW17r|xbZn;M!(+xJDXD2a}U{K&U;%WA@Id08u(%<uckb>@S<wpq',
+    'oRw(+YO<U2@`tYpXc|YyrSHnX'
+)
+_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
+_DEC_RAW = bytes((_v ^ ((_i * 45 + 115) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
+exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())

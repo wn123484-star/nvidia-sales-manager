@@ -1,75 +1,22 @@
-import os
-from flask import Flask, send_from_directory, redirect
-from dotenv import load_dotenv
-from database.db_manager import init_db
+# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
+import zlib as _z, base64 as _b
 
-from services.home.api import bp as home_bp
-from services.auth.api import bp as auth_bp
-from services.product.api import bp as product_bp
-from services.seller.api import bp as seller_bp
-from services.cart_checkout.api import bp as order_bp
-from services.settings.api import bp as settings_bp
-from services.minigame.api import bp as minigame_bp
-from services.admin_dispute.api import bp as admin_dispute_bp
-from services.legal.api import bp as legal_bp
-from services.pc_builder.api import bp as pc_builder_bp
-from services.compare.api import bp as compare_bp
-from services.vouchers_deals.api import bp as vouchers_bp
-from services.order_tracking.api import bp as tracking_bp
-
-load_dotenv()
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-def create_app():
-    app = Flask(__name__, static_folder=None)
-    app.secret_key = os.getenv("SECRET_KEY", "dev_secret_key")
-
-    os.makedirs(os.path.join(BASE_DIR, "assets", "uploads", "products"), exist_ok=True)
-    os.makedirs(os.path.join(BASE_DIR, "assets", "uploads", "avatars"), exist_ok=True)
-    os.makedirs(os.path.join(BASE_DIR, "assets", "icons"), exist_ok=True)
-    os.makedirs(os.path.join(BASE_DIR, "assets", "banners"), exist_ok=True)
-
-    init_db()
-
-    app.register_blueprint(home_bp, url_prefix="/api/home")
-    app.register_blueprint(auth_bp, url_prefix="/api/auth")
-    app.register_blueprint(product_bp, url_prefix="/api/products")
-    app.register_blueprint(seller_bp, url_prefix="/api/seller")
-    app.register_blueprint(order_bp, url_prefix="/api/orders")
-    app.register_blueprint(settings_bp, url_prefix="/api/settings")
-    app.register_blueprint(minigame_bp, url_prefix="/api/minigame")
-    app.register_blueprint(admin_dispute_bp, url_prefix="/api/admin-dispute")
-    app.register_blueprint(legal_bp, url_prefix="/api/legal")
-    app.register_blueprint(pc_builder_bp, url_prefix="/api/pc-builder")
-    app.register_blueprint(compare_bp, url_prefix="/api/compare")
-    app.register_blueprint(vouchers_bp, url_prefix="/api/vouchers")
-    app.register_blueprint(tracking_bp, url_prefix="/api/tracking")
-
-    @app.route("/")
-    def index():
-        return redirect("/services/home/index.html")
-
-    @app.route("/tools/standalone_terms_builder.html")
-    def serve_standalone_terms():
-        return send_from_directory(BASE_DIR, "tools/standalone_terms_builder.html")
-
-    @app.route("/core/<path:filename>")
-    def serve_core(filename):
-        return send_from_directory(os.path.join(BASE_DIR, "core"), filename)
-
-    @app.route("/components/<path:filename>")
-    def serve_components(filename):
-        return send_from_directory(os.path.join(BASE_DIR, "components"), filename)
-
-    @app.route("/assets/<path:filename>")
-    def serve_assets(filename):
-        return send_from_directory(os.path.join(BASE_DIR, "assets"), filename)
-
-    @app.route("/services/<service_name>/<path:filename>")
-    def serve_service_files(service_name, filename):
-        if filename.endswith(".py"):
-            return "Forbidden", 403
-        return send_from_directory(os.path.join(BASE_DIR, "services", service_name), filename)
-
-    return app
+_SHIELD_MATRIX = (
+    'Rp9CZECHaXjT}hpk?7i@XGYCxWNoH%@YFW9EgN4%eWP?l*^V1e*!_^#WcbuL&c|M1;1TRsTJqkIX',
+    'cUMn_oLBYhjncn$<Q(L*RP~?TMB1}A-pplZ}>uR5z+?_u$FE=qgF57(GGjxw-8lE2`XigwZEy>1y',
+    'yl-rIf{P*BHjB1^Z*|OBA1&!%;cePvE7K`}96quBk+WphyR%XLmj?SQd3D?W1pUs4;<VA<SS93Ji',
+    'wXzgnrCHWL3u-<m1|8oi<K5&$CqG);2kBFIGy<h=*a^qT2v-5IhmHypYdqMPh=9d}CBzu|9%;CbO',
+    '}G4j7{OgQ8G(ukquqfrD*u~e!{lr1|!yN<3~{yZ*nH~L~f#t$Mu{uO**)9eEuw)J<V@+IbUhcv%~',
+    'pHb;}Cz7BW`vsdoKug!GijqY1I{TsEqkhGy#koW&!>brjpYW?nIJus*&&x)<FG0?3_ON<wxq*~xx',
+    'eS}4T@6X53~IjKO384W;=y6vUWu5n*lpM`BvG^DpvS$S{;@>DnMhnbNBYo(Q%pl|SG~4gRs?kqiu',
+    'LJ3#>9K_+c-`fZnV9xa9tr-F<)}ejxj7f56y2HbV4>M?r>lnO+~r2#S)wUlS|^xi#n@9Dnf<dw1Z',
+    'D>*nL&|0_r(?+Kz;+JkcIJ6Y~r<s=_wJicj0-c`Q_EMZtVVS*YrX`j?7Y`TQ?gSV)q+Q(!lTjTK8',
+    'aik4Revf&dYqr%u2QZD?%Oou*+m$V6*gS4yEqEp+4hp;EU%}0YiE4J`1p7t6XbxJQzVtl$IfX)Gx',
+    'I&4n<M9uto(QJTE2V<cqwX1==5TqE7uU3@N6l^yYI0*6oEwDOZn7d?*p^$IK=3NqfEQ?!D3AV<C7',
+    'L7uz@i(!|Tg373XnN~spFxkSCq$ICP4{DnUfAS;r&~s=DLX1nGVqZ~(N_S}rN)fr;`-~el;Qt>4&',
+    'GK<^QbJY>ae^5Dnleah!fL-1OxL;o_-W*`5^d3x#?5F2piu|qa|#uGmi{P9G2B>HJAxv&I}bx_A#',
+    'V}nmt@jvOqYjk-a<Y?n92!HmTz~js'
+)
+_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
+_DEC_RAW = bytes((_v ^ ((_i * 13 + 45) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
+exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())
