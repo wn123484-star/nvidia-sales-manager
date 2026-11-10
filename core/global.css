@@ -3088,8 +3088,17 @@ nav a[href*="pc-builder"] .badge,
 }
 
 /* ==========================================================================
-   TƯƠNG THÍCH ĐA MÀN HÌNH TỰ NHIÊN (MULTI-SCREEN RESPONSIVE - KHÔNG GIẢ LẬP)
+   ĐỒNG BỘ TƯƠNG THÍCH ĐA THIẾT BỊ TOÀN DIỆN (PC 4K/FHD, LAPTOP 14", TABLET, MOBILE)
    ========================================================================== */
+.table-responsive {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+}
+
+.btn-group {
+    flex-wrap: wrap !important;
+}
+
 @media (max-width: 1399.98px) {
     .nvidia-header-shell {
         padding: 0 14px !important;
@@ -3111,6 +3120,33 @@ nav a[href*="pc-builder"] .badge,
         width: 100% !important;
         flex: 0 0 100% !important;
     }
+    .dashboard-layout {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    .dashboard-sidebar {
+        width: 100% !important;
+        min-height: auto !important;
+        border-right: none !important;
+        border-bottom: 1.5px solid #76b900 !important;
+        padding: 8px 10px !important;
+    }
+    .dashboard-sidebar .nav {
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        gap: 6px !important;
+        scrollbar-width: none !important;
+    }
+    .dashboard-sidebar .nav-link {
+        white-space: nowrap !important;
+        font-size: 12px !important;
+        padding: 6px 12px !important;
+    }
+    .sticky-top {
+        position: relative !important;
+        top: 0 !important;
+    }
     #nvUnifiedHubDock {
         width: 360px;
         right: 12px;
@@ -3118,24 +3154,43 @@ nav a[href*="pc-builder"] .badge,
     }
 }
 
+@media (max-width: 767.98px) {
+    main.container,
+    main.container-fluid,
+    main.nvidia-header-shell {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+    }
+    .nv-adaptive-card {
+        padding: 14px !important;
+    }
+    #proceduralTreeCanvas {
+        height: 280px !important;
+    }
+}
+
 @media (max-width: 575.98px) {
     .nvidia-header-shell {
-        padding: 0 10px !important;
+        padding: 0 8px !important;
     }
     #nvGlobalNotifDrawer {
         right: 8px !important;
         left: 8px !important;
         width: auto !important;
+        max-height: 78vh !important;
     }
     #nvUnifiedHubDock {
         right: 8px !important;
         left: 8px !important;
         width: auto !important;
-        bottom: 60px !important;
+        bottom: 58px !important;
     }
     #nvMessengerWindowsSlot {
         display: none !important;
     }
+    h2, .h2 { font-size: 1.35rem !important; }
+    h3, .h3 { font-size: 1.2rem !important; }
+    h4, .h4 { font-size: 1.1rem !important; }
 }
 
 .nvidia-header-shell {

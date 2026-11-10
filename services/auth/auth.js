@@ -878,8 +878,8 @@ async function triggerSocialLoginFlow(provider) {
         window.google.accounts.id.prompt();
         return;
     }
-    const providerTitle = provider === 'facebook' ? 'Facebook' : (provider === 'apple' ? 'Apple ID' : 'Google');
-    const defaultEmail = provider === 'facebook' ? 'khachhang.fb@facebook.com' : (provider === 'apple' ? 'khachhang@icloud.com' : 'khachhang@gmail.com');
+    const providerTitle = provider === 'facebook' ? 'Facebook' : 'Google';
+    const defaultEmail = provider === 'facebook' ? 'khachhang.fb@facebook.com' : 'khachhang@gmail.com';
     const emailInput = prompt(`Đăng nhập nhanh bằng tài khoản ${providerTitle}\nNhập địa chỉ Email ${providerTitle} của bạn để tiếp tục:`, defaultEmail);
     if (!emailInput || !emailInput.includes('@')) return;
 
@@ -888,7 +888,7 @@ async function triggerSocialLoginFlow(provider) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                provider: provider,
+                provider: provider === 'facebook' ? 'facebook' : 'google',
                 email: emailInput.trim(),
                 role: 'buyer'
             })
@@ -904,6 +904,7 @@ async function triggerSocialLoginFlow(provider) {
         }
     } catch (e) {}
 }
+window.triggerSocialLoginFlow = triggerSocialLoginFlow;
 window.triggerSocialLoginFlow = triggerSocialLoginFlow;
 
 function switchAuthTab(tabKey) {

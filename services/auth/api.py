@@ -197,11 +197,14 @@ def get_google_oauth_config():
     env_map = pool["env_map"]
     db_cfg = pool["db_cfg"]
     client_id = (env_map.get("GOOGLE_CLIENT_ID") or db_cfg.get("google_client_id") or "").strip()
+    fb_app_id = (env_map.get("FACEBOOK_APP_ID") or "").strip()
     is_valid_cid = bool(client_id and ".apps.googleusercontent.com" in client_id and "YOUR_" not in client_id)
     return jsonify({
         "ok": True,
         "google_client_id": client_id if is_valid_cid else "",
-        "is_configured": is_valid_cid
+        "facebook_app_id": fb_app_id,
+        "is_configured": is_valid_cid,
+        "supported_providers": ["google", "facebook"]
     }), 200
 
 
