@@ -1,59 +1,142 @@
-# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
-import zlib as _z, base64 as _b
+import json
+from flask import Blueprint, jsonify, request
+from database.db_manager import get_db
 
-_SHIELD_MATRIX = (
-    'sV9UCTEoIZBOqSlwF@y<-IbGVSpSQYdbk1nhvBm+7^dTC2OLE+d4vQ~`808J6gV+);4Q~eID<<t1',
-    '3dMGnF~8oI)ccw`Cf`j=JFZ(A!yXXU*P=%M+0Fy?zoJ)|JV8eL_lM<oZ5F*`b%SUbaRN^mH~Q|&3',
-    'vRN1b#A>P0_lA594ZOpsLl^+LO&K;3-IV(y{UVX*bVDhnvY#9pPxbxtnj+ww_+*CP|~|c8z>|)oA',
-    'h1;TQ-taqAtG8BrKy?{@=Vo&r+ZHMg`RHiJP5^;Vuf%I36dYfw}quXIBh6dSmk%6)cH<GXugoPqs',
-    'XLyhv|^3sL>KBPNQV3-jR1{bgt;kkUtNFi|2(Q$rtKHp&nai2{NPrnDWV6!VpDjPPtdkxTy7#R0T',
-    'MG8%60{nh)vU;_&hX&wJ;GCkkw8kKh6^x(*Yi8L!Bsb<7Ri?|y7KwvlYAv-h-td?KCZ;BwqD3XEd',
-    'G3QCBni(j|2&UUPBjaR7f2#RyOEqDf){>@xm=uSNGT+9ik-h`C6wzy{o1D4cG!$(X$jDLm8pL8LA',
-    'PWKZ{Qjkdz^g2@-`pe93D_uG1b)lSv|Za(|@)6W89A8afbHRN_#J!!VW<ziVe)%1Jt^9;5z^tTg}',
-    'C=BT#5sW)A5N%+n}pH^VK^*c;L;kJ;Q)tC}VfZX2&&;Wtd=cE<&cb54{%Klq>Mfupl&$sngLi^z|',
-    ';mPk;4wlLH9yHMi$J1n#t@=Aq8Cnp!agc@=WX~%&xD)a(-mg0(9w>urpjLA4fdKR?VSpW;xa9F@g',
-    '7=^(+xXXjB4F4V|K1>~;-vqAdi90ZdZel~ECf=M`UiZa{=$L~rS<lpFvjk0^7S(Vk8$KGZf(Fxl8',
-    '38Kj7yri}bMZiq=6`ylb^?qIT=8%r)UZaB1=t7benm9kQ)3dA1v>Ttxl^$H1WCJ1>9O+-t+?9nPc',
-    'iKusbqDv>w4rpIJ>X4KX+Mpc_(p3yMukd5B@YD>vurV?_SXH-Ibn$Cj=N%1y*OJf<Z0jQ~uFVD@!',
-    'OfVSj?fDbBUs1BOp_Ig>lPP+I$6l^ote>a=fc`Cas&jZXcpv~`Z|P%Y)451534kN5;V0L_9|eXjc',
-    '7WMY~C<9%T$W9{BJ-p=_jgdHgp05JVANB%EFLkuxqI4ZeomclBxoD+KA8!2C;x);iEi&`04j;?Cc',
-    'n8^b;!xQjP?~7aeX4b!--+(#4U$Kthf9Kxz*;aXPM{MRacCw7%GPRX=;OH2fh^ce}!%)=~tt9Wm+',
-    'la1QV(mZ;?~thOYu~Ay7v@W0Q9?)8^KTyV+_jSrca!n()S<0R=b_t5Wm*WXApjWH)vlBKhXYSr^9',
-    'k&GwOV;E2lu?6XyaV=XVJ=EH{*Jb4}8ORnJwH<Lzbu?Uy|%<Imst818{^Z4tm*drltUS{w*ep<uT',
-    'q<9{xjey#HfUZiHDa);VZbY4_S-Ur)c_GbKj(=2G9kzaRIG=I{Z$mteH%!SLL5;HlV-z5z)3z|n@',
-    'KU&pFDXygZd5(HV`Ls;FQ<J_}3#PI`h+E<&!R$)yhacb(YVqL#e3EuoNefmm-4-oyXhq87Z-?Wmg',
-    'D{@K?C@XOHrcBm{zt<OArfn7K1xi7#GjNo|HS4GeZH3QbTTw!KGP|KBNl`neScj0En{Y>2k=x){=',
-    'kQYn+tTVs)Kf2X981rmP5D5@jD(q`_P!a5LQUYve5Jm<d0ht$O1m6)JBZl706EWFr^`Y+=6|XQro',
-    '3x~LhB)`Bmn><r%Msri+a7n8_&e4OEvYRZ(-M_!+$U4h@Q0Ok+UEIp*(6^DYnp)<StEs-$skeBqd',
-    'ts!<e$pT6T<^xn2c@VrE;f2|4BOITl;O0Jt*L+9!|4F+}Or6BXfS>tqo_50-=mhu4x8Hu%-u`3oN',
-    '}aS)esY>=7ao!H0>m3T#oR}e^}3;!H6!qFU)2{DOI2C2y6sZ+!3TI@l&`{th{wqo?lgh3QqV*rg5',
-    ')o$yK{Y+z*O4jf=03Jn@J_UfO4X55d>rvFXAg)Uk2Yw0x#Er2*{rz1uX(?%o84Wujju_x^Y02-mH',
-    'V1-lRM0KdA#r4uQGDVU=@tcU`U|jAO4RYyOs67cz?kPPG7N$8*0`$p5N7ML_nmq$1*_kjFHeZeVt',
-    '1mQHY2OJu%y3D;!?#`3V;AaW`&LpKizxDKca(`0{AK<#40YQAa6q+5GZBWU4aE1m4hiD2dUw5UR)',
-    'u&9HdSnb60bM^K#~HmZ6>6x*sE}&A5a)<7PNEr8B5^9hSMff6$tme%i*Ww*;VL-B^KA%NaYH^pv1',
-    '|`DJd9mQ^QO@dz$)Sfq_|mqCv`$;^@DJU-6t+G0Iiv^nw3ShsNV_1GCr!i3y!;eUps%f5FyD=QIi',
-    'D}>DX)YZO~Kcz(`hZ2o2Z#SFrbINuT;SQS<rIBaoU3*m{V#`E+EjpNTRDs#DluV^1&OF*0gOt|A%',
-    '(0!?o=)&-$!88D@Udy0re^v!U`Y#wm!@1?!0s9Ta&Kw@n9RFavyLP@GCoL3XpZ}RK_FnG#~)YIED',
-    'MSUM`--B1S~h3^6=DPQ)LBDX>g2YpT<C!oXa<LKbJ-3BiYs6Sap}}Ty@Yu#e*4bD~*6?8^oxWV)H',
-    'Q~yixIA#!rL*^}2qYMoQ44`Xmkb<KY?Ud<-+={J(?5M%)7=KR&1SF=eOsj-ADHpRmX98xE*_5QHC',
-    ';CDDWxLFme_>MPAr$qBCu!-oE9>US`xL!>A)(FS!hm0^!RVsCI)z06{gVWaBY_!snC!&Z(L^4Q3O',
-    'pQ90`uoj7xFYv&a1K&49phKBjP_ZM<&CN>X!8-OqoWt5O4z;w)w1S^zGTz8gBOjn#;=thgXWa8r*',
-    'O3)l77dn(vacRD%qPVcE%8Q$4qt+=ZN5<27SUECAK;RpC!dn7Ww0D9SY+=vRB5fW(yN-5M9#|b)S',
-    '=3;Hg0SFoos>Rd}jy1ie-wXQHvir-Lx8V`3Ex+TGjU%z1p1|i!D(uc1WGj4<uZ{nkxJDO6y04n1&',
-    'BWHHA_SnPG|0|Bw#K!jN_BEx%O~A+FR51(gYezaQKC{(1+1ckn^)>YB40_rIxn`%_hRsh0gdTH20',
-    '{#_p?_k!+qiu=Cq4Mgq09$Gj?HI^>o?i$6RJ%~4KjWN_}vaK-9Zp6)W3lNrqY;e(zObTaA)81bUr',
-    '_IBK&V-n$Qisc73yRp|LHd@dH8X%lPEH6J!oXMZ}I(jd1LV+w_Zs5<^WV#ufD;d98^kax4T8NQ59',
-    '==YKvciJ&;`8Oy!E0{LL+Z)P9Fg^lZAelXIe>?m`Ow*6cOOM<=qNK0_1TvRF%70|Si8usVH{pC^u',
-    'G99rAqx5SPb!5UpTPO&|48zm>aPKDy#54_s8&_-39d~@p*U`Yur9US)jMw7K|N)K1N7MxvliZhc%',
-    'vG{i(8Zm_|~9`~~<4L^c&=UBqU%|7G_9;W=hjt!5psfjq*w)p4sRxgdmyTcPE+s_I#zGbr=DTegN',
-    'vCU{wLE_4i3BwsZp?WrJ7{3;~IR~x<9XON-gJ+Z}s19%7x_^hGuFTa==M`MGawalw$iZ|`sNS`sL',
-    'GTDaDSJ(I^cDpCs%p1h3iFD;^^=u*ZGD+makFx*oI{E+agnP|6ySMj^E+RA=d}Oh?-U@(|q&%!ck',
-    'N{W+mG>1sBP|a7d5|h>)?Ra)+^l>X+2-OPpk_9f0IK#|YoI&cgkqO@b}X}T4ly#W{&4-UBV>K87Y',
-    'oy|esU|T7GXgOFtyeizFbg>i>k(xRkl*Cd7_Dm!r3aAUwo)62TsP!rW&&-?cn)*PEvdXBm=$?T2;',
-    'LXp)_~X-hx0NNb{DIreu+acoU3#Vv0&>H80<!RC-Nh)<VVPvjnQ9h@ytPNt11=nf-T^dG3+>Qo(O',
-    '~iI9I&ITvMX2epkj6o<KP1Yhk_6kla3nIh(&La>p(pZ<plwXg6jP^jU(dPqqf`V|VM9N`7IOC;P$',
-    'l~?%q`hNv7s}`j94&nL)=H(K)T)%T8F3YYnxoPyIk}PI84BxaJAVdC7B=*K+ni8Q4'
-)
-_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
-_DEC_RAW = bytes((_v ^ ((_i * 44 + 209) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
-exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())
+pc_builder_bp = Blueprint("pc_builder", __name__)
+bp = pc_builder_bp
+
+STANDARD_PC_COMPONENTS = {
+    "cpu": [
+        {"id": 9101, "slot": "cpu", "name": "Intel Core i5-14600K (14 Nhân 20 Luồng, 5.3GHz)", "price": 7890000, "tdp": 125, "socket": "LGA1700", "score": 88, "warranty": "36 tháng Chính hãng", "unit": "Chiếc"},
+        {"id": 9102, "slot": "cpu", "name": "AMD Ryzen 7 7800X3D (8 Nhân 16 Luồng, 3D V-Cache)", "price": 10490000, "tdp": 120, "socket": "AM5", "score": 96, "warranty": "36 tháng Chính hãng", "unit": "Chiếc"},
+        {"id": 9103, "slot": "cpu", "name": "Intel Core i9-14900K (24 Nhân 32 Luồng, 6.0GHz)", "price": 14290000, "tdp": 253, "socket": "LGA1700", "score": 99, "warranty": "36 tháng Chính hãng", "unit": "Chiếc"}
+    ],
+    "mainboard": [
+        {"id": 9201, "slot": "mainboard", "name": "Mainboard ASUS TUF Gaming B760M-PLUS WIFI II", "price": 4690000, "tdp": 35, "socket": "LGA1700", "score": 85, "warranty": "36 tháng Chính hãng", "unit": "Chiếc"},
+        {"id": 9202, "slot": "mainboard", "name": "Mainboard MSI MAG B650 TOMAHAWK WIFI (AM5)", "price": 5690000, "tdp": 40, "socket": "AM5", "score": 90, "warranty": "36 tháng Chính hãng", "unit": "Chiếc"},
+        {"id": 9203, "slot": "mainboard", "name": "Mainboard GIGABYTE Z790 AORUS ELITE AX DDR5", "price": 7290000, "tdp": 45, "socket": "LGA1700", "score": 94, "warranty": "36 tháng Chính hãng", "unit": "Chiếc"}
+    ],
+    "gpu": [
+        {"id": 9301, "slot": "gpu", "name": "Card đồ họa NVIDIA GeForce RTX 4060 Ti 8GB GDDR6", "price": 10990000, "tdp": 165, "score": 82, "warranty": "36 tháng tại Shop Mall", "unit": "Chiếc"},
+        {"id": 9302, "slot": "gpu", "name": "Card đồ họa NVIDIA GeForce RTX 4070 Super 12GB GDDR6X", "price": 16890000, "tdp": 220, "score": 92, "warranty": "36 tháng tại Shop Mall", "unit": "Chiếc"},
+        {"id": 9303, "slot": "gpu", "name": "Card đồ họa NVIDIA GeForce RTX 4080 Super 16GB ROG Strix", "price": 28990000, "tdp": 320, "score": 98, "warranty": "36 tháng tại Shop Mall", "unit": "Chiếc"}
+    ],
+    "ram": [
+        {"id": 9401, "slot": "ram", "name": "RAM Corsair Vengeance RGB 32GB (2x16GB) DDR5 6000MHz", "price": 3190000, "tdp": 15, "score": 90, "warranty": "36 tháng 1 đổi 1", "unit": "Bộ"},
+        {"id": 9402, "slot": "ram", "name": "RAM G.Skill Trident Z5 Neo 64GB (2x32GB) DDR5 6400MHz", "price": 5890000, "tdp": 20, "score": 97, "warranty": "36 tháng 1 đổi 1", "unit": "Bộ"}
+    ],
+    "ssd": [
+        {"id": 9501, "slot": "ssd", "name": "Ổ cứng SSD Samsung 990 PRO 1TB NVMe PCIe Gen4x4", "price": 2890000, "tdp": 10, "score": 94, "warranty": "60 tháng Chính hãng", "unit": "Chiếc"},
+        {"id": 9502, "slot": "ssd", "name": "Ổ cứng SSD WD Black SN850X 2TB NVMe PCIe Gen4", "price": 4590000, "tdp": 12, "score": 96, "warranty": "60 tháng Chính hãng", "unit": "Chiếc"}
+    ],
+    "psu": [
+        {"id": 9601, "slot": "psu", "name": "Nguồn Corsair RM750e 750W 80 Plus Gold ATX 3.0", "price": 2690000, "wattage": 750, "tdp": 0, "score": 88, "warranty": "84 tháng Chính hãng", "unit": "Chiếc"},
+        {"id": 9602, "slot": "psu", "name": "Nguồn ASUS TUF Gaming 850W Gold ATX 3.0 PCIe 5.0", "price": 3490000, "wattage": 850, "tdp": 0, "score": 93, "warranty": "120 tháng Chính hãng", "unit": "Chiếc"},
+        {"id": 9603, "slot": "psu", "name": "Nguồn Seasonic VERTEX GX-1000 1000W 80 Plus Gold", "price": 4890000, "wattage": 1000, "tdp": 0, "score": 98, "warranty": "120 tháng Chính hãng", "unit": "Chiếc"}
+    ],
+    "case": [
+        {"id": 9701, "slot": "case", "name": "Vỏ Case NZXT H6 Flow Panoramic Tempered Glass", "price": 2790000, "tdp": 15, "score": 91, "warranty": "24 tháng tại Shop", "unit": "Chiếc"},
+        {"id": 9702, "slot": "case", "name": "Vỏ Case Lian Li O11 Vision Minimalist Black", "price": 3590000, "tdp": 15, "score": 95, "warranty": "24 tháng tại Shop", "unit": "Chiếc"}
+    ],
+    "monitor": [
+        {"id": 9801, "slot": "monitor", "name": "Màn hình LG UltraGear 27GR83Q 27 inch 2K 240Hz IPS", "price": 9490000, "tdp": 45, "score": 93, "warranty": "24 tháng Chính hãng", "unit": "Chiếc"},
+        {"id": 9802, "slot": "monitor", "name": "Màn hình ASUS ROG Swift OLED PG27AQDM 27 inch 240Hz", "price": 18990000, "tdp": 50, "score": 98, "warranty": "36 tháng Chính hãng", "unit": "Chiếc"}
+    ]
+}
+
+@pc_builder_bp.route("/parts", methods=["GET"])
+def get_pc_parts():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, category, price, stock, warranty, unit, image_url FROM products ORDER BY price ASC")
+    db_prods = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    slots = {k: list(v) for k, v in STANDARD_PC_COMPONENTS.items()}
+    for p in db_prods:
+        cat = (p.get("category") or "").lower()
+        name_l = (p.get("name") or "").lower()
+        target_slot = None
+        if cat == "gpu" or "rtx" in name_l or "card" in name_l:
+            target_slot = "gpu"
+        elif cat == "cpu" or "core i" in name_l or "ryzen" in name_l:
+            target_slot = "cpu"
+        elif cat == "mainboard" or "mainboard" in name_l or "b760" in name_l or "z790" in name_l:
+            target_slot = "mainboard"
+        elif cat == "ram" or "ddr5" in name_l or "ddr4" in name_l:
+            target_slot = "ram"
+        elif "ssd" in name_l or "nvme" in name_l:
+            target_slot = "ssd"
+        elif cat == "monitor" or "màn hình" in name_l:
+            target_slot = "monitor"
+        if target_slot:
+            slots[target_slot].append({
+                "id": p["id"],
+                "slot": target_slot,
+                "name": p["name"],
+                "price": float(p.get("price") or 0),
+                "tdp": 180 if target_slot == "gpu" else (120 if target_slot == "cpu" else 25),
+                "socket": "AM5" if "am5" in name_l or "ryzen 7" in name_l else "LGA1700",
+                "score": 90,
+                "warranty": p.get("warranty") or "36 tháng",
+                "unit": p.get("unit") or "Chiếc",
+                "image_url": p.get("image_url") or ""
+            })
+    return jsonify({"ok": True, "slots": slots}), 200
+
+@pc_builder_bp.route("/check-bottleneck", methods=["POST"])
+def check_pc_bottleneck():
+    data = request.get_json(silent=True) or {}
+    parts = data.get("parts") or {}
+    cpu = parts.get("cpu") or {}
+    gpu = parts.get("gpu") or {}
+    main = parts.get("mainboard") or {}
+    psu = parts.get("psu") or {}
+    cpu_score = float(cpu.get("score") or 85)
+    gpu_score = float(gpu.get("score") or 85)
+    bottleneck_pct = round(abs(cpu_score - gpu_score) * 0.85, 1)
+    total_tdp = sum(int((parts.get(k) or {}).get("tdp") or 0) for k in parts) + 75
+    recommended_psu = int(((total_tdp * 1.35) // 50 + 1) * 50)
+    selected_psu_w = int(psu.get("wattage") or 750)
+    socket_ok = True
+    socket_warning = "Tương thích hoàn hảo giữa CPU và Mainboard."
+    if cpu and main and cpu.get("socket") and main.get("socket") and cpu.get("socket") != main.get("socket"):
+        socket_ok = False
+        socket_warning = f"Cảnh báo lệch Socket: CPU dùng {cpu.get('socket')} nhưng Mainboard là {main.get('socket')}!"
+    psu_ok = selected_psu_w >= recommended_psu
+    sys_prompt = (
+        "Bạn là Kỹ sư Kiến trúc Phần cứng PC AI của Nivida Store. "
+        "Hãy đánh giá cấu hình PC dưới đây về độ nghẽn cổ chai (Bottleneck %), tương thích Socket, công suất nguồn PSU và ước tính FPS trong Counter-Strike 2 / Cyberpunk 2077 ở độ phân giải 2K."
+    )
+    user_prompt = json.dumps({
+        "selected_parts": parts,
+        "bottleneck_pct": bottleneck_pct,
+        "total_tdp_watts": total_tdp,
+        "recommended_psu_watts": recommended_psu,
+        "socket_warning": socket_warning
+    }, ensure_ascii=False)
+    ai_advice = None
+    try:
+        from services.admin_dispute.api import call_groq_with_fallback
+        ai_reply, _ = call_groq_with_fallback(sys_prompt, user_prompt, force_json=False)
+        if ai_reply:
+            ai_advice = ai_reply
+    except Exception:
+        pass
+    if not ai_advice:
+        verdict = "Cấu hình cân bằng tuyệt vời, phát huy 100% hiệu năng GPU!" if bottleneck_pct <= 8 else "Có độ lệch nhẹ giữa CPU và GPU, nên cân nhắc nâng cấp đồng bộ."
+        ai_advice = (
+            f"📊 Kết quả Chẩn đoán Phần cứng AI: Độ nghẽn cổ chai ước tính {bottleneck_pct}%. {verdict}\n"
+            f"🔌 Công suất tiêu thụ thực tế: ~{total_tdp}W (Khuyến nghị nguồn từ {recommended_psu}W trở lên).\n"
+            f"🧩 Kiểm tra Socket: {socket_warning}\n"
+            f"🎮 Dự kiến hiệu năng Gaming (2K Ultra): Counter-Strike 2 đạt ~360+ FPS, Black Myth: Wukong đạt ~115 FPS (DLSS 3 Frame Gen)."
+        )
+    return jsonify({
+        "ok": True,
+        "bottleneck_pct": bottleneck_pct,
+        "total_tdp": total_tdp,
+        "recommended_psu": recommended_psu,
+        "socket_ok": socket_ok,
+        "psu_ok": psu_ok,
+        "socket_warning": socket_warning,
+        "ai_analysis": ai_advice
+    }), 200

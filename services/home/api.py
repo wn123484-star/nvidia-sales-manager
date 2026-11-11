@@ -1,124 +1,602 @@
-# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
-import zlib as _z, base64 as _b
+import os
+import re
+import math
+import unicodedata
+from flask import Blueprint, request, jsonify
+from database.db_manager import get_db, query_db, ensure_admin_account
 
-_SHIELD_MATRIX = (
-    'RI_W}eKLlSX1;ac@?*k_pOhi^x|vU9kYmjc6pc-Vh14I~(0=2pZ7d%Q&!f@qxD@pe;KFoI23_IFX',
-    'lZ#OO_4f&?Cz=-R@%n-2xdI^!!R6K56jVkQYgon3P@b^kf$hYu9MUmUat-@EKIC@a15q21eyiZ>z',
-    '?+Un*TJOeD+-0cgMe`09;IDv!tNP?+FH=L?svzXx@+GL8-2uiP-izr@+gr>$*}Un2PLT)Ix1~40e',
-    '39bD0r{;G^t(e>MZ=3Z{hT&Q;*N(7^}m3!}^T9eAP(&+}0xuO`73yg93N^I$TxV;?<16&IYRx%ap',
-    'X5OVVDU_twwAkk`r^PkB~zq~a%uJW#rptUUuN5{`d99@BD8Q7pGRa&$7uWmc|H|^@H+nhjjmN<JL',
-    'GDC>He<HHLU%p8`)t+DZjapmY-Fjj9l4~E`+jv13(w9u2Sk%JS+y)a!+7I{g_9V5a;Fvi}X}nWcq',
-    '1I7j#p3m=^;_rW2qzEDIoaz=B+uUetR;aY0$MpJhv7OIWXHnCBheTon9kwvUb1y@RNHalaDZyfS^',
-    '~_a)Rx>+2zk@4kkZCQEr4kRQZ@~-lpt8fM_gpLc!G9BhWv?6RB@@G<3Y-+tcTK4gAu_oAh}7PqE7',
-    'S16yqu%_!?lCkGUgIZ$?6sq)qiw0sL{l+)?Ull}(+UltNL^Dr>!*RDfXvm=R0gPAH*kWkGNB-2gN',
-    'L<WB<C<D$4El*@KQQ+uD3HP8nCyvo6}o5@f=^V7~Qq@<oF#|f7E%nfkXtky^YmK;KK9Mb$7R&yf&',
-    'D|=0&olRQ??O{+|Caf(myvok&T`LQPcT8NiIoT5Zyc}m@c;zzJT2aNc%_P$hZfXGw53_OI#w<GpP',
-    '{hEHX*aO}s{dYaXrM~KRN+_W@FHUG<ZgS!RD_+Iwv5P+LP08tePo`GXbC*63SIn1CFvb<Cz+LRyv',
-    'Z~2)HS0nEm+gEM*q`vmV?2QM&6#~p#j@9F3|*9QtGYZEr}gJXPZ8EQ$<>1#Oi_$Jx;oi47U@}@gQ',
-    'Nb;$6(0h9RN7C$TeHsz|(vy#4cEHXKU8VDZ_%O!C3n(c{V^$(=kl(n!hEKX*M+PM`&;f1K_C5H?R',
-    '+eus@$IvhnI={``U<>vTKuM1c3dEz44&#$pI%O45R7qE>S6f)h0tV8^G-TD9EsowckcCb%RxJ5!D',
-    'w0S+w0WoxBQzj#K)y!!g9GL*5J{N&??@`?>c5eVFL2E)K8;oY>@E}7J$<BAI;6G}oUZ0-fpg<lhQ',
-    'Yl;n-5=#R)b2_%;H$k)1O=TVU@o@ISw7Un){tGx7p?q<o)65C^Eo<Puv4{ITAx%NC54M;h;EQ|wM',
-    'GcNVz53)L)FMk7}Z2CYcaMDGZsZpQ^;bE9U&z<{?$35+HO5QK_FSV;ck#p9t`hY*nJ5533bu#qZd',
-    'uY^fX&owEVh#!z2(44vkd`TDdz_#S&(;^S32d(*Mzl_Q&qvrW3C2l%u{-UgxvMn4P`d>FyX~Tx;Y',
-    'Gw%<}8AO^Rr>;6LtaDTU5OGv`?{h3@g@?{6a#U6iM*!};lxA?2Btn^lB@hMZ5JWX2mLQxXdeDz1j',
-    '=(#-sq40CoG*0H#5Sl;3ddC8~Wr}gxhtY6H9WqkS)~^65L>0?bBr`T)cp;YB7}JIDUazh<Zzo8pF',
-    ')ndp1OcFn0zjG7pg7JQP?E-va|%bNW@T&~20`4gd@4!-3Yuxn0+g=H{6bP4(i6w7S(EKSB!p?C^2',
-    'uc42N9Gm8TgG?xZ1IMEpI}<B9lj?5Tn(u{_ZhD)zOAqRn)g&@=4(qJJ_82WY4Vr4ry1i>~i$z9V6',
-    '1uzQ$9_y-+jik!8*&7e3ZZaQ`>+cvDH5U{hw$W-p&P&YuI&&M|Uf-mw2o&0`){wR^g>rR_}JxOPg',
-    'lQ(&7+N{f6=id#4Tug?7c?#avjMS^&z*Pbxp-+Ad~)2tqqcl8CM&dutbr1Q*G!tP<J=nId#dFHP%',
-    'A-*2&IV({-Soq9w#js*J#w$fmV(CiExk%K+Q1nt8rC47!c1XPEo90E8we11dzbDPAdSU)7JNg#to',
-    '%dS)MR`sgD0m}sHU+Z0)zhD6R?0eV(3-R%!uL1vVW}`W|Iz)1ES(#luoeGt8`A9gRCScN!2h%|3z',
-    '%VL&QuVb24T!oth5I^MutmxX)ST#{wl^7t6TAl(H<TR25AWzmhymNdc734HXxavR13$}+uv`6MX}',
-    'iaW;U$Iyzv&!yC|&J`_uulG&YBkFb`o5I%~(`VQD@wJ_`g=IhRH;6;F$&U0;!FYZ+V>!O7TaXDJM',
-    '-0^GJM(`ZY32b?;-1g&_pl2wN+Ps&Y`Oz$t24EWRH@BKf<Y$R7eZeZjN4t5tTaTwzO4JfJH$iw?y',
-    'nNtj6Z6OtYfL2cRtTRgIuKu3s0e(REUkxL?Q-z0IoEIUr+It@EH4KDFwe%OJm7$+@-z*(zt3jS=j',
-    'Z^lTf2by-8<Cw_L>|F2V!s%sQ(S6$?0L!qKSOVju1%pXL?WPzX@~L}Z<2x5C3mr5i=h=%Ly{-kQG',
-    'FeUevYry?UR(*^1Tie+NJf;4)9>Oc!#z)NLHT9?NRMdR8<<Xd(tPW5>KGXs6rDDZNH7*M>~yrKo2',
-    's&^!}+YpOtY;F^zgA;CO936F_M8Bn23DhR8#b1Og5=I8rQpj-(G*)_I%zCGS&&I7(&JYfM#c25d{',
-    'N9CWX3F>08ooWaKknP}7{UI|&Z0#jwDt5D#4_EX1+NL)Qg4%N8Zr>Kf6;T$vA?&3Tc-i_=X2Z|J6',
-    '(AV`FnPQ8vG!pWduzFw99ipy7cn9X`Pz-?Pn7AnJiV22W*Jy~E4Y;bYx};!b*rQv4kQd`+WPagS<',
-    '=C>EiS~enXv~bv|2ndGCvpqnQffxqk*i&>SOP^F($+uxYF@OjZZ}PpgF*F8A_)qJ^gPO`vIDt3x0',
-    'Gjj*<8MnEN&K9gslRl`nzO<{+=C<AitYgwdCTsRk0SOU_>%CXmRe+fQV@aDgTbcL2~NiR0ZAad?#',
-    '}IMJDTq>_d0z`wlnS0)AdUSYwyUs!rUirj&07lx*9vkV#OUcjkY~e7E+QKH-+|#;tyrD77v%raB@',
-    'r_?qpIbbs~A<%FJJ1K#NQt{Kz`W}m*pgzAYK8R?TZpJBz#{YdoyhXu4FXchNqdtz&=SzdvGj+M2~',
-    'Sf0H14C(U0A)vla&xnIShlnlcPtUQq3%<Yx%ByK|GiwV0AYiPx@;y1<Fi!`eX6Y+vZoL+|vb5qB#',
-    '}24)GAgDRyJj8ww-wK)Pn^%sUpY^@eIhyd9Mwg>W_<LI;17$O&D=d+Y$z0;E8Ie;ha!!X7iMut(S',
-    '?a+C26vDf&-5}eij}A3FOhf=q<Fe7{Kcc`Oc;QWY+;~OIt`>P}hwETnZbaRu;B0G9TM}g1>!kdj#',
-    'B88Vq37XRE89KTGJUS`Y_Hip-#dY6?ph@ph;qD-kX?Mw>9mh|!<7#bZY5_!aBbh-Tc#xk|%mOu64',
-    'vJkT&JEG~FBN8DEL47xx_y8TTok{^mt7cEQ}Ikw+8tV|f=$E8Vs;V0t!46dc!Q5Z4qS4yp&i}@iO',
-    'kC0Qg+nKOdJ>aswL0*oU(=!Yr+K8IR>I({g2x#o``<I52*5$KMR^*nQRA1K5-4G83{+yIqXXys3D',
-    '%H<CP!)hwQs72+&ZPu~S@ga2PcLXWohQ?s6xcmr_k~tn3DV)Z`+_ytfqb0eJ5=T5&<o>J7R`BKPD',
-    'nvMxr9nxI#FZZX9eF+9Yc3~|D=?Z@Lpgu^c9G&XjksOW6l8o^Ql0)I=(AJZd~B*Dv~_{ox^%mr%q',
-    'rqQbWkctKwHW!A#VYo&WMY0+%E}L6R|0WiT+FAhrEO1`$*dv}{qJo57(HSY8Q;1;Y`wrg0<Iq128',
-    'N9KTEV5{QK}8q58lQ6f+{Zz{F9dAx+=7`lQ*YpJUZzv5?z;;b-!R|Y79JCVddE*A~qq-JK}>@zzD',
-    '9f`0s*zD?ST;G4K-O#}VHga%j{Lkl56fxDH)xtm;@TKP<B84WY=@!NSiUEkZhZ7nUK%~^Gq%+~fY',
-    '&|A#RPw=Y&9a{wVh+w~mE@t#fOnx~fX5W**GPq1Kb~`35<IC0`y9y>2>34G#Eilx>wT(WQ;%JAf1',
-    '*AW6%{Op@KdMf_!8)B=eZNGh^F*H#vP#kZI~a1NQ!f^M{J)L@7hM!sv-iW!KQ3hJCK;avb?ZaT|R',
-    'zcs?pK$$8yHRtEZ0yRACXtvd@FQm8-BB2LKAQNc^tJPZxv>L<l-Z`jB1828_V1b2x$pWwjM(G0+<',
-    'KSW@f#ySRa>?N~Iw+vWPOcetST+oRl3!?h6^mwoMo<W-&XSuwYlH5zZ>Bggrkw;gZW=(W4B#A0Em',
-    'p+N#w_hoZGJ{typfw_2+q2a@&)a>Py8YUAtDV~?+tKVEmo?~=t2y%|PfAD1JKR#x|sm{kc@e8k&^',
-    '!yW6`S7Q;PX(Px^{c#oy}ca&p&9j5WRLB@9q|V{Z;%f(PwB)y-d78I;Yzr4(16OoWA^stn9z*YX5',
-    'W&y5-mh36<EomR0xB;__CjR`~Gmm|E@<LV=Mc&r@Z_lX#Esgk9`ZGOaQ1wEvC@Itz1F$FAb3QH5h',
-    'w+po?D2D7U3inC)-(eDC4T2^O$JpxC31H_0VIGhd2l5~GDN&bZZa`}!;s_nT2tu2dGh%Ye1ofFRl',
-    'D7DP7sVHvtx9^8{-MmWb8Kpm)!`jmb*_A0tAGoZ5(CsA)c=emF!l8`{rjaR(Aba9mh5sVbrv7@@#',
-    'yg9HadRcR-*+inOI2A;<Mq+pnU}gKEi>$P6{?#g3Q~tPyS2md9XATiWX_T3a7s<U5!o#7^dzy@sQ',
-    'f?}fVb)n}zRDoUt1kp#gygjDeMqVMWUS9&Ec%%HI>W&!sL5z|`ZLLEs#<o_q@FsSoEw!ypI$TY1)',
-    'U#EfT1Z-W$rd2_jft#nA={fL|u&?WLj!JeeZByZOJV~s2a|DvW#>l(GTpuO>H#tvYl`qe2XB}u0D',
-    '4pzr1AAiLF!~?Ux7%;Jo}h-H>p2uc;AOCUHyK(flnxXlNQ&i2f)uhLB+U$)Fll<@Y>*EbfcUu2D9',
-    'RiWZ5r(tnCx<h=pt%h%Sugh!NyK*8Y%Hb!zrMQ@>FE6p2%t>sGm0cOy&h;lSL+f>lB-!oF!%5Koe',
-    '1)Umu5}J6Bc#%c|umUAN$5i8Mbb_1dP0_nXrp2<AS!vQnbi0FuLl0j$w9Mll>TPa#4-1FcA5uHUv',
-    'C547YJQFb@+;@$NEfXdQivdvcSzXD*E3bF+c8=_cCssZSWh`x!d2Z1!$!bUO-cstAq!K9yDIrtrb',
-    'UC(G|fx)7HOtQ)bz?cbYA<npSd8lBrn(ccJ-4EjwxryiUTa`It7CQ7yqgKD`2*si_Bd#uvx8vwM%',
-    'PiU~+WS)|8AT`R5D!2Y0_2Bhuj!mIwAjpn!4`S8IFneh2vf;MO0wNsEU8r+$B@kc;lJbny1iw6iO',
-    'fV~t|!A84qzam#N}+>aSWHjdnZNYof$GDV|ff4ol7gy3QkV|k~>XqO*qYcvaPwwh`6!W@||&7RpL',
-    'Qs;lSQYd^YQubk;#a&9DL1Kbd^r}8#_Idec8*mJ9RGVh9&II;JwqPD+Ix<pQTcnoeT`pO-wZd-7T',
-    '}X15w2dQ5l8jP=lYzoQaAP%afS9vD8}%ezXxIP-+9vqSX)@JU@;8WU`f9r+8F<fTP+Ei|6~RD$r{',
-    '7g;_w*K^XN1v@E>R4)#*_QytKxc+kW;}5O(~-~L?uL{DL;bw*zxukwBgL8$~0~0tmmdwJXQx1SPn',
-    '-^OJ6yw5Y$ou$CM*&dTwnhN=|J57{?wYi$_|5rxdR0Phy!`x&~GRQ3<P3NJ?yj0n6h(#O5SU<<Ot',
-    'j!*&Sd#^SuWQAq>YiY}=KNLE}j0$NhC>xgmzPXr1IlBh)u4L_an=w#$AN&IW$_Q=+w%l3M4L9zxQ',
-    'kT*254D(o4@Gm2p-C`Lpf0)4u@z{`N=(TE?Fdvt->LsK_U?(>Kk*s+8?ru_bgVjRyKX#lK&VK*tI',
-    '{l(M{u~t;KB8S~uj3QFM}x#R2RxDkvM>w1`n1xqybhkK5&V&v5&$OzP?NRUM27`iKbBid!(c-{po',
-    'ZAkaF5bcIQFlu{m)zE=xqm?O1jwZmKtnc`()avVqI55w%i)X;}>uHNJzar2-h(&vvTJ4hYkxZDh-',
-    '*BbZAAm#*|B}%uYUZlGv6s6b~6t(HNdCs192e&0bTbd^uQV_U%iq1cZ6ze=dQ5Fe^z;T^QeV1%F_',
-    'B2#$zNC1Wtei#~j=6)pCWd<s7U%HCQGAP2Tm&v^h<@*0r8IzOms0W1ipE>ky)uh;tqwB$Mj-#VAy',
-    'Lg~oihmHwA(|R|T#0QoE$oOvS1rf%Zjw?=&yp}+w7TN&4{R|2$J(Oc~+4h5!hIpbTdA)++pW%X=g',
-    'M+61IUB#V?Ci{LEym59F^@Cd3E=d62;HAsI&1o?4d=z>VQT5sV+AAw+uB4eeX<8yc0duf92bb+o~',
-    ')W-@~^VctM6HdeUu;sD9mJ>9ys5XI%ZpWJ!(5auY?;z%LcN+F_Fq~?AMO$PT^1Y*aWmOTtlyRDVj',
-    'XnQT)};ls+oma~+%<si3!~6h>-Ux^4mdP5W3@%Lr6#y+#VxWqhl!g_B~EEc1V1<~5Hv5b!<g^rHt',
-    'qVBKP}$$1?SRbM}c1$E*BbW#q>hK*?;h^pwOk8Mhzdr8y2VTm_PkhF+-OE1d36#AzJ{cd2(_(2@G',
-    'zb}RbE(xqs7!^lvTr^1aF_0fyiWm_M4WU3c;#&d#iKGrlusiDhG!xLKf?@`RtD~5aY3sHGh2|o+n',
-    '9*`FOGslMrCHX*k_{ctZ(7ZM(npwnIP5@MQ?upZ=L*}?mZHmVdw`O3m`jC&i4DL}vlFFht#YP2r*',
-    'V<nC=3klH@Pj*N0QI`VhAW|>|tTbqbV(8PUF#(7t6}mh)!fEgK-*8q{7xg4Dk~G-VNeN)Tj9Ojj5',
-    '!Fik9C$Q9YoMQb%iPX=o1gML}?|a(npAS#&z2wM18GYOF!ZO2#(eas3|QkWZQrl-xk|6xQmng6OG',
-    'Ke+U8%|F0YEl;!qf<)1>>2eL@AM((x{xQUKsoz;*-q;79?=)^gp_ya*RSH!>GmRtO*X^2+1npa0e',
-    'A|9MD=JiO&+26qieUoy-XMGyYV96kevlj~`Ia*Cx2$Rb`7z6*TqiG0aCXm0<F~Nv%nVWsaV-a**x',
-    'CR8pOKgv(7Df^xI3wp)lH?eFw8sG%CtF0+)i9Q6rAaztguq2nCD8yxX^tV}rmCH;36N((06S-~6t',
-    '|>xr^OfK%C0(7K~QA2yAj%6FOGG|rVVkm3e-Q<&R?%p1(k)03P&<7*-*a^P6iO0p~Try4onFTDz`',
-    'C(C8YFmvr=W5Iaf|9D>yCu-_Clnzo5VGJYgg-0LYH)msR1FE}a?XFGPsK!s98qS>0#Z5)v3aCXN$',
-    'Cq%a3V+T+F~5jUX(dyE^QC=uK2Et4|8W-p#=xuib5@1B7_y^%<`zZR1sL1K*}>wGPhJ1h1$C?z|k',
-    '(<VbTQu)FEa;+b<3E`51xJS^A)X?|TH(ZQ6q%r@zx7TwxLot45g{%xlF3r^3W%*avNW2jLTKP68$',
-    'R&(!u?t;B*hzFs3x7)`cxXtXK@a%3PHP+S;yfptg<_P>bq=ry#+0rV5efk3lNjbtja+)VA0g}?8m',
-    'AF^^^~foJp4fgdxrb9^*hueEERLzPtzo(GfdE$Hc;qMZy#qv^<{cWDMC05B_9!2MT-yyU>8a#tit',
-    '~16&e1YDRY1@VwI_%vP=qdAXV_$Ip90rw|G)SiG2k)dP2v@G_9jX@HUehiXMV7l^CmHXJArAO{%X',
-    'V8+R1!DE;&L5H$gdESZm0I`WUQZ4Tbfdi&OCJ*}6Wu&B0do77tIxG<==-A=#3K_ukt{+eXAKK$E5',
-    'VvZn+O$OvHcIzKkkc5)GF4^;$?JFHW)JZ-I2zNcfM&tY(+cSZL6uI%Z60gND^ftF_AqqG3)5T!~u',
-    'W)PMHo~XzY5!Kt<{obzVn^aW$`vbs3zZ5|ZY@M(Z1F0-HwUTt$EBZqDu!gv_$=jScZM-10qiQ~6Q',
-    '|zT9+hcKYD1A**veWtZPb**2~~fK;wSPCT(A90T{}Per1mcNBIt87+jw7x2MbY&`r{)*KaQPbhzj',
-    'f`D%5c?N|(*T44Wk+W!+#8J>_@JF(y+Wl0{a6!amHnBNE_ak_2Bkl!ZoKIzxa5p0b_ZD$**R>EV~',
-    'w>0qS0RqN#T89P6kAFFw@utN?9g}F+gRgL&<YQ9t4E3^js4;UU~wyw`l9I{mooKyprb1bPI&LMe8',
-    'dE3?N!CNI^`n5@RznZ7Y>agu*p*&1My!Ow2GO;Vc3`9_tX!vm%E}((yTpALAFgp#>IbCATro46^>',
-    'FxB}B_a&S=iq7{Z=a<<?M2X0F$~b_tcbugtWTd18F0c?|B*G=g*;F|OtmhJwY|$$C9Fy}q*0)~hH',
-    '9L2#+(QUI0tRUvt*po>#?O_wYyL4xR|uZ*`=~7h0h1;s>km{Y2i&bi!NG*-p%UBGW|wI&Q16f+Fu',
-    'p<dqm$(g>}oLs@v5>MUt!)ejC9BoZ)ra=vsao%2<bQ`5P?)nM3I$6F%m}_sL|O_k)gf_E7Pj#$xX',
-    'YpBhNTAu610NHn0eGR`uY2lj$vew?$bjEg*+2UGD0*Fk$JUL4!egLuYxdE4nQ22<VHuM2Y8a!~km',
-    '(JU|F@s_v1@=fyZkQPm1Vz^@orC_wuL{>{LMxlbILtAqy+gD1Z2G+JWowmxw9ZNKG2b{tT)zcqMi',
-    '~!Npem?r}J5~yvXan2&uchQ_aVTQ$4yw$^DDF}FXu|?IabpmURJ!Ti%r_qH;|<`l1(=fw8qf%`B)',
-    '1IBKA!7jXf&U~FEC!L=K*bIxt->ryy@zcCBk}Lia<ECK*<Uqh-s-&NcovPHr}?6Sj}!O5lh-LFZO',
-    '_=2Jjvv@XuVvrCwpeXdfWvp$-q+*o3!dlDFE)en6((P33Wgs})r5!-wk%3ziO^uOiQ9R+}?NGQX$',
-    'p+IZ@l>wi0?^KDGs*Fk?uO+NQ(!U>sBINn5Q!3|YMPmH3yZpK0|b-XmIk&J>=0AV#JC75}lcLjKN',
-    'm!|a<ULRk2N9ZN)h<katSGI*SYfPy'
-)
-_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
-_DEC_RAW = bytes((_v ^ ((_i * 61 + 44) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
-exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())
+bp = Blueprint("home_service", __name__)
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+MAX_USER_VOUCHER_CLAIMS = 3
+DISPLAY_VOUCHER_POOL_SIZE = 5
+
+SYNONYM_CATEGORY_MAP = {
+    "gpu": ["gpu", "card", "vga", "rtx", "geforce", "do hoa", "man hinh", "pc", "may tinh", "gaming", "render", "ai", "blackwell", "gddr7"],
+    "keyboard": ["ban phim", "phim", "keyboard", "keycap", "switch", "hotswap", "gasket", "go phim", "van phong", "combo"],
+    "mouse": ["chuot", "mouse", "wireless", "pixart", "polling", "dpi", "luot"],
+    "headphones": ["tai nghe", "headphone", "earphone", "anc", "chong on", "am thanh", "nghe nhac", "mic", "bluetooth"],
+    "watch": ["dong ho", "watch", "smartwatch", "amoled", "suc khoe", "massage", "co vai gay", "dau moi", "nhip tim", "the thao", "binh giu nhiet", "quat", "ong ba", "cha me", "qua tang"],
+    "speaker": ["loa", "speaker", "soundbar", "den", "den ban", "decor", "phong ngu", "sac khong day", "loc khong khi", "ion", "bui min", "gia dung"],
+    "bag": ["balo", "tui", "bag", "deo cheo", "chong soc", "chong nuoc", "laptop", "di hoc", "sinh vien", "hoc sinh", "du lich", "canvas"]
+}
+
+
+def remove_accents(text):
+    if not text:
+        return ""
+    s = str(text).replace("đ", "d").replace("Đ", "D")
+    s = unicodedata.normalize("NFD", s)
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn").lower()
+
+
+def is_garbage_query(q):
+    clean = (q or "").strip()
+    if not clean:
+        return False
+    norm = remove_accents(clean)
+    if len(norm) > 40 and " " not in norm:
+        return True
+
+    alnum_tokens = re.findall(r"[a-z0-9]+", norm)
+    if not alnum_tokens:
+        return True
+
+    valid_tech_tokens = {"rtx", "gtx", "gpu", "cpu", "ram", "psu", "anc", "led", "usb", "rgb", "amoled", "5atm", "15w", "8k", "2k", "4k", "4070", "5090", "3395", "gddr7", "pc", "ai"}
+    vowels = set("aeiouy")
+
+    for tok in alnum_tokens:
+        if tok in valid_tech_tokens or tok.isdigit():
+            continue
+        has_alpha = any(c.isalpha() for c in tok)
+        has_digit = any(c.isdigit() for c in tok)
+        if has_alpha and has_digit and len(tok) >= 7:
+            return True
+        alpha_only = "".join(c for c in tok if c.isalpha())
+        if len(alpha_only) >= 5:
+            vowel_cnt = sum(1 for c in alpha_only if c in vowels)
+            if vowel_cnt == 0:
+                return True
+            if re.search(r"[bcdfghjklmnpqrstvwxz]{5,}", alpha_only):
+                return True
+        if len(alpha_only) >= 9 and len(set(alpha_only)) <= 2:
+            return True
+
+    return False
+
+
+def smart_search_products(all_products, raw_query):
+    q_clean = (raw_query or "").strip()
+    if not q_clean:
+        return all_products, [], {"is_garbage": False, "exact_count": len(all_products), "related_count": 0}
+
+    if is_garbage_query(q_clean):
+        return [], [], {"is_garbage": True, "exact_count": 0, "related_count": 0}
+
+    q_norm = remove_accents(q_clean)
+    q_tokens = [t for t in re.findall(r"[a-z0-9]+", q_norm) if len(t) >= 2]
+    if not q_tokens:
+        return [], [], {"is_garbage": True, "exact_count": 0, "related_count": 0}
+
+    inferred_categories = set()
+    for cat, kw_list in SYNONYM_CATEGORY_MAP.items():
+        for kw in kw_list:
+            if kw in q_norm or any(tok == kw for tok in q_tokens):
+                inferred_categories.add(cat)
+
+    exact_matches = []
+    partial_matches = []
+
+    for p in all_products:
+        name_norm = remove_accents(p.get("name", ""))
+        brand_norm = remove_accents(p.get("brand", ""))
+        cat_norm = remove_accents(p.get("category", ""))
+        desc_norm = remove_accents(p.get("description", ""))
+        shop_norm = remove_accents(p.get("company_name", ""))
+        unit_norm = remove_accents(p.get("unit", ""))
+
+        primary_text = f"{name_norm} {brand_norm} {cat_norm} {unit_norm} {shop_norm}"
+        full_text = f"{primary_text} {desc_norm}"
+        word_set = set(re.findall(r"[a-z0-9]+", full_text))
+
+        if q_norm in primary_text:
+            exact_matches.append((100 + int(p.get("sold_count") or 0), p))
+            continue
+
+        matched_tokens_primary = sum(1 for tok in q_tokens if tok in primary_text)
+        matched_tokens_full = sum(
+            1 for tok in q_tokens
+            if tok in word_set or any(w.startswith(tok) for w in word_set if len(tok) >= 3)
+        )
+
+        if matched_tokens_primary == len(q_tokens) or matched_tokens_full == len(q_tokens):
+            exact_matches.append((75 + matched_tokens_primary * 10, p))
+        elif matched_tokens_full > 0:
+            partial_matches.append((40 + matched_tokens_full * 15, p))
+        elif p.get("category") in inferred_categories:
+            partial_matches.append((25 + int(p.get("rating", 4.8) * 3), p))
+
+    exact_matches.sort(key=lambda x: x[0], reverse=True)
+    partial_matches.sort(key=lambda x: x[0], reverse=True)
+
+    exact_list = [item[1] for item in exact_matches]
+    exact_ids = {p["id"] for p in exact_list}
+
+    related_list = [item[1] for item in partial_matches if item[1]["id"] not in exact_ids]
+
+    if not exact_list and not related_list and inferred_categories:
+        for p in all_products:
+            if p.get("category") in inferred_categories:
+                related_list.append(p)
+
+    return exact_list, related_list[:8], {
+        "is_garbage": False,
+        "exact_count": len(exact_list),
+        "related_count": len(related_list[:8])
+    }
+
+
+def ensure_home_schema():
+    conn = get_db()
+    ensure_admin_account(conn)
+    cur = conn.cursor()
+    cur.execute("PRAGMA table_info(users)")
+    u_cols = {r["name"] for r in cur.fetchall()}
+    if "gender" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN gender TEXT DEFAULT 'other'")
+    if "shop_tier" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN shop_tier TEXT DEFAULT 'normal'")
+    if "shop_theme_color" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN shop_theme_color TEXT DEFAULT 'rgb(118, 185, 0)'")
+    if "shop_slogan" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN shop_slogan TEXT DEFAULT ''")
+    if "verified_tick" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN verified_tick INTEGER DEFAULT 0")
+
+    cur.execute("PRAGMA table_info(products)")
+    p_cols = {r["name"] for r in cur.fetchall()}
+    if "unit" not in p_cols:
+        cur.execute("ALTER TABLE products ADD COLUMN unit TEXT DEFAULT 'Chiếc'")
+    if "target_gender" not in p_cols:
+        cur.execute("ALTER TABLE products ADD COLUMN target_gender TEXT DEFAULT 'all'")
+    if "sponsor_tag" not in p_cols:
+        cur.execute("ALTER TABLE products ADD COLUMN sponsor_tag TEXT DEFAULT ''")
+    if "warranty_policy" not in p_cols:
+        cur.execute("ALTER TABLE products ADD COLUMN warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop'")
+
+    cur.execute(
+        """CREATE TABLE IF NOT EXISTS user_behavior_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            action_type TEXT,
+            category_tag TEXT,
+            item_ref TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )"""
+    )
+    conn.commit()
+    conn.close()
+
+
+@bp.route("/site-assets", methods=["GET", "POST"])
+def get_site_assets():
+    import base64
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    icons_dir = os.path.join(base_dir, "assets", "icons")
+    banners_dir = os.path.join(base_dir, "assets", "banners")
+    os.makedirs(icons_dir, exist_ok=True)
+
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        action = str(data.get("action") or "").strip().lower()
+        raw_key = str(data.get("icon_key") or "").strip().lower()
+        safe_key = "".join(ch for ch in raw_key if ch.isalnum() or ch == "_")
+        if not safe_key:
+            return jsonify({"error": "Mã icon không hợp lệ"}), 400
+
+        if action == "delete":
+            removed = 0
+            for f in os.listdir(icons_dir):
+                name_no_ext = os.path.splitext(f.lower())[0]
+                if name_no_ext == safe_key:
+                    try:
+                        os.remove(os.path.join(icons_dir, f))
+                        removed += 1
+                    except Exception:
+                        pass
+            return jsonify({"message": f"Đã xóa icon [{safe_key}], hệ thống tự động lùi về icon mặc định!", "removed": removed})
+
+        if action == "upload":
+            data_url = str(data.get("data_url") or "").strip()
+            if not data_url or "," not in data_url:
+                return jsonify({"error": "Dữ liệu ảnh tải lên không hợp lệ"}), 400
+            header_part, b64_part = data_url.split(",", 1)
+            ext = "png"
+            if "svg" in header_part:
+                ext = "svg"
+            elif "webp" in header_part:
+                ext = "webp"
+            elif "jpeg" in header_part or "jpg" in header_part:
+                ext = "jpg"
+            elif "ico" in header_part:
+                ext = "ico"
+
+            for f in os.listdir(icons_dir):
+                if os.path.splitext(f.lower())[0] == safe_key:
+                    try:
+                        os.remove(os.path.join(icons_dir, f))
+                    except Exception:
+                        pass
+
+            target_path = os.path.join(icons_dir, f"{safe_key}.{ext}")
+            try:
+                raw_bytes = base64.b64decode(b64_part)
+                with open(target_path, "wb") as out_f:
+                    out_f.write(raw_bytes)
+            except Exception as e:
+                return jsonify({"error": f"Không thể lưu tệp icon: {str(e)}"}), 500
+
+            return jsonify({
+                "message": f"Đã cập nhật icon [{safe_key}.{ext}] thành công!",
+                "icon_key": safe_key,
+                "url": f"/assets/icons/{safe_key}.{ext}"
+            })
+
+    logo_url = ""
+    custom_icons = {}
+    if os.path.isdir(icons_dir):
+        for f in sorted(os.listdir(icons_dir)):
+            lower_f = f.lower()
+            if lower_f.endswith((".png", ".svg", ".webp", ".jpg", ".jpeg", ".ico")):
+                full_url = f"/assets/icons/{f}"
+                key_name = os.path.splitext(lower_f)[0]
+                custom_icons[key_name] = full_url
+                if key_name in ("logo", "icon") and not logo_url:
+                    logo_url = full_url
+        if not logo_url and custom_icons:
+            first_k = next(iter(custom_icons))
+            logo_url = custom_icons[first_k]
+
+    banners = []
+    if os.path.isdir(banners_dir):
+        for f in sorted(os.listdir(banners_dir)):
+            if f.lower().endswith((".png", ".webp", ".jpg", ".jpeg", ".svg")):
+                banners.append(f"/assets/banners/{f}")
+
+    return jsonify({
+        "logo_url": logo_url,
+        "custom_icons": custom_icons,
+        "banners": banners
+    })
+
+
+def compute_hybrid_recommendations(all_products, user_id, viewed_ids, cart_categories):
+    if not all_products:
+        return [], "Hiện chưa có sản phẩm nào được đăng bán.", {}
+
+    ratings = [float(p.get("rating") or 5.0) for p in all_products]
+    global_mean_rating = sum(ratings) / len(ratings) if ratings else 4.8
+    min_votes_m = 5.0
+
+    review_counts_rows = query_db(
+        "SELECT product_id, COUNT(*) as cnt FROM product_reviews GROUP BY product_id"
+    )
+    review_cnt_map = {r["product_id"]: int(r["cnt"]) for r in review_counts_rows}
+
+    user_gender = None
+    behavior_cat_weights = {}
+    purchased_cat_weights = {}
+    voucher_cats = set()
+
+    if user_id and str(user_id).isdigit():
+        uid = int(user_id)
+        u_row = query_db("SELECT gender FROM users WHERE id = ?", (uid,), one=True)
+        if u_row and u_row.get("gender"):
+            user_gender = u_row["gender"].lower()
+
+        b_rows = query_db(
+            """SELECT action_type, category_tag, COUNT(*) as cnt
+               FROM user_behavior_logs
+               WHERE user_id = ? AND category_tag IS NOT NULL AND category_tag != 'all'
+               GROUP BY action_type, category_tag""",
+            (uid,)
+        )
+        action_multipliers = {
+            "purchase": 25.0,
+            "harvest_voucher_tree": 18.0,
+            "claim_voucher": 16.0,
+            "plant_voucher_tree": 14.0,
+            "buy_voucher_seed": 10.0,
+            "wheel_spin_win": 10.0,
+            "view_product": 8.0,
+            "browse_filter": 6.0
+        }
+        for r in b_rows:
+            cat = r["category_tag"]
+            mult = action_multipliers.get(r["action_type"], 6.0)
+            behavior_cat_weights[cat] = behavior_cat_weights.get(cat, 0.0) + float(r["cnt"]) * mult
+
+        ord_rows = query_db(
+            """SELECT p.category, SUM(oi.quantity) as total_qty
+               FROM order_items oi
+               JOIN orders o ON oi.order_id = o.id
+               JOIN products p ON oi.product_id = p.id
+               WHERE o.buyer_id = ?
+               GROUP BY p.category""",
+            (uid,)
+        )
+        for r in ord_rows:
+            if r.get("category"):
+                purchased_cat_weights[r["category"]] = float(r["total_qty"] or 1) * 25.0
+
+        uv_rows = query_db("SELECT voucher_code FROM user_vouchers WHERE user_id = ?", (uid,))
+        for uv in uv_rows:
+            code = (uv["voucher_code"] or "").upper()
+            if "LADY" in code or "2010" in code:
+                voucher_cats.update(["watch", "bag", "speaker"])
+            elif "GEAR" in code:
+                voucher_cats.update(["keyboard", "mouse", "headphones"])
+            elif "VOUCHER15K" in code:
+                voucher_cats.add("bag")
+            elif "TECH" in code:
+                voucher_cats.add("gpu")
+
+    viewed_cats = set()
+    viewed_brands = set()
+    if viewed_ids:
+        for p in all_products:
+            if p["id"] in viewed_ids:
+                if p.get("category"):
+                    viewed_cats.add(p["category"])
+                if p.get("brand"):
+                    viewed_brands.add(str(p["brand"]).upper())
+
+    cart_cat_counts = {}
+    for c in cart_categories:
+        if c:
+            cart_cat_counts[c] = cart_cat_counts.get(c, 0) + 1
+
+    scored_items = []
+    for p in all_products:
+        pid = p["id"]
+        cat = p.get("category", "gpu")
+        brand = str(p.get("brand") or "").upper()
+        sold = float(p.get("sold_count") or 0)
+        rating = float(p.get("rating") or global_mean_rating)
+        rev_cnt = float(review_cnt_map.get(pid, 0))
+        votes_v = sold + rev_cnt
+
+        bayesian_rating = (votes_v / (votes_v + min_votes_m)) * rating + (min_votes_m / (votes_v + min_votes_m)) * global_mean_rating
+        popularity_score = bayesian_rating * 10.0 + math.log1p(sold) * 8.5
+
+        behavior_score = (
+            behavior_cat_weights.get(cat, 0.0)
+            + purchased_cat_weights.get(cat, 0.0)
+            + cart_cat_counts.get(cat, 0) * 20.0
+            + (18.0 if cat in voucher_cats else 0.0)
+        )
+        behavior_score = min(85.0, behavior_score)
+
+        content_score = 0.0
+        if cat in viewed_cats:
+            content_score += 15.0
+        if brand and brand in viewed_brands:
+            content_score += 10.0
+        t_gender = (p.get("target_gender") or "all").lower()
+        if user_gender in ("male", "female") and t_gender == user_gender:
+            content_score += 12.0
+        elif t_gender == "all":
+            content_score += 6.0
+
+        tier = (p.get("shop_tier") or "normal").lower()
+        trust_score = 8.0 if tier == "mall" else (5.0 if tier == "favorite" else 2.0)
+        if int(p.get("verified_tick") or 0) == 1:
+            trust_score += 4.0
+
+        total_score = round(popularity_score + behavior_score + content_score + trust_score, 2)
+        p_copy = dict(p)
+        p_copy["rec_score"] = total_score
+        scored_items.append((total_score, p_copy))
+
+    scored_items.sort(key=lambda x: x[0], reverse=True)
+
+    diversified = []
+    cat_quota = {}
+    overflow = []
+    for score, item in scored_items:
+        c = item.get("category", "other")
+        if cat_quota.get(c, 0) < 2:
+            diversified.append(item)
+            cat_quota[c] = cat_quota.get(c, 0) + 1
+        else:
+            overflow.append(item)
+        if len(diversified) >= 8:
+            break
+
+    while len(diversified) < 8 and overflow:
+        diversified.append(overflow.pop(0))
+
+    active_signals = list(behavior_cat_weights.keys()) + list(purchased_cat_weights.keys()) + list(cart_cat_counts.keys()) + list(viewed_cats)
+    if not user_id:
+        reason = "Tuyển chọn các sản phẩm bán chạy và được đánh giá cao nhất từ các Gian hàng uy tín"
+    elif active_signals:
+        reason = "Gợi ý các mặt hàng phù hợp với sản phẩm bạn vừa xem, giỏ hàng và mã giảm giá bạn đã lưu"
+    else:
+        reason = "Gợi ý các sản phẩm nổi bật phù hợp với nhu cầu mua sắm của bạn"
+
+    algo_meta = {
+        "name": "Weighted Hybrid Recommendation",
+        "global_mean_rating": round(global_mean_rating, 2),
+        "active_categories": list(set(active_signals))
+    }
+    return diversified, reason, algo_meta
+
+
+def strip_vn_accents(text):
+    import unicodedata
+    s = str(text or "")
+    s = s.replace("đ", "d").replace("Đ", "D")
+    norm = unicodedata.normalize("NFD", s)
+    return "".join(ch for ch in norm if unicodedata.category(ch) != "Mn").casefold()
+
+
+@bp.route("/products", methods=["GET"])
+def get_home_products():
+    conn = get_db()
+    cursor = conn.cursor()
+    for col_def in [
+        "brand TEXT DEFAULT 'NVIDIA'",
+        "unit TEXT DEFAULT 'Chiếc'",
+        "warranty TEXT DEFAULT '24 tháng'",
+        "old_price REAL DEFAULT 0",
+        "sold_count INTEGER DEFAULT 15",
+        "is_flash_sale INTEGER DEFAULT 0",
+        "views INTEGER DEFAULT 120"
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE products ADD COLUMN {col_def}")
+        except Exception:
+            pass
+    for u_col in [
+        "store_name TEXT DEFAULT ''",
+        "company_name TEXT DEFAULT ''",
+        "shop_tier TEXT DEFAULT 'mall'",
+        "verified_tick INTEGER DEFAULT 1"
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE users ADD COLUMN {u_col}")
+        except Exception:
+            pass
+    conn.commit()
+
+    q_raw = (request.args.get("q") or "").strip()
+    category = (request.args.get("category") or request.args.get("cat") or "").strip().lower()
+    shop_tier = (request.args.get("shop_tier") or "").strip().lower()
+    min_price = request.args.get("min_price", type=float)
+    max_price = request.args.get("max_price", type=float)
+    min_rating = request.args.get("min_rating", type=float)
+    flash_only = (request.args.get("flash_sale") or "").strip() == "1"
+    sort_by = (request.args.get("sort_by") or "popular").strip().lower()
+
+    cursor.execute(
+        """
+        SELECT p.*,
+               COALESCE(NULLIF(u.store_name, ''), NULLIF(u.company_name, ''), NULLIF(u.full_name, ''), 'ASUS ROG Official Mall') as store_name,
+               COALESCE(u.shop_tier, 'mall') as shop_tier,
+               COALESCE(u.verified_tick, 1) as verified_tick
+        FROM products p
+        LEFT JOIN users u ON p.seller_id = u.id
+        ORDER BY p.id DESC
+        """
+    )
+    raw_rows = [dict(r) for r in cursor.fetchall()]
+
+    seen_keys = set()
+    rows = []
+    for p in raw_rows:
+        norm_name = " ".join(str(p.get("name") or "").lower().split())
+        norm_brand = str(p.get("brand") or p.get("store_name") or p.get("seller_id") or "").lower().strip()
+        dedup_key = (norm_name, norm_brand)
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+        rows.append(p)
+
+    cursor.execute(
+        """
+        SELECT u.id, u.full_name, u.company_name,
+               COALESCE(NULLIF(u.store_name, ''), NULLIF(u.company_name, ''), NULLIF(u.full_name, ''), 'Nvidia Partner #' || u.id) as store_name,
+               COALESCE(u.shop_tier, 'mall') as shop_tier,
+               COALESCE(u.verified_tick, 1) as verified_tick,
+               COUNT(p.id) as product_count
+        FROM users u
+        LEFT JOIN products p ON p.seller_id = u.id
+        WHERE u.role IN ('seller', 'admin')
+        GROUP BY u.id
+        ORDER BY product_count DESC
+        """
+    )
+    stores = [dict(s) for s in cursor.fetchall()]
+    conn.close()
+
+    q_folded = q_raw.casefold()
+    q_unaccent = strip_vn_accents(q_raw)
+    tokens_folded = [tok.casefold() for tok in q_raw.split() if tok.strip()]
+    tokens_unaccent = [strip_vn_accents(tok) for tok in q_raw.split() if tok.strip()]
+
+    filtered = []
+    for p in rows:
+        if category and (p.get("category") or "").lower() != category:
+            continue
+        if shop_tier and (p.get("shop_tier") or "mall").lower() != shop_tier:
+            continue
+        price_val = float(p.get("price") or 0)
+        if min_price is not None and price_val < min_price:
+            continue
+        if max_price is not None and price_val > max_price:
+            continue
+        rating_val = float(p.get("rating") or 4.9)
+        if min_rating is not None and rating_val < min_rating:
+            continue
+        if flash_only and int(p.get("is_flash_sale") or 0) != 1 and float(p.get("old_price") or 0) <= price_val:
+            continue
+
+        relevance_score = 0
+        if tokens_folded:
+            name_str = str(p.get("name") or "")
+            cat_str = str(p.get("category") or "")
+            brand_str = str(p.get("brand") or "")
+            store_str = str(p.get("store_name") or "")
+            desc_str = str(p.get("description") or "")
+
+            full_folded = " ".join([name_str, desc_str, cat_str, brand_str, store_str]).casefold()
+            full_unaccent = strip_vn_accents(full_folded)
+            name_folded = name_str.casefold()
+            name_unaccent = strip_vn_accents(name_str)
+
+            exact_match = all(tok in full_folded for tok in tokens_folded)
+            unaccent_match = all(tok in full_unaccent for tok in tokens_unaccent if tok)
+
+            if not exact_match and not unaccent_match:
+                continue
+
+            if q_folded in name_folded:
+                relevance_score += 120
+            elif q_unaccent and q_unaccent in name_unaccent:
+                relevance_score += 95
+            if name_folded.startswith(tokens_folded[0]) or (tokens_unaccent[0] and name_unaccent.startswith(tokens_unaccent[0])):
+                relevance_score += 50
+            for t_f in tokens_folded:
+                if t_f in name_folded:
+                    relevance_score += 30
+                elif t_f in brand_str.casefold() or t_f in cat_str.casefold():
+                    relevance_score += 20
+                else:
+                    relevance_score += 8
+            if exact_match:
+                relevance_score += 25
+
+        p["search_score"] = relevance_score
+        filtered.append(p)
+
+    if sort_by == "price_asc":
+        filtered.sort(key=lambda x: float(x.get("price") or 0))
+    elif sort_by == "price_desc":
+        filtered.sort(key=lambda x: float(x.get("price") or 0), reverse=True)
+    elif sort_by == "rating_desc":
+        filtered.sort(key=lambda x: (float(x.get("rating") or 4.9), int(x.get("sold_count") or 0)), reverse=True)
+    else:
+        if tokens_folded:
+            filtered.sort(key=lambda x: (int(x.get("search_score") or 0), int(x.get("sold_count") or 0), float(x.get("rating") or 4.9)), reverse=True)
+        else:
+            filtered.sort(key=lambda x: (int(x.get("sold_count") or 0), float(x.get("rating") or 4.9)), reverse=True)
+
+    return jsonify({
+        "ok": True,
+        "query": q_raw,
+        "count": len(filtered),
+        "products": filtered,
+        "recommended": filtered[:8],
+        "stores": stores,
+        "recommendation_reason": f"Tìm thấy {len(filtered)} sản phẩm khớp thông minh với '{q_raw}'" if q_raw else "Đề xuất thông minh từ CSDL SQLite (Đã khử trùng lặp & chuẩn hóa 6 tiêu chí)"
+    }), 200
