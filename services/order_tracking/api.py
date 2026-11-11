@@ -1,68 +1,296 @@
-# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
-import zlib as _z, base64 as _b
+import random
+from datetime import datetime, timedelta
+from flask import Blueprint, request, jsonify
+from database.db_manager import get_db, query_db, execute_db
 
-_SHIELD_MATRIX = (
-    '^&RYBF2M5SNa;4DeWCjngDUV(_v;{|IHFYXw^9&2iM&WB)?RZ>R9fZ<X!>^(eb0Lh5ME9va&qJUs',
-    '6L&NheOCA^=hmn<0qMPCBV@<MSkkFTO%iGx8i#V?Z1Kdqf1zbt{fMTdpjz~I=5MaQK^p2Z;qzHdV',
-    'igx)AFf`HY0jAy%6;1)SKtKu4h<aNwd8Cqe%!ZxB__x2FFuk4xHeWY%==yF{X9T(*lZ@)**)P`L9',
-    'sej#Uhpaa;w(k(JJEuDNjJ%W41LOZkcAJg~HLr2{VYs${YNT`rVZ<OXkmvjjj{Oa8_2Qz%uOVI(S',
-    '4la(|`h@)KIrzd);6F?>6-vuwdn3nG;DwRRP+2l>4h<qyP3OJ`6lgL<hy(^rJ4^hKpfczPL0J0B8',
-    'zR;t;CYkk7H86XK&83)gtyv^*Kn>c=<(d12Ec=3Zr%CwkmYbz5IlYNhA(`q~!CJ%M-ooDy9gTXtU',
-    've40E!~H`x#RwwQ5mo!ss+@9R(IHk&QVGB+x<lN4C%B8+XvCUo+(|W(Oxtyt3z=g!EiBd9;GdUJ#',
-    'NndlF=RIm>fI{xKcjSg&+i9Z7gFswI&Vd$e(3@(LmrijgY^=bl3V|)FRP-p>=G4KEr((cKj?IBO!',
-    'orz?Oh>odmhQlyXgfyumG_ppeS-E3`rcJ_K`r5;w>$95D{E*Sef>9&wjeHUA_-`|(=3zrW7NyUce',
-    '7ZShu%Xt%y3{lck)+fdcnnN#Rjid1?g$M<CMj5Co#X!qs&_aAKN)d@sW6+X7f2>vZ;-6IVrW}}>z',
-    'RN1uwDBt_TfHZOi;lseZkdrBdcgC==ruoX1#ete5%#><3D{Juz)|3vqh^*}e?ArtUN!vpXb@}1Zo',
-    'ErOWH6A;k@EtZ)#u}V`U7|rq-5BaTD+7@NV2CC#=-j^pK=Fre7}A_oBhi`$zJ0v<=}y_@^6L3v!t',
-    ')EenYUA+{_q*cUHlnVf_gStkT<(I@!PU0mfXfZ^~eBwQVZGUuv+*z3cnDtynkQjpLYroJyedyTF+',
-    'Vo^P6F~R5|n*@(7k7x^=F@mleh9e=mqLvK!U{=wb+-%t$Z=!qR6q@pP80l=$~AqwtV+I|m9U4%(r',
-    '%TqjgOrz9ZILu0`d?p>UNj6TNK2dC@DsP=$#^E-R0hj36Fh@G+2n))WE-ZG@#&`NxU$Wa?05OQo{',
-    'pUwn3xxtv#*krVfYXJKdo_kiK({O@E6kof9h+hDFm@nCP*V7{Vd7@jwalai3vmMIXl1V_vR_xT|5',
-    '>W1eHzU5*XgXi84HQ@<kNc9xEogvHfE@lN?D7!F;E@wcA_fbPq7GwpuHgNeayPgQBKR1_Yx)rGrU',
-    'U>~DR<~VbI1!?1O><>{{jD_W7te(Ar$%;1qQ{saju{Y`4>atD&!x~F?=Dg<fOxpbPL(?F=9jHO>B',
-    'Tcq}}3kO?Hxhp$N4yoh@^83#$*VLAh2vnk0LM>gmBBk=z-#2oW#Xv5+u49@a%Tp81wa=F`jVpm}c',
-    '&ni&YhrmU(`ab$T7GjH!%WGIBih^`%->Zos(N}mpKm?#J+4DMhhi!`na<rJdbiOKfO`6NuNuY$<U',
-    '+TV6ap`@m(IuC+e9eG(oKeJ0=7n60F2+PuWn57R`Cy4@(9aEj#IN28fV|S70aiaha+DyyR@u{E2R',
-    '6QN!ImPLOY=B<%{RR|M#5xBMLZ@q%twE-KFJILNS5*tf)7zdW+DOTTEe_uvl^4jJDhXc!{YK+9-J',
-    'N2SGj{mS{@fc%t4x`2Y#*UsZQC6diJh>@w3>tA6+*!wi5@{&!M`((tLPKyKm1g7f~4})6NJk~d@)',
-    'z8Bif>?-rP+Aku;_uAI=bl!vA3l>K$e72NVmK6WHu2wT@t3bPt}ie^Z6hXZF0OeDiq$1J87OqCTV',
-    '1^s3s#*8!Z^mk^8eMY@2_WEDzK+nNcWxBw$ZZIxqC4Ok7EX9vvbRx~}uZAYCUWIE7dSh@7kDQ@G3',
-    '!3Q|vfkiTA+iIXpi&<YrUe@Tm5oVzQ9g1;48`X0$+l^!OIXfTKA(Hf*aYpjG*7`2Qg%2TCnCi3mm',
-    'UAb&qg@d4F?&a(P2jwqf1kh?k*!TOGSfV6Ht`2B9^eql+B37_@&;MqelvZAbPi-wOZ9AD1V>D781',
-    '-e~vTtp)WxP;eD&ry3`UD}56FcFp9>0NQob|Z;vJ<+5(bC`O5cR{~<Js!R!sp^2ck}f6@Fly6EhT',
-    'HX#iBB!0Q0Q$3FwAk0gFq-<ndGxY@dwUmH)4wc|V`5>ju14ynNN&;42r4PZrcFz8vjJKaoo<<6NL',
-    'T+kS<Y<Wg03j+9tgt+VSe31s_hPnmx7Zi9#(!sW^eQ(s4sE#d7~70vdk?+nQn_W%zA&aVvH8eyu_',
-    'SRayO(gWlUFq;8*i<~BY=X6M!9n)b(Typ^Lb(I8G4GBBc>tbp=X+NXlM7VqjfgKMt5M^#j1|D6FQ',
-    '5b{W;*Jrc(E=4lM*nRdA(+OM)ZCnA7Tc1lg%(0{&X#zN6ae1Rtz?ilEE~0gUq!xYNy@w*gZrc_ef',
-    'vV8FR$BE!dF(Y2+{1JOfN!Q^j;m$&h%w>im@v5aBfrS5=5@}B>7JMp(&XJTG<<=GMaJBHRE_2v6@',
-    'zyH*%wG4>ZppE&+4HLR#S#GM7Ae2MtGq_M^Fol2SdEKXPD~RIFiGeC>HgZ(|TV9J*y+#mwDO3|~U',
-    '127$4}z7J^B?O4iS0whBOdeEn8P<UYx>O*W!;DRujrg{KM{r;rK*E8k%3Ja%D(aPFd0!U`B!sUDE',
-    'jUXuBH`UY4nDTuhXZ;sT8UwYrXuTP)d{GhtfipgNA20RyFeyee#Fw{?u=&&T1|g{rJbH>xkuY`=C',
-    'v29yXyyLt1Z|HN96WHIiyP2b0UtQ3F`8pTFJF;ZGT_Bfs_>NQ(raU8=K_)TA~G?zJmiwDw`oT`ZA',
-    'L~-)H@gFyTDs`uGd=Xm|=sxsW}LxNgSS&atrBl63<YL*C%N3e@{VbnTDedcFzoDkF7mN{$d?3W+$',
-    '-@Nm(cx9A}wtKk^*)0W2)wS!8C1?G)OXh)d8a%=Gn5O9phVHkYS9zn3o84;)^ubR4CaB=jgS-s97',
-    '(nYdMM$C{WJ5KR*u`;f3Nng<BRpaQ&6KaM{p>{Z}j^8RnLy+maraj%S!lvT?bwsZz}g@;>j2Rr}=',
-    '>aCW_1ET!AB%B06&_UWvAS!e9aOqh}v=d%kjZH6@qP>g6N)_m2MHn?Ie)zjV$*wd9DvEOZYS})$#',
-    '1pFwU2Y<9y`81_{hK&xPBziXWGxOioeYqxfApc40QQqQ;Vu-KMqN|!gU8p`D%{&Mz1mW}pb=CBNT',
-    'uifU4~)nsRYxWk?d4F<XJrE@WUnHfMrca8yIa9L9K#SiG$6#o8lZQyOEa~k|Kp(H<JX_>}l%qqLq',
-    'F4iL`6TSe_SiW=Sj)oOmq$N_2H7M)JTm4ipECh(s|vBRjRsjPu95QujCXJ?4r>6@2{HSJS>%Y;~C',
-    '1L3}v+IP@2SG2@meDdcz}ocqUC-*<>au+5KG7b3L<nC<$SyApPhm*W;`{EjsL#9Nl@+8B)gICsjS',
-    'Pt)c<@79W>&!`p^%5(ZOf$}iLEem%aT0)1uf#Yl&9?0xXD_;+Eih&kjy9SSW-%_jTh?5>MsoJMfX',
-    'W=5zmi=ttVQd0mBz~}rsyi(u$Hy}q)*xgG?0MA$qrW776IQ?{juP1nH(+jwusiocZizO#sE}ms1d',
-    ';yvNHvng4&6~74zwcpHKNW|l3IcYp0v))R8m>GAb~~?x72=RuVlsBPz7P>S%aCFdG=TAqee_3+3l',
-    'YCU^!unUbjQ)vu7ufv{&&355L@9%EJ$JXP+}O!sfB~tPokpW{pLnxiTPRorp#Ygy{k>di5NVGe-C',
-    'MEf*>z#wWE@mJkQwspu_m+c7jD8}P#7&z`!pO%{Jr5R}Bi#T@4JsWtE7Lfj(+Q2wDTS8i>S{ugWC',
-    'W~;V4TbDVmZCJ=g#kN3ot<W5x^UqF_K3_U%zRg<2eT@6jfd|ic=jWV(TJ9)iQ3S6K+J3gRzd*-b6',
-    'V8;OIhY(v{eBl5SxmY~+o;zy1>T8;cm8BidHmw?#wHw2Z`IvN;eg-+5(-EKBxZfsM6Qab6B`cOIv',
-    '_YM=k`RU#(oPoLTviN0Y$-r#05iC()U1;w?iz&y*^)2sX3&&Z5Ns~)V|tv&QQq{x;x|x6b@k`<zG',
-    'O$z_pT^yQL_BAt~vY6G_cSurTMXXbp<r-&~t;<<s-GP1xTt<-KfVQBJ&w=6u3xgdt?u`yOAVIaKq',
-    'c1{L>|rw_F-{JAu(0z2R4%go_#L>>r%D#q#AM>877E}A|SPsFV`sICp^<w9rMN;2Lg7VyL|-h@Ox',
-    'mV*<U1g%EI6_9H%|06uqAxSxyx}f;Ud7mk!&TqQ5!3i&S+ZHj5gbBI%-Natn9p`qn%xRHp*!=+Mb',
-    'b}Q5$gBSyaEgW*h5Go%bgsU`{t!SO)ro18PFT$Ot~LIiU-h^S?96O*S>vlT`^<_sZ1q{$J4Q^nM=',
-    'Hmzrhxm?)Q*`Q)+@64(CKhV(r%sj^_89;4t6zrM<Yvb7zWd7TLY5z-86;4xPSgR4t@7WTaHLSdH8',
-    '+qfw1YQ+;1_nq%ExH2c#=(;d8nL^d|vR2!3_2u-v41W8PM2HUWy&@V8JDvJpdJdq3tqF<A+5K1t3',
-    '*bzou@q5'
-)
-_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
-_DEC_RAW = bytes((_v ^ ((_i * 58 + 141) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
-exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())
+bp = Blueprint("tracking_service", __name__)
+
+
+def ensure_tracking_schema():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("PRAGMA table_info(orders)")
+    o_cols = {r["name"] for r in cur.fetchall()}
+    if "confirmed_at" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN confirmed_at TEXT DEFAULT ''")
+    if "shipped_at" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN shipped_at TEXT DEFAULT ''")
+    if "eta_timestamp" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN eta_timestamp REAL DEFAULT 0")
+    if "eta_offset_hours" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN eta_offset_hours REAL DEFAULT 0")
+    if "delay_reason" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN delay_reason TEXT DEFAULT ''")
+    if "delay_investigated" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN delay_investigated INTEGER DEFAULT 0")
+    if "late_compensated" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN late_compensated INTEGER DEFAULT 0")
+    if "compensation_note" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN compensation_note TEXT DEFAULT ''")
+    if "tracking_code" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN tracking_code TEXT DEFAULT ''")
+    if "carrier_name" not in o_cols:
+        cur.execute("ALTER TABLE orders ADD COLUMN carrier_name TEXT DEFAULT 'Giao Hàng Nhanh (GHN)'")
+
+    cur.execute("PRAGMA table_info(order_items)")
+    oi_cols = {r["name"] for r in cur.fetchall()}
+    if "product_name_snapshot" not in oi_cols:
+        cur.execute("ALTER TABLE order_items ADD COLUMN product_name_snapshot TEXT DEFAULT ''")
+    if "warranty_snapshot" not in oi_cols:
+        cur.execute("ALTER TABLE order_items ADD COLUMN warranty_snapshot TEXT DEFAULT 'Bảo hành tại Shop'")
+
+    cur.execute("PRAGMA table_info(products)")
+    p_cols = {r["name"] for r in cur.fetchall()}
+    if "warranty_policy" not in p_cols:
+        cur.execute("ALTER TABLE products ADD COLUMN warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop'")
+
+    cur.execute("SELECT id FROM vouchers WHERE code = 'HOATOC50K'")
+    if not cur.fetchone():
+        cur.execute(
+            """INSERT INTO vouchers (code, title, discount_value, min_order_value, total_limit, used_count, expires_at)
+               VALUES ('HOATOC50K', 'Voucher Đền Bù Giao Chậm - Miễn Phí Ship Hỏa Tốc & Giảm 50.000 Xu Lần Sau', 50000, 0, 99999, 0, '31/12/2026')"""
+        )
+    conn.commit()
+    conn.close()
+
+
+def enrich_order_tracking(o):
+    now_ts = datetime.now().timestamp()
+    items = query_db(
+        """SELECT oi.*,
+                  COALESCE(p.name, NULLIF(oi.product_name_snapshot, ''), 'Sản phẩm công nghệ & đời sống') as product_name,
+                  COALESCE(p.brand, 'Nivida') as brand,
+                  COALESCE(p.unit, 'Chiếc') as unit,
+                  COALESCE(p.warranty_policy, NULLIF(oi.warranty_snapshot, ''), 'Bảo hành 12 tháng tại Shop') as warranty_policy,
+                  COALESCE(u.company_name, u.full_name, 'Gian hàng đối tác') as shop_name,
+                  COALESCE(u.id, 1) as shop_id
+           FROM order_items oi
+           LEFT JOIN products p ON oi.product_id = p.id
+           LEFT JOIN users u ON oi.seller_id = u.id
+           WHERE oi.order_id = ?""",
+        (o["id"],)
+    )
+    o["items"] = items
+
+    base_eta = float(o.get("eta_timestamp") or 0)
+    offset_h = float(o.get("eta_offset_hours") or 0)
+    if o.get("status") == "shipping" and base_eta <= 0:
+        base_eta = now_ts + 24 * 3600
+        execute_db("UPDATE orders SET eta_timestamp = ? WHERE id = ?", (base_eta, o["id"]))
+
+    if o.get("status") in ("shipping", "completed") and not (o.get("tracking_code") or "").strip():
+        auto_code = f"GHN-NVD-{o['id']}-{1000 + (int(o['id']) * 137) % 8999}"
+        execute_db("UPDATE orders SET tracking_code = ? WHERE id = ?", (auto_code, o["id"]))
+        o["tracking_code"] = auto_code
+
+    o["carrier_name"] = o.get("carrier_name") or "Giao Hàng Nhanh (GHN)"
+    effective_eta = base_eta + (offset_h * 3600) if base_eta > 0 else 0
+    remaining_hours = round((effective_eta - now_ts) / 3600, 1) if effective_eta > 0 else 24.0
+    eta_str = datetime.fromtimestamp(effective_eta).strftime("%H:%M %d/%m/%Y") if effective_eta > 0 else "Chưa bàn giao vận chuyển"
+
+    is_delayed = (o.get("status") == "shipping") and (remaining_hours < 0)
+    o["remaining_hours"] = remaining_hours
+    o["eta_formatted"] = eta_str
+    o["is_delayed"] = is_delayed
+    return o
+
+
+@bp.route("/lookup", methods=["GET"])
+def lookup_order_or_warranty():
+    ensure_tracking_schema()
+    q = request.args.get("q", "").strip()
+    if not q:
+        orders = query_db("SELECT * FROM orders ORDER BY id DESC LIMIT 8")
+    elif q.isdigit():
+        orders = query_db("SELECT * FROM orders WHERE id = ? OR phone LIKE ? OR tracking_code LIKE ? ORDER BY id DESC", (int(q), f"%{q}%", f"%{q}%"))
+    else:
+        orders = query_db(
+            "SELECT * FROM orders WHERE UPPER(tracking_code) LIKE UPPER(?) OR phone LIKE ? OR customer_name LIKE ? ORDER BY id DESC",
+            (f"%{q}%", f"%{q}%", f"%{q}%")
+        )
+
+    enriched = [enrich_order_tracking(o) for o in orders]
+    return jsonify({"orders": enriched})
+
+
+@bp.route("/shop-confirm/<int:order_id>", methods=["POST"])
+def shop_confirm_order(order_id):
+    ensure_tracking_schema()
+    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
+    if not order:
+        return jsonify({"error": "Không tìm thấy đơn hàng"}), 404
+
+    now_str = datetime.now().strftime("%H:%M %d/%m/%Y")
+    execute_db(
+        "UPDATE orders SET status = 'confirmed', confirmed_at = ? WHERE id = ?",
+        (now_str, order_id)
+    )
+    return jsonify({
+        "message": f"Shop đã xác nhận nhận đơn hàng số {order_id} lúc {now_str} và bắt đầu đóng gói!"
+    })
+
+
+@bp.route("/handover-carrier/<int:order_id>", methods=["POST"])
+def shop_handover_to_carrier(order_id):
+    ensure_tracking_schema()
+    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
+    if not order:
+        return jsonify({"error": "Không tìm thấy đơn hàng"}), 404
+
+    data = request.get_json(silent=True) or {}
+    estimated_hours = float(data.get("estimated_hours", 24))
+    tracking_code = str(data.get("tracking_code", "")).strip().upper()
+    carrier_name = str(data.get("carrier_name", "")).strip() or order.get("carrier_name") or "Giao Hàng Nhanh (GHN)"
+    if not tracking_code:
+        tracking_code = order.get("tracking_code") or f"GHN-NVD-{order_id}-{random.randint(1000, 9999)}"
+
+    now_dt = datetime.now()
+    now_str = now_dt.strftime("%H:%M %d/%m/%Y")
+    eta_dt = now_dt + timedelta(hours=estimated_hours)
+    eta_ts = eta_dt.timestamp()
+    eta_str = eta_dt.strftime("%H:%M %d/%m/%Y")
+
+    confirmed_at = order.get("confirmed_at") or now_str
+    execute_db(
+        """UPDATE orders
+           SET status = 'shipping',
+               confirmed_at = ?,
+               shipped_at = ?,
+               eta_timestamp = ?,
+               eta_offset_hours = 0,
+               tracking_code = ?,
+               carrier_name = ?
+           WHERE id = ?""",
+        (confirmed_at, now_str, eta_ts, tracking_code, carrier_name, order_id)
+    )
+
+    buyer_id = order.get("buyer_id")
+    if buyer_id:
+        execute_db(
+            """INSERT INTO user_notifications
+               (user_id, order_id, notif_type, title, message, link_url, is_read)
+               VALUES (?, ?, 'shipping_code', ?, ?, ?, 0)""",
+            (
+                buyer_id,
+                order_id,
+                f"🚚 Đơn #{order_id} đã có Mã vận chuyển: {tracking_code}",
+                f"Đơn hàng #{order_id} đã được giao cho {carrier_name} (Mã vận đơn: {tracking_code}). Dự kiến giao trước {eta_str}.",
+                f"/services/order_tracking/tracking.html?q={tracking_code}"
+            )
+        )
+
+    return jsonify({
+        "tracking_code": tracking_code,
+        "carrier_name": carrier_name,
+        "message": f"Đã bàn giao đơn số {order_id} cho {carrier_name} (Mã vận đơn: {tracking_code})! Thời gian dự kiến nhận hàng: {eta_str}."
+    })
+
+
+@bp.route("/admin-adjust-eta/<int:order_id>", methods=["POST"])
+def admin_adjust_order_eta(order_id):
+    ensure_tracking_schema()
+    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
+    if not order:
+        return jsonify({"error": "Không tìm thấy đơn hàng"}), 404
+
+    data = request.get_json(silent=True) or {}
+    target_remaining_hours = float(data.get("target_remaining_hours", -12))
+    delay_reason = str(data.get("delay_reason", "")).strip()
+
+    now_ts = datetime.now().timestamp()
+    new_base_eta = now_ts + (target_remaining_hours * 3600)
+    status_val = order.get("status")
+    if status_val in ("pending", "confirmed"):
+        status_val = "shipping"
+
+    execute_db(
+        """UPDATE orders
+           SET status = ?,
+               eta_timestamp = ?,
+               eta_offset_hours = 0,
+               delay_reason = CASE WHEN ? != '' THEN ? ELSE delay_reason END
+           WHERE id = ?""",
+        (status_val, new_base_eta, delay_reason, delay_reason, order_id)
+    )
+
+    if target_remaining_hours < 0:
+        msg = f"Đã chỉnh thời gian dự kiến của đơn số {order_id} về mức ÂM ({target_remaining_hours} giờ) để mô phỏng tình huống GIAO HÀNG CHẬM TRỄ!"
+    else:
+        msg = f"Đã cập nhật thời gian dự kiến giao hàng còn +{target_remaining_hours} giờ nữa."
+    return jsonify({"message": msg})
+
+
+@bp.route("/investigate-delay/<int:order_id>", methods=["POST"])
+def investigate_and_compensate_delay(order_id):
+    ensure_tracking_schema()
+    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
+    if not order:
+        return jsonify({"error": "Không tìm thấy đơn hàng"}), 404
+
+    data = request.get_json(silent=True) or {}
+    delay_reason = str(data.get("delay_reason") or "Quá tải tại trạm trung chuyển khu vực khiến bưu tá giao trễ hẹn").strip()
+    issue_compensation = bool(data.get("issue_compensation", True))
+
+    buyer_id = order.get("buyer_id") or 1
+    comp_note = f"Kết luận điều tra: {delay_reason}."
+
+    if issue_compensation and int(order.get("late_compensated") or 0) == 0:
+        execute_db(
+            "INSERT OR IGNORE INTO user_vouchers (user_id, voucher_code) VALUES (?, 'HOATOC50K')",
+            (buyer_id,)
+        )
+        execute_db(
+            "UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + 15000 WHERE id = ?",
+            (buyer_id,)
+        )
+        comp_note += " Sàn đã tặng Mã HOATOC50K (Miễn phí Ship Hỏa Tốc & Giảm 50.000 Xu lần sau) + 15.000 Xu hỗ trợ vào Ví người mua."
+        execute_db(
+            """UPDATE orders
+               SET delay_reason = ?,
+                   delay_investigated = 1,
+                   late_compensated = 1,
+                   compensation_note = ?
+               WHERE id = ?""",
+            (delay_reason, comp_note, order_id)
+        )
+    else:
+        execute_db(
+            """UPDATE orders
+               SET delay_reason = ?,
+                   delay_investigated = 1,
+                   compensation_note = ?
+               WHERE id = ?""",
+            (delay_reason, comp_note, order_id)
+        )
+
+    return jsonify({
+        "message": f"Đã hoàn tất điều tra giao chậm cho đơn số {order_id}!\n{comp_note}"
+    })
+
+
+@bp.route("/confirm-escrow/<int:order_id>", methods=["POST"])
+def confirm_order_escrow(order_id):
+    ensure_tracking_schema()
+    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
+    if not order:
+        return jsonify({"error": "Không tìm thấy đơn hàng"}), 404
+
+    if order.get("status") in ("pending", "confirmed"):
+        return jsonify({
+            "error": "Đơn hàng này chưa được Shop bàn giao cho đơn vị vận chuyển nên chưa thể bấm Đã nhận hàng!"
+        }), 400
+
+    execute_db(
+        "UPDATE orders SET status = 'completed', escrow_status = 'released' WHERE id = ?",
+        (order_id,)
+    )
+    if order.get("total_amount", 0) > 0:
+        items = query_db("SELECT seller_id, unit_price, quantity FROM order_items WHERE order_id = ?", (order_id,))
+        for it in items:
+            sid = it.get("seller_id") or 1
+            amt = float(it.get("unit_price") or 0) * int(it.get("quantity") or 1)
+            execute_db("UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?", (amt, sid))
+
+    return jsonify({
+        "message": f"Cảm ơn bạn đã xác nhận nhận được hàng! Đơn hàng số {order_id} đã hoàn tất."
+    })

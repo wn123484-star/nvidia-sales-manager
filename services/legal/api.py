@@ -1,120 +1,646 @@
-# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
-import zlib as _z, base64 as _b
+import os
+import json
+import time
+import hashlib
+from flask import Blueprint, jsonify, request
+from database.db_manager import get_db
 
-_SHIELD_MATRIX = (
-    '|799-9PrFoF@Pv=#W@?9#JkgnAZ`muv%P%VYlXF27R{AMvR+>k)odi((_`~yt-m@XMK?hN;Y42U6',
-    'M}pF?yi#<+}3Rhoh5G>C`NA4-4Lfz?;^0Vp%Lr$2KP*n+8^92L8he8prg!@z$)~Bp^;#}Fffl}9E',
-    '6F4FEEyJHhTcRjt~*~86H<wG;NPm`Fyo-I|0yH6HKbl<MhnTM6CvcAU-k(>kDY(>taNBEy7C7g(b',
-    '0HHM{E0vd8N3#on7DsxD?YVu}yedOX;&%;dn-aY=OvCTAq1msJuK)$83m38?KtB-#S%C;}+`GQ1`',
-    'Vh-44fSO|dDKs>M^pS+Bt8efQR>c(xi6rm%0)(M##F@*(uC`N(IEU{b*M277b8i#RtikED;Ph*RA',
-    'p<FxY0n1O2kr(_829N&~gx$_jkH*oI#+<Pk=dlh>>IHFwGRK7ka{ac@IW#YyuH@2^uK`k#s0By+c',
-    'nMEn!<7Bnhw7D26&3`Obn7~`IRhd?69jYA|8hiz`hI#sDOSmJ4Qp)k`h-+mQ}T$5QcgI*^vP`08x',
-    'q-m>heLgWYl&RFk=^$93r|oyah`jF$7X;YE0bYS<}-X$^<hMdx$(4JhI?8TubnoQ3Xx?|KIRTIk9',
-    'XH3rGiZM+t`fgGvC^TZY1ES~<ZrF!PVBcKt=q*?KO&pROaT_WJYwY!AoPW}-NjhoOSH3<|uMO!U0',
-    'U!ZihVC>xEeEcQK_RyB=5Gw=HjBAUC_6mCut>IrOg>MDbxmz3^%Y|5?P2oaH;N6i7Z0(Qb;v`M1+',
-    'SyO{Fj0A>sjHK+eX9~2n6lz)t-;`>W$DqNp7G4V>yxY(LQ5@w}ds~`#2`x6Zt{tE@rVQ>^d+UC=-',
-    'ob5$s^WV!3x1$v7J_%wi+Ya!ej|GuAw@u$Qj*Gx!LYmI7g~CnifZ9DrE7~hMQzN;I#g{x!Qxkq;s',
-    'mbs8Gx^&gm>@u8Go&ahyuAD!Mz<Q8f>n}EQ1iqyK~a;`4Dd>O2S!p8iWpKs4t#5&k%dqe?2R);2-',
-    'L<1QQnAK5r#}s5GCfH7dIulr6vI758&?uF}f5`9+D%(M-;1K*<yy)TuhgyWyyr+Oq3y2H-mCph9h',
-    'K21^Rl3HPH^u<@T;p(z+FuLFW>t;R}UFqf3uT9|xv*%wm0noXU*xz*~C>YAKQz5KM}Ng%gRbSWPi',
-    'w3r7y;<K21iAB@I8R`+vX`=1Ci&-kqOFf7LA}Q~N_quk)kS*qnnt=rw+Mn}NK16U~sMp^>B(S~le',
-    '96>`x?WAvBw%AXmLH90tK)p59m4b)M#Xh;fMZPgAgA@uNB~dN6~@zJ20$4$4T<PS8E23Ph#1p9L_',
-    '@<T^iU`={nL{i`D1RhK3)Xt75E6u(b;r!2f9%Iw(9<El*}kr73(f1*%(#s)FKFyBdHmp@nNZ~ri|',
-    '(aS0R4;>6(Q@=*y@MvEZXHCm=oqrQvB=6<;1Wsh5X_OfV;i4c3lOtUjjwM{ycMK;P$6n0l^eO{RP',
-    '5T_3g<sl3fNEOI79nRN1f-O}P|wP=eYNwa$6tRJ3C44R?9s(5~K_P4uOcSyE~pilRCy%AJ!T?GD=',
-    'I{yHrbGEF9)&|Jz3}0sP8Pu}!(Q}=|W!#_F>_E-T&%Q!ZBLjX)-+r+0{GK0oRP-i<X4$<C9rbLyN',
-    '(9;eDLOWf8{GUIlvr5ewbG|^;Km`ap_<eq=ZM^Zs#TsXO;3&@e<3>5$uJUC=|KSpAGaZk@pD~GSg',
-    'N-*9T~igzu!j7a9>Frxd+ggdCv`zSH+E`j(}=*Sg+|?=-?}|3ro3BE@fwsCksc(gGAGizA{*@W8R',
-    'GsT7y6EAL!`pz_GYceGLiL)UfmoyJBv;P5FlaYI3Oq@unlI?9&wijUDvJAY<12jzNXXjeT@4`>p^',
-    '>F^$9uX-`%L7H(O_r$plXW7?->eBKhzaX)eOn}cZrD~Sndv$?jH`XgJM4XR&AC~CDT+cBD6p3Q}m',
-    'YNScx(vRLP5>?CAoqegQa3AJN;YK?BvfboqMW+fuVe!(fCW#5A=@U<=7ih8yo&<P&?430LT|NxB`',
-    '&STNtFqD!je{ThU8}klaBf}WlE|H8vckfS;x?8>J>!PoSB|3&YcjeQ)`JqRFEO6elDRq+vecE-A%',
-    'eTxbL<#j7x*RQRLc$igCs}$ulhQyH^C4=6f~Z>a7Zk)os&|EAL;Dh9rmv*ldIvEr&^Oc!vuM{0fI',
-    'a)#4yD#yrZzpKE@c-lo}S&r30>NoDzBa5MkS9+?=UPC-h1EEF9?P0V@kRKBN8n6*Yc*uAl=H$5l8',
-    '@;Z=r5tW1Y<+nC>^<RJ^3h`!{s6BgYnjF>>esi~@qbwbN~jrW?FjpS0BEH%h4_oNHauSyJ}3h`CC',
-    '3MK*eTR({{UMv%1Hf|CH7fePhB^O?)4^wDMP{e$cO0g!c1g$8P%nm*H121{iW37&p9nBIiOF3R;+',
-    '0PgE2vP|^;&*03YfasHGd0lr$`}kSZI1e<yq-|K%U%hw3Xg~6dQV*;31q906SIru<_{1)!m{Hs@8',
-    '`(F_aPk?nr1UL6=K@Ir0n?qWYO8qByqXn85Riv31Q0wXFENZID^EdE>M~A4FQMYX0lZXNC8L-h#>',
-    'IgWdE%bJM5!QY`^MXVI4SE`0wV)x(q#1i`8Ph$AN@cNKO6#P-+dnzs(p#qVuswWwalyH863TV*f@',
-    '3ByKaorv4(#Mb2S^oG15PmOlmGY1kPrNNOD<yK^Tvv`W_fmKe}38)JS150PnAZFw?U2t5Kvrc;w>',
-    'PC?}pF?~*eirx{6YL?ha+wj6)I|GcSI^z&K8Ii}Ot`V%Dz)TA5D(xdeu8fkVaMNsd2!FGGy}yGRj',
-    'F5NimQp=qmkHC+b1Jj;uBn4w{}~jtTJ!onqLS!3G8Bx5sZW@ahm}Q^!t6)q9HQrs$aqmA(ThAU=W',
-    't!GeN7LHBWNnbIAGv28JC&{`^NK;e~%Nb>tG=$hHJ_ZRZjTBNENjZcwsd5Sri5Uhb8HzkCfymLpL',
-    '{91D?X~Qvz>NUQcBq<OD-;gBC)bmvPlhghPF%>5^9ixof$UAJO}smX)SCR8ac;VUl|?&=bGUSdVi',
-    'L#Gmj4dEzfelD|~aiol`SVp8z9-?<pJ=u(Kc8Tvlhx201Jeb9fmTl7w*v1t2gfz((0?3_e7K4S11',
-    '=CQ95JoIvTM$Bj!)dkS*U<+<8lqL7#7s}8Q6EL6|-LfSv8~#S>iNXvEfn3OF<ov)hnxr@sQsGzf7',
-    'K$0;S+@=ti$I0R0yL~{yl6XO;n}UMM5M;F?=ClR^$=)xO;W4+X`&>)#)G{&pd39%Be|!;M3#$ZYl',
-    'r~ioKm9tTrv_=J^MgjY@~@=ChOJ`q*-m%p*oz)8f>72=YDVa+_5bHK2Fxh!9oNWxAZA?O25;3QaW',
-    '3b&Ob%wID+Xm54lHeJt!aMB5+RlLeeXBURtibuwJYpWS*8!{+@%}q)}u*O|a4T4KA;5Kni#J)dHG',
-    'HDS(Pqx*8#&=1duB0@a77zFzhb4KKh?I<ABzzeDrLwi>85!3m{)&wzjSmuXW>D&KsnO(u%e-tE#6',
-    '*->X{fE!_$7HIbGpr`&+jWNk7+v<>`)$pOy@P_1q2pY8XYvz6Otl*j$$JG1uH<0T=jdWI4q&O4sI',
-    'bC7J&vnea)Kcq2R=Cyhmzpo=`>VR=y_ww-Z{G?^2L8V6FM(wlE{p*&*(-)Vxy8@n!d@?7(`uZSd`',
-    'ZN)kn2ioD|Hs`!M|C4_xlBlN9X%hLki7<ThlR3o?_B*oMsYidSLuvcOy$p<Kp#ci7aLHfGKlrZQw',
-    'B*0hu!`makjp0RcBJiBF}cki6lsis(KB5C~gt-YV6KBx!iKi|V4!9NHRh{$xKs8@#_-cd_-=g3%g',
-    'hOI0S6JE=n72_@WgM}(5%Fxb+@dRJIi@uqGgM0RKPz3w*iV1K=DTFswswfad~Te?^&xspbHLxPe#',
-    't5=1j^TaEY&fYFhIi8}B;G--9x3f@1*|<%%66OM=wAcSNidQ1zc-UFTZPrX#?*4g`ZRoFlYpQ4oj',
-    'he1R`O>RHHxCih{K|igBdmO(1eIQxVN()b9jnd0iqQ+o8W1$)KS4G6jq<ClLg=b~XK{)ZQKp7wt&',
-    'DG0k8wc<j)30%;Xv{gT$M4d+F8;Yw-2QCf!MDJ-HKBXHgNQ;jm09)6L5?M{c42wtbKD+g!T}`Vht',
-    'n-H5_jY?UgxfbDRPXT(L1Fc&kpMOz@)^UC6d|Uwz}*OI%+8^AS0hdb-D@3qy=gzDvwhkCl~SW~pw',
-    'r3RF>O{lDRJ;D->3`*^c%7WK16xFyy>!b;o(bD^~(k_t!Q)B#@F@Y09effJ;}sT^BM(r80+Ve}ko',
-    '=5HcNT}&)8eN-EZ7SHS$tlI>^(7>wn4g?}|nSc?{U>Jz)u@0r31BY{H5CLc)6l9QK*&BzCl<*g`(',
-    '6e6Pk@mfIF31OSGx*xN?@e&cF0_3^JqDa*Qh*tOOY@aC!|rYutJ3<r!{LoV=be<L{}XOg@QOMFa<',
-    'vO_J;V$NVVtDa;ByQ%nm(Q@yr%m#dP7N19(#UXb5jj)BndZ-U~>z5a}5oXpRV!lqETym;@e-=#X(',
-    'uwrd`PRzQF2GR>gS@b3$FI^bh9#lS=dyT{D4|N%E4ez4N`a5Byx7G8xCnb4b=r=_+q)^G8O0f~qe',
-    '=L@)P1c4U|f5do%5$J6@TMuNPhx!o-iC4VWnH*uO{Rnh0ia@3;5Sm$bPMT)`UfD&85H(LeE0o~U|',
-    'SA9an$XaFRGF3c33qS4_)wjy5{wvdex|Wh9mW%)>(t9QM94)yOpfwy1Jm)e~ror{9JT+|5qxvArI',
-    '};kHjE6_O<S1IXHi`m8mM(aG<L4{9Dh^~NZ#J*Tb_31T#Kj~PH;YpOP~41KJa)G14yB_Xl$m{iXe',
-    'yDYh@18LX$xUAx=E2VR#B-!(uGkaEkAxAuxUyAeKJB>ExdV8TTJ%|#!3{Q1YV?mbtN%uNN3PQD=&',
-    'Jpg$k1EKzIp8C`R?3Nso~#;}u(OAzYrqk*eE^)Pt{6Z^l2U#KoEv<$gf>6dZ=Ch3NQj@fwSvV;Uy',
-    'Z5wfOtf{OaJ`4^*~yYRr1CP^|%J2H!Lv6z#?vtWo!*yFhHIpS_n+%4p0a*YZTFWSN3Tei!an-pUL',
-    'mO_pEU>Z{$I^6j#*P&lBw<dWBd~-XOyM+w!W_LmczzMJAH*<A*&m?+bgkLUWqkX<H;usf|rlusoJ',
-    'F%F=JJYC;8r%M(&!o6Y2aXr4i`H*!QdR8+HZEVC;#;3)qzS9;NKCs?&BjS=L(65n-_!Ck4@VImlS',
-    '3&e*GC|Rr1{pIF?|!)7L`D2^u~rVJrkfuoW*uO$kgweHk3IotCt$FkwV3-Y+R)7V48pn$IPWME-{',
-    'HJz2yv)jG9%0xRGh)8m&pJk=A{#5bm2QXFEmyDMV5FaaQ>>0s?`Xy-1A)eE)MDqpFo8YnI*1bRAL',
-    'mKqkI@=fXVHAQyIBBzeV5HE2swwhucpahsUhXooz{gp#|zSXEoWs(F=<a}Q<Ci0QiWm(4k-*Yg+;',
-    '2$cBa?xN|VY6}}qOwM{4MV6L!0jE<bj6gek5!iSGOFYHvdYg3BvK7LWC*Z0NGm2fanVzgk)04CBp',
-    '0z;WMij~~pPyfu;drME7um|b!i61j|4Xg}b(q0|cW^oqLJe2dYoZTOx}_rS+9Z@chGW>-LM0FNI#',
-    'tf;(ezfk92}tPujX#p=#WaLl9f=L3F96D?TYRAZt+2sQz9C33IQt%iX?+LJcafI%eyQT<Ke0zR5)',
-    'nnbc~Z~cVcEd_Dfy;zH5O)h2)9i3gNPceoW?&&%z56?Fy5c>XYY*N23FcqQzYp>_Y+RX0pw5WkVr',
-    'm@}x;1{3#MT(yCLaFngEyMk^!c!1hE~F;c4vZAOq^Dq1`Iv9M}%B#p+mdI2jegh;Lx*Kx$&Me7nU',
-    'sto0HbS7#nk{YI+^Z^vR^GKgViL(f3Kf!o>T1Y7YLzCzOGL>02;AF9HkNySaL&ow`LQtq<;B16_A',
-    '8~RKihKaQjtz1V(r!%SU?7S(^_cKK!KA^2@@$qedZxC>vV`8u8H2-x-ke+`HD2t{#vkni^V~9)NZ',
-    'v}LZKRP1*cBeDjVb@<WEp*lMVm%K{(&QGt4;Q|{>M2X8WCr^Nd&X121$H}yv#?+`^K{MH#OA@A%u',
-    '6~#2%roB{zA_5eF3o^_+GyhT+h!BkQ1p#{|oP<0WPsXgZLe@2Ad6hwwISFy6G-Q=(75z!Tjw1{OV',
-    'C?zYC(kLU7^MPs^c29bsByIeVws^JJf==njzdk`5+?_Yz=j0Th1Vx{Azr7Mh(SKUb0#;4Z8nlB{x',
-    '^9y_p#5)txW&z5md@|u47kY|~mtl5j2ln7_{1!7{_MG$wJiXQb^-Xr=mK+YApECJj<XAu)h;`n%l',
-    'n3^0p163Oyyrtfr+>01J?C_BtI&sYDP>XIp-xnTaB0S;%*=3$?_8gxQuHjPLDsQ>v}H&4WyWE<DW',
-    '%}jzLYn&#cO(seYEFj)p)xMcIAHuV^@hMYJV0PV;4GY_|FEQuSumam2VW=q-WqBa0P+t<Np4pC6D',
-    'C-SZ3sXgU&|N8T(m-w0=t*CApqno9;>>?GRu}|3hM2oDDN;$=?#ItIuIF^rh_g7BAu#bi2=tG6Sf',
-    '}57;g{@vv>CY;2K)$OVrO+lG)FgpeYMK*l?I(PV?EY)5X`>pqcK=t-W|=53(}Epn5o;5qPQBMH*O',
-    '_v8&bCqkO?UzS68u!6_@ihK+H;iizs`Tc_0VF>2iG^<dVS^eZ#!;A(0VAPz*LUVCS0X1@#57s2NX',
-    'LkrUs;l}a%UK5pM6G;_&1yaK6qmb21BPNMwF&=P5R;EH83=bq6Ft$baEfx~8Vts!knBZBrIB&jW#',
-    'Q`wxWa1_qqVDWJhi!}L~TwkuNV@jL>!d@@c!c!qV~HVyg=wX1kc;;J0*Px*j?UX3Z{P#9>nq=ux-',
-    'W(AHrBmfRN$=Zzkm#tVd+SaKp;F?8U{e-Aba45Kl8o8a?Ai>zXU$LS9Nb&CnmhOKh3TRaR>YGCAA',
-    'o!fqNQ`d+uQ!!q6)V7T%S@u))R$Ju1mLk_TwMXUi#Q%LnRIdC8Sir}S)87Jw(kl`yZBhnG3E>+Mo',
-    '?;}i=^CUSeFxDncUX}_i02rZ@J7H)$rcKCcfzGX2RNM7w;qGutV??{61<_jNg<9Nz+fFL!DcpZUu',
-    '5~0t#{(;EoVWOX<~qa!<^=)fwVn5+xmVrT`p;)quEsJ&LoGd?d4#3~Yfve67hd4rD=Ou7zoYN%Ek',
-    'M8SK?92fOA5OSZ%zZq%oylN6gEW`pG*?+xjzQI@V*5CuH`r=7c5>odfalu>%XP_f%i*ymdp5R<3R',
-    '1JRHaD?Lo9I%Nq36_`v5bybI7Uzo32`s^Ifr`z$T6bw4eu^9FkJg8jWq2pt^}he$a=F@HmVNd&sr',
-    '_W@rvc$CF#&ydChyhIa$fEQ~;@5HqvdgO2Fg_2^Yyh4bK|rkw%|DABXu7Ddsibs${nLJ(fFf+$Od',
-    'PTWEl5aqsz=cn+n*}|3N-3MRT=;vhbzohV(HxLXnWEMUh^TNUmu<XmH0k<*-|3&pBClEg`F=-|F&',
-    ')Q0?D<n?Axcyd@#S~EXG0Aw%a}}~g5wx~toud&+0oS&oaisko?s2`B?a7cAz=A&=WXM<{Tbw&Ee}',
-    'WQ54P&0~qTh_ej0Ol+9hxj(|77lm%{{pO2FL3-0ww~Pd8MXZPL&TJ!01g<qiZ|GDGE)_7doF!po<',
-    'bIY2H1UJN(6K4$Qe63bvhzB@I)afmDIyP8d9b^IAb*SzDX%ek*j*Y#9FB$O*p724ZVa^pa~X|AOU',
-    '$fL@_tFKu7_iW0J}acvlzURQxNv(pp87D%x?<6=PlRQWCmzvti1;xT~Mx!1f6m2z|xvAJ8+jbZJ)',
-    ';v>ARD$AbbU}oa0rR6_goSs?AK$PXY6)e)bQ@8Klo}SQgSkcvhJvSZ{khUq%MSHxzizVt-FalGXv',
-    '^4*3mDhS|B@ij2h4#~*7J07RJEnFY+{^+Sx-n8tvR76qT(e~1=hS7&ec^D5S@Iz3&+ab!#qA!;$d',
-    'Mq!9L#}p$w>9O+=%USp^mk(y`&xzmB<U}hQ?<UqCUFf0VhE=u5@Vdn`cmPj_>KsOiZY7*mS%zM7N',
-    'Y|Q$MA*($Vbui=e3e)zWPkgDWoxY;Zm-xm|*hT>EPGpM7YeVX@YXfI1sQyFEe5@&;>ZGGb^j#2H}',
-    'BU?xwlNC)^DpgOXX)~+aGMouX6+*ZB7uTr^ZN7>|&aPuCbH(<#1_Cw0z56uu<H-U$UeCS)d-<NIf',
-    '85<)yLlCfNO_Rp2o0@)>M>_Ru72azvv}FZasA9%7jBB0EU_0uB=f$;srutky7Y2WDF%%I#i?*i;q',
-    '>R|KlP{=SGbDG@5{R`R-^4pc$BsB~X%QJadLmz008yiFE!D|?Q0YLGJRnQY(7=m>KnjZ2I~}8*UY',
-    'Cx6qXBA?Aj{dhUGSWhpHa?`;d=GJOB7ggu;#dBtxXCZhcKA_c7^X39{(<*uohgp1h?kLU6bOD^X5',
-    'kOYsBku3UMgNws~M5Q$nkMHWC)gzdaF*DPKy*QfPbjIUB~U+Z0Ok2}(85q5;WqO^yi=y<4zw_D7D',
-    '3LCUw`MXqMdqbevbF_#$C_XBwex1*~T5f2B5wYh)cwc#>v6}w69Dt1DUQ&G4Ry}v_JUF;{G{YrRu',
-    '-B<Osj>85jUe>0g2Fkfps1y#Nn<M)RkIt@4MLRAQv*F!4^>6mFB%ZupK4+%vGm^2)s&9pG#%!jYd',
-    'j'
-)
-_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
-_DEC_RAW = bytes((_v ^ ((_i * 56 + 135) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
-exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())
+legal_bp = Blueprint("legal_service", __name__)
+bp = legal_bp
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+LEGAL_JSON_FILE = os.path.join(BASE_DIR, "data_json", "4_dieu_khoan_phap_ly.json")
+
+
+def ensure_legal_notification_table():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS legal_clauses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            article_code TEXT UNIQUE NOT NULL,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            audience TEXT DEFAULT 'all',
+            version INTEGER DEFAULT 1,
+            effective_date TEXT DEFAULT '2026-11-10',
+            change_note TEXT DEFAULT '',
+            sop_reference TEXT DEFAULT 'SOP-GENERAL',
+            source_file TEXT DEFAULT 'data_json/4_dieu_khoan_phap_ly.json',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    for col_def in [
+        "audience TEXT DEFAULT 'all'",
+        "version INTEGER DEFAULT 1",
+        "effective_date TEXT DEFAULT '2026-11-10'",
+        "change_note TEXT DEFAULT ''",
+        "sop_reference TEXT DEFAULT 'SOP-GENERAL'",
+        "source_file TEXT DEFAULT 'data_json/4_dieu_khoan_phap_ly.json'",
+        "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE legal_clauses ADD COLUMN {col_def}")
+        except Exception:
+            pass
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS legal_clause_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            clause_id INTEGER,
+            article_code TEXT NOT NULL,
+            version INTEGER DEFAULT 1,
+            title TEXT,
+            content TEXT,
+            audience TEXT DEFAULT 'all',
+            change_note TEXT DEFAULT '',
+            edited_by TEXT DEFAULT 'Admin',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS legal_user_acceptances (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            user_name TEXT,
+            role TEXT DEFAULT 'buyer',
+            clauses_version_hash TEXT,
+            accepted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            notif_type TEXT DEFAULT 'legal_update',
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            product_id INTEGER DEFAULT NULL,
+            is_read INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS legal_email_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            article_code TEXT,
+            recipient_email TEXT,
+            audience TEXT,
+            delivery_mode TEXT,
+            status TEXT,
+            sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    conn.commit()
+    conn.close()
+
+
+def sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=False):
+    """
+    Đảm bảo 100% Điều khoản được đồng bộ hai chiều giữa tệp JSON (data_json/4_dieu_khoan_phap_ly.json)
+    và bảng SQLite (legal_clauses + legal_clause_history), không dùng mảng mẫu tĩnh trong code.
+    """
+    ensure_legal_notification_table()
+    os.makedirs(os.path.dirname(LEGAL_JSON_FILE), exist_ok=True)
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM legal_clauses ORDER BY article_code ASC, id ASC")
+    db_rows = [dict(r) for r in cursor.fetchall()]
+
+    json_clauses = []
+    if os.path.isfile(LEGAL_JSON_FILE):
+        try:
+            with open(LEGAL_JSON_FILE, "r", encoding="utf-8") as jf:
+                parsed = json.load(jf)
+            json_clauses = parsed if isinstance(parsed, list) else (parsed.get("clauses") or parsed.get("items") or [])
+        except Exception:
+            json_clauses = []
+
+    # Nếu tệp JSON đã có dữ liệu và (DB đang trống hoặc yêu cầu nạp lại từ JSON)
+    if json_clauses and (not db_rows or force_reload_from_json):
+        for item in json_clauses:
+            if not isinstance(item, dict):
+                continue
+            code = str(item.get("article_code") or item.get("code") or "").strip().upper()
+            title = str(item.get("title") or "").strip()
+            content = str(item.get("content") or item.get("description") or "").strip()
+            if not code or not title:
+                continue
+            aud = str(item.get("audience") or "all").strip().lower()
+            ver = int(item.get("version") or 1)
+            eff = str(item.get("effective_date") or "2026-11-10")[:10]
+            note = str(item.get("change_note") or "Đồng bộ từ tệp JSON hệ thống").strip()
+            sop = str(item.get("sop_reference") or f"SOP-{code}").strip()
+
+            cursor.execute("SELECT id, version FROM legal_clauses WHERE UPPER(article_code) = ?", (code,))
+            ex = cursor.fetchone()
+            if ex:
+                cursor.execute(
+                    """
+                    UPDATE legal_clauses
+                    SET title = ?, content = ?, audience = ?, version = ?, effective_date = ?,
+                        change_note = ?, sop_reference = ?, source_file = 'data_json/4_dieu_khoan_phap_ly.json',
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                    """,
+                    (title, content, aud, ver, eff, note, sop, ex[0])
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO legal_clauses (
+                        article_code, title, content, audience, version, effective_date,
+                        change_note, sop_reference, source_file
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'data_json/4_dieu_khoan_phap_ly.json')
+                    """,
+                    (code, title, content, aud, ver, eff, note, sop)
+                )
+                cid = cursor.lastrowid
+                cursor.execute(
+                    """
+                    INSERT INTO legal_clause_history (clause_id, article_code, version, title, content, audience, change_note, edited_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'JSON Auto-Sync')
+                    """,
+                    (cid, code, ver, title, content, aud, note)
+                )
+        conn.commit()
+        cursor.execute("SELECT * FROM legal_clauses ORDER BY article_code ASC, id ASC")
+        db_rows = [dict(r) for r in cursor.fetchall()]
+
+    # Ghi ngược trạng thái mới nhất từ SQLite ra tệp JSON để tệp JSON luôn đầy đủ 100%
+    if db_rows:
+        try:
+            export_list = []
+            for r in db_rows:
+                export_list.append({
+                    "id": r.get("id"),
+                    "article_code": r.get("article_code"),
+                    "title": r.get("title"),
+                    "content": r.get("content"),
+                    "audience": r.get("audience") or "all",
+                    "version": int(r.get("version") or 1),
+                    "effective_date": r.get("effective_date") or "2026-11-10",
+                    "change_note": r.get("change_note") or "",
+                    "sop_reference": r.get("sop_reference") or "SOP-GENERAL",
+                    "updated_at": str(r.get("updated_at") or "")
+                })
+            with open(LEGAL_JSON_FILE, "w", encoding="utf-8") as wf:
+                json.dump(export_list, wf, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    conn.close()
+    return db_rows
+
+
+def send_transactional_email_v2(recipient_email, subject, html_body, plain_text_body="", tag_ref="NVX-MAIL"):
+    import uuid
+    import smtplib
+    import urllib.request
+    import urllib.error
+    from email.mime.text import MIMEText
+    from email.mime.multipart import MIMEMultipart
+    from services.admin_dispute.api import load_env_and_ai_pool
+
+    pool = load_env_and_ai_pool()
+    env_map = pool["env_map"]
+    db_cfg = pool["db_cfg"]
+
+    resend_key = (env_map.get("RESEND_API_KEY") or db_cfg.get("resend_api_key") or "").strip()
+    from_addr = (env_map.get("RESEND_FROM_EMAIL") or db_cfg.get("resend_from_email") or "NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>").strip()
+    reply_to = (env_map.get("RESEND_REPLY_TO") or db_cfg.get("resend_reply_to") or "cskh@nvidia.castle-tech.cloud").strip()
+
+    raw_smtp_toggle = env_map.get("ENABLE_SMTP_FALLBACK")
+    if raw_smtp_toggle is not None and str(raw_smtp_toggle).strip() != "":
+        enable_smtp_fallback = str(raw_smtp_toggle).strip() in ("1", "true", "True", "yes")
+    else:
+        enable_smtp_fallback = bool(int(db_cfg.get("enable_smtp_fallback") or 0) == 1)
+
+    if not plain_text_body:
+        import re
+        plain_text_body = re.sub(r"<[^>]+>", "", html_body).strip()
+
+    entity_ref = f"{tag_ref}-{uuid.uuid4().hex[:10].upper()}"
+
+    # 1. GỬI QUA RESEND API (Có tự động Fallback sang onboarding@resend.dev nếu domain đang chờ duyệt DNS)
+    if resend_key and resend_key.startswith("re_") and "@" in str(recipient_email or ""):
+        for candidate_sender in [from_addr, "NVIDIA Store CSKH <onboarding@resend.dev>"]:
+            try:
+                payload = {
+                    "from": candidate_sender,
+                    "to": [recipient_email],
+                    "reply_to": reply_to,
+                    "subject": subject,
+                    "text": plain_text_body,
+                    "html": html_body,
+                    "headers": {
+                        "X-Entity-Ref-ID": entity_ref,
+                        "List-Unsubscribe": f"<mailto:{reply_to}?subject=unsubscribe>",
+                        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+                    }
+                }
+                req = urllib.request.Request(
+                    "https://api.resend.com/emails",
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={
+                        "Authorization": f"Bearer {resend_key}",
+                        "Content-Type": "application/json",
+                        "User-Agent": "NvidiaStore-ResendMailer/6.8"
+                    },
+                    method="POST"
+                )
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    resp_json = json.loads(resp.read().decode("utf-8"))
+                return {
+                    "sent": True,
+                    "channel": f"RESEND ({candidate_sender})",
+                    "status": f"DELIVERED_ID_{resp_json.get('id', 'OK')}"
+                }
+            except Exception as ex:
+                last_resend_err = str(ex)
+                continue
+
+        if not enable_smtp_fallback:
+            return {
+                "sent": False,
+                "channel": "RESEND_PENDING_DNS_VERIFY",
+                "status": f"WAIT_DNS: {last_resend_err[:70]}"
+            }
+
+    # 2. PHƯƠNG ÁN PHỤ GMAIL SMTP (NẾU BẬT CÔNG TẮC DỰ PHÒNG)
+    if enable_smtp_fallback and "@" in str(recipient_email or ""):
+        smtp_sender = (env_map.get("GOOGLE_MAIL_SENDER") or db_cfg.get("google_mail_sender") or "").strip()
+        smtp_pass = (env_map.get("GOOGLE_APP_PASSWORD") or db_cfg.get("google_app_password") or "").strip()
+        if smtp_sender and smtp_pass:
+            try:
+                mime_msg = MIMEMultipart("alternative")
+                mime_msg["Subject"] = subject
+                mime_msg["From"] = f"NVIDIA Store CSKH <{smtp_sender}>"
+                mime_msg["To"] = recipient_email
+                mime_msg["Reply-To"] = reply_to
+                mime_msg["X-Entity-Ref-ID"] = entity_ref
+                mime_msg["List-Unsubscribe"] = f"<mailto:{smtp_sender}?subject=unsubscribe>"
+                mime_msg.attach(MIMEText(plain_text_body, "plain", "utf-8"))
+                mime_msg.attach(MIMEText(html_body, "html", "utf-8"))
+                with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=7) as server:
+                    server.login(smtp_sender, smtp_pass)
+                    server.sendmail(smtp_sender, [recipient_email], mime_msg.as_string())
+                return {
+                    "sent": True,
+                    "channel": f"GMAIL_SMTP_FALLBACK ({smtp_sender})",
+                    "status": "SENT_SMTP_250_OK"
+                }
+            except Exception as ex:
+                return {
+                    "sent": False,
+                    "channel": "GMAIL_SMTP_FALLBACK_ERR",
+                    "status": f"SMTP_ERR: {str(ex)[:80]}"
+                }
+
+    return {
+        "sent": False,
+        "channel": "IN_APP_NOTIFICATION",
+        "status": "LOGGED_ON_SYSTEM"
+    }
+
+
+def broadcast_legal_update_notification(article_code, title, audience="all", version=1, change_note=""):
+    ensure_legal_notification_table()
+    conn = get_db()
+    cursor = conn.cursor()
+
+    if audience == "buyer":
+        cursor.execute("SELECT id, email, full_name, role FROM users WHERE role = 'buyer'")
+    elif audience == "seller":
+        cursor.execute("SELECT id, email, full_name, role FROM users WHERE role = 'seller'")
+    else:
+        cursor.execute("SELECT id, email, full_name, role FROM users")
+    users = [dict(r) for r in cursor.fetchall()]
+
+    notif_title = f"⚖️ Cập nhật Điều khoản [{article_code}] (Phiên bản v{version})"
+    notif_msg = f"{title} — Nội dung cập nhật: {change_note or 'Đồng bộ quy chuẩn mới trên sàn.'}"
+
+    email_sent_count = 0
+    for u in users:
+        uid = u["id"]
+        u_email = (u.get("email") or f"user{uid}@nvidia.castle-tech.cloud").strip()
+        u_name = u.get("full_name") or f"Thành viên #{uid}"
+
+        cursor.execute(
+            """
+            INSERT INTO user_notifications (user_id, notif_type, title, message, is_read)
+            VALUES (?, 'legal_update', ?, ?, 0)
+            """,
+            (uid, notif_title, notif_msg)
+        )
+
+        subject = f"[Nivida CSKH] Thông báo cập nhật {article_code} (v{version}) - {title}"
+        plain_body = f"Xin chào {u_name},\nNivida thông báo cập nhật {article_code} (v{version}): {title}.\nChi tiết: {change_note}"
+        html_body = f"""
+        <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;color:#0f172a;">
+            <h3 style="color:#76b900;margin-top:0;">THÔNG BÁO CẬP NHẬT ĐIỀU KHOẢN — NIVIDA</h3>
+            <p>Xin chào <strong>{u_name}</strong>,</p>
+            <div style="background:#f8fafc;padding:14px;border-left:4px solid #76b900;border-radius:6px;margin:14px 0;">
+                <div><strong>Mã điều khoản:</strong> {article_code} (Phiên bản v{version})</div>
+                <div><strong>Tiêu đề:</strong> {title}</div>
+                <div><strong>Nội dung điều chỉnh:</strong> {change_note}</div>
+            </div>
+        </div>
+        """
+        mail_res = send_transactional_email_v2(u_email, subject, html_body, plain_body, tag_ref=article_code)
+        if mail_res.get("sent"):
+            email_sent_count += 1
+
+        cursor.execute(
+            """
+            INSERT INTO legal_email_logs (article_code, recipient_email, audience, delivery_mode, status)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (article_code, u_email, audience, mail_res["channel"], mail_res["status"])
+        )
+
+    conn.commit()
+    conn.close()
+    return {"notified_users": len(users), "emails_sent": email_sent_count}
+
+
+def _is_request_from_strict_admin(data_payload=None):
+    from flask import session
+    data = data_payload or request.get_json(silent=True) or {}
+    uid = session.get("user_id") or data.get("admin_user_id") or request.args.get("admin_user_id", type=int)
+    if not uid:
+        return False
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT role FROM users WHERE id = ?", (uid,))
+    row = cursor.fetchone()
+    conn.close()
+    return bool(row and str(row[0] or "").strip().lower() == "admin")
+
+
+def _is_request_from_strict_admin(data_payload=None):
+    from flask import session
+    data = data_payload or request.get_json(silent=True) or {}
+    uid = session.get("user_id") or data.get("admin_user_id") or request.args.get("admin_user_id", type=int)
+    if not uid:
+        return False
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT role FROM users WHERE id = ?", (uid,))
+    row = cursor.fetchone()
+    conn.close()
+    return bool(row and str(row[0] or "").strip().lower() == "admin")
+
+
+@bp.route("/clauses", methods=["GET", "POST"])
+def handle_legal_clauses():
+    all_rows = sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=False)
+
+    if request.method == "GET":
+        audience = (request.args.get("audience") or "all").strip().lower()
+        q = (request.args.get("q") or "").strip().casefold()
+        user_id = request.args.get("user_id", type=int)
+
+        filtered = []
+        for r in all_rows:
+            if audience not in ("all", "") and (r.get("audience") or "all").lower() not in (audience, "all"):
+                continue
+            if q:
+                hay = f"{r.get('article_code', '')} {r.get('title', '')} {r.get('content', '')} {r.get('change_note', '')}".casefold()
+                if q not in hay:
+                    continue
+            filtered.append(r)
+
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM legal_user_acceptances")
+        total_acceptances = int(cursor.fetchone()[0] or 0)
+        user_accepted = None
+        if user_id:
+            cursor.execute("SELECT * FROM legal_user_acceptances WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user_id,))
+            ar = cursor.fetchone()
+            if ar:
+                user_accepted = dict(ar)
+        conn.close()
+
+        return jsonify({
+            "ok": True,
+            "source_json_file": "data_json/4_dieu_khoan_phap_ly.json",
+            "total_clauses": len(all_rows),
+            "filtered_count": len(filtered),
+            "total_acceptances": total_acceptances,
+            "user_accepted": user_accepted,
+            "clauses": filtered
+        }), 200
+
+    # POST: Chỉ Quản trị viên (Admin) mới được phép ban hành hoặc sửa đổi điều khoản
+    data = request.get_json(silent=True) or {}
+    if not _is_request_from_strict_admin(data):
+        return jsonify({"error": "🔒 Từ chối truy cập: Chỉ Quản trị viên (Admin) mới có quyền ban hành hoặc chỉnh sửa điều khoản pháp lý!"}), 403
+
+    code = (data.get("article_code") or "").strip().upper()
+    title = (data.get("title") or "").strip()
+    content = (data.get("content") or "").strip()
+    audience = (data.get("audience") or "all").strip().lower()
+    eff_date = (data.get("effective_date") or "2026-11-15").strip()[:10]
+    change_note = (data.get("change_note") or "Cập nhật quy định pháp lý").strip()
+    sop_ref = (data.get("sop_reference") or f"SOP-{code}").strip()
+    edited_by = (data.get("edited_by") or "Quản Trị Viên").strip()
+
+    if not code or not title or not content:
+        return jsonify({"error": "Vui lòng nhập đầy đủ Mã điều khoản, Tiêu đề và Nội dung!"}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM legal_clauses WHERE UPPER(article_code) = ? OR id = ?", (code, data.get("id") or -1))
+    existing = cursor.fetchone()
+
+    if existing:
+        ex_dict = dict(existing)
+        new_ver = int(ex_dict.get("version") or 1) + 1
+        cid = ex_dict["id"]
+        cursor.execute(
+            """
+            UPDATE legal_clauses
+            SET article_code = ?, title = ?, content = ?, audience = ?, version = ?,
+                effective_date = ?, change_note = ?, sop_reference = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (code, title, content, audience, new_ver, eff_date, change_note, sop_ref, cid)
+        )
+    else:
+        new_ver = 1
+        cursor.execute(
+            """
+            INSERT INTO legal_clauses (
+                article_code, title, content, audience, version, effective_date, change_note, sop_reference
+            ) VALUES (?, ?, ?, ?, 1, ?, ?, ?)
+            """,
+            (code, title, content, audience, eff_date, change_note, sop_ref)
+        )
+        cid = cursor.lastrowid
+
+    cursor.execute(
+        """
+        INSERT INTO legal_clause_history (clause_id, article_code, version, title, content, audience, change_note, edited_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (cid, code, new_ver, title, content, audience, change_note, edited_by)
+    )
+    conn.commit()
+    conn.close()
+
+    sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=False)
+    b_res = broadcast_legal_update_notification(code, title, audience, new_ver, change_note)
+
+    return jsonify({
+        "ok": True,
+        "clause_id": cid,
+        "article_code": code,
+        "version": new_ver,
+        "broadcast": b_res,
+        "message": f"⚖️ Đã lưu [{code}] (v{new_ver}) vào SQLite & tệp JSON, đồng thời phát thông báo tới {b_res['notified_users']} thành viên!"
+    }), 200
+
+
+@bp.route("/clauses/<int:clause_id>", methods=["PUT", "DELETE"])
+def handle_single_legal_clause(clause_id):
+    ensure_legal_notification_table()
+    data = request.get_json(silent=True) or {}
+    if not _is_request_from_strict_admin(data):
+        return jsonify({"error": "🔒 Chỉ Quản trị viên (Admin) mới có quyền xóa hoặc sửa điều khoản!"}), 403
+
+    if request.method == "DELETE":
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM legal_clauses WHERE id = ?", (clause_id,))
+        conn.commit()
+        conn.close()
+        sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=False)
+        return jsonify({"ok": True, "message": f"Đã xóa điều khoản ID #{clause_id} và đồng bộ tệp JSON!"}), 200
+
+    return handle_legal_clauses()
+
+
+@bp.route("/history/<string:article_code>", methods=["GET"])
+def get_clause_version_history(article_code):
+    ensure_legal_notification_table()
+    code = article_code.strip().upper()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM legal_clause_history WHERE UPPER(article_code) = ? ORDER BY version DESC, id DESC", (code,))
+    rows = [dict(r) for r in cursor.fetchall()]
+    if not rows:
+        cursor.execute("SELECT * FROM legal_clauses WHERE UPPER(article_code) = ?", (code,))
+        c_row = cursor.fetchone()
+        if c_row:
+            cd = dict(c_row)
+            rows = [{
+                "article_code": cd.get("article_code"),
+                "version": cd.get("version") or 1,
+                "title": cd.get("title"),
+                "content": cd.get("content"),
+                "audience": cd.get("audience"),
+                "change_note": cd.get("change_note") or "Bản ghi gốc từ tệp JSON hệ thống",
+                "edited_by": "JSON / Admin",
+                "updated_at": cd.get("updated_at")
+            }]
+    conn.close()
+    return jsonify({"ok": True, "article_code": code, "history": rows}), 200
+
+
+@bp.route("/sync-json", methods=["POST", "GET"])
+def sync_or_import_legal_json():
+    ensure_legal_notification_table()
+    if request.method == "GET":
+        rows = sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=True)
+        return jsonify({
+            "ok": True,
+            "count": len(rows),
+            "clauses": rows,
+            "message": f"📂 Đã tự động đọc và đồng bộ {len(rows)} điều khoản từ tệp data_json/4_dieu_khoan_phap_ly.json vào SQLite!"
+        }), 200
+
+    data = request.get_json(silent=True) or {}
+    raw_items = data.get("clauses") if isinstance(data, dict) else data
+    if not isinstance(raw_items, list) or not raw_items:
+        rows = sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=True)
+        return jsonify({
+            "ok": True,
+            "count": len(rows),
+            "clauses": rows,
+            "message": f"📂 Đã đồng bộ {len(rows)} điều khoản từ data_json/4_dieu_khoan_phap_ly.json!"
+        }), 200
+
+    os.makedirs(os.path.dirname(LEGAL_JSON_FILE), exist_ok=True)
+    with open(LEGAL_JSON_FILE, "w", encoding="utf-8") as wf:
+        json.dump(raw_items, wf, ensure_ascii=False, indent=2)
+
+    rows = sync_legal_clauses_between_json_and_sqlite(force_reload_from_json=True)
+    return jsonify({
+        "ok": True,
+        "count": len(rows),
+        "clauses": rows,
+        "message": f"✅ Đã nạp thủ công {len(rows)} điều khoản từ JSON vào SQLite và lưu vào data_json/4_dieu_khoan_phap_ly.json!"
+    }), 200
+
+
+@bp.route("/accept", methods=["POST"])
+def record_user_legal_acceptance():
+    ensure_legal_notification_table()
+    data = request.get_json(silent=True) or {}
+    user_id = int(data.get("user_id") or 1)
+    user_name = (data.get("user_name") or "Thành viên xác thực").strip()
+    role = (data.get("role") or "buyer").strip()
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT article_code, version FROM legal_clauses ORDER BY article_code ASC")
+    ver_str = "|".join(f"{r[0]}:v{r[1]}" for r in cursor.fetchall())
+    ver_hash = "NVX-LEGAL-" + hashlib.sha256(ver_str.encode("utf-8")).hexdigest()[:10].upper()
+
+    cursor.execute(
+        """
+        INSERT INTO legal_user_acceptances (user_id, user_name, role, clauses_version_hash)
+        VALUES (?, ?, ?, ?)
+        """,
+        (user_id, user_name, role, ver_hash)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({
+        "ok": True,
+        "signature_hash": ver_hash,
+        "message": f"✍️ Đã ghi nhận chữ ký xác nhận tuân thủ Điều khoản sàn (Mã chứng thực: {ver_hash})!"
+    }), 200
+
+
+@bp.route("/email-logs", methods=["GET"])
+def get_legal_email_audit_logs():
+    ensure_legal_notification_table()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM legal_email_logs ORDER BY id DESC LIMIT 50")
+    logs = [dict(r) for r in cursor.fetchall()]
+    cursor.execute("SELECT COUNT(*) FROM user_notifications WHERE notif_type = 'legal_update'")
+    notif_count = int(cursor.fetchone()[0] or 0)
+    conn.close()
+    return jsonify({
+        "ok": True,
+        "email_logs": logs,
+        "total_broadcast_notifications": notif_count
+    }), 200

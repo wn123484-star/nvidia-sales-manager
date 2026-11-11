@@ -1,79 +1,440 @@
-# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
-import zlib as _z, base64 as _b
+from flask import Blueprint, request, jsonify
+from database.db_manager import get_db, query_db, execute_db
 
-_SHIELD_MATRIX = (
-    'wKnE<5(isg(3;eZ*>E@02MCdme;8cC!~-G7VDsdq0N(I`X&5_bi|@@#(qa^DY3x5+(R;>nUH{B*)',
-    'j-17<S&1xh@4gIyKD;`QQm*0ZsuJO;EMbU*nyP)+Zg{~RR2u|aC_c}{GC=Hk%(o0z+k)8!F^`DJC',
-    '6#f6t17NWg3*sr|KA3+u#Cq`hFJw>j6M7PBk-oL8IO?tO$}h%Q2AT!@UqoA(?^UQwidXfDkU5YIG',
-    'Zjk)k1hD^^P_#iABL_)CN-bP-TH*TArYHZEN}A0pY=OjV&1azS5jg3a^v@?c>k>4rRIZGyk_8Yvd',
-    'Qb@O(ot0$Aa7-(o=)?gNQ^50S%emX&>+l6`~?Nb@5qG2BN-C&9q@~URumqnaE<=)W&-=%M2lR^Hg',
-    '?(e*s;)Xfu2fB^@cxkW8m!=8+K8jOLCV|DcYQ4!wmnhYBObIAVz{2GM1NQZRmx^g#xvyIJ=F)k!y',
-    'E}9vDIelmgl6jH?6r$_GR?ism10@R;^KPgeA*oY%B1u{;o?W(t9mxm5|wjb4pKeO=&#EKdjnL#JD',
-    'z<8u%@u=WLxW&+h7jD*LpKXx<wPVK^M>-Q_Q!Y%cd0rH{qwzkV7q_*n`aLI{9%qmT<L*yX1<W<i=',
-    'd+(c&+5$|Sb<49Ipv@}+$O%mu~?ITJiB7aLria<k)(Zi5`8@b|@+cV}v|O`R`c1A-(;YG1#VK+8k',
-    'F`jI<ZrDh24tj_j|y;y&gVVv6QAc1D*LYTf|u>89v{{=T-3ooPeYT28M>oumy`tK!ixfW+wZKMn7',
-    'XgQ!}<M0fPXfz$Ss;&6zi!yg$@Kl#OL&GU-4<5VtqUAkd^0Qn9PA@<6Iu4Vv!!X=8iaBq@$yvs8E',
-    'FD7l$B|~J%oaO_T$>7kSS9JBvv~BCzUe?sXCIZ%)Yr^fj!=3`yl<Poy?KG*=#1=#rhOR3p&a4#T)',
-    'J0$1p17Zgo))AMwhhjK)|!;@K;oI<&k7$Mmm4ZTWM)ip<Q)9+yW}5@<K+pC@e3IwO9?6gCc5;H6&',
-    'Qy7!U=|Dpjy;2=ahc<gd5Ow?w0NY*a$m?#N~B1z--Ef=oz}5gFEX3Gcil0+OjW<}}S81CL=m{J)^',
-    '_e*eZG=C1<y#^iGZg;biNs^Tg678OsU=V;b-(z_j_!mK;pqIJOuvZp3kOqqpuX@maI`#;w!11gwL',
-    '%A<PL?8@oasXdVe1A;AC78{vfJ9e$8U&w9Bpksgj%J!aOe5xjN@nnOb+R4GIlhi7RW0ZicW-H}!+',
-    'F~?JHE>Qjc})E_Wy0+i&`+wVIIpG$eK06KqS&eC;H+8|6#ddc6_H0kv~g%mIoCDp)NTksn;!qJe0',
-    'dviD`O3LaH2<^qo8`Rx(h0~ZKU26%e`xmeG&seeF4m)Ih-OXO34L-kI!PJi4(h0idgZt;h2WrCT>',
-    'ttbyQ&F!??cqY}c6yuSDJ;4ml1Eu+od!TGzlQ1nrUN<)g5qZ0uWm3D$CG#wn^artJGO!C7^C3MLM',
-    'Qk?fzWzc6jxri+ZDz1*Ko)@AvKaiXi)S;mE9ftY17tpKmpS8^8KG*ALzJVnI59O3TwOX+nll;A<|',
-    'id-*KdtD9g0+}A~tRV^cqy6#I{F9cI4xHH4xWpY9?G?dKo#gjBDcOOq#hKw1wdOdHaboHaJ?+H<h',
-    'lIKhCqk5x3!6ihhRd@&000bc>1>|@P7S{dMeJ;$IrAsd6N=0+Mgmg{V9t971CybHY&(=IL=YoNj2',
-    '3N$;3$IdX$Xb2PwUJ{hY-v+hadvxg{XKhe%Gs)J`TAUV=h0PCWdnvUx^peB7!ufULU=Q=x=)0mnX',
-    'sY!12R)IVxZG1wxgP%8>(t`k|jbKzuaq;)eGVdJ_aG?UY*c>9xA0H4}u&(!6Ek?9v2NorNgPX{ZL',
-    '|=D2jt0!vz&>JD96jQtCN5G6%ec&JTGPHy}<qJji;wL|A<5TS(NRnT6U+Pd%&bd)6U&SYK3kRr7%',
-    'y|$y^{geO1g_tqt1OW5JzeHhv#G2vFsN*A}KdU=#=9nDvudJ-1q1Qd@^(=ZL^!$AOWC2=7U2y+nl',
-    '1`(M@oScs)*nBO17nWJ*g4SzOBi`Iu%E@p>xE)DZ&x*kQ0mzZN@??)s18{>TU77*s>uF$LF;>d-)',
-    'kVfeUZH}B7N#b{sTreX?xYKqLK|X6Py3Kzk8y4s0ug%EcyFBT{GI$>_^9<(&rTiS=JYjsrE`_@P)',
-    'TyhSg(;C^X}C9%#AeSc{&i4r+miYp4KvuLoclVvpT{5&mSjqk3XpyqF<KN!=+($2tzYP^pJ#zXvq',
-    'OWLO#isI-Pem%nF`n!FY!PP~BG-BMTocN!1dcM&@j=VdAP#<Ps?{Q@%_mZHr(omw#DK1;C>qzC7%',
-    '8Fgw?e>`YjPEz1AmC|b{;{#$(8#tnXmT1>3zcBCwfodVZ&h@2)VaD%F6Trm6NQGWGY{2}{UAvaNu',
-    '}-j5&KS@H7*!k)F?f9>SI}<ED>k-$BGHAsHV0Ax1mnOd#y4SZP^0C|j15AHv8O5qxm}Cg&j_-1E*',
-    '3yJWsjX(_eMjk(QeJt4Shk9C+@UEbZGSAUmDi_Pfw+cRHM6^{HeycncmmNgSxypj~L*ildnV3bR*',
-    'MI!2h7sj4nVxu`JOLG%3idWDqEbddWrg2F<g7$Yz1V3ql#UKwN>+;W+Z^HTa#OEh2I{qLr17x}M9',
-    '*W~o`3?S~`n+aLI8vb95T*gqe#t?MkjRS<ojw^7e{^phIkI5?wyfJkGjs210)X|ox&D$-ppbYjrg',
-    '=_rMOtGFkBP#=S$ID%zxWvF6PbJ|NZ?qw&m)a<)*bZD5ITb9Sz+j$etmo>fmKdjeunyiW_LzGLoP',
-    'Px`l`4mJ2xXye!(FnzoTbQRD{7Ty5jmq?!j?8XH_=X2{hJMYcy_w(tVRztc-L!Ook-(=5(7SoASN',
-    '3-VN1+wMHF8xOJaK7^o~<4;t6Iaq*_sA!p&hPie@(Sw&5FQRGJpb|Q>~<vOl*Ps8U;UJkHl)zG#}',
-    '@=zlCqxAYbmdwq)$e1RI>{%oQ#Z6_&o9`hw?kBY)$G!=`}>{pi7P#P*d;p`r~*U-asNExKENCx}H',
-    '(G^QNi^Ym23b+4G3?Ov?`(f8s)=HQ(AtX^FKFw28rd=jWC?NI=d6~TrE{JoHbh(XI0m@UIIg~`~i',
-    'h<;500>Yu_uR7nvw%sNJ+$(S6D>i#-EP>8`*pHC<wlkJzlze%SJuDTi8WgzU#Vo-hCx@&wLfWU71',
-    '_bpyq4@g|ijxujew>+NAXP(2d{%4t{%j0x3B|PF@zbQtxr1}}sfl1YOHdBtyQcNKa{qQ(z^;Rqw+',
-    'Ij<K~nar%Gt%Wa{zcmwCpEfcdh&%dgXg_M`AO{3NPo6)yg-qmI9d9)#vx;Mi5z$a~b$l9~;vrVAM',
-    'l>-q!nX@zIJ&Yy>$Z{y5tge26AOhUj(7Z8h<a@o<r3n0NArGcdeQdL4p0-N8eTv^*c`X4|Li%tJh',
-    'w`y18`uelF|Oj<#?^;txWr(#BEcXkYM+)IPaJ@90#lb}H98!+vKh9&Sj;Ad+8A5dZoS!~}DY`~sc',
-    'ZA6<s?cT%H*x>Vz;0X|h>C-KYsJDBq8aS8H_CWC7eeZ};$HggW_G;8Ye(#etzd1N0Eu^AeN=YIb(',
-    'XaWP{=L=G>mfqdS<w%08}bqaZA$Fn6imJddxBTOuXjRUmJ(gk#eC@yVL8mUKZZ{9?-<UnR?79Q@V',
-    '5KgEQ?`CxEZM<(0bB{XGpLj+J8(qbOO4o*BG>?LTDj>jIlx1$~IwS1=dV=98;nxQ5D6_d&ZSQUJD',
-    'M2HcOC=z0Z_NLB6;)sqkVbG$1j^qP!V&m!qJ}Z9-afMKvv(X{98#OfUIJP)riVWO1iB3;DHGa1(}',
-    '}U-%RpPo?t~{S}X24zG3Oq?9SHH2>??w88ErTY6`<__}(ZhOygBe<=Po7{%y0tkY)}hE$JMU#gOr',
-    '&V$c#@gf@h#u2$HYp3blc5Yf^*tixCT#MmBQsKuzr7MtP&NPYC`HET^j02`aQPXd!JqZ@QDo5awF',
-    'W6d@l8}o?g2HOlB*!h&;VH$`XL>I0E%HM8kmeFvIjjEc9q?pDl_*RK$0M_<%4>Fd?bW2;j^jb$T6',
-    '-}^8fU9UR<bGm8*XU6?-(6!Fv>w+Qe(5`I6R%M_iPYY+s#J`TlSg!ACY^TFQ%7YTCXyJ5_wcTTTR',
-    '|>P`)lJY)?S$<$)FXYgL**_~Q6^y<iCv{CBu9B2AqHNQnwvLto|SH2Gn?7LWdL)czL|%uyF3tT(z',
-    'be2w)}!4CMM0)<Xb(Q~TYZjs*P>|V9W?dFN=Fl^CC(zI<vq87^}?bE3@a{n_;7*$F1$8Cw@%)Q9S',
-    'z#fcd)&lB`ZfHFaU8s3~r#we9TX)>3_~&<#`yEDSgcV#o-tS;;1<bZne+Sng2~;}H62i2?tF<Fo1',
-    ';g;QY)ZJSZ<5VwB&KzoYl6*8bu;Yc5>+etL%NK`Y_IP2K`a1X4Wt6QBr~68SqrdQ1<d25ouMPS6j',
-    'ToW01ELE&0A>VF5y*ZmWI4Dtj|Z7Z<wCZV)V|c4RC^ulq2QsTS`4=J@FyU(hN*UxzTKt272Z9AqG',
-    'Htu0|9=@x}5OZ@A3~2tGDhki@x~>AGQC>LaHTI$kmYVN>u1#8ZoL<9raJTC5T}{5MRj!8~U9L-3l',
-    'P+va7}B$vulq3qETeV5QBddBh2NGy4@z~M^=oR-m#j|Raj;q@!qSNT#)&#&2FtCw%{TjKrthkF(S',
-    '=J>n@XeqAhdz>}`2Co7vXdF+2)pijq{DYT!{7l8Rebjsj03rDnkk*CbabIRp%%Rs>9G}T<=zg-;A',
-    '2rcl?yPxTI01bM5xP3sMq$&hGrWjrh8x+<+7_qCw7_NG&#`BIzGe^S=oF=jeDewN2pty9gyOEiHK',
-    'VAfC-pXy5`Xrm=)P#Po%a6zh*$g@lJ)5nw8kHPwQm}K01$YrmLA_@G=ypJ+Nn-TpUok{sK<AiRQa',
-    'xu%eK;zBnpa2S$hvQej?UAIpwUXaO=dTj(vU`Tn1EBA2I2wi=$<*@MzOMo1-@cL2Z;E_QjhUKGV-',
-    'I`cqcNXdGeXZ@2ijM-fA$hr$7KGjL3ng*$VIdE51SgF!fCZqUCIKvh01yJXIaaCV;egqhi&`fceR',
-    'oqeDD0+A1mp#VBye2xoWnzEl=BH@nOJQ@5)2i!p0pJL~9%`|U#u&em;{~%BvC8a4fyL2hXmbeKo+',
-    '-ICWD1or)_}t3F2jis6tJcc0AY6D}N>Ew8A*GC9d()5ee0xb>8}RTtdk95x0koMB0_m|o^H-U~_<',
-    ';5KxjTcWc^L|YP<t(Hoz@I6_!i|#b0r#mom4|KMy20k$^W23b_s+YOg3$WC&Ojd*az|h00l>3i*b',
-    '>bWjW~E#-~o<vAM)T4a?l^U}ipmfmU|5KD)-zg9sas07}tBzyn<uGoozZ&1=%1=QWg1+()rw0nc<',
-    'ECcj^j=<I@ZZ(Wce+>E~i%Vbl?h<^B%_yJcm54k|@@74e4f~1xoBh%JnXr%fqbFW?t10XY&hs^eh',
-    'dyt3oCo}k+F{ud'
-)
-_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
-_DEC_RAW = bytes((_v ^ ((_i * 31 + 205) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
-exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())
+bp = Blueprint("compare_service", __name__)
+
+
+def ensure_compare_sql_tables():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("PRAGMA table_info(products)")
+    p_cols = {r["name"] for r in cur.fetchall()}
+    if "unit" not in p_cols:
+        cur.execute("ALTER TABLE products ADD COLUMN unit TEXT DEFAULT 'Chiếc'")
+    if "warranty_policy" not in p_cols:
+        cur.execute("ALTER TABLE products ADD COLUMN warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop'")
+
+    cur.execute("PRAGMA table_info(users)")
+    u_cols = {r["name"] for r in cur.fetchall()}
+    if "shop_tier" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN shop_tier TEXT DEFAULT 'normal'")
+    if "verified_tick" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN verified_tick INTEGER DEFAULT 0")
+
+    cur.execute(
+        """CREATE TABLE IF NOT EXISTS user_favorites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            initial_price REAL DEFAULT 0,
+            target_discount_pct INTEGER DEFAULT 5,
+            notify_enabled INTEGER DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, product_id),
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        )"""
+    )
+    cur.execute("PRAGMA table_info(user_favorites)")
+    fav_cols = {r["name"] for r in cur.fetchall()}
+    if "initial_price" not in fav_cols:
+        cur.execute("ALTER TABLE user_favorites ADD COLUMN initial_price REAL DEFAULT 0")
+    if "target_discount_pct" not in fav_cols:
+        cur.execute("ALTER TABLE user_favorites ADD COLUMN target_discount_pct INTEGER DEFAULT 5")
+    if "notify_enabled" not in fav_cols:
+        cur.execute("ALTER TABLE user_favorites ADD COLUMN notify_enabled INTEGER DEFAULT 1")
+
+    cur.execute(
+        """CREATE TABLE IF NOT EXISTS user_notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER DEFAULT 0,
+            order_id INTEGER DEFAULT 0,
+            notif_type TEXT DEFAULT 'wishlist_sale',
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            discount_pct REAL DEFAULT 0,
+            link_url TEXT DEFAULT '/services/home/index.html',
+            is_read INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )"""
+    )
+
+    cur.execute(
+        """CREATE TABLE IF NOT EXISTS user_cart_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            quantity INTEGER DEFAULT 1,
+            cat_suggested INTEGER DEFAULT 0,
+            recommend_label TEXT DEFAULT '',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, product_id),
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        )"""
+    )
+    cur.execute("PRAGMA table_info(user_cart_items)")
+    c_cols = {r["name"] for r in cur.fetchall()}
+    if "cat_suggested" not in c_cols:
+        cur.execute("ALTER TABLE user_cart_items ADD COLUMN cat_suggested INTEGER DEFAULT 0")
+    if "recommend_label" not in c_cols:
+        cur.execute("ALTER TABLE user_cart_items ADD COLUMN recommend_label TEXT DEFAULT ''")
+
+    conn.commit()
+    conn.close()
+
+
+def trigger_wishlist_price_drop_notifications(product_id, old_ref_price, new_price, prod_name):
+    ensure_compare_sql_tables()
+    old_val = float(old_ref_price or 0)
+    new_val = float(new_price or 0)
+    if new_val <= 0 or old_val <= new_val:
+        return 0
+
+    drop_pct = round(((old_val - new_val) / old_val) * 100.0, 1)
+    if drop_pct <= 0:
+        return 0
+
+    fav_users = query_db(
+        """SELECT user_id, COALESCE(initial_price, 0) as initial_price,
+                  COALESCE(target_discount_pct, 5) as target_discount_pct,
+                  COALESCE(notify_enabled, 1) as notify_enabled
+           FROM user_favorites
+           WHERE product_id = ? AND COALESCE(notify_enabled, 1) = 1""",
+        (int(product_id),)
+    )
+    sent_cnt = 0
+    for f in fav_users:
+        uid = f["user_id"]
+        base_p = max(old_val, float(f.get("initial_price") or 0))
+        actual_pct = round(((base_p - new_val) / base_p) * 100.0, 1) if base_p > new_val else drop_pct
+        min_wanted = int(f.get("target_discount_pct") or 1)
+        if actual_pct >= max(1, min_wanted):
+            title = f"🔥 Giảm giá -{actual_pct}% món bạn Yêu thích!"
+            msg = (
+                f"Sản phẩm \"{prod_name}\" trong danh sách Yêu thích (Wishlist) của bạn vừa giảm {actual_pct}% "
+                f"(Từ {int(base_p):,} Xu xuống còn {int(new_val):,} Xu). Mua ngay kẻo lỡ!"
+            )
+            execute_db(
+                """INSERT INTO user_notifications
+                   (user_id, product_id, notif_type, title, message, discount_pct, link_url, is_read)
+                   VALUES (?, ?, 'wishlist_sale', ?, ?, ?, ?, 0)""",
+                (uid, int(product_id), title, msg, actual_pct, f"/services/product/product-detail.html?id={product_id}")
+            )
+            execute_db(
+                "UPDATE user_favorites SET initial_price = ? WHERE user_id = ? AND product_id = ?",
+                (new_val, uid, int(product_id))
+            )
+            sent_cnt += 1
+    return sent_cnt
+
+
+@bp.route("/favorites", methods=["GET"])
+def get_user_favorites():
+    ensure_compare_sql_tables()
+    user_id = request.args.get("user_id", "").strip()
+    if not user_id or not user_id.isdigit():
+        return jsonify({"favorite_ids": [], "wishlist_items": []})
+    uid = int(user_id)
+    rows = query_db(
+        """SELECT uf.*, p.name, p.price, p.old_price, p.image_url, p.category,
+                  COALESCE(p.unit, 'Chiếc') as unit
+           FROM user_favorites uf
+           JOIN products p ON uf.product_id = p.id
+           WHERE uf.user_id = ?
+           ORDER BY uf.id DESC""",
+        (uid,)
+    )
+    return jsonify({
+        "favorite_ids": [r["product_id"] for r in rows],
+        "wishlist_items": rows
+    })
+
+
+@bp.route("/favorites/clear", methods=["POST"])
+def clear_user_favorites():
+    ensure_compare_sql_tables()
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    if user_id and str(user_id).isdigit():
+        execute_db("DELETE FROM user_favorites WHERE user_id = ?", (int(user_id),))
+    return jsonify({"message": "Đã xóa toàn bộ danh sách Ưa thích", "favorite_ids": []})
+
+
+@bp.route("/favorites/toggle", methods=["POST"])
+def toggle_user_favorite():
+    ensure_compare_sql_tables()
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    product_id = data.get("product_id")
+    target_pct = int(data.get("target_discount_pct", 5) or 5)
+    if not user_id or not product_id:
+        return jsonify({"error": "Thiếu thông tin người dùng hoặc sản phẩm"}), 400
+
+    uid = int(user_id)
+    pid = int(product_id)
+    existing = query_db(
+        "SELECT id FROM user_favorites WHERE user_id = ? AND product_id = ?",
+        (uid, pid),
+        one=True
+    )
+    if existing:
+        execute_db("DELETE FROM user_favorites WHERE id = ?", (existing["id"],))
+        is_fav = False
+        msg = "Đã bỏ sản phẩm khỏi danh sách Yêu thích (Wishlist)"
+    else:
+        prod = query_db("SELECT id, name, category, price, old_price FROM products WHERE id = ?", (pid,), one=True)
+        init_price = float(prod["price"] if prod else 0)
+        execute_db(
+            """INSERT OR REPLACE INTO user_favorites
+               (user_id, product_id, initial_price, target_discount_pct, notify_enabled)
+               VALUES (?, ?, ?, ?, 1)""",
+            (uid, pid, init_price, target_pct)
+        )
+        execute_db(
+            "INSERT INTO user_behavior_logs (user_id, action_type, category_tag, item_ref) VALUES (?, 'favorite_product', ?, ?)",
+            (uid, prod["category"] if prod else "gpu", str(pid))
+        )
+        if prod and float(prod.get("old_price") or 0) > float(prod.get("price") or 0):
+            old_p = float(prod["old_price"])
+            cur_p = float(prod["price"])
+            cur_disc = round(((old_p - cur_p) / old_p) * 100.0, 1)
+            if cur_disc >= target_pct:
+                execute_db(
+                    """INSERT INTO user_notifications
+                       (user_id, product_id, notif_type, title, message, discount_pct, link_url, is_read)
+                       VALUES (?, ?, 'wishlist_sale', ?, ?, ?, ?, 0)""",
+                    (
+                        uid,
+                        pid,
+                        f"❤️ Món bạn vừa Yêu thích đang giảm -{cur_disc}%!",
+                        f"\"{prod['name']}\" hiện đang giảm {cur_disc}% (Giá gốc {int(old_p):,} Xu chỉ còn {int(cur_p):,} Xu). Hệ thống sẽ tiếp tục báo cho bạn khi giảm thêm ≥ {target_pct}%!",
+                        cur_disc,
+                        f"/services/product/product-detail.html?id={pid}"
+                    )
+                )
+        is_fav = True
+        msg = f"❤️ Đã thêm vào Yêu thích (Wishlist) & Bật thông báo khi giảm giá ≥ {target_pct}%!"
+
+    rows = query_db("SELECT product_id FROM user_favorites WHERE user_id = ? ORDER BY id DESC", (uid,))
+    return jsonify({
+        "message": msg,
+        "is_favorite": is_fav,
+        "favorite_ids": [r["product_id"] for r in rows]
+    })
+
+
+@bp.route("/wishlist-settings", methods=["POST"])
+def update_wishlist_alert_settings():
+    ensure_compare_sql_tables()
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    product_id = data.get("product_id")
+    target_pct = max(1, min(90, int(data.get("target_discount_pct", 5) or 5)))
+    notify_enabled = 1 if data.get("notify_enabled", True) else 0
+
+    if not user_id or not str(user_id).isdigit():
+        return jsonify({"error": "Vui lòng đăng nhập để cài đặt thông báo Wishlist"}), 401
+
+    uid = int(user_id)
+    if product_id:
+        execute_db(
+            "UPDATE user_favorites SET target_discount_pct = ?, notify_enabled = ? WHERE user_id = ? AND product_id = ?",
+            (target_pct, notify_enabled, uid, int(product_id))
+        )
+    else:
+        execute_db(
+            "UPDATE user_favorites SET target_discount_pct = ?, notify_enabled = ? WHERE user_id = ?",
+            (target_pct, notify_enabled, uid)
+        )
+    return jsonify({
+        "message": f"🔔 Đã cập nhật nhận thông báo khi sản phẩm Yêu thích giảm giá từ {target_pct}% trở lên!"
+    })
+
+
+@bp.route("/wishlist-simulate-drop", methods=["POST"])
+def simulate_wishlist_price_drop():
+    ensure_compare_sql_tables()
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    product_id = data.get("product_id")
+    drop_pct = max(5, min(50, int(data.get("drop_pct", 15) or 15)))
+
+    if not user_id or not str(user_id).isdigit():
+        return jsonify({"error": "Vui lòng đăng nhập"}), 401
+    uid = int(user_id)
+
+    if product_id:
+        prod = query_db("SELECT * FROM products WHERE id = ?", (int(product_id),), one=True)
+    else:
+        fav = query_db(
+            """SELECT p.* FROM user_favorites uf
+               JOIN products p ON uf.product_id = p.id
+               WHERE uf.user_id = ? ORDER BY uf.id DESC LIMIT 1""",
+            (uid,),
+            one=True
+        )
+        prod = fav or query_db("SELECT * FROM products ORDER BY id ASC LIMIT 1", one=True)
+
+    if not prod:
+        return jsonify({"error": "Không tìm thấy sản phẩm để kích hoạt thông báo giảm giá"}), 404
+
+    pid = prod["id"]
+    old_p = float(prod["price"] or 500000)
+    new_p = round(old_p * (100 - drop_pct) / 100.0, -3)
+    if new_p <= 0:
+        new_p = int(old_p * 0.85)
+
+    execute_db(
+        "INSERT OR IGNORE INTO user_favorites (user_id, product_id, initial_price, target_discount_pct, notify_enabled) VALUES (?, ?, ?, 5, 1)",
+        (uid, pid, old_p)
+    )
+    execute_db(
+        "UPDATE products SET old_price = ?, price = ?, discount_badge = ? WHERE id = ?",
+        (old_p, new_p, f"-{drop_pct}%", pid)
+    )
+    sent = trigger_wishlist_price_drop_notifications(pid, old_p, new_p, prod["name"])
+    if sent == 0:
+        execute_db(
+            """INSERT INTO user_notifications
+               (user_id, product_id, notif_type, title, message, discount_pct, link_url, is_read)
+               VALUES (?, ?, 'wishlist_sale', ?, ?, ?, ?, 0)""",
+            (
+                uid,
+                pid,
+                f"🔥 Giảm giá -{drop_pct}% món bạn Yêu thích!",
+                f"Sản phẩm \"{prod['name']}\" trong Wishlist của bạn vừa giảm {drop_pct}% (Từ {int(old_p):,} Xu xuống còn {int(new_p):,} Xu)!",
+                drop_pct,
+                f"/services/product/product-detail.html?id={pid}"
+            )
+        )
+
+    return jsonify({
+        "message": f"🔔 Đã kích hoạt giảm giá -{drop_pct}% cho \"{prod['name']}\" và bắn thông báo về Chuông của bạn!",
+        "product_id": pid,
+        "old_price": old_p,
+        "new_price": new_p,
+        "drop_pct": drop_pct
+    })
+
+
+@bp.route("/notifications", methods=["GET"])
+def get_user_notifications():
+    ensure_compare_sql_tables()
+    user_id = request.args.get("user_id", "").strip()
+    if not user_id or not user_id.isdigit():
+        return jsonify({"notifications": [], "unread_count": 0, "wishlist_items": []})
+
+    uid = int(user_id)
+    notifs = query_db(
+        "SELECT * FROM user_notifications WHERE user_id = ? ORDER BY id DESC LIMIT 25",
+        (uid,)
+    )
+    unread_cnt = sum(1 for n in notifs if int(n.get("is_read") or 0) == 0)
+    wishlist = query_db(
+        """SELECT uf.product_id, uf.initial_price,
+                  COALESCE(uf.target_discount_pct, 5) as target_discount_pct,
+                  COALESCE(uf.notify_enabled, 1) as notify_enabled,
+                  p.name, p.price, p.old_price, p.discount_badge
+           FROM user_favorites uf
+           JOIN products p ON uf.product_id = p.id
+           WHERE uf.user_id = ?
+           ORDER BY uf.id DESC""",
+        (uid,)
+    )
+    return jsonify({
+        "notifications": notifs,
+        "unread_count": unread_cnt,
+        "wishlist_items": wishlist
+    })
+
+
+@bp.route("/notifications/read", methods=["POST"])
+def mark_notifications_read():
+    ensure_compare_sql_tables()
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    notif_id = data.get("notif_id")
+    if not user_id or not str(user_id).isdigit():
+        return jsonify({"updated": False})
+
+    uid = int(user_id)
+    if notif_id:
+        execute_db("UPDATE user_notifications SET is_read = 1 WHERE id = ? AND user_id = ?", (int(notif_id), uid))
+    else:
+        execute_db("UPDATE user_notifications SET is_read = 1 WHERE user_id = ?", (uid,))
+    return jsonify({"updated": True, "message": "Đã đánh dấu đã đọc thông báo"})
+
+
+@bp.route("/cart/sync", methods=["POST"])
+def sync_user_cart_to_sql():
+    try:
+        ensure_compare_sql_tables()
+        data = request.get_json(silent=True) or {}
+        user_id = data.get("user_id")
+        items = data.get("items", [])
+        if not user_id or not str(user_id).isdigit():
+            return jsonify({"synced": False})
+
+        uid = int(user_id)
+        execute_db("DELETE FROM user_cart_items WHERE user_id = ?", (uid,))
+        for it in items:
+            if isinstance(it, dict) and it.get("id"):
+                cat_sug = 1 if it.get("cat_suggested") else 0
+                rec_lbl = str(it.get("recommend_label") or ("🐱 Mèo AI Đề Xuất" if cat_sug else "")).strip()
+                execute_db(
+                    """INSERT OR REPLACE INTO user_cart_items
+                       (user_id, product_id, quantity, cat_suggested, recommend_label, updated_at)
+                       VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)""",
+                    (uid, int(it["id"]), max(1, int(it.get("quantity") or 1)), cat_sug, rec_lbl)
+                )
+        return jsonify({"synced": True, "count": len(items)})
+    except Exception as e:
+        return jsonify({"synced": False, "error": str(e)}), 200
+
+
+@bp.route("/list", methods=["GET"])
+def get_comparable_products():
+    ensure_compare_sql_tables()
+    user_id = request.args.get("user_id", "").strip()
+    fav_raw = request.args.get("fav_ids", "").strip()
+    cart_raw = request.args.get("cart_ids", "").strip()
+
+    all_rows = query_db(
+        """SELECT p.*,
+                  COALESCE(u.company_name, u.full_name, 'Nivida Official Store') as company_name,
+                  COALESCE(u.shop_tier, 'normal') as shop_tier,
+                  COALESCE(u.verified_tick, 0) as verified_tick,
+                  COALESCE(p.unit, 'Chiếc') as unit,
+                  COALESCE(p.warranty_policy, 'Bảo hành 12 tháng tại Shop') as warranty_policy
+           FROM products p
+           LEFT JOIN users u ON p.seller_id = u.id
+           ORDER BY p.sold_count DESC, p.price DESC"""
+    )
+    prod_map = {r["id"]: r for r in all_rows}
+
+    fav_ids = [int(x) for x in fav_raw.split(",") if x.strip().isdigit()] if fav_raw else []
+    cart_ids = [int(x) for x in cart_raw.split(",") if x.strip().isdigit()] if cart_raw else []
+
+    if user_id and user_id.isdigit():
+        uid = int(user_id)
+        sql_favs = query_db("SELECT product_id FROM user_favorites WHERE user_id = ? ORDER BY id DESC", (uid,))
+        for r in sql_favs:
+            if r["product_id"] not in fav_ids:
+                fav_ids.append(r["product_id"])
+
+        sql_carts = query_db("SELECT product_id FROM user_cart_items WHERE user_id = ? ORDER BY id DESC", (uid,))
+        for r in sql_carts:
+            if r["product_id"] not in cart_ids:
+                cart_ids.append(r["product_id"])
+
+    favorite_products = [prod_map[i] for i in fav_ids if i in prod_map]
+    cart_products = [prod_map[i] for i in cart_ids if i in prod_map]
+
+    return jsonify({
+        "favorite_products": favorite_products,
+        "cart_products": cart_products,
+        "all_catalog": all_rows
+    })

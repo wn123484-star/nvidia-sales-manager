@@ -1,64 +1,313 @@
-# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
-import zlib as _z, base64 as _b
+import datetime
+from flask import Blueprint, jsonify, request
+from database.db_manager import get_db
 
-_SHIELD_MATRIX = (
-    'EmRs>V*PL;2q;)*nJNR}-@@V~f74<7H!MXWyk;$DJVhaRb(-Z(kgf`#xJ^pO#xXLkV;o-@T)~|XJ',
-    'xa@2m>wJuy-9l`<ZsaP4ggiE>kb1Z8)bf$H4V<|x9pF_%ZWkUaQ=r@neJw@8OdZm%e<cI(lqB*F`',
-    'SEdzV|wK(1*$XpmnNKqXS;7zxOT_#7YOpb1>P1{$H(sM=G8N<iQ+F|Fk&J6gup@KVm{4n{%fVcJq',
-    '#=OF;?*X}dDD6PQ!=w4W*LSeV*EcMF5nddH5F*s;q7Yd}2aFJV&6Eo^$B9FxqEhq<(K41DBOEGnI',
-    ')^!ikdd<Y;!K<^Wz3?q@>hcLw3;IR5gTd@qQBDNr`@IAmmSNHWGP|of~g}w)FI(>5Q{dq_2KB6rP',
-    'd*ZZDXhQHVIOVdUXDq(PHz#YZK2Hsdf-H!yTt8Hcdj5*P_*j7ibfHZ5R}|jkNH}G~YGGV*u}vBKk',
-    '|~S{t-n><9geRNq^Yj49$IZwN~2QKihK9P?&+xt!U02+TIR2TG2@6ZX%`qP!gst!@fk>-Ue|O60x',
-    '=D1)*iN}ZJBeqd{N|jqHBvo+_dd+KZkq9tHU9gDd5@-ce)35l{>aR<6|cA@&UKEBr(Vj_lnr-Kk9',
-    '4<a9UX4^&o`WP*cfX&w}2FOM!&d@Eh(?B7e`_{AI(OW1xU;Ozw$8x?Y`NJJZ7N0`=ohC1s8L55Es',
-    '6M;sb#j}Ag%%m5nhvy_Xg7jX@Gqf%6e{<>h}CKK3SqzzQREOg@b+t?Bbo_vH&X1sM`d`4j>mC>Xd',
-    '%IX0~(txmlyGs=0VI%IC?cK$wfHsGtftp|T(*3U>@`&gu+^DJtTX^K)+b4rS;@{Wa3P0~5#oen?(',
-    'n4KcGh>~E?0@k~;LTz*G-l9K!0$!x#3Kp_RPJkp;al@3G^BEeG0MZ4!5e(nhl6~ORKml)1Wx8x?N',
-    'HhEKlwBG*mUTyYAs)@3Rc$!Faf&W%Ed!0ozNvtEIXmYmQm$}@i`dj@fIR;<-)<X?n1(`LtizvZZQ',
-    'pdCd&7I06fkqf!*vPP7uy=k9hiVRj`(-9S0f2;P`J6g>S{CWuXyW<s5tq%^Zj}djN+6)s#SWGQ$n',
-    '%msRZ|_G~`ok7gMPS0nnxD7g~Z%Mydq2bOhi!oWU#=V`;tD<Z~Bf;<hjEW(XN)7p+oj(SJ%-@nnx',
-    'ADbV9;zyJwa4cuKmVY4|rx44>9a}%%Dl2auW^2Kq#juy2{+objHk}Frte4Hxs4gA4P}YIaLd~J1f',
-    'c(myXP${N?+1#}FkazMVYnQnHBJQS#F%zluu+LgLxx=#Me9r9&O4=1jStQhIkpb6RHtyeuA?0i8d',
-    'dKb&0slDQmV9~@;05_!E2@LohMN;?5s*}g~O7)3+nYgQvc5v^I8%+?`mT&L;vnTQc@YwfAn<-p>j',
-    '0DyR5*pd)BV-KOs)YxxhFs<FK2uIg*Sk?SB<iqm*F4@I?-YzE>{gQm%SX0LmKb33t^z-UmDn;z$M',
-    '<N%QOq|C!B*WP^l>ElIA4v6F_n(bD9ba(Y1~8zs*6&xlj@NVHA6Dg#(s)+*W5N&gonHyD6SW7NIt',
-    'F110>P%VKBDM<p;bheJz<YT!_r43jiKSAX~on})1k|Ugan=-TV-&vEG=U+6e=?vR>-sUJ8A>wlF$',
-    'U~bd<w^v}?dX~>6_n_Rg_~ppBPgaH1SU_|{<Fl~C;NSuUzvGKg$kwEO=6MX5FDjABmPe1D9ulqOx',
-    '+i9SOD%k9l8NP;=`vv-=&%h0Lf>yb#aQbpp$+n%1R@NP!yLJU@dKNN9G%9i*l~4H-gqMBQw;z^~;',
-    '><i5fu8&>aW~*CuTnImNx{vS1p|<{7js{Ua9>EnNGj#^1$F%}egICPh=`SPdIpg(eF7Pu+?V#OSg',
-    'fT6G!`LKm3?Twe1@8df1m;JnJ;wTX`)_^B)m2h<#Aa1KKGKh^AkJi2bhf8TmnmkyNIZNv-eE0tOz',
-    'MAnj<dIMf++X&t&EWp8ogSWe?;V+WVj)WD7EGoH95E5=QRZt@yY^Zr6Q1Zt)I6#(Uqw9%*IK=6uX',
-    'Q7*VR4?Z8>ObB!VhpP&==;XHI{X5oXJ)vL86o;^Z?3)KjroZ}i-`&m`}b0p)REEj@rmXnTcL_-PR',
-    'yn5e!qFZg-&e2h_1z*iT}2#Q`XYd@E1a(tSw@Y9{>jBaptvav9ZO1UdOd;N1uB%paRBdF=m&~fK?',
-    'sDM&~6xlN8T(u-x$)UpuD?An%`(2bt`1C0=1hK9)}@-ym1)SY<AulYNJfoXXp0T0dJ>jk1%9x&PH',
-    'jke@uc(s-r7k+_lJ+@RD*OdvMU2TnU94dIi|-vA^m^^l!>2=Ql5hB;P3rU^b4NPV#p9Xd{U$$(;b',
-    'IhzUohWIpwe#-RirHzcB2C51`?Lp*neZ#F3)z|24xS~HIY#MrE&A-9qQ=|ZpdW)G=5eB%r8C|Xl)',
-    '@NnnzW<NtW~XIK$L?V`m;VDn6ciclD>mYtEGDXLE#Zs17mfF&E~IYMC)GMSDY&+}G91SO5+11pX$',
-    'o5}T)-UkO%p#Me0Ed8>&589uuoR4O`3CU3?frdSAk4qW$>!skn68h0vEW9u2uPyZ$$ei6fRTwN_5',
-    '#&idw?|QqafRRY-R45ulr$>@d$2D_lYZec}hBG3wypr=UYChQ6PNe_>)q&p}S?Z_SDDFnpg`VpY}',
-    '@nQ#B+-LO^Ca>Gu(`AtmaO72}GIb}mJd6xMg{Ek{|DS&=r3ECG=!8USIu6Nur1ui(i+YfNF)vMKf',
-    'E}8M}GSZpz({r(*lt~hxo#X_t7vPC$gn_V+NdrTF&3e1Ra2|Dao)3597Av8{D!-PL8Q}1#;+f78I',
-    '^kY&PHLXTFSBdN9S}w3#iaGI%@uyR(@CzO7nB2OzqZAS9Cae}?M?IGu%&dyV2|T(Q`jXSdr{|&qW',
-    'Ny`Fz-8>As67RW$|kSjr`DDKuFk*+x=%hPLsOR5bI=roUtdrrGZ$#v9cqb$Oe*m<!e8Xm+7B7d{e',
-    '(cSzb^{W&D?<XD{6Tcj9-+5x+gpgX_;lxryt=%FJ+75M7kNb;h`6PZ-jLJojD^7;zM?21Unyp9}x',
-    'Q{v^*KTF9O&?od2KaYq1$&S`O1#`2q?qw4^J;lv-_t~0rYY{^Is6UStM)A<MdWj~RWtRN60h>+L6',
-    'o--L5n=O!mK|$h^1DZ^y6{dj>SxJ~C@07lgRamDnb={&jDH%X^%D{=1wpcKyN&;NE8r`%HB7E3-D',
-    'sX@W;}m+PJ}TX8Q(*ZC$zQ{l4T#@NJJR~REU@6rn(lOJ79WIEX}sHhRH(Kox5D@!uPJ4mTLk+KU4',
-    'Hcdqj}FOlVF1Mb42AXC~VNQA1L--Mq!tQF;e8R{1~E|yW;tk62;GyPbACk*v;^27wff2G5NODFtl',
-    '+duYPFP?T*4XIkk`_SNb+Px<s$??b)OP*2xalnn=9A?Qy`4H^wv;@PcehYFQg}{AkyC%vfxY#s2I',
-    'o+mBBZLU}Xzy=Xdqn{6)6OLSdcr819w&l`g!ZJ71zE?`ekJVIs2ze_qMd7a3jbq(yAPvOvPs%z2?',
-    'yLV?qX)8G2lySRI&b7-eNNq)xdBSWg)yYa?>a&swUgLmidFf;3)@An(^f@LUgc=z(1FNAUBxqL|b',
-    '#DD38~12V$XTtdQh42{q3onti32ARB^)hNC4Z4Gp?$WE2Pyl)Wh2ChV0j(&)w6SxMBr$$X(KybKB',
-    '_VM^bqjVTuqy`SyxX?V@zR^)%k_od_K8TUE)L2RNDp-Vk;IaD%KAW@v&FFaPkpqp(H)xlS#|aGjt',
-    'e9jp(3zN*W;E76%(w)#n3gB2E^_ocR?s_&gC7at*RLXR!qHu^N`TbLL)|e#v}_MMJeQX&Szm5F~m',
-    'f%{TwCD*9ip46%9y)H@glk*;i{g>;A9EGmxoi+~X4)a*ZKM&d`+sZcrnm*sSykERNp9bRFqL(+IO',
-    '`)OXN@=;T^wWl)TlfMA)o-Z*^;d|V0X)u|(UOJtC_n9B4iwhoJ<3!<EtF@cyu8d@QT}0d9|7S!I9',
-    'p?BX$f#j&=sWkIhJ1tT@!<m&qajIqStYip+A?co(O(~h2}Apy5Dyo^!lMeEP1f%*2T7;r2u*mX;W',
-    '{oou|#Q^QP`ReHQQAbAL=BlY8he|NaQ23ZEha-!y_&7IK;gP$6k)@Dw#Yyr)dZMZ5n~eU~jzn4_C',
-    '=+Q)v|w&xy?kz;qV<(|^2`mZn}cJ4MWzx9EqpGd^)<<V}~adiBwX?PE*=3@3LT#}$G^&=Qb3g%q_',
-    '1)K1VbPiL9YhuWS_?`)Pytsb@PR4m>%X$0Y|Few>Y-x262j~WbcBu$jXJUZ6L9h2>BD>Sxpzbucl',
-    '`l#xG'
-)
-_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
-_DEC_RAW = bytes((_v ^ ((_i * 57 + 85) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
-exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())
+vouchers_bp = Blueprint("vouchers_deals", __name__)
+bp = vouchers_bp
+
+DEFAULT_STARTER_VOUCHERS = [
+    ("NVIDIAMALL100K", "Giảm 100.000đ Đơn Công Nghệ & Linh Kiện", "fixed", 100000, 1500000, 50, 5, "2027-12-31"),
+    ("HOATOC50K", "Trợ Giá 50.000đ Ship Hỏa Tốc & Đền Bù SLA", "fixed", 50000, 300000, 100, 12, "2027-12-31"),
+    ("STARTER30K", "Voucher Khởi Nghiệp Giảm 30.000đ Mọi Ngành Hàng", "fixed", 30000, 150000, 80, 10, "2027-12-31"),
+    ("VIPGAMING10", "Giảm 10% (Tối đa 250K) Khi Mua Kèm PC/Màn Hình", "percent", 10, 2000000, 40, 8, "2027-12-31"),
+    ("EXPIRED2024", "Mã Sự Kiện Cũ Đã Hết Hạn (Test Trạng Thái Hết Hạn)", "fixed", 50000, 200000, 20, 2, "2024-01-01"),
+    ("SOLDOUT99K", "Mã Siêu Sale Đã Hết Lượt Sử Dụng (Test Hết Lượt)", "fixed", 99000, 500000, 10, 10, "2027-12-31")
+]
+
+
+def ensure_vouchers_schema_and_seed():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS vouchers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT UNIQUE NOT NULL,
+            title TEXT,
+            discount_type TEXT DEFAULT 'fixed',
+            discount_value REAL DEFAULT 0,
+            min_order_value REAL DEFAULT 0,
+            usage_limit INTEGER DEFAULT 50,
+            used_count INTEGER DEFAULT 0,
+            expiry_date TEXT DEFAULT '2027-12-31',
+            is_active INTEGER DEFAULT 1
+        )
+        """
+    )
+    for col_def in [
+        "title TEXT DEFAULT ''",
+        "discount_type TEXT DEFAULT 'fixed'",
+        "discount_value REAL DEFAULT 0",
+        "min_order_value REAL DEFAULT 0",
+        "usage_limit INTEGER DEFAULT 50",
+        "used_count INTEGER DEFAULT 0",
+        "expiry_date TEXT DEFAULT '2027-12-31'",
+        "is_active INTEGER DEFAULT 1"
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE vouchers ADD COLUMN {col_def}")
+        except Exception:
+            pass
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_vouchers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            voucher_code TEXT NOT NULL,
+            is_used INTEGER DEFAULT 0,
+            claimed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            used_at TIMESTAMP DEFAULT NULL,
+            UNIQUE(user_id, voucher_code)
+        )
+        """
+    )
+    for u_col in ["is_used INTEGER DEFAULT 0", "used_at TIMESTAMP DEFAULT NULL"]:
+        try:
+            cursor.execute(f"ALTER TABLE user_vouchers ADD COLUMN {u_col}")
+        except Exception:
+            pass
+
+    for code, title, d_type, d_val, min_ord, u_lim, u_cnt, exp_d in DEFAULT_STARTER_VOUCHERS:
+        cursor.execute("SELECT id FROM vouchers WHERE code = ?", (code,))
+        if not cursor.fetchone():
+            try:
+                cursor.execute(
+                    """
+                    INSERT INTO vouchers (code, title, discount_type, discount_value, min_order_value, usage_limit, used_count, expiry_date, is_active)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+                    """,
+                    (code, title, d_type, d_val, min_ord, u_lim, u_cnt, exp_d)
+                )
+            except Exception:
+                pass
+    conn.commit()
+    conn.close()
+
+
+def enrich_voucher_status(v_dict, claimed_map):
+    now_str = datetime.date.today().strftime("%Y-%m-%d")
+    code = (v_dict.get("code") or "").strip().upper()
+    exp_date = str(v_dict.get("expiry_date") or v_dict.get("expires_at") or "2027-12-31")[:10]
+    usage_limit = int(v_dict.get("usage_limit") if v_dict.get("usage_limit") is not None else 50)
+    used_count = int(v_dict.get("used_count") if v_dict.get("used_count") is not None else 0)
+    remaining = max(0, usage_limit - used_count)
+
+    is_expired = exp_date < now_str or int(v_dict.get("is_active", 1) or 1) == 0
+    is_out_of_stock = remaining <= 0
+
+    if is_expired:
+        status_code = "expired"
+        status_label = "Đã hết hạn"
+    elif is_out_of_stock:
+        status_code = "out_of_stock"
+        status_label = "Đã hết lượt"
+    else:
+        status_code = "active"
+        status_label = "Đang áp dụng"
+
+    claim_info = claimed_map.get(code)
+    is_claimed = claim_info is not None
+    is_used = bool(claim_info and int(claim_info.get("is_used") or 0) == 1)
+
+    v_dict["code"] = code
+    v_dict["expiry_date"] = exp_date
+    v_dict["usage_limit"] = usage_limit
+    v_dict["used_count"] = used_count
+    v_dict["remaining_uses"] = remaining
+    v_dict["is_expired"] = is_expired
+    v_dict["is_out_of_stock"] = is_out_of_stock
+    v_dict["status_code"] = status_code
+    v_dict["status_label"] = status_label
+    v_dict["is_claimed"] = is_claimed
+    v_dict["is_used"] = is_used
+    v_dict["can_claim"] = (status_code == "active") and (not is_claimed)
+    v_dict["can_apply"] = (status_code == "active") and (not is_used)
+    return v_dict
+
+
+@bp.route("", methods=["GET"])
+@bp.route("/list", methods=["GET"])
+def list_vouchers():
+    ensure_vouchers_schema_and_seed()
+    user_id = request.args.get("user_id", type=int)
+    active_only = (request.args.get("active_only") or "").strip() == "1"
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM vouchers ORDER BY id ASC")
+    raw_vouchers = [dict(r) for r in cursor.fetchall()]
+
+    claimed_map = {}
+    if user_id:
+        cursor.execute("SELECT voucher_code, is_used, claimed_at FROM user_vouchers WHERE user_id = ?", (user_id,))
+        for r in cursor.fetchall():
+            rd = dict(r)
+            claimed_map[(rd.get("voucher_code") or "").strip().upper()] = rd
+    conn.close()
+
+    all_enriched = [enrich_voucher_status(v, claimed_map) for v in raw_vouchers]
+    home_valid = [v for v in all_enriched if v["status_code"] == "active"]
+
+    return jsonify({
+        "ok": True,
+        "vouchers": home_valid if active_only else all_enriched,
+        "home_vouchers": home_valid,
+        "claimed_codes": list(claimed_map.keys())
+    }), 200
+
+
+@bp.route("/claim", methods=["POST"])
+@bp.route("/claim-shop", methods=["POST"])
+def claim_voucher():
+    ensure_vouchers_schema_and_seed()
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    raw_code = (data.get("code") or data.get("voucher_code") or "").strip().upper()
+
+    if not user_id or not raw_code:
+        return jsonify({"error": "Thiếu thông tin tài khoản hoặc mã Voucher!"}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("BEGIN IMMEDIATE")
+
+        cursor.execute("SELECT id FROM users WHERE id = ?", (user_id,))
+        if not cursor.fetchone():
+            conn.rollback()
+            return jsonify({"error": "Tài khoản người dùng không tồn tại trong hệ thống!"}), 404
+
+        cursor.execute("SELECT * FROM vouchers WHERE UPPER(code) = ?", (raw_code,))
+        v_row = cursor.fetchone()
+        if not v_row:
+            conn.rollback()
+            return jsonify({"error": f"Mã voucher '{raw_code}' không tồn tại!"}), 404
+
+        v = dict(v_row)
+        now_str = datetime.date.today().strftime("%Y-%m-%d")
+        exp_date = str(v.get("expiry_date") or "2027-12-31")[:10]
+        if exp_date < now_str or int(v.get("is_active", 1) or 1) == 0:
+            conn.rollback()
+            return jsonify({"error": f"Mã voucher '{raw_code}' đã hết hạn sử dụng!"}), 400
+
+        usage_limit = int(v.get("usage_limit") if v.get("usage_limit") is not None else 50)
+        used_count = int(v.get("used_count") if v.get("used_count") is not None else 0)
+        if used_count >= usage_limit:
+            conn.rollback()
+            return jsonify({"error": f"Mã voucher '{raw_code}' đã hết lượt lưu!"}), 400
+
+        cursor.execute(
+            "SELECT id, is_used FROM user_vouchers WHERE user_id = ? AND UPPER(voucher_code) = ?",
+            (user_id, raw_code)
+        )
+        if cursor.fetchone():
+            conn.rollback()
+            return jsonify({"error": f"Bạn đã lưu mã '{raw_code}' trong ví trước đó rồi!"}), 400
+
+        cursor.execute(
+            "UPDATE vouchers SET used_count = COALESCE(used_count, 0) + 1 WHERE id = ?",
+            (v["id"],)
+        )
+        cursor.execute(
+            "INSERT INTO user_vouchers (user_id, voucher_code, is_used) VALUES (?, ?, 0)",
+            (user_id, raw_code)
+        )
+        conn.commit()
+        return jsonify({
+            "ok": True,
+            "message": f"Đã lưu mã '{raw_code}' vào ví Voucher thành công!",
+            "code": raw_code,
+            "remaining_uses": max(0, usage_limit - (used_count + 1))
+        }), 200
+    except Exception as ex:
+        conn.rollback()
+        return jsonify({"error": f"Không thể lưu mã voucher: {ex}"}), 400
+    finally:
+        conn.close()
+
+
+@bp.route("/apply", methods=["POST"])
+@bp.route("/validate", methods=["POST"])
+def validate_and_calculate_voucher():
+    ensure_vouchers_schema_and_seed()
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id")
+    raw_code = (data.get("code") or data.get("voucher_code") or "").strip().upper()
+    items = data.get("items") or []
+    consume_now = bool(data.get("consume", False))
+
+    if not raw_code:
+        return jsonify({"error": "Vui lòng chọn hoặc nhập mã Voucher!"}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT * FROM vouchers WHERE UPPER(code) = ?", (raw_code,))
+        v_row = cursor.fetchone()
+        if not v_row:
+            return jsonify({"error": f"Mã voucher '{raw_code}' không tồn tại!"}), 404
+        v = dict(v_row)
+
+        now_str = datetime.date.today().strftime("%Y-%m-%d")
+        exp_date = str(v.get("expiry_date") or "2027-12-31")[:10]
+        if exp_date < now_str or int(v.get("is_active", 1) or 1) == 0:
+            return jsonify({"error": f"Mã voucher '{raw_code}' đã hết hạn!"}), 400
+
+        if user_id:
+            cursor.execute(
+                "SELECT * FROM user_vouchers WHERE user_id = ? AND UPPER(voucher_code) = ?",
+                (user_id, raw_code)
+            )
+            uv = cursor.fetchone()
+            if uv and int(dict(uv).get("is_used") or 0) == 1:
+                return jsonify({"error": f"Mã voucher '{raw_code}' đã được bạn sử dụng ở đơn hàng trước (chỉ dùng 1 lần)!"}), 400
+
+        db_subtotal = 0.0
+        if items and isinstance(items, list):
+            for it in items:
+                pid = it.get("id") or it.get("product_id")
+                qty = max(1, int(it.get("quantity") or it.get("qty") or 1))
+                cursor.execute("SELECT price FROM products WHERE id = ?", (pid,))
+                p_row = cursor.fetchone()
+                unit_p = float(p_row[0]) if p_row else float(it.get("price") or 0)
+                db_subtotal += unit_p * qty
+        else:
+            db_subtotal = float(data.get("subtotal") or data.get("order_total") or 0)
+
+        min_order = float(v.get("min_order_value") or 0)
+        if db_subtotal < min_order:
+            return jsonify({
+                "error": f"Mã '{raw_code}' yêu cầu đơn tối thiểu {int(min_order):,}đ (Hiện tại: {int(db_subtotal):,}đ)!"
+            }), 400
+
+        d_type = (v.get("discount_type") or "fixed").lower()
+        d_val = float(v.get("discount_value") or 0)
+        if d_type == "percent":
+            discount_amt = min(250000.0, round(db_subtotal * (d_val / 100.0)))
+        else:
+            discount_amt = min(db_subtotal, d_val)
+
+        if consume_now and user_id:
+            cursor.execute("BEGIN IMMEDIATE")
+            cursor.execute(
+                """
+                INSERT INTO user_vouchers (user_id, voucher_code, is_used, used_at)
+                VALUES (?, ?, 1, CURRENT_TIMESTAMP)
+                ON CONFLICT(user_id, voucher_code) DO UPDATE SET is_used = 1, used_at = CURRENT_TIMESTAMP
+                """,
+                (user_id, raw_code)
+            )
+            conn.commit()
+
+        return jsonify({
+            "ok": True,
+            "code": raw_code,
+            "title": v.get("title"),
+            "subtotal": db_subtotal,
+            "discount_amount": discount_amt,
+            "final_total": max(0.0, db_subtotal - discount_amt),
+            "message": f"Đã áp dụng mã {raw_code}: Giảm {int(discount_amt):,}đ!"
+        }), 200
+    finally:
+        conn.close()
