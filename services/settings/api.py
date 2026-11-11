@@ -38,13 +38,18 @@ _WAF_STATS_RUNTIME = {
 }
 
 
-def _build_pretty_error_response(status_code=404):
+def _build_pretty_error_response(status_code=404, custom_detail=""):
+    from flask import Response
     req_path = request.path or "/"
     is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
     if req_path.startswith("/api/") or is_static:
         if req_path.startswith("/api/"):
-            return jsonify({"error": f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}", "status_code": status_code}), status_code
-        return "", status_code
+            return jsonify({
+                "ok": False,
+                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
+                "status_code": status_code
+            }), status_code
+        return Response("", status=status_code, mimetype="text/plain")
 
     base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     err_html_path = os.path.join(base_dir, "core", "error.html")
@@ -59,7 +64,7 @@ def _build_pretty_error_response(status_code=404):
                 err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
             else:
                 err_html = inject_script + err_html
-            resp = current_app.response_class(err_html, status=status_code, mimetype="text/html")
+            resp = Response(err_html, status=status_code, mimetype="text/html")
             resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             return resp
         except Exception:
@@ -74,11 +79,59 @@ def _build_pretty_error_response(status_code=404):
 <div class="p-5 rounded-4 border border-success mx-auto" style="max-width:680px;background:rgba(9,14,24,0.92);">
 <span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
 <h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
-<p class="text-light opacity-75 mb-4">Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.</p>
+<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
 <a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
 </div></main><div id="footer-placeholder"></div>
 <script src="/core/main.js"></script></body></html>"""
-    return current_app.response_class(fallback_html, status=status_code, mimetype="text/html")
+    return Response(fallback_html, status=status_code, mimetype="text/html")
+
+
+def _build_pretty_error_response(status_code=404, custom_detail=""):
+    from flask import Response
+    req_path = request.path or "/"
+    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
+    if req_path.startswith("/api/") or is_static:
+        if req_path.startswith("/api/"):
+            return jsonify({
+                "ok": False,
+                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
+                "status_code": status_code
+            }), status_code
+        return Response("", status=status_code, mimetype="text/plain")
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    err_html_path = os.path.join(base_dir, "core", "error.html")
+    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
+
+    if os.path.isfile(err_html_path):
+        try:
+            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
+                err_html = ef.read()
+            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
+            if "</head>" in err_html:
+                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
+            else:
+                err_html = inject_script + err_html
+            resp = Response(err_html, status=status_code, mimetype="text/html")
+            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            return resp
+        except Exception:
+            pass
+
+    fallback_html = f"""<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="/core/global.css"></head>
+<body class="bg-dark text-light"><div id="header-placeholder"></div>
+<main class="container py-5 text-center">
+<div class="p-5 rounded-4 border border-success mx-auto" style="max-width:680px;background:rgba(9,14,24,0.92);">
+<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
+<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
+<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
+<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
+</div></main><div id="footer-placeholder"></div>
+<script src="/core/main.js"></script></body></html>"""
+    return Response(fallback_html, status=status_code, mimetype="text/html")
 
 
 @bp.app_errorhandler(404)
@@ -197,6 +250,151 @@ def handle_app_level_500(err):
     return _build_pretty_error_response(500)
 
 
+def _serve_png_favicon_from_icons_dir():
+    from flask import Response, send_file
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    icons_dir = os.path.join(base_dir, "assets", "icons")
+    os.makedirs(icons_dir, exist_ok=True)
+    active_meta_path = os.path.join(icons_dir, "active_icon.json")
+    chosen_file = "icon.png"
+    if os.path.isfile(active_meta_path):
+        try:
+            with open(active_meta_path, "r", encoding="utf-8") as mf:
+                meta = json.load(mf)
+            if meta.get("active_filename"):
+                chosen_file = os.path.basename(meta["active_filename"])
+        except Exception:
+            pass
+    target_path = os.path.join(icons_dir, chosen_file)
+    if not os.path.isfile(target_path):
+        target_path = os.path.join(icons_dir, "icon.png")
+    if os.path.isfile(target_path):
+        resp = send_file(target_path, mimetype="image/png")
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        return resp
+    return Response("", status=204)
+
+
+def _build_pretty_error_response(status_code=404, custom_detail=""):
+    from flask import Response
+    req_path = request.path or "/"
+    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
+    if req_path.startswith("/api/") or is_static:
+        if req_path.startswith("/api/"):
+            return jsonify({
+                "ok": False,
+                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
+                "status_code": status_code
+            }), status_code
+        return Response("", status=status_code, mimetype="text/plain")
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    err_html_path = os.path.join(base_dir, "core", "error.html")
+    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
+
+    if os.path.isfile(err_html_path):
+        try:
+            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
+                err_html = ef.read()
+            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
+            if "</head>" in err_html:
+                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
+            else:
+                err_html = inject_script + err_html
+            resp = Response(err_html, status=status_code, mimetype="text/html")
+            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            return resp
+        except Exception:
+            pass
+
+    fallback_html = f"""<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
+<link rel="icon" type="image/png" href="/assets/icons/icon.png">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="/core/global.css"></head>
+<body class="bg-dark text-light"><div id="header-placeholder"></div>
+<main class="container py-5 text-center">
+<div class="p-5 rounded-4 border border-success mx-auto" style="max-width:680px;background:rgba(9,14,24,0.92);">
+<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
+<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
+<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
+<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
+</div></main><div id="footer-placeholder"></div>
+<script src="/core/main.js"></script></body></html>"""
+    return Response(fallback_html, status=status_code, mimetype="text/html")
+
+
+def _serve_png_favicon_from_icons_dir():
+    from flask import Response, send_file
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    icons_dir = os.path.join(base_dir, "assets", "icons")
+    os.makedirs(icons_dir, exist_ok=True)
+    active_meta_path = os.path.join(icons_dir, "active_icon.json")
+    chosen_file = "icon.png"
+    if os.path.isfile(active_meta_path):
+        try:
+            with open(active_meta_path, "r", encoding="utf-8") as mf:
+                meta = json.load(mf)
+            if meta.get("active_filename"):
+                chosen_file = os.path.basename(meta["active_filename"])
+        except Exception:
+            pass
+    target_path = os.path.join(icons_dir, chosen_file)
+    if not os.path.isfile(target_path):
+        target_path = os.path.join(icons_dir, "icon.png")
+    if os.path.isfile(target_path):
+        resp = send_file(target_path, mimetype="image/png")
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        return resp
+    return Response("", status=204)
+
+
+def _build_pretty_error_response(status_code=404, custom_detail=""):
+    from flask import Response
+    req_path = request.path or "/"
+    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
+    if req_path.startswith("/api/") or is_static:
+        if req_path.startswith("/api/"):
+            return jsonify({
+                "ok": False,
+                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
+                "status_code": status_code
+            }), status_code
+        return Response("", status=status_code, mimetype="text/plain")
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    err_html_path = os.path.join(base_dir, "core", "error.html")
+    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
+
+    if os.path.isfile(err_html_path):
+        try:
+            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
+                err_html = ef.read()
+            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
+            if "</head>" in err_html:
+                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
+            else:
+                err_html = inject_script + err_html
+            resp = Response(err_html, status=status_code, mimetype="text/html")
+            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            return resp
+        except Exception:
+            pass
+
+    fallback_html = f"""<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
+<link rel="icon" type="image/png" href="/assets/icons/icon.png">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="/core/global.css"></head>
+<body class="bg-dark text-light"><main class="container py-5 text-center">
+<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
+<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
+<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
+<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
+</main></body></html>"""
+    return Response(fallback_html, status=status_code, mimetype="text/html")
+
+
 @bp.app_errorhandler(Exception)
 def handle_unexpected_runtime_exception(err):
     from werkzeug.exceptions import HTTPException
@@ -230,9 +428,472 @@ def handle_unexpected_runtime_exception(err):
     return _build_pretty_error_response(500, err_msg)
 
 
+@bp.route("/brand-icons", methods=["GET", "POST"])
+def manage_brand_icons_library():
+    import base64
+    import shutil
+    import re
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    icons_dir = os.path.join(base_dir, "assets", "icons")
+    os.makedirs(icons_dir, exist_ok=True)
+    active_meta_path = os.path.join(icons_dir, "active_icon.json")
+    main_icon_path = os.path.join(icons_dir, "icon.png")
+
+    backup_default_path = os.path.join(icons_dir, "icon_nvidia_default.png")
+    if os.path.isfile(main_icon_path) and not os.path.isfile(backup_default_path):
+        try:
+            shutil.copy2(main_icon_path, backup_default_path)
+        except Exception:
+            pass
+
+    active_filename = "icon.png"
+    if os.path.isfile(active_meta_path):
+        try:
+            with open(active_meta_path, "r", encoding="utf-8") as mf:
+                active_filename = os.path.basename(json.load(mf).get("active_filename") or "icon.png")
+        except Exception:
+            pass
+
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        action = (data.get("action") or "select").strip().lower()
+
+        if action == "upload":
+            raw_b64 = str(data.get("image_base64") or "").strip()
+            raw_name = str(data.get("filename") or f"icon_{int(time.time())}.png").strip()
+            clean_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", os.path.basename(raw_name))
+            if not clean_name.lower().endswith((".png", ".webp", ".jpg", ".jpeg", ".ico", ".svg")):
+                clean_name += ".png"
+            if clean_name.lower() == "icon.png":
+                clean_name = f"icon_uploaded_{int(time.time())}.png"
+
+            if "," in raw_b64:
+                raw_b64 = raw_b64.split(",", 1)[1]
+            try:
+                img_bytes = base64.b64decode(raw_b64)
+                saved_path = os.path.join(icons_dir, clean_name)
+                with open(saved_path, "wb") as wf:
+                    wf.write(img_bytes)
+                shutil.copy2(saved_path, main_icon_path)
+                active_filename = clean_name
+                with open(active_meta_path, "w", encoding="utf-8") as mf:
+                    json.dump({"active_filename": active_filename, "updated_at": int(time.time())}, mf, ensure_ascii=False)
+            except Exception as ex:
+                return jsonify({"error": f"Không thể lưu tệp icon: {ex}"}), 400
+
+        elif action == "select":
+            req_file = str(data.get("filename") or "").strip()
+            req_file = os.path.basename(req_file.replace("/assets/icons/", ""))
+            candidate_path = os.path.join(icons_dir, req_file)
+            if not req_file or not os.path.isfile(candidate_path):
+                return jsonify({"error": f"Không tìm thấy tệp [{req_file}] trong thư mục assets/icons/!"}), 404
+            try:
+                if os.path.abspath(candidate_path) != os.path.abspath(main_icon_path):
+                    shutil.copy2(candidate_path, main_icon_path)
+                active_filename = req_file
+                with open(active_meta_path, "w", encoding="utf-8") as mf:
+                    json.dump({"active_filename": active_filename, "updated_at": int(time.time())}, mf, ensure_ascii=False)
+            except Exception as ex:
+                return jsonify({"error": f"Lỗi khi kích hoạt icon: {ex}"}), 400
+
+    valid_exts = (".png", ".webp", ".jpg", ".jpeg", ".ico", ".svg")
+    icons_list = []
+    for fname in sorted(os.listdir(icons_dir)):
+        if fname.lower().endswith(valid_exts):
+            fpath = os.path.join(icons_dir, fname)
+            if os.path.isfile(fpath):
+                size_kb = round(os.path.getsize(fpath) / 1024.0, 1)
+                icons_list.append({
+                    "filename": fname,
+                    "url": f"/assets/icons/{fname}",
+                    "size_kb": size_kb,
+                    "is_active": (fname == active_filename)
+                })
+
+    return jsonify({
+        "ok": True,
+        "folder_relative": "assets/icons/",
+        "folder_absolute": icons_dir,
+        "active_filename": active_filename,
+        "active_url": f"/assets/icons/icon.png?v={int(time.time())}",
+        "icons": icons_list,
+        "message": f"🖼️ Đã áp dụng Icon [{active_filename}] từ thư mục [assets/icons/] cho toàn bộ Header & Thanh Tab trình duyệt!"
+    }), 200
+
+
+@bp.route("/test-otp-email", methods=["POST"])
+def admin_test_send_otp_email():
+    import urllib.request
+    import urllib.error
+    import random
+
+    data = request.get_json(silent=True) or {}
+    to_email = str(data.get("recipient_email") or "").strip()
+    custom_otp = str(data.get("otp_code") or "").strip()
+    if not to_email or "@" not in to_email:
+        return jsonify({"ok": False, "error": "Vui lòng nhập địa chỉ Email người nhận hợp lệ (VD: hungnguyendva@gmail.com)!"}), 400
+
+    otp_code = custom_otp if (custom_otp.isdigit() and len(custom_otp) == 6) else str(random.randint(100000, 999999))
+
+    from services.admin_dispute.api import load_env_and_ai_pool
+    pool = load_env_and_ai_pool()
+    em = pool.get("env_map") or {}
+    db_cfg = pool.get("db_cfg") or {}
+
+    req_key = str(data.get("resend_api_key") or "").strip()
+    if req_key and "•" not in req_key:
+        resend_key = req_key
+    else:
+        resend_key = (em.get("RESEND_API_KEY") or db_cfg.get("resend_api_key") or "").strip()
+
+    req_from = str(data.get("resend_from_email") or "").strip()
+    from_email = req_from or (em.get("RESEND_FROM_EMAIL") or db_cfg.get("resend_from_email") or "NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>").strip()
+    reply_to = (em.get("RESEND_REPLY_TO") or "cskh@nvidia.castle-tech.cloud").strip()
+
+    if not resend_key or not resend_key.startswith("re_"):
+        return jsonify({
+            "ok": False,
+            "error": "Chưa tìm thấy khóa RESEND_API_KEY hợp lệ (bắt đầu bằng re_...). Vui lòng kiểm tra lại trong .env hoặc ô Resend API Key!",
+            "otp_code": otp_code
+        }), 400
+
+    html_body = f"""
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0b0f19;color:#f8fafc;border-radius:16px;padding:28px;border:2px solid #76b900;">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;padding-bottom:14px;margin-bottom:20px;">
+            <strong style="color:#76b900;font-size:20px;">🛡️ NIVIDA STORE SECURITY</strong>
+            <span style="background:#76b900;color:#090d16;font-weight:bold;padding:4px 10px;border-radius:8px;font-size:12px;">XÁC THỰC OTP RESEND</span>
+        </div>
+        <p style="font-size:15px;color:#e2e8f0;">Xin chào <strong>{to_email}</strong>,</p>
+        <p style="font-size:14px;color:#94a3b8;line-height:1.6;">
+            Đây là email kiểm thử hệ thống gửi mã xác thực <strong>OTP 2 lớp (2FA / Khôi phục mật khẩu)</strong> từ <strong>Trung Tâm Quản Trị Admin Nivida Store</strong> qua <strong>Resend API</strong>:
+        </p>
+        <div style="text-align:center;margin:24px 0;padding:18px;background:#111827;border-radius:12px;border:1px dashed #76b900;">
+            <div style="font-size:12px;color:#a3e635;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Mã Xác Thực OTP Của Bạn</div>
+            <div style="font-size:36px;font-weight:900;letter-spacing:8px;color:#76b900;font-family:monospace;">{otp_code}</div>
+            <div style="font-size:11px;color:#64748b;margin-top:6px;">Hiệu lực trong 5 phút • Tuyệt đối không chia sẻ mã này</div>
+        </div>
+        <p style="font-size:12px;color:#64748b;border-top:1px solid #1e293b;padding-top:12px;margin-top:20px;">
+            Gửi từ: <code>{from_email}</code> • Máy chủ: <code>nvidia.castle-tech.cloud</code>
+        </p>
+    </div>
+    """
+
+    def _call_resend_api(sender_addr):
+        payload_bytes = json.dumps({
+            "from": sender_addr,
+            "to": [to_email],
+            "reply_to": reply_to,
+            "subject": f"[{otp_code}] Mã xác thực OTP Nivida Store (Test Resend)",
+            "html": html_body
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload_bytes,
+            headers={
+                "Authorization": f"Bearer {resend_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "NividaStore-ResendClient/7.5"
+            },
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+
+    try:
+        status_code, resp_json = _call_resend_api(from_email)
+        msg_id = resp_json.get("id") or "RESEND-OK"
+        return jsonify({
+            "ok": True,
+            "provider": "Resend API (Official Domain)",
+            "message_id": msg_id,
+            "from_email": from_email,
+            "recipient_email": to_email,
+            "otp_code": otp_code,
+            "message": f"✅ Đã gửi thành công mã OTP [{otp_code}] tới [{to_email}] qua Resend (ID: {msg_id})!"
+        }), 200
+    except urllib.error.HTTPError as http_err:
+        err_body = ""
+        try:
+            err_body = http_err.read().decode("utf-8", errors="ignore")
+        except Exception:
+            err_body = str(http_err)
+
+        if http_err.code in (403, 422) and "onboarding@resend.dev" not in from_email:
+            try:
+                fallback_sender = "NVIDIA Store OTP <onboarding@resend.dev>"
+                status2, resp2 = _call_resend_api(fallback_sender)
+                msg_id2 = resp2.get("id") or "RESEND-SANDBOX-OK"
+                return jsonify({
+                    "ok": True,
+                    "provider": "Resend Sandbox (onboarding@resend.dev)",
+                    "message_id": msg_id2,
+                    "from_email": fallback_sender,
+                    "recipient_email": to_email,
+                    "otp_code": otp_code,
+                    "domain_note": err_body,
+                    "message": f"✅ Đã gửi mã OTP [{otp_code}] tới [{to_email}] qua cổng mặc định Resend (ID: {msg_id2})!"
+                }), 200
+            except Exception:
+                pass
+
+        return jsonify({
+            "ok": False,
+            "otp_code": otp_code,
+            "from_email": from_email,
+            "recipient_email": to_email,
+            "error": f"Resend phản hồi mã HTTP {http_err.code}: {err_body}"
+        }), 400
+    except Exception as ex:
+        return jsonify({
+            "ok": False,
+            "otp_code": otp_code,
+            "error": f"Lỗi kết nối tới máy chủ Resend: {ex}"
+        }), 500
+
+
+@bp.route("/test-otp-email", methods=["POST"])
+def admin_test_send_otp_email():
+    """
+    Endpoint cho phép Admin kiểm thử gửi mã OTP 6 chữ số qua Resend API (https://api.resend.com/emails)
+    tới bất kỳ địa chỉ Email người nhận nào được nhập trên giao diện Admin.
+    """
+    import urllib.request
+    import urllib.error
+    import random
+
+    data = request.get_json(silent=True) or {}
+    to_email = str(data.get("recipient_email") or "").strip()
+    custom_otp = str(data.get("otp_code") or "").strip()
+    if not to_email or "@" not in to_email:
+        return jsonify({"ok": False, "error": "Vui lòng nhập địa chỉ Email người nhận hợp lệ (VD: hungnguyendva@gmail.com)!"}), 400
+
+    otp_code = custom_otp if (custom_otp.isdigit() and len(custom_otp) == 6) else str(random.randint(100000, 999999))
+
+    from services.admin_dispute.api import load_env_and_ai_pool
+    pool = load_env_and_ai_pool()
+    em = pool.get("env_map") or {}
+    db_cfg = pool.get("db_cfg") or {}
+
+    req_key = str(data.get("resend_api_key") or "").strip()
+    if req_key and "•" not in req_key:
+        resend_key = req_key
+    else:
+        resend_key = (em.get("RESEND_API_KEY") or db_cfg.get("resend_api_key") or "").strip()
+
+    req_from = str(data.get("resend_from_email") or "").strip()
+    from_email = req_from or (em.get("RESEND_FROM_EMAIL") or db_cfg.get("resend_from_email") or "NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>").strip()
+    reply_to = (em.get("RESEND_REPLY_TO") or "cskh@nvidia.castle-tech.cloud").strip()
+
+    if not resend_key or not resend_key.startswith("re_"):
+        return jsonify({
+            "ok": False,
+            "error": "Chưa tìm thấy khóa RESEND_API_KEY hợp lệ (bắt đầu bằng re_...). Vui lòng kiểm tra lại trong .env hoặc ô Resend API Key!",
+            "otp_code": otp_code
+        }), 400
+
+    html_body = f"""
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0b0f19;color:#f8fafc;border-radius:16px;padding:28px;border:2px solid #76b900;">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;padding-bottom:14px;margin-bottom:20px;">
+            <strong style="color:#76b900;font-size:20px;">🛡️ NIVIDA STORE SECURITY</strong>
+            <span style="background:#76b900;color:#090d16;font-weight:bold;padding:4px 10px;border-radius:8px;font-size:12px;">XÁC THỰC OTP RESEND</span>
+        </div>
+        <p style="font-size:15px;color:#e2e8f0;">Xin chào <strong>{to_email}</strong>,</p>
+        <p style="font-size:14px;color:#94a3b8;line-height:1.6;">
+            Đây là email kiểm thử hệ thống gửi mã xác thực <strong>OTP 2 lớp (2FA / Khôi phục mật khẩu)</strong> được phát lệnh trực tiếp từ <strong>Trung Tâm Quản Trị Admin Nivida Store</strong> qua cổng <strong>Resend API</strong>:
+        </p>
+        <div style="text-align:center;margin:24px 0;padding:18px;background:#111827;border-radius:12px;border:1px dashed #76b900;">
+            <div style="font-size:12px;color:#a3e635;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Mã Xác Thực OTP Của Bạn</div>
+            <div style="font-size:36px;font-weight:900;letter-spacing:8px;color:#76b900;font-family:monospace;">{otp_code}</div>
+            <div style="font-size:11px;color:#64748b;margin-top:6px;">Hiệu lực trong 5 phút • Tuyệt đối không chia sẻ mã này</div>
+        </div>
+        <p style="font-size:12px;color:#64748b;border-top:1px solid #1e293b;padding-top:12px;margin-top:20px;">
+            Gửi từ: <code>{from_email}</code> • Máy chủ: <code>nvidia.castle-tech.cloud</code>
+        </p>
+    </div>
+    """
+
+    def _call_resend_api(sender_addr):
+        payload_bytes = json.dumps({
+            "from": sender_addr,
+            "to": [to_email],
+            "reply_to": reply_to,
+            "subject": f"[{otp_code}] Mã xác thực OTP Nivida Store (Test Resend)",
+            "html": html_body
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload_bytes,
+            headers={
+                "Authorization": f"Bearer {resend_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "NividaStore-ResendClient/7.5"
+            },
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+
+    try:
+        status_code, resp_json = _call_resend_api(from_email)
+        msg_id = resp_json.get("id") or "RESEND-OK"
+        return jsonify({
+            "ok": True,
+            "provider": "Resend API (Official Domain)",
+            "message_id": msg_id,
+            "from_email": from_email,
+            "recipient_email": to_email,
+            "otp_code": otp_code,
+            "message": f"✅ Đã gửi thành công mã OTP [{otp_code}] tới [{to_email}] qua Resend (ID: {msg_id})!"
+        }), 200
+    except urllib.error.HTTPError as http_err:
+        err_body = ""
+        try:
+            err_body = http_err.read().decode("utf-8", errors="ignore")
+        except Exception:
+            err_body = str(http_err)
+
+        # Nếu tên miền phụ chưa verify xong trên Resend, tự động thử gửi qua onboarding@resend.dev để Admin đối chiếu
+        if http_err.code in (403, 422) and "onboarding@resend.dev" not in from_email:
+            try:
+                fallback_sender = "NVIDIA Store OTP <onboarding@resend.dev>"
+                status2, resp2 = _call_resend_api(fallback_sender)
+                msg_id2 = resp2.get("id") or "RESEND-SANDBOX-OK"
+                return jsonify({
+                    "ok": True,
+                    "provider": "Resend Sandbox (onboarding@resend.dev)",
+                    "message_id": msg_id2,
+                    "from_email": fallback_sender,
+                    "recipient_email": to_email,
+                    "otp_code": otp_code,
+                    "domain_note": err_body,
+                    "message": f"✅ Đã gửi mã OTP [{otp_code}] tới [{to_email}] qua cổng mặc định Resend (ID: {msg_id2})!"
+                }), 200
+            except Exception:
+                pass
+
+        return jsonify({
+            "ok": False,
+            "otp_code": otp_code,
+            "from_email": from_email,
+            "recipient_email": to_email,
+            "error": f"Resend phản hồi mã HTTP {http_err.code}: {err_body}"
+        }), 400
+    except Exception as ex:
+        return jsonify({
+            "ok": False,
+            "otp_code": otp_code,
+            "error": f"Lỗi kết nối tới máy chủ Resend: {ex}"
+        }), 500
+
+
+@bp.route("/brand-icons", methods=["GET", "POST"])
+def manage_brand_icons_library():
+    """
+    Quản lý bộ Icon thương hiệu & Favicon trên thanh Tab trình duyệt:
+    - Thư mục lưu trữ: assets/icons/
+    - Cho phép tải ảnh Icon mới lên lưu vĩnh viễn vào assets/icons/ để tái sử dụng lâu dài.
+    - Cho phép Admin chọn đổi thủ công giữa các icon trong assets/icons/ hoặc nhập đường dẫn thủ công.
+    """
+    import base64
+    import shutil
+    import re
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    icons_dir = os.path.join(base_dir, "assets", "icons")
+    os.makedirs(icons_dir, exist_ok=True)
+    active_meta_path = os.path.join(icons_dir, "active_icon.json")
+    main_icon_path = os.path.join(icons_dir, "icon.png")
+
+    # Đảm bảo luôn có bản sao lưu icon_original_default.png trong thư mục assets/icons/ để Admin đổi lại bất cứ lúc nào
+    backup_default_path = os.path.join(icons_dir, "icon_nvidia_default.png")
+    if os.path.isfile(main_icon_path) and not os.path.isfile(backup_default_path):
+        try:
+            shutil.copy2(main_icon_path, backup_default_path)
+        except Exception:
+            pass
+
+    active_filename = "icon.png"
+    if os.path.isfile(active_meta_path):
+        try:
+            with open(active_meta_path, "r", encoding="utf-8") as mf:
+                active_filename = os.path.basename(json.load(mf).get("active_filename") or "icon.png")
+        except Exception:
+            pass
+
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        action = (data.get("action") or "select").strip().lower()
+
+        # 1. Tải ảnh Icon mới lên và lưu vĩnh viễn vào thư mục assets/icons/
+        if action == "upload":
+            raw_b64 = str(data.get("image_base64") or "").strip()
+            raw_name = str(data.get("filename") or f"icon_{int(time.time())}.png").strip()
+            clean_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", os.path.basename(raw_name))
+            if not clean_name.lower().endswith((".png", ".webp", ".jpg", ".jpeg", ".ico", ".svg")):
+                clean_name += ".png"
+            if clean_name.lower() == "icon.png":
+                clean_name = f"icon_uploaded_{int(time.time())}.png"
+
+            if "," in raw_b64:
+                raw_b64 = raw_b64.split(",", 1)[1]
+            try:
+                img_bytes = base64.b64decode(raw_b64)
+                saved_path = os.path.join(icons_dir, clean_name)
+                with open(saved_path, "wb") as wf:
+                    wf.write(img_bytes)
+                # Đồng bộ sang icon.png để áp dụng ngay cho cả Header & Favicon thanh Tab
+                shutil.copy2(saved_path, main_icon_path)
+                active_filename = clean_name
+                with open(active_meta_path, "w", encoding="utf-8") as mf:
+                    json.dump({"active_filename": active_filename, "updated_at": int(time.time())}, mf, ensure_ascii=False)
+            except Exception as ex:
+                return jsonify({"error": f"Không thể lưu tệp icon: {ex}"}), 400
+
+        # 2. Chọn hoặc nhập thủ công tên tệp icon có sẵn trong thư mục assets/icons/
+        elif action == "select":
+            req_file = str(data.get("filename") or "").strip()
+            req_file = os.path.basename(req_file.replace("/assets/icons/", ""))
+            candidate_path = os.path.join(icons_dir, req_file)
+            if not req_file or not os.path.isfile(candidate_path):
+                return jsonify({"error": f"Không tìm thấy tệp [{req_file}] trong thư mục assets/icons/!"}), 404
+            try:
+                if os.path.abspath(candidate_path) != os.path.abspath(main_icon_path):
+                    shutil.copy2(candidate_path, main_icon_path)
+                active_filename = req_file
+                with open(active_meta_path, "w", encoding="utf-8") as mf:
+                    json.dump({"active_filename": active_filename, "updated_at": int(time.time())}, mf, ensure_ascii=False)
+            except Exception as ex:
+                return jsonify({"error": f"Lỗi khi kích hoạt icon: {ex}"}), 400
+
+    # Quét toàn bộ các tệp icon hiện có trong thư mục assets/icons/
+    valid_exts = (".png", ".webp", ".jpg", ".jpeg", ".ico", ".svg")
+    icons_list = []
+    for fname in sorted(os.listdir(icons_dir)):
+        if fname.lower().endswith(valid_exts):
+            fpath = os.path.join(icons_dir, fname)
+            if os.path.isfile(fpath):
+                size_kb = round(os.path.getsize(fpath) / 1024.0, 1)
+                icons_list.append({
+                    "filename": fname,
+                    "url": f"/assets/icons/{fname}",
+                    "size_kb": size_kb,
+                    "is_active": (fname == active_filename)
+                })
+
+    return jsonify({
+        "ok": True,
+        "folder_relative": "assets/icons/",
+        "folder_absolute": icons_dir,
+        "active_filename": active_filename,
+        "active_url": f"/assets/icons/icon.png?v={int(time.time())}",
+        "icons": icons_list,
+        "message": f"🖼️ Đã áp dụng Icon [{active_filename}] từ thư mục [assets/icons/] cho toàn bộ Header & Thanh Tab trình duyệt!"
+    }), 200
+
+
 @bp.before_app_request
 def capture_server_request_start():
     import urllib.parse
+    from flask import Response
     request._nvx_start_ts = time.perf_counter()
     _WAF_STATS_RUNTIME["inspected_requests"] += 1
 
@@ -242,9 +903,10 @@ def capture_server_request_start():
 
         req_path = request.path or "/"
 
+        # Trả về trực tiếp ảnh PNG Logo cho thanh Tab trình duyệt (Favicon) thay vì chữ N cũ
         if req_path == "/favicon.ico":
-            svg_ico = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#76b900'/><text x='50%' y='72%' font-size='42' text-anchor='middle' fill='#0b0f19' font-family='Arial' font-weight='900'>N</text></svg>"
-            return current_app.response_class(svg_ico, mimetype="image/svg+xml")
+            return _serve_png_favicon_from_icons_dir()
+
         if req_path == "/.well-known/appspecific/com.chrome.devtools.json" or req_path.startswith("/socket.io"):
             return jsonify({"ok": True}), 200
 
@@ -311,7 +973,7 @@ def capture_server_request_start():
                 "security_code": "SEC-01-RATE-LIMIT"
             }), 429
 
-        # 4. KIỂM TRA ĐƯỜNG DẪN TRÌNH DUYỆT TRỰC TIẾP: Nếu gõ sai link (/ser, /services, /services/hom...) -> Trả về ngay core/error.html
+        # 4. KIỂM TRA ĐƯỜNG DẪN TRÌNH DUYỆT TRỰC TIẾP: Nếu gõ sai link (/servi, /ser, /services/hom...) -> Trả về ngay core/error.html
         if request.method == "GET" and not req_path.startswith(("/api/", "/socket.io", "/assets/", "/.well-known")):
             if req_path not in ("/", "/favicon.ico"):
                 is_asset_ext = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".woff", ".ttf", ".json", ".txt", ".csv"))

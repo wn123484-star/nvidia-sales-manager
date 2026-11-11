@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kênh Người Bán &amp; Đầu Tư Kinh Doanh Nivida — Mở Gian Hàng Chính Hãng</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/core/global.css">
-    <link rel="stylesheet" href="/services/auth/auth.css">
-</head>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="/core/global.css">
+        <link rel="stylesheet" href="/services/auth/auth.css">
+        <script src="https://accounts.google.com/gsi/client" async defer></script>
+    </head>
 <body class="auth-panoramic-page">
     <!-- CANVAS TOÀN CẢNH 3D TÀI CHÍNH, BỤC DOANH THU, KIỆN HÀNG & TỜ TIỀN RƠI -->
     <canvas id="sellerSceneryCanvas"></canvas>
@@ -99,14 +100,12 @@
                                 <span class="small text-muted" style="font-size: 11px;">Hoặc đăng nhập Đối tác qua</span>
                                 <hr class="flex-grow-1 border-secondary opacity-25 m-0">
                             </div>
+                            <!-- Nút Google OAuth 2.0 chính chủ dành cho Đối tác / Kênh Người Bán -->
+                            <div id="sellerGoogleSignInBtnContainer" class="d-flex justify-content-center mb-2"></div>
                             <div class="d-flex gap-2 mb-2">
-                                <button type="button" class="social-login-btn" onclick="triggerSellerSocialAuth('google')">
+                                <button type="button" id="btnSellerCustomGoogleLogin" class="social-login-btn w-100 py-2" onclick="triggerSellerSocialAuth('google')">
                                     <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-                                    <span>Đối tác Google</span>
-                                </button>
-                                <button type="button" class="social-login-btn" onclick="triggerSellerSocialAuth('facebook')">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-                                    <span>Đối tác Facebook</span>
+                                    <span>Đăng nhập Kênh Người Bán bằng Google</span>
                                 </button>
                             </div>
                         </div>
@@ -299,20 +298,107 @@
             setTimeout(() => { window.location.href = '/services/seller/seller-dashboard.html'; }, 550);
         }
 
-        async function triggerSellerSocialAuth(provider) {
-            const pTitle = provider === 'facebook' ? 'Facebook' : (provider === 'apple' ? 'Apple ID' : 'Google');
-            const defMail = provider === 'facebook' ? 'shop.partner@facebook.com' : (provider === 'apple' ? 'shop.partner@icloud.com' : 'shop.partner@gmail.com');
-            const email = prompt(`Đăng nhập Đối tác Bán hàng qua ${pTitle}\nNhập Email ${pTitle} của Gian hàng:`, defMail);
+        let __sellerGoogleClientId = '';
+
+        function isSellerOriginAllowedForGoogleGsi() {
+            const host = (window.location.hostname || '').toLowerCase();
+            return (host === 'localhost' || host.endsWith('.castle-tech.cloud') || host === 'castle-tech.cloud');
+        }
+
+        async function handleSellerGoogleCredentialResponse(response) {
+            if (!response || !response.credential) return;
+            try {
+                const res = await fetch('/api/auth/social-login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        provider: 'google',
+                        credential: response.credential,
+                        role: 'seller'
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showSellerBanner(data.error || 'Không thể đăng nhập Gian hàng bằng Google!', true);
+                    return;
+                }
+                setAuthUser(data.user);
+                showSellerBanner(data.message || 'Đăng nhập Kênh Người Bán thành công!', false);
+                if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+                setTimeout(() => { window.location.href = '/services/seller/seller-dashboard.html'; }, 480);
+            } catch (err) {
+                showSellerBanner('Lỗi kết nối máy chủ khi xác thực Google!', true);
+            }
+        }
+        window.handleSellerGoogleCredentialResponse = handleSellerGoogleCredentialResponse;
+
+        async function initSellerGoogleOAuthClient() {
+            const container = document.getElementById('sellerGoogleSignInBtnContainer');
+            const customBtn = document.getElementById('btnSellerCustomGoogleLogin');
+            try {
+                const res = await fetch('/api/auth/google-config');
+                if (!res.ok) return;
+                const data = await res.json();
+                __sellerGoogleClientId = data.google_client_id || '';
+
+                if (data.is_configured && isSellerOriginAllowedForGoogleGsi()) {
+                    let retries = 0;
+                    const tryRenderSellerGsi = () => {
+                        if (window.google && window.google.accounts && window.google.accounts.id) {
+                            window.google.accounts.id.initialize({
+                                client_id: __sellerGoogleClientId,
+                                callback: handleSellerGoogleCredentialResponse
+                            });
+                            if (container) {
+                                window.google.accounts.id.renderButton(container, {
+                                    theme: 'filled_black',
+                                    size: 'large',
+                                    shape: 'rectangular',
+                                    width: 390,
+                                    text: 'continue_with'
+                                });
+                                if (customBtn) customBtn.classList.add('d-none');
+                            }
+                        } else if (retries < 15) {
+                            retries++;
+                            setTimeout(tryRenderSellerGsi, 200);
+                        }
+                    };
+                    tryRenderSellerGsi();
+                } else if (container) {
+                    container.innerHTML = '';
+                    if (customBtn) customBtn.classList.remove('d-none');
+                }
+            } catch (e) {}
+        }
+
+        async function triggerSellerSocialAuth(provider = 'google') {
+            if (__sellerGoogleClientId && isSellerOriginAllowedForGoogleGsi() && window.google && window.google.accounts && window.google.accounts.id) {
+                window.google.accounts.id.prompt();
+                return;
+            }
+            const email = prompt('Đăng nhập Đối tác Bán hàng qua Google\nBước 1: Nhập Email Google của Gian hàng:', 'hungnguyendva@gmail.com');
             if (!email || !email.includes('@')) return;
+            const defName = email.toLowerCase().startsWith('hungnguyen') ? 'William' : email.split('@')[0].replace('.', ' ').toUpperCase();
+            const fullName = prompt('Bước 2: Nhập Tên hiển thị Chủ Gian hàng (VD: William):', defName) || defName;
+
             const res = await fetch('/api/auth/social-login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ provider, email: email.trim(), role: 'seller' })
+                body: JSON.stringify({
+                    provider: 'google',
+                    email: email.trim(),
+                    full_name: fullName.trim(),
+                    role: 'seller'
+                })
             });
             const data = await res.json();
             if (res.ok && data.user) {
                 setAuthUser(data.user);
-                window.location.href = '/services/seller/seller-dashboard.html';
+                showSellerBanner(data.message, false);
+                setTimeout(() => { window.location.href = '/services/seller/seller-dashboard.html'; }, 480);
+            } else {
+                showSellerBanner(data.error || 'Không thể đăng nhập Gian hàng!', true);
             }
         }
 
@@ -721,6 +807,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             selectNextSellerSceneOnReload();
             initSellerPanoramicCanvas();
+            initSellerGoogleOAuthClient();
         });
     </script>
 </body>

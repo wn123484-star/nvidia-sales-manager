@@ -879,6 +879,14 @@ function loadFacebookSdkIfConfigured(fbAppId) {
     document.head.appendChild(js);
 }
 
+function isCurrentOriginAllowedForGoogleGsi() {
+    const host = (window.location.hostname || '').toLowerCase();
+    if (host === 'localhost' || host.endsWith('.castle-tech.cloud') || host === 'castle-tech.cloud') {
+        return true;
+    }
+    return false;
+}
+
 async function initGoogleOAuthClient() {
     const container = document.getElementById('googleSignInBtnContainer');
     const customGoogleBtn = document.getElementById('btnCustomGoogleLogin');
@@ -887,11 +895,6 @@ async function initGoogleOAuthClient() {
         if (!res.ok) return;
         const data = await res.json();
         __configuredGoogleClientId = data.google_client_id || '';
-        __configuredFacebookAppId = data.facebook_app_id || '';
-
-        if (__configuredFacebookAppId) {
-            loadFacebookSdkIfConfigured(__configuredFacebookAppId);
-        }
 
         if (data.is_configured && isCurrentOriginAllowedForGoogleGsi()) {
             let retries = 0;
@@ -906,10 +909,9 @@ async function initGoogleOAuthClient() {
                             theme: 'filled_black',
                             size: 'large',
                             shape: 'rectangular',
-                            width: 380,
+                            width: 390,
                             text: 'continue_with'
                         });
-                        /* Ẩn nút Google tự vẽ bên dưới để không bị thừa 2 nút Google */
                         if (customGoogleBtn) customGoogleBtn.classList.add('d-none');
                     }
                 } else if (retries < 15) {
@@ -946,58 +948,27 @@ async function handleGoogleCredentialResponse(response) {
 }
 window.handleGoogleCredentialResponse = handleGoogleCredentialResponse;
 
-async function triggerSocialLoginFlow(provider) {
-    /* 1. Nếu bấm Google và đã có Google GSI */
-    if (provider === 'google' && __configuredGoogleClientId && isCurrentOriginAllowedForGoogleGsi() && window.google && window.google.accounts && window.google.accounts.id) {
+async function triggerSocialLoginFlow(provider = 'google') {
+    if (__configuredGoogleClientId && isCurrentOriginAllowedForGoogleGsi() && window.google && window.google.accounts && window.google.accounts.id) {
         window.google.accounts.id.prompt();
         return;
     }
 
-    /* 2. Nếu bấm Facebook và đã cấu hình FACEBOOK_APP_ID trong .env -> Mở Popup Facebook OAuth thật */
-    if (provider === 'facebook' && __configuredFacebookAppId && window.FB && typeof window.FB.login === 'function') {
-        window.FB.login((response) => {
-            if (response && response.authResponse && response.authResponse.accessToken) {
-                fetch('/api/auth/social-login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        provider: 'facebook',
-                        access_token: response.authResponse.accessToken,
-                        role: 'buyer'
-                    })
-                })
-                    .then(r => r.json().then(d => ({ ok: r.ok, d })))
-                    .then(({ ok, d }) => {
-                        if (ok && d.user) {
-                            setAuthUser(d.user);
-                            showAuthBanner(d.message, 'success');
-                            if (typeof notifyToast === 'function') notifyToast(d.message, 'success');
-                            setTimeout(() => { window.location.href = '/services/home/index.html'; }, 500);
-                        } else {
-                            showAuthBanner(d.error || 'Xác thực Facebook chưa thành công!', 'error');
-                        }
-                    })
-                    .catch(() => {});
-            }
-        }, { scope: 'public_profile,email' });
-        return;
-    }
-
-    /* 3. Chế độ nhập nhanh (Cho phép nhập cả Tên hiển thị và Email) */
-    const providerTitle = provider === 'facebook' ? 'Facebook' : 'Google';
-    const defaultEmail = provider === 'facebook' ? 'william.fb@facebook.com' : 'hungnguyendva@gmail.com';
-    const emailInput = prompt(`Đăng nhập bằng tài khoản ${providerTitle}\nBước 1: Nhập địa chỉ Email ${providerTitle} của bạn:`, defaultEmail);
+    const emailInput = prompt(
+        'Đăng nhập nhanh bằng tài khoản Google\nBước 1: Nhập địa chỉ Email Google của bạn:',
+        'hungnguyendva@gmail.com'
+    );
     if (!emailInput || !emailInput.includes('@')) return;
 
     const defaultName = emailInput.toLowerCase().startsWith('hungnguyen') ? 'William' : emailInput.split('@')[0].replace('.', ' ').toUpperCase();
-    const nameInput = prompt(`Bước 2: Nhập Tên hiển thị của bạn trên sàn (VD: William):`, defaultName) || defaultName;
+    const nameInput = prompt('Bước 2: Nhập Tên hiển thị của bạn trên sàn (VD: William):', defaultName) || defaultName;
 
     try {
         const res = await fetch('/api/auth/social-login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                provider: provider === 'facebook' ? 'facebook' : 'google',
+                provider: 'google',
                 email: emailInput.trim(),
                 full_name: nameInput.trim(),
                 role: 'buyer'
@@ -1010,10 +981,12 @@ async function triggerSocialLoginFlow(provider) {
             if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
             setTimeout(() => { window.location.href = '/services/home/index.html'; }, 500);
         } else {
-            showAuthBanner(data.error || 'Đăng nhập chưa thành công!', 'error');
+            showAuthBanner(data.error || 'Đăng nhập Google chưa thành công!', 'error');
         }
     } catch (e) {}
 }
+window.triggerSocialLoginFlow = triggerSocialLoginFlow;
+window.triggerSocialLoginFlow = triggerSocialLoginFlow;
 window.triggerSocialLoginFlow = triggerSocialLoginFlow;
 window.triggerSocialLoginFlow = triggerSocialLoginFlow;
 window.triggerSocialLoginFlow = triggerSocialLoginFlow;

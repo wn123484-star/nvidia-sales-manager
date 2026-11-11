@@ -333,15 +333,49 @@ function toggleTheme() {
 }
 window.toggleTheme = toggleTheme;
 
-function toggleWebIconMode() {
-    const imgEl = document.getElementById('headerBrandLogoImg');
+function syncBrowserTabFaviconPng(customIconUrl = '') {
+    const iconHref = customIconUrl || localStorage.getItem('nvx_active_brand_icon_url') || '/assets/icons/icon.png';
+    if (customIconUrl) {
+        localStorage.setItem('nvx_active_brand_icon_url', customIconUrl);
+    }
+    const head = document.head || document.getElementsByTagName('head')[0];
+    if (head) {
+        document.querySelectorAll("link[rel*='icon']").forEach(el => el.remove());
+        const link1 = document.createElement('link');
+        link1.rel = 'icon';
+        link1.type = 'image/png';
+        link1.href = iconHref;
+        head.appendChild(link1);
+
+        const link2 = document.createElement('link');
+        link2.rel = 'shortcut icon';
+        link2.type = 'image/png';
+        link2.href = iconHref;
+        head.appendChild(link2);
+    }
+    const hdrImg = document.getElementById('headerBrandLogoImg');
+    if (hdrImg) {
+        hdrImg.src = iconHref;
+        hdrImg.classList.remove('d-none');
+    }
     const nBox = document.getElementById('headerBrandNBox');
-    if (!imgEl || !nBox) return;
-    const hideImg = !imgEl.classList.contains('d-none');
-    imgEl.classList.toggle('d-none', hideImg);
-    nBox.classList.toggle('d-none', !hideImg);
-    localStorage.setItem('nvx_use_web_icon', hideImg ? '0' : '1');
+    if (nBox) {
+        nBox.classList.add('d-none');
+    }
 }
+window.syncBrowserTabFaviconPng = syncBrowserTabFaviconPng;
+
+function toggleWebIconMode() {
+    localStorage.setItem('nvx_use_web_icon', '1');
+    const freshUrl = `/assets/icons/icon.png?v=${Date.now()}`;
+    syncBrowserTabFaviconPng(freshUrl);
+    if (typeof notifyToast === 'function') {
+        notifyToast('🖼️ Đã đồng bộ Icon Logo PNG (assets/icons/icon.png) trên cả Header và Thanh Tab trình duyệt!', 'info');
+    }
+}
+window.toggleWebIconMode = toggleWebIconMode;
+
+setTimeout(() => syncBrowserTabFaviconPng(), 50);
 window.toggleWebIconMode = toggleWebIconMode;
 
 function initSeasonalAnimatedCanvas(skinKey) {

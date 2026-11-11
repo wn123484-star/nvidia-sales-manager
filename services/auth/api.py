@@ -197,29 +197,127 @@ def get_google_oauth_config():
     env_map = pool["env_map"]
     db_cfg = pool["db_cfg"]
     client_id = (env_map.get("GOOGLE_CLIENT_ID") or db_cfg.get("google_client_id") or "").strip()
-    fb_app_id = (env_map.get("FACEBOOK_APP_ID") or db_cfg.get("facebook_app_id") or "").strip()
     is_valid_cid = bool(client_id and ".apps.googleusercontent.com" in client_id and "YOUR_" not in client_id)
-    is_valid_fb = bool(fb_app_id and len(fb_app_id) >= 6 and "YOUR_" not in fb_app_id)
     return jsonify({
         "ok": True,
         "google_client_id": client_id if is_valid_cid else "",
-        "facebook_app_id": fb_app_id if is_valid_fb else "",
         "is_configured": is_valid_cid,
-        "is_facebook_configured": is_valid_fb,
-        "supported_providers": ["google", "facebook"]
+        "supported_providers": ["google"]
     }), 200
+
+
+@bp.route("/facebook/callback", methods=["GET"])
+def handle_facebook_oauth_redirect_callback():
+    """
+    Hỗ trợ luồng chuyển hướng OAuth 2.0 trực tiếp từ Facebook (?code=...)
+    """
+    import urllib.parse
+    from flask import Response
+    ensure_auth_security_schema()
+    code = (request.args.get("code") or "").strip()
+    role = "seller" if request.args.get("state") == "seller" else "buyer"
+
+    from services.admin_dispute.api import load_env_and_ai_pool
+    pool = load_env_and_ai_pool()
+    em = pool["env_map"]
+    db_cfg = pool["db_cfg"]
+    fb_app_id = (em.get("FACEBOOK_APP_ID") or db_cfg.get("facebook_app_id") or "").strip()
+    fb_secret = (em.get("FACEBOOK_APP_SECRET") or db_cfg.get("facebook_app_secret") or "").strip()
+
+    if not code or not fb_app_id or not fb_secret:
+        return Response("<script>window.location.href='/services/auth/auth.html';</script>", mimetype="text/html")
+
+    try:
+        redirect_uri = request.base_url
+        if request.headers.get("X-Forwarded-Proto") == "https" and redirect_uri.startswith("http://"):
+            redirect_uri = "https://" + redirect_uri[7:]
+        token_url = (
+            f"https://graph.facebook.com/v19.0/oauth/access_token?"
+            f"client_id={urllib.parse.quote(fb_app_id)}"
+            f"&redirect_uri={urllib.parse.quote(redirect_uri)}"
+            f"&client_secret={urllib.parse.quote(fb_secret)}"
+            f"&code={urllib.parse.quote(code)}"
+        )
+        req = urllib.request.Request(token_url, method="GET")
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            tok_data = json.loads(resp.read().decode("utf-8"))
+        access_token = tok_data.get("access_token") or ""
+
+        me_url = f"https://graph.facebook.com/me?fields=id,name,email,picture.type(large)&access_token={urllib.parse.quote(access_token)}"
+        req_me = urllib.request.Request(me_url, method="GET")
+        with urllib.request.urlopen(req_me, timeout=8) as resp_me:
+            fb_user = json.loads(resp_me.read().decode("utf-8"))
+
+        fb_id = str(fb_user.get("id") or "").strip()
+        social_name = (fb_user.get("name") or "Thành Viên Facebook").strip()
+        social_email = (fb_user.get("email") or f"fb_{fb_id}@facebook.com").strip().lower()
+        social_sub = f"facebook_{fb_id}"
+        social_pic = (((fb_user.get("picture") or {}).get("data") or {}).get("url") or "").strip()
+
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM users WHERE LOWER(COALESCE(email, '')) = LOWER(?) OR google_sub_id = ? LIMIT 1", (social_email, social_sub))
+        row = cursor.fetchone()
+        if row:
+            uid = row["id"]
+            cursor.execute(
+                "UPDATE users SET google_sub_id = ?, full_name = ?, avatar_url = COALESCE(NULLIF(?, ''), avatar_url) WHERE id = ?",
+                (social_sub, social_name, social_pic, uid)
+            )
+            conn.commit()
+            cursor.execute("SELECT * FROM users WHERE id = ?", (uid,))
+            user = dict(cursor.fetchone())
+        else:
+            base_uname = social_email.split("@")[0].replace(".", "_")
+            pw_hash = hash_text_sha256(social_sub)
+            ans_hash = hash_text_sha256("nvidia")
+            cursor.execute(
+                """
+                INSERT INTO users (
+                    username, password, password_hash, full_name, email, phone,
+                    role, security_question, security_answer_hash, google_sub_id, avatar_url,
+                    two_factor_enabled, coins, spins_left
+                ) VALUES (?, 'SOCIAL_AUTH', ?, ?, ?, '0988777666', ?, ?, ?, ?, ?, 1, 25000, 3)
+                """,
+                (base_uname, pw_hash, social_name, social_email, role, DEFAULT_SECURITY_QUESTIONS[0], ans_hash, social_sub, social_pic)
+            )
+            new_uid = cursor.lastrowid
+            conn.commit()
+            cursor.execute("SELECT * FROM users WHERE id = ?", (new_uid,))
+            user = dict(cursor.fetchone())
+        conn.close()
+
+        session["user_id"] = user["id"]
+        safe_user_json = json.dumps(sanitize_user_payload(user), ensure_ascii=False)
+        dest_url = "/services/seller/seller-dashboard.html" if user.get("role") == "seller" else "/services/home/index.html"
+        html_out = f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Đang đăng nhập Facebook...</title></head>
+        <body style="background:#090d16;color:#a3e635;font-family:sans-serif;text-align:center;padding-top:20vh;">
+        <h4>🎉 Đã xác thực Facebook thành công cho {social_name}! Đang chuyển hướng...</h4>
+        <script>
+            const u = {safe_user_json};
+            localStorage.setItem('nvx_explicit_login', '1');
+            localStorage.setItem('nvidia_user', JSON.stringify(u));
+            localStorage.setItem('auth_user', JSON.stringify(u));
+            window.location.replace('{dest_url}');
+        </script></body></html>"""
+        return Response(html_out, mimetype="text/html")
+    except Exception as ex:
+        return Response(f"<script>alert('Lỗi xác thực Facebook: {ex}'); window.location.href='/services/auth/auth.html';</script>", mimetype="text/html")
 
 
 @bp.route("/google-login", methods=["POST"])
 @bp.route("/social-login", methods=["POST"])
 def handle_social_and_google_login():
+    """
+    Xác thực Google OAuth 2.0 đồng bộ cho cả Khách Mua Hàng (buyer) và Kênh Người Bán (seller):
+    - Giải mã JWT credential từ Google GSI để lấy chính xác Tên hiển thị Gmail (`name`, VD: "William") và ảnh đại diện (`picture`).
+    - Nếu đăng nhập từ trang Kênh Người Bán (`role == 'seller'`), tự động kích hoạt quyền `seller` và khởi tạo tên Gian hàng nếu tài khoản trước đó mới chỉ là `buyer`.
+    """
     import urllib.parse
     ensure_auth_security_schema()
     data = request.get_json(silent=True) or {}
-    provider = (data.get("provider") or "google").strip().lower()
-    target_role = "seller" if (data.get("role") == "seller") else "buyer"
+    target_role = "seller" if (str(data.get("role") or "").strip().lower() == "seller") else "buyer"
     id_token_jwt = (data.get("credential") or data.get("id_token") or "").strip()
-    fb_access_token = (data.get("access_token") or "").strip()
 
     from services.admin_dispute.api import load_env_and_ai_pool
     pool = load_env_and_ai_pool()
@@ -230,7 +328,7 @@ def handle_social_and_google_login():
     social_sub = ""
     social_pic = ""
 
-    # 1. Xác thực qua Google JWT Token (Lấy chính xác Tên hiển thị Gmail `name`, VD: "William")
+    # 1. Xác thực qua Google JWT Token chính chủ
     if id_token_jwt:
         verified_payload = None
         try:
@@ -248,7 +346,7 @@ def handle_social_and_google_login():
                 with urllib.request.urlopen(req, timeout=6) as resp:
                     verified_payload = json.loads(resp.read().decode("utf-8"))
             except Exception as ex:
-                return jsonify({"error": f"Xác thực Google không hợp lệ: {ex}"}), 401
+                return jsonify({"error": f"Xác thực Google OAuth không hợp lệ: {ex}"}), 401
 
         if verified_payload:
             social_email = (verified_payload.get("email") or "").strip().lower()
@@ -260,31 +358,16 @@ def handle_social_and_google_login():
             social_sub = str(verified_payload.get("sub") or "").strip()
             social_pic = (verified_payload.get("picture") or "").strip()
 
-    # 2. Xác thực qua Facebook Access Token (Graph API) khi có FACEBOOK_APP_ID
-    elif fb_access_token:
-        try:
-            fb_url = f"https://graph.facebook.com/me?fields=id,name,email,picture.type(large)&access_token={urllib.parse.quote(fb_access_token)}"
-            req = urllib.request.Request(fb_url, method="GET")
-            with urllib.request.urlopen(req, timeout=6) as resp:
-                fb_data = json.loads(resp.read().decode("utf-8"))
-            fb_id = str(fb_data.get("id") or "").strip()
-            social_name = (fb_data.get("name") or "Thành Viên Facebook").strip()
-            social_email = (fb_data.get("email") or f"fb_{fb_id}@facebook.com").strip().lower()
-            social_sub = f"facebook_{fb_id}"
-            social_pic = (((fb_data.get("picture") or {}).get("data") or {}).get("url") or "").strip()
-        except Exception as ex:
-            return jsonify({"error": f"Xác thực Facebook OAuth không hợp lệ: {ex}"}), 401
-
-    # 3. Chế độ nhập nhanh dự phòng
+    # 2. Chế độ đăng nhập nhanh dự phòng (khi chạy trên IP 127.0.0.1 mà Google GSI chặn origin)
     else:
         social_email = str(data.get("email") or data.get("dev_quick_google_email") or "").strip().lower()
         social_name = str(data.get("full_name") or data.get("display_name") or data.get("dev_quick_google_name") or "").strip()
         if not social_name and social_email:
-            social_name = social_email.split("@")[0].replace(".", " ").title()
-        social_sub = f"{provider}_" + hashlib.md5(social_email.encode("utf-8")).hexdigest()[:12]
+            social_name = "William" if social_email.startswith("hungnguyen") else social_email.split("@")[0].replace(".", " ").title()
+        social_sub = "google_" + hashlib.md5(social_email.encode("utf-8")).hexdigest()[:12]
 
     if not social_email or "@" not in social_email:
-        return jsonify({"error": "Vui lòng chọn tài khoản có địa chỉ Email hợp lệ!"}), 400
+        return jsonify({"error": "Vui lòng chọn tài khoản Google có địa chỉ Email hợp lệ!"}), 400
 
     conn = get_db()
     cursor = conn.cursor()
@@ -292,17 +375,39 @@ def handle_social_and_google_login():
     row = cursor.fetchone()
 
     if row:
-        user_id = row["id"]
-        # Luôn cập nhật full_name bằng Tên hiển thị thật từ Gmail/Facebook (VD: "William") thay vì giữ tên cắt từ email cũ
+        existing_user = dict(row)
+        user_id = existing_user["id"]
+        current_role = (existing_user.get("role") or "buyer").strip().lower()
+
+        # Nếu đăng nhập tại Kênh Người Bán (target_role == 'seller'), nâng cấp tài khoản buyer lên seller (giữ nguyên nếu là admin)
+        updated_role = current_role
+        if target_role == "seller" and current_role not in ("seller", "admin"):
+            updated_role = "seller"
+
+        default_shop_name = existing_user.get("store_name") or existing_user.get("company_name") or ""
+        if target_role == "seller" and not default_shop_name:
+            default_shop_name = f"{social_name} Official Store"
+
         cursor.execute(
             """
             UPDATE users
             SET google_sub_id = ?,
                 full_name = CASE WHEN ? != '' THEN ? ELSE full_name END,
-                avatar_url = CASE WHEN ? != '' THEN ? ELSE avatar_url END
+                avatar_url = CASE WHEN ? != '' THEN ? ELSE avatar_url END,
+                role = ?,
+                store_name = CASE WHEN ? != '' AND COALESCE(store_name, '') = '' THEN ? ELSE store_name END,
+                company_name = CASE WHEN ? != '' AND COALESCE(company_name, '') = '' THEN ? ELSE company_name END
             WHERE id = ?
             """,
-            (social_sub, social_name, social_name, social_pic, social_pic, user_id)
+            (
+                social_sub,
+                social_name, social_name,
+                social_pic, social_pic,
+                updated_role,
+                default_shop_name, default_shop_name,
+                default_shop_name, default_shop_name,
+                user_id
+            )
         )
         conn.commit()
         cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
@@ -312,7 +417,7 @@ def handle_social_and_google_login():
         cursor.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (base_uname,))
         if cursor.fetchone():
             base_uname = f"{base_uname}_{random.randint(100, 999)}"
-        pw_hash = hash_text_sha256(social_sub or "social_login")
+        pw_hash = hash_text_sha256(social_sub or "google_login")
         ans_hash = hash_text_sha256("nvidia")
         shop_title = f"{social_name} Official Store" if target_role == "seller" else ""
         cursor.execute(
@@ -321,7 +426,7 @@ def handle_social_and_google_login():
                 username, password, password_hash, full_name, email, phone,
                 role, company_name, store_name, security_question, security_answer_hash, google_sub_id, avatar_url,
                 two_factor_enabled, coins, spins_left
-            ) VALUES (?, 'SOCIAL_AUTH', ?, ?, ?, '0988777666', ?, ?, ?, ?, ?, ?, ?, 1, 25000, 3)
+            ) VALUES (?, 'GOOGLE_AUTH', ?, ?, ?, '0988777666', ?, ?, ?, ?, ?, ?, ?, 1, 25000, 3)
             """,
             (base_uname, pw_hash, social_name, social_email, target_role, shop_title, shop_title, DEFAULT_SECURITY_QUESTIONS[0], ans_hash, social_sub, social_pic)
         )
@@ -333,10 +438,10 @@ def handle_social_and_google_login():
     conn.close()
     session["user_id"] = user["id"]
     safe_user = sanitize_user_payload(user)
-    provider_label = "Facebook" if provider == "facebook" else "Google"
+    portal_label = "Kênh Người Bán" if target_role == "seller" else "Nivida Store"
     return jsonify({
         "ok": True,
-        "message": f"🎉 Chào mừng {safe_user.get('full_name') or safe_user.get('username')} đã đăng nhập qua {provider_label}!",
+        "message": f"🎉 Chào mừng {safe_user.get('full_name') or safe_user.get('username')} đã đăng nhập {portal_label} qua Google!",
         "user": safe_user
     }), 200
 

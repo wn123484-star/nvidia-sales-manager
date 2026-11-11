@@ -370,3 +370,34 @@ async function submitNewArbitrationCase(e) {
 window.submitNewArbitrationCase = submitNewArbitrationCase;
 
 document.addEventListener('DOMContentLoaded', loadArbitrationCourtCases);
+
+async function submitCourtEvidence() {
+    if (!__activeCaseId) return;
+    const roleEl = document.getElementById('evSenderRole');
+    const typeEl = document.getElementById('evTypeSelect');
+    const urlEl = document.getElementById('evFileUrlInput');
+    const descEl = document.getElementById('evStatementInput');
+
+    const payload = {
+        sender_role: roleEl ? roleEl.value : 'buyer',
+        evidence_type: typeEl ? typeEl.value : 'video_unbox',
+        file_url: urlEl ? urlEl.value.trim() : '',
+        statement: descEl ? descEl.value.trim() : ''
+    };
+    if (!payload.statement) {
+        if (typeof notifyToast === 'function') notifyToast('Vui lòng nhập nội dung giải trình / mô tả bằng chứng!', 'warning');
+        return;
+    }
+
+    try {
+        const res = await fetch(`/api/admin-dispute/court/case/${__activeCaseId}/evidence`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (res.ok) {
+            if (descEl) descEl.value = '';
+            if (urlEl) urlEl.value = '';
+            if (typeof notifyToast === 'function') notifyToast(data.message || 'Đã nộp chứng cứ lên Tòa án Trọng tài!', 'success');
+            await selectCourtCase(__activeCaseId);
+        }
+    } catch (e) {}
+}
+window.submitCourtEvidence = submitCourtEvidence;
