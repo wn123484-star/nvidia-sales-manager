@@ -1,3615 +1,573 @@
-import os
-import time
-import json
-from datetime import datetime
-from flask import Blueprint, request, jsonify, session, g
-from werkzeug.security import generate_password_hash
-from database.db_manager import get_db, query_db, execute_db
-from services.settings import api as _self_ref
-
-bp = Blueprint("settings_service", __name__)
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DATA_JSON_DIR = os.path.join(BASE_DIR, "data_json")
-LOGS_DIR = os.path.join(BASE_DIR, "logs")
-SERVER_LOG_FILE = os.path.join(LOGS_DIR, "web_server.log")
-
-SERVER_LOG_BUFFER = []
-SERVER_LOG_COUNTER = 0
-
-
-_WAF_RATE_TRACKER = {}
-_WAF_STATS_RUNTIME = {
-    "inspected_requests": 0,
-    "blocked_ddos_spam": 0,
-    "blocked_sqli_xss": 0,
-    "blocked_path_traversal": 0,
-    "hmac_signed_responses": 0
-}
-
-
-_WAF_RATE_TRACKER = {}
-_WAF_STATS_RUNTIME = {
-    "inspected_requests": 0,
-    "blocked_ddos_spam": 0,
-    "blocked_sqli_xss": 0,
-    "blocked_path_traversal": 0,
-    "hmac_signed_responses": 0
-}
-
-
-def _build_pretty_error_response(status_code=404, custom_detail=""):
-    from flask import Response
-    req_path = request.path or "/"
-    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
-    if req_path.startswith("/api/") or is_static:
-        if req_path.startswith("/api/"):
-            return jsonify({
-                "ok": False,
-                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
-                "status_code": status_code
-            }), status_code
-        return Response("", status=status_code, mimetype="text/plain")
-
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    err_html_path = os.path.join(base_dir, "core", "error.html")
-    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
-
-    if os.path.isfile(err_html_path):
-        try:
-            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
-                err_html = ef.read()
-            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
-            if "</head>" in err_html:
-                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
-            else:
-                err_html = inject_script + err_html
-            resp = Response(err_html, status=status_code, mimetype="text/html")
-            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-            return resp
-        except Exception:
-            pass
-
-    fallback_html = f"""<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="/core/global.css"></head>
-<body class="bg-dark text-light"><div id="header-placeholder"></div>
-<main class="container py-5 text-center">
-<div class="p-5 rounded-4 border border-success mx-auto" style="max-width:680px;background:rgba(9,14,24,0.92);">
-<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
-<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
-<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
-<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
-</div></main><div id="footer-placeholder"></div>
-<script src="/core/main.js"></script></body></html>"""
-    return Response(fallback_html, status=status_code, mimetype="text/html")
-
-
-def _build_pretty_error_response(status_code=404, custom_detail=""):
-    from flask import Response
-    req_path = request.path or "/"
-    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
-    if req_path.startswith("/api/") or is_static:
-        if req_path.startswith("/api/"):
-            return jsonify({
-                "ok": False,
-                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
-                "status_code": status_code
-            }), status_code
-        return Response("", status=status_code, mimetype="text/plain")
-
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    err_html_path = os.path.join(base_dir, "core", "error.html")
-    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
-
-    if os.path.isfile(err_html_path):
-        try:
-            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
-                err_html = ef.read()
-            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
-            if "</head>" in err_html:
-                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
-            else:
-                err_html = inject_script + err_html
-            resp = Response(err_html, status=status_code, mimetype="text/html")
-            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-            return resp
-        except Exception:
-            pass
-
-    fallback_html = f"""<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="/core/global.css"></head>
-<body class="bg-dark text-light"><div id="header-placeholder"></div>
-<main class="container py-5 text-center">
-<div class="p-5 rounded-4 border border-success mx-auto" style="max-width:680px;background:rgba(9,14,24,0.92);">
-<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
-<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
-<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
-<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
-</div></main><div id="footer-placeholder"></div>
-<script src="/core/main.js"></script></body></html>"""
-    return Response(fallback_html, status=status_code, mimetype="text/html")
-
-
-@bp.app_errorhandler(404)
-def handle_app_level_404(err):
-    return _build_pretty_error_response(404)
-
-
-@bp.app_errorhandler(403)
-def handle_app_level_403(err):
-    return _build_pretty_error_response(403)
-
-
-@bp.app_errorhandler(405)
-def handle_app_level_405(err):
-    return _build_pretty_error_response(405)
-
-
-@bp.app_errorhandler(500)
-def handle_app_level_500(err):
-    return _build_pretty_error_response(500)
-
-
-_WAF_RATE_TRACKER = {}
-_WAF_BLOCKED_IPS = set()
-_WAF_STATS_RUNTIME = {
-    "inspected_requests": 0,
-    "blocked_ddos_spam": 0,
-    "blocked_sqli_xss": 0,
-    "blocked_path_traversal": 0,
-    "hmac_signed_responses": 0,
-    "recovered_exceptions": 0
-}
-
-
-def get_real_client_ip():
-    """
-    Trích xuất IP thực của người dùng khi chạy sau Nginx Reverse Proxy / Cloudflare / Docker Bridge
-    để tránh chặn nhầm IP Gateway nội bộ (127.0.0.1 hoặc 172.17.x.x).
-    """
-    cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
-    if cf_ip:
-        return cf_ip
-    x_real = request.headers.get("X-Real-IP", "").strip()
-    if x_real:
-        return x_real
-    xff = request.headers.get("X-Forwarded-For", "").strip()
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.remote_addr or "127.0.0.1"
-
-
-def _build_pretty_error_response(status_code=404, custom_detail=""):
-    req_path = request.path or "/"
-    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
-    if req_path.startswith("/api/") or is_static:
-        if req_path.startswith("/api/"):
-            return jsonify({
-                "ok": False,
-                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
-                "status_code": status_code
-            }), status_code
-        return "", status_code
-
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    err_html_path = os.path.join(base_dir, "core", "error.html")
-    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
-
-    if os.path.isfile(err_html_path):
-        try:
-            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
-                err_html = ef.read()
-            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
-            if "</head>" in err_html:
-                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
-            else:
-                err_html = inject_script + err_html
-            resp = current_app.response_class(err_html, status=status_code, mimetype="text/html")
-            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-            return resp
-        except Exception:
-            pass
-
-    fallback_html = f"""<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="/core/global.css"></head>
-<body class="bg-dark text-light"><div id="header-placeholder"></div>
-<main class="container py-5 text-center">
-<div class="p-5 rounded-4 border border-success mx-auto" style="max-width:680px;background:rgba(9,14,24,0.92);">
-<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
-<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
-<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
-<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
-</div></main><div id="footer-placeholder"></div>
-<script src="/core/main.js"></script></body></html>"""
-    return current_app.response_class(fallback_html, status=status_code, mimetype="text/html")
-
-
-@bp.app_errorhandler(404)
-def handle_app_level_404(err):
-    return _build_pretty_error_response(404)
-
-
-@bp.app_errorhandler(403)
-def handle_app_level_403(err):
-    return _build_pretty_error_response(403)
-
-
-@bp.app_errorhandler(405)
-def handle_app_level_405(err):
-    return _build_pretty_error_response(405)
-
-
-@bp.app_errorhandler(500)
-def handle_app_level_500(err):
-    return _build_pretty_error_response(500)
-
-
-def _serve_png_favicon_from_icons_dir():
-    from flask import Response, send_file
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    icons_dir = os.path.join(base_dir, "assets", "icons")
-    os.makedirs(icons_dir, exist_ok=True)
-    active_meta_path = os.path.join(icons_dir, "active_icon.json")
-    chosen_file = "icon.png"
-    if os.path.isfile(active_meta_path):
-        try:
-            with open(active_meta_path, "r", encoding="utf-8") as mf:
-                meta = json.load(mf)
-            if meta.get("active_filename"):
-                chosen_file = os.path.basename(meta["active_filename"])
-        except Exception:
-            pass
-    target_path = os.path.join(icons_dir, chosen_file)
-    if not os.path.isfile(target_path):
-        target_path = os.path.join(icons_dir, "icon.png")
-    if os.path.isfile(target_path):
-        resp = send_file(target_path, mimetype="image/png")
-        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-        return resp
-    return Response("", status=204)
-
-
-def _build_pretty_error_response(status_code=404, custom_detail=""):
-    from flask import Response
-    req_path = request.path or "/"
-    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
-    if req_path.startswith("/api/") or is_static:
-        if req_path.startswith("/api/"):
-            return jsonify({
-                "ok": False,
-                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
-                "status_code": status_code
-            }), status_code
-        return Response("", status=status_code, mimetype="text/plain")
-
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    err_html_path = os.path.join(base_dir, "core", "error.html")
-    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
-
-    if os.path.isfile(err_html_path):
-        try:
-            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
-                err_html = ef.read()
-            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
-            if "</head>" in err_html:
-                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
-            else:
-                err_html = inject_script + err_html
-            resp = Response(err_html, status=status_code, mimetype="text/html")
-            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-            return resp
-        except Exception:
-            pass
-
-    fallback_html = f"""<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
-<link rel="icon" type="image/png" href="/assets/icons/icon.png">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="/core/global.css"></head>
-<body class="bg-dark text-light"><div id="header-placeholder"></div>
-<main class="container py-5 text-center">
-<div class="p-5 rounded-4 border border-success mx-auto" style="max-width:680px;background:rgba(9,14,24,0.92);">
-<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
-<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
-<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
-<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
-</div></main><div id="footer-placeholder"></div>
-<script src="/core/main.js"></script></body></html>"""
-    return Response(fallback_html, status=status_code, mimetype="text/html")
-
-
-def _serve_png_favicon_from_icons_dir():
-    from flask import Response, send_file
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    icons_dir = os.path.join(base_dir, "assets", "icons")
-    os.makedirs(icons_dir, exist_ok=True)
-    active_meta_path = os.path.join(icons_dir, "active_icon.json")
-    chosen_file = "icon.png"
-    if os.path.isfile(active_meta_path):
-        try:
-            with open(active_meta_path, "r", encoding="utf-8") as mf:
-                meta = json.load(mf)
-            if meta.get("active_filename"):
-                chosen_file = os.path.basename(meta["active_filename"])
-        except Exception:
-            pass
-    target_path = os.path.join(icons_dir, chosen_file)
-    if not os.path.isfile(target_path):
-        target_path = os.path.join(icons_dir, "icon.png")
-    if os.path.isfile(target_path):
-        resp = send_file(target_path, mimetype="image/png")
-        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-        return resp
-    return Response("", status=204)
-
-
-def _build_pretty_error_response(status_code=404, custom_detail=""):
-    from flask import Response
-    req_path = request.path or "/"
-    is_static = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
-    if req_path.startswith("/api/") or is_static:
-        if req_path.startswith("/api/"):
-            return jsonify({
-                "ok": False,
-                "error": custom_detail or f"Endpoint không tồn tại hoặc gặp ngoại lệ ({status_code}): {req_path}",
-                "status_code": status_code
-            }), status_code
-        return Response("", status=status_code, mimetype="text/plain")
-
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    err_html_path = os.path.join(base_dir, "core", "error.html")
-    safe_path = req_path.replace('"', "&quot;").replace("<", "&lt;")
-
-    if os.path.isfile(err_html_path):
-        try:
-            with open(err_html_path, "r", encoding="utf-8", errors="ignore") as ef:
-                err_html = ef.read()
-            inject_script = f'<script>window.__NVX_ERROR_CODE={status_code};window.__NVX_ERROR_PATH="{safe_path}";</script>'
-            if "</head>" in err_html:
-                err_html = err_html.replace("</head>", inject_script + "\n</head>", 1)
-            else:
-                err_html = inject_script + err_html
-            resp = Response(err_html, status=status_code, mimetype="text/html")
-            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-            return resp
-        except Exception:
-            pass
-
-    fallback_html = f"""<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8"><title>Lỗi {status_code} - Không tìm thấy liên kết</title>
-<link rel="icon" type="image/png" href="/assets/icons/icon.png">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="/core/global.css"></head>
-<body class="bg-dark text-light"><main class="container py-5 text-center">
-<span class="badge bg-warning text-dark mb-2">MÃ NGOẠI LỆ HTTP {status_code}</span>
-<h2 class="fw-bold text-nvidia mb-2">Liên kết [{safe_path}] không tồn tại!</h2>
-<p class="text-light opacity-75 mb-4">{custom_detail or 'Đường dẫn bạn vừa nhập không đúng hoặc đã được chuyển sang địa chỉ mới.'}</p>
-<a href="/services/home/index.html" class="btn btn-nvidia fw-bold px-4 py-2">🏠 Quay Về Trang Chủ</a>
-</main></body></html>"""
-    return Response(fallback_html, status=status_code, mimetype="text/html")
-
-
-@bp.app_errorhandler(Exception)
-def handle_unexpected_runtime_exception(err):
-    from werkzeug.exceptions import HTTPException
-    if isinstance(err, HTTPException):
-        return _build_pretty_error_response(err.code or 404, str(err.description or ""))
-
-    _WAF_STATS_RUNTIME["recovered_exceptions"] += 1
-    err_msg = f"{type(err).__name__}: {str(err)[:180]}"
-    try:
-        conn = get_db()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT INTO tester_telemetry_logs (user_name, page_path, action_type, target_element, error_code, source_file_hint, detail)
-            VALUES ('🛡️ Auto-Recovery Guard', ?, 'RUNTIME_EXCEPTION', ?, 'ERR-500-RECOVERED', 'services/settings/api.py', ?)
-            """,
-            (request.path or "/", type(err).__name__, err_msg)
-        )
-        conn.commit()
-        conn.close()
-    except Exception:
-        pass
-
-    if (request.path or "").startswith("/api/"):
-        return jsonify({
-            "ok": False,
-            "recovered": True,
-            "error": f"Hệ thống đã tự động bắt ngoại lệ an toàn: {err_msg}",
-            "security_code": "SEC-24-EXCEPTION-BOUNDARY"
-        }), 200
-    return _build_pretty_error_response(500, err_msg)
-
-
-@bp.route("/brand-icons", methods=["GET", "POST"])
-def manage_brand_icons_library():
-    import base64
-    import shutil
-    import re
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    icons_dir = os.path.join(base_dir, "assets", "icons")
-    os.makedirs(icons_dir, exist_ok=True)
-    active_meta_path = os.path.join(icons_dir, "active_icon.json")
-    main_icon_path = os.path.join(icons_dir, "icon.png")
-
-    backup_default_path = os.path.join(icons_dir, "icon_nvidia_default.png")
-    if os.path.isfile(main_icon_path) and not os.path.isfile(backup_default_path):
-        try:
-            shutil.copy2(main_icon_path, backup_default_path)
-        except Exception:
-            pass
-
-    active_filename = "icon.png"
-    if os.path.isfile(active_meta_path):
-        try:
-            with open(active_meta_path, "r", encoding="utf-8") as mf:
-                active_filename = os.path.basename(json.load(mf).get("active_filename") or "icon.png")
-        except Exception:
-            pass
-
-    if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-        action = (data.get("action") or "select").strip().lower()
-
-        if action == "upload":
-            raw_b64 = str(data.get("image_base64") or "").strip()
-            raw_name = str(data.get("filename") or f"icon_{int(time.time())}.png").strip()
-            clean_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", os.path.basename(raw_name))
-            if not clean_name.lower().endswith((".png", ".webp", ".jpg", ".jpeg", ".ico", ".svg")):
-                clean_name += ".png"
-            if clean_name.lower() == "icon.png":
-                clean_name = f"icon_uploaded_{int(time.time())}.png"
-
-            if "," in raw_b64:
-                raw_b64 = raw_b64.split(",", 1)[1]
-            try:
-                img_bytes = base64.b64decode(raw_b64)
-                saved_path = os.path.join(icons_dir, clean_name)
-                with open(saved_path, "wb") as wf:
-                    wf.write(img_bytes)
-                shutil.copy2(saved_path, main_icon_path)
-                active_filename = clean_name
-                with open(active_meta_path, "w", encoding="utf-8") as mf:
-                    json.dump({"active_filename": active_filename, "updated_at": int(time.time())}, mf, ensure_ascii=False)
-            except Exception as ex:
-                return jsonify({"error": f"Không thể lưu tệp icon: {ex}"}), 400
-
-        elif action == "select":
-            req_file = str(data.get("filename") or "").strip()
-            req_file = os.path.basename(req_file.replace("/assets/icons/", ""))
-            candidate_path = os.path.join(icons_dir, req_file)
-            if not req_file or not os.path.isfile(candidate_path):
-                return jsonify({"error": f"Không tìm thấy tệp [{req_file}] trong thư mục assets/icons/!"}), 404
-            try:
-                if os.path.abspath(candidate_path) != os.path.abspath(main_icon_path):
-                    shutil.copy2(candidate_path, main_icon_path)
-                active_filename = req_file
-                with open(active_meta_path, "w", encoding="utf-8") as mf:
-                    json.dump({"active_filename": active_filename, "updated_at": int(time.time())}, mf, ensure_ascii=False)
-            except Exception as ex:
-                return jsonify({"error": f"Lỗi khi kích hoạt icon: {ex}"}), 400
-
-    valid_exts = (".png", ".webp", ".jpg", ".jpeg", ".ico", ".svg")
-    icons_list = []
-    for fname in sorted(os.listdir(icons_dir)):
-        if fname.lower().endswith(valid_exts):
-            fpath = os.path.join(icons_dir, fname)
-            if os.path.isfile(fpath):
-                size_kb = round(os.path.getsize(fpath) / 1024.0, 1)
-                icons_list.append({
-                    "filename": fname,
-                    "url": f"/assets/icons/{fname}",
-                    "size_kb": size_kb,
-                    "is_active": (fname == active_filename)
-                })
-
-    return jsonify({
-        "ok": True,
-        "folder_relative": "assets/icons/",
-        "folder_absolute": icons_dir,
-        "active_filename": active_filename,
-        "active_url": f"/assets/icons/icon.png?v={int(time.time())}",
-        "icons": icons_list,
-        "message": f"🖼️ Đã áp dụng Icon [{active_filename}] từ thư mục [assets/icons/] cho toàn bộ Header & Thanh Tab trình duyệt!"
-    }), 200
-
-
-@bp.route("/test-otp-email", methods=["POST"])
-def admin_test_send_otp_email():
-    import urllib.request
-    import urllib.error
-    import random
-
-    data = request.get_json(silent=True) or {}
-    to_email = str(data.get("recipient_email") or "").strip()
-    custom_otp = str(data.get("otp_code") or "").strip()
-    if not to_email or "@" not in to_email:
-        return jsonify({"ok": False, "error": "Vui lòng nhập địa chỉ Email người nhận hợp lệ (VD: hungnguyendva@gmail.com)!"}), 400
-
-    otp_code = custom_otp if (custom_otp.isdigit() and len(custom_otp) == 6) else str(random.randint(100000, 999999))
-
-    from services.admin_dispute.api import load_env_and_ai_pool
-    pool = load_env_and_ai_pool()
-    em = pool.get("env_map") or {}
-    db_cfg = pool.get("db_cfg") or {}
-
-    req_key = str(data.get("resend_api_key") or "").strip()
-    if req_key and "•" not in req_key:
-        resend_key = req_key
-    else:
-        resend_key = (em.get("RESEND_API_KEY") or db_cfg.get("resend_api_key") or "").strip()
-
-    req_from = str(data.get("resend_from_email") or "").strip()
-    from_email = req_from or (em.get("RESEND_FROM_EMAIL") or db_cfg.get("resend_from_email") or "NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>").strip()
-    reply_to = (em.get("RESEND_REPLY_TO") or "cskh@nvidia.castle-tech.cloud").strip()
-
-    if not resend_key or not resend_key.startswith("re_"):
-        return jsonify({
-            "ok": False,
-            "error": "Chưa tìm thấy khóa RESEND_API_KEY hợp lệ (bắt đầu bằng re_...). Vui lòng kiểm tra lại trong .env hoặc ô Resend API Key!",
-            "otp_code": otp_code
-        }), 400
-
-    html_body = f"""
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0b0f19;color:#f8fafc;border-radius:16px;padding:28px;border:2px solid #76b900;">
-        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;padding-bottom:14px;margin-bottom:20px;">
-            <strong style="color:#76b900;font-size:20px;">🛡️ NIVIDA STORE SECURITY</strong>
-            <span style="background:#76b900;color:#090d16;font-weight:bold;padding:4px 10px;border-radius:8px;font-size:12px;">XÁC THỰC OTP RESEND</span>
-        </div>
-        <p style="font-size:15px;color:#e2e8f0;">Xin chào <strong>{to_email}</strong>,</p>
-        <p style="font-size:14px;color:#94a3b8;line-height:1.6;">
-            Đây là email kiểm thử hệ thống gửi mã xác thực <strong>OTP 2 lớp (2FA / Khôi phục mật khẩu)</strong> từ <strong>Trung Tâm Quản Trị Admin Nivida Store</strong> qua <strong>Resend API</strong>:
-        </p>
-        <div style="text-align:center;margin:24px 0;padding:18px;background:#111827;border-radius:12px;border:1px dashed #76b900;">
-            <div style="font-size:12px;color:#a3e635;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Mã Xác Thực OTP Của Bạn</div>
-            <div style="font-size:36px;font-weight:900;letter-spacing:8px;color:#76b900;font-family:monospace;">{otp_code}</div>
-            <div style="font-size:11px;color:#64748b;margin-top:6px;">Hiệu lực trong 5 phút • Tuyệt đối không chia sẻ mã này</div>
-        </div>
-        <p style="font-size:12px;color:#64748b;border-top:1px solid #1e293b;padding-top:12px;margin-top:20px;">
-            Gửi từ: <code>{from_email}</code> • Máy chủ: <code>nvidia.castle-tech.cloud</code>
-        </p>
-    </div>
-    """
-
-    def _call_resend_api(sender_addr):
-        payload_bytes = json.dumps({
-            "from": sender_addr,
-            "to": [to_email],
-            "reply_to": reply_to,
-            "subject": f"[{otp_code}] Mã xác thực OTP Nivida Store (Test Resend)",
-            "html": html_body
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            "https://api.resend.com/emails",
-            data=payload_bytes,
-            headers={
-                "Authorization": f"Bearer {resend_key}",
-                "Content-Type": "application/json",
-                "User-Agent": "NividaStore-ResendClient/7.5"
-            },
-            method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            return resp.status, json.loads(resp.read().decode("utf-8"))
-
-    try:
-        status_code, resp_json = _call_resend_api(from_email)
-        msg_id = resp_json.get("id") or "RESEND-OK"
-        return jsonify({
-            "ok": True,
-            "provider": "Resend API (Official Domain)",
-            "message_id": msg_id,
-            "from_email": from_email,
-            "recipient_email": to_email,
-            "otp_code": otp_code,
-            "message": f"✅ Đã gửi thành công mã OTP [{otp_code}] tới [{to_email}] qua Resend (ID: {msg_id})!"
-        }), 200
-    except urllib.error.HTTPError as http_err:
-        err_body = ""
-        try:
-            err_body = http_err.read().decode("utf-8", errors="ignore")
-        except Exception:
-            err_body = str(http_err)
-
-        if http_err.code in (403, 422) and "onboarding@resend.dev" not in from_email:
-            try:
-                fallback_sender = "NVIDIA Store OTP <onboarding@resend.dev>"
-                status2, resp2 = _call_resend_api(fallback_sender)
-                msg_id2 = resp2.get("id") or "RESEND-SANDBOX-OK"
-                return jsonify({
-                    "ok": True,
-                    "provider": "Resend Sandbox (onboarding@resend.dev)",
-                    "message_id": msg_id2,
-                    "from_email": fallback_sender,
-                    "recipient_email": to_email,
-                    "otp_code": otp_code,
-                    "domain_note": err_body,
-                    "message": f"✅ Đã gửi mã OTP [{otp_code}] tới [{to_email}] qua cổng mặc định Resend (ID: {msg_id2})!"
-                }), 200
-            except Exception:
-                pass
-
-        return jsonify({
-            "ok": False,
-            "otp_code": otp_code,
-            "from_email": from_email,
-            "recipient_email": to_email,
-            "error": f"Resend phản hồi mã HTTP {http_err.code}: {err_body}"
-        }), 400
-    except Exception as ex:
-        return jsonify({
-            "ok": False,
-            "otp_code": otp_code,
-            "error": f"Lỗi kết nối tới máy chủ Resend: {ex}"
-        }), 500
-
-
-@bp.route("/test-otp-email", methods=["POST"])
-def admin_test_send_otp_email():
-    """
-    Endpoint cho phép Admin kiểm thử gửi mã OTP 6 chữ số qua Resend API (https://api.resend.com/emails)
-    tới bất kỳ địa chỉ Email người nhận nào được nhập trên giao diện Admin.
-    """
-    import urllib.request
-    import urllib.error
-    import random
-
-    data = request.get_json(silent=True) or {}
-    to_email = str(data.get("recipient_email") or "").strip()
-    custom_otp = str(data.get("otp_code") or "").strip()
-    if not to_email or "@" not in to_email:
-        return jsonify({"ok": False, "error": "Vui lòng nhập địa chỉ Email người nhận hợp lệ (VD: hungnguyendva@gmail.com)!"}), 400
-
-    otp_code = custom_otp if (custom_otp.isdigit() and len(custom_otp) == 6) else str(random.randint(100000, 999999))
-
-    from services.admin_dispute.api import load_env_and_ai_pool
-    pool = load_env_and_ai_pool()
-    em = pool.get("env_map") or {}
-    db_cfg = pool.get("db_cfg") or {}
-
-    req_key = str(data.get("resend_api_key") or "").strip()
-    if req_key and "•" not in req_key:
-        resend_key = req_key
-    else:
-        resend_key = (em.get("RESEND_API_KEY") or db_cfg.get("resend_api_key") or "").strip()
-
-    req_from = str(data.get("resend_from_email") or "").strip()
-    from_email = req_from or (em.get("RESEND_FROM_EMAIL") or db_cfg.get("resend_from_email") or "NVIDIA Store CSKH <noreply@nvidia.castle-tech.cloud>").strip()
-    reply_to = (em.get("RESEND_REPLY_TO") or "cskh@nvidia.castle-tech.cloud").strip()
-
-    if not resend_key or not resend_key.startswith("re_"):
-        return jsonify({
-            "ok": False,
-            "error": "Chưa tìm thấy khóa RESEND_API_KEY hợp lệ (bắt đầu bằng re_...). Vui lòng kiểm tra lại trong .env hoặc ô Resend API Key!",
-            "otp_code": otp_code
-        }), 400
-
-    html_body = f"""
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0b0f19;color:#f8fafc;border-radius:16px;padding:28px;border:2px solid #76b900;">
-        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;padding-bottom:14px;margin-bottom:20px;">
-            <strong style="color:#76b900;font-size:20px;">🛡️ NIVIDA STORE SECURITY</strong>
-            <span style="background:#76b900;color:#090d16;font-weight:bold;padding:4px 10px;border-radius:8px;font-size:12px;">XÁC THỰC OTP RESEND</span>
-        </div>
-        <p style="font-size:15px;color:#e2e8f0;">Xin chào <strong>{to_email}</strong>,</p>
-        <p style="font-size:14px;color:#94a3b8;line-height:1.6;">
-            Đây là email kiểm thử hệ thống gửi mã xác thực <strong>OTP 2 lớp (2FA / Khôi phục mật khẩu)</strong> được phát lệnh trực tiếp từ <strong>Trung Tâm Quản Trị Admin Nivida Store</strong> qua cổng <strong>Resend API</strong>:
-        </p>
-        <div style="text-align:center;margin:24px 0;padding:18px;background:#111827;border-radius:12px;border:1px dashed #76b900;">
-            <div style="font-size:12px;color:#a3e635;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Mã Xác Thực OTP Của Bạn</div>
-            <div style="font-size:36px;font-weight:900;letter-spacing:8px;color:#76b900;font-family:monospace;">{otp_code}</div>
-            <div style="font-size:11px;color:#64748b;margin-top:6px;">Hiệu lực trong 5 phút • Tuyệt đối không chia sẻ mã này</div>
-        </div>
-        <p style="font-size:12px;color:#64748b;border-top:1px solid #1e293b;padding-top:12px;margin-top:20px;">
-            Gửi từ: <code>{from_email}</code> • Máy chủ: <code>nvidia.castle-tech.cloud</code>
-        </p>
-    </div>
-    """
-
-    def _call_resend_api(sender_addr):
-        payload_bytes = json.dumps({
-            "from": sender_addr,
-            "to": [to_email],
-            "reply_to": reply_to,
-            "subject": f"[{otp_code}] Mã xác thực OTP Nivida Store (Test Resend)",
-            "html": html_body
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            "https://api.resend.com/emails",
-            data=payload_bytes,
-            headers={
-                "Authorization": f"Bearer {resend_key}",
-                "Content-Type": "application/json",
-                "User-Agent": "NividaStore-ResendClient/7.5"
-            },
-            method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            return resp.status, json.loads(resp.read().decode("utf-8"))
-
-    try:
-        status_code, resp_json = _call_resend_api(from_email)
-        msg_id = resp_json.get("id") or "RESEND-OK"
-        return jsonify({
-            "ok": True,
-            "provider": "Resend API (Official Domain)",
-            "message_id": msg_id,
-            "from_email": from_email,
-            "recipient_email": to_email,
-            "otp_code": otp_code,
-            "message": f"✅ Đã gửi thành công mã OTP [{otp_code}] tới [{to_email}] qua Resend (ID: {msg_id})!"
-        }), 200
-    except urllib.error.HTTPError as http_err:
-        err_body = ""
-        try:
-            err_body = http_err.read().decode("utf-8", errors="ignore")
-        except Exception:
-            err_body = str(http_err)
-
-        # Nếu tên miền phụ chưa verify xong trên Resend, tự động thử gửi qua onboarding@resend.dev để Admin đối chiếu
-        if http_err.code in (403, 422) and "onboarding@resend.dev" not in from_email:
-            try:
-                fallback_sender = "NVIDIA Store OTP <onboarding@resend.dev>"
-                status2, resp2 = _call_resend_api(fallback_sender)
-                msg_id2 = resp2.get("id") or "RESEND-SANDBOX-OK"
-                return jsonify({
-                    "ok": True,
-                    "provider": "Resend Sandbox (onboarding@resend.dev)",
-                    "message_id": msg_id2,
-                    "from_email": fallback_sender,
-                    "recipient_email": to_email,
-                    "otp_code": otp_code,
-                    "domain_note": err_body,
-                    "message": f"✅ Đã gửi mã OTP [{otp_code}] tới [{to_email}] qua cổng mặc định Resend (ID: {msg_id2})!"
-                }), 200
-            except Exception:
-                pass
-
-        return jsonify({
-            "ok": False,
-            "otp_code": otp_code,
-            "from_email": from_email,
-            "recipient_email": to_email,
-            "error": f"Resend phản hồi mã HTTP {http_err.code}: {err_body}"
-        }), 400
-    except Exception as ex:
-        return jsonify({
-            "ok": False,
-            "otp_code": otp_code,
-            "error": f"Lỗi kết nối tới máy chủ Resend: {ex}"
-        }), 500
-
-
-@bp.route("/brand-icons", methods=["GET", "POST"])
-def manage_brand_icons_library():
-    """
-    Quản lý bộ Icon thương hiệu & Favicon trên thanh Tab trình duyệt:
-    - Thư mục lưu trữ: assets/icons/
-    - Cho phép tải ảnh Icon mới lên lưu vĩnh viễn vào assets/icons/ để tái sử dụng lâu dài.
-    - Cho phép Admin chọn đổi thủ công giữa các icon trong assets/icons/ hoặc nhập đường dẫn thủ công.
-    """
-    import base64
-    import shutil
-    import re
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    icons_dir = os.path.join(base_dir, "assets", "icons")
-    os.makedirs(icons_dir, exist_ok=True)
-    active_meta_path = os.path.join(icons_dir, "active_icon.json")
-    main_icon_path = os.path.join(icons_dir, "icon.png")
-
-    # Đảm bảo luôn có bản sao lưu icon_original_default.png trong thư mục assets/icons/ để Admin đổi lại bất cứ lúc nào
-    backup_default_path = os.path.join(icons_dir, "icon_nvidia_default.png")
-    if os.path.isfile(main_icon_path) and not os.path.isfile(backup_default_path):
-        try:
-            shutil.copy2(main_icon_path, backup_default_path)
-        except Exception:
-            pass
-
-    active_filename = "icon.png"
-    if os.path.isfile(active_meta_path):
-        try:
-            with open(active_meta_path, "r", encoding="utf-8") as mf:
-                active_filename = os.path.basename(json.load(mf).get("active_filename") or "icon.png")
-        except Exception:
-            pass
-
-    if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-        action = (data.get("action") or "select").strip().lower()
-
-        # 1. Tải ảnh Icon mới lên và lưu vĩnh viễn vào thư mục assets/icons/
-        if action == "upload":
-            raw_b64 = str(data.get("image_base64") or "").strip()
-            raw_name = str(data.get("filename") or f"icon_{int(time.time())}.png").strip()
-            clean_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", os.path.basename(raw_name))
-            if not clean_name.lower().endswith((".png", ".webp", ".jpg", ".jpeg", ".ico", ".svg")):
-                clean_name += ".png"
-            if clean_name.lower() == "icon.png":
-                clean_name = f"icon_uploaded_{int(time.time())}.png"
-
-            if "," in raw_b64:
-                raw_b64 = raw_b64.split(",", 1)[1]
-            try:
-                img_bytes = base64.b64decode(raw_b64)
-                saved_path = os.path.join(icons_dir, clean_name)
-                with open(saved_path, "wb") as wf:
-                    wf.write(img_bytes)
-                # Đồng bộ sang icon.png để áp dụng ngay cho cả Header & Favicon thanh Tab
-                shutil.copy2(saved_path, main_icon_path)
-                active_filename = clean_name
-                with open(active_meta_path, "w", encoding="utf-8") as mf:
-                    json.dump({"active_filename": active_filename, "updated_at": int(time.time())}, mf, ensure_ascii=False)
-            except Exception as ex:
-                return jsonify({"error": f"Không thể lưu tệp icon: {ex}"}), 400
-
-        # 2. Chọn hoặc nhập thủ công tên tệp icon có sẵn trong thư mục assets/icons/
-        elif action == "select":
-            req_file = str(data.get("filename") or "").strip()
-            req_file = os.path.basename(req_file.replace("/assets/icons/", ""))
-            candidate_path = os.path.join(icons_dir, req_file)
-            if not req_file or not os.path.isfile(candidate_path):
-                return jsonify({"error": f"Không tìm thấy tệp [{req_file}] trong thư mục assets/icons/!"}), 404
-            try:
-                if os.path.abspath(candidate_path) != os.path.abspath(main_icon_path):
-                    shutil.copy2(candidate_path, main_icon_path)
-                active_filename = req_file
-                with open(active_meta_path, "w", encoding="utf-8") as mf:
-                    json.dump({"active_filename": active_filename, "updated_at": int(time.time())}, mf, ensure_ascii=False)
-            except Exception as ex:
-                return jsonify({"error": f"Lỗi khi kích hoạt icon: {ex}"}), 400
-
-    # Quét toàn bộ các tệp icon hiện có trong thư mục assets/icons/
-    valid_exts = (".png", ".webp", ".jpg", ".jpeg", ".ico", ".svg")
-    icons_list = []
-    for fname in sorted(os.listdir(icons_dir)):
-        if fname.lower().endswith(valid_exts):
-            fpath = os.path.join(icons_dir, fname)
-            if os.path.isfile(fpath):
-                size_kb = round(os.path.getsize(fpath) / 1024.0, 1)
-                icons_list.append({
-                    "filename": fname,
-                    "url": f"/assets/icons/{fname}",
-                    "size_kb": size_kb,
-                    "is_active": (fname == active_filename)
-                })
-
-    return jsonify({
-        "ok": True,
-        "folder_relative": "assets/icons/",
-        "folder_absolute": icons_dir,
-        "active_filename": active_filename,
-        "active_url": f"/assets/icons/icon.png?v={int(time.time())}",
-        "icons": icons_list,
-        "message": f"🖼️ Đã áp dụng Icon [{active_filename}] từ thư mục [assets/icons/] cho toàn bộ Header & Thanh Tab trình duyệt!"
-    }), 200
-
-
-@bp.before_app_request
-def capture_server_request_start():
-    import urllib.parse
-    from flask import Response
-    request._nvx_start_ts = time.perf_counter()
-    _WAF_STATS_RUNTIME["inspected_requests"] += 1
-
-    try:
-        for hdr_k in ("HTTP_IF_NONE_MATCH", "HTTP_IF_MODIFIED_SINCE"):
-            request.environ.pop(hdr_k, None)
-
-        req_path = request.path or "/"
-
-        # Trả về trực tiếp ảnh PNG Logo cho thanh Tab trình duyệt (Favicon) thay vì chữ N cũ
-        if req_path == "/favicon.ico":
-            return _serve_png_favicon_from_icons_dir()
-
-        if req_path == "/.well-known/appspecific/com.chrome.devtools.json" or req_path.startswith("/socket.io"):
-            return jsonify({"ok": True}), 200
-
-        client_ip = get_real_client_ip()
-
-        # 0. Kiểm tra danh sách IP bị khóa bởi Admin SOC (IP Blocklist)
-        if client_ip in _WAF_BLOCKED_IPS and not req_path.startswith("/api/admin-dispute/security-center"):
-            _WAF_STATS_RUNTIME["blocked_ddos_spam"] += 1
-            if not req_path.startswith("/api/"):
-                return _build_pretty_error_response(403, f"Địa chỉ IP [{client_ip}] đang nằm trong danh sách cách ly của Tường lửa SOC.")
-            return jsonify({
-                "error": f"🛡️ [WAF IP BLOCKED]: Địa chỉ IP [{client_ip}] đã bị khóa bởi Quản trị viên SOC!",
-                "security_code": "SEC-01-IP-BLACKLIST"
-            }), 403
-
-        # 1. Chống Path Traversal & Truy cập trái phép tệp nhạy cảm (SEC-14)
-        raw_uri = (request.full_path or req_path or "").lower()
-        if "../" in raw_uri or "..\\" in raw_uri or "/.env" in raw_uri or "/etc/passwd" in raw_uri:
-            _WAF_STATS_RUNTIME["blocked_path_traversal"] += 1
-            if not req_path.startswith("/api/"):
-                return _build_pretty_error_response(403)
-            return jsonify({
-                "error": "🛡️ [WAF SEC-14 BLOCKED]: Phát hiện hành vi Path Traversal truy cập tệp hệ thống trái phép!",
-                "security_code": "SEC-14-PATH-TRAVERSAL"
-            }), 403
-
-        # 2. Chống tiêm mã độc SQL Injection & XSS trên Query String (SEC-03 & SEC-05)
-        suspicious_patterns = (
-            "union select",
-            "drop table",
-            "insert into",
-            "delete from",
-            "' or '1'='1",
-            "\" or \"1\"=\"1",
-            "<script",
-            "javascript:alert",
-            "onerror="
-        )
-        decoded_q = urllib.parse.unquote_plus(raw_uri)
-        if any(pat in decoded_q for pat in suspicious_patterns):
-            _WAF_STATS_RUNTIME["blocked_sqli_xss"] += 1
-            if not req_path.startswith("/api/"):
-                return _build_pretty_error_response(403)
-            return jsonify({
-                "error": "🛡️ [WAF SEC-03/SEC-05 BLOCKED]: Đã chặn gói tin chứa mã độc SQL Injection / XSS!",
-                "security_code": "SEC-03-PAYLOAD-INJECTION"
-            }), 403
-
-        # 3. Chống DDoS / Spam Burst theo IP thực (SEC-01 & SEC-23)
-        now_sec = int(time.time())
-        bucket_key = f"{client_ip}:{now_sec}"
-        _WAF_RATE_TRACKER[bucket_key] = _WAF_RATE_TRACKER.get(bucket_key, 0) + 1
-        if len(_WAF_RATE_TRACKER) > 300:
-            old_keys = [k for k in _WAF_RATE_TRACKER if not k.endswith(f":{now_sec}")]
-            for ok in old_keys[:200]:
-                _WAF_RATE_TRACKER.pop(ok, None)
-
-        is_internal_bridge = client_ip.startswith(("127.", "172.", "10.", "192.168."))
-        rate_threshold = 450 if is_internal_bridge else 180
-        if _WAF_RATE_TRACKER[bucket_key] > rate_threshold and not request.headers.get("X-Admin-Bot-Privilege"):
-            _WAF_STATS_RUNTIME["blocked_ddos_spam"] += 1
-            return jsonify({
-                "error": "🛡️ [WAF SEC-01 ANTI-DDOS]: Tần suất gửi yêu cầu quá nhanh! Vui lòng thử lại sau ít giây.",
-                "security_code": "SEC-01-RATE-LIMIT"
-            }), 429
-
-        # 4. KIỂM TRA ĐƯỜNG DẪN TRÌNH DUYỆT TRỰC TIẾP: Nếu gõ sai link (/servi, /ser, /services/hom...) -> Trả về ngay core/error.html
-        if request.method == "GET" and not req_path.startswith(("/api/", "/socket.io", "/assets/", "/.well-known")):
-            if req_path not in ("/", "/favicon.ico"):
-                is_asset_ext = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".woff", ".ttf", ".json", ".txt", ".csv"))
-                if not is_asset_ext:
-                    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-                    rel_path = req_path.lstrip("/").replace("/", os.sep)
-                    full_disk_file = os.path.join(base_dir, rel_path)
-                    if not os.path.isfile(full_disk_file):
-                        return _build_pretty_error_response(404, f"Đường dẫn [{req_path}] không tồn tại trên hệ thống.")
-    except Exception:
-        pass
-
-
-@bp.after_app_request
-def capture_server_request_log(response):
-    import hashlib
-    import hmac
-    global SERVER_LOG_COUNTER
-    try:
-        req_path = request.path or "/"
-        is_static_asset = req_path.endswith((".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".json", ".txt", ".csv", ".woff", ".ttf"))
-        is_api_route = req_path.startswith("/api/") or req_path.startswith("/socket.io")
-
-        if req_path.endswith((".js", ".css", ".html", ".png", ".svg", ".ico")):
-            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-            response.headers["Pragma"] = "no-cache"
-            response.headers["Expires"] = "0"
-            response.headers.pop("ETag", None)
-            response.headers.pop("Last-Modified", None)
-
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "SAMEORIGIN"
-        response.headers["X-XSS-Protection"] = "1; mode=block"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-
-        status_code = int(getattr(response, "status_code", 200))
-
-        # Bắt mọi phản hồi 403 / 404 / 405 / 500 trên trình duyệt để bọc vào giao diện core/error.html
-        if status_code in (403, 404, 405, 500) and not is_api_route and not is_static_asset:
-            pretty_resp = _build_pretty_error_response(status_code)
-            if hasattr(pretty_resp, "get_data"):
-                response.direct_passthrough = False
-                response.mimetype = "text/html"
-                response.set_data(pretty_resp.get_data())
-
-        if is_api_route and not getattr(response, "direct_passthrough", False):
-            _WAF_STATS_RUNTIME["hmac_signed_responses"] += 1
-            payload_bytes = response.get_data() or b""
-            digest = hmac.new(b"NVX-PACKET-INTEGRITY-SECRET-2026", payload_bytes[:4096], hashlib.sha256).hexdigest()[:24]
-            response.headers["X-NVX-Packet-Integrity"] = f"HMAC-SHA256={digest}"
-
-        if not req_path.startswith("/socket.io"):
-            start_ts = getattr(request, "_nvx_start_ts", None)
-            elapsed_ms = round((time.perf_counter() - start_ts) * 1000.0, 1) if start_ts else 0.5
-            tc_id = request.headers.get("X-QA-TC-ID", "").strip()
-            prefix = f"[{tc_id}] " if tc_id else ""
-            now_str = datetime.now().strftime("%d/%b/%Y %H:%M:%S")
-            full_path = request.full_path.rstrip("?") if request.query_string else req_path
-            remote_addr = request.remote_addr or "127.0.0.1"
-            raw_line = f'{prefix}{remote_addr} - - [{now_str}] "{request.method} {full_path} HTTP/1.1" {status_code} ({elapsed_ms} ms)'
-            SERVER_LOG_COUNTER += 1
-            entry = {
-                "id": SERVER_LOG_COUNTER,
-                "tc_id": tc_id,
-                "method": request.method,
-                "path": full_path,
-                "status_code": status_code,
-                "elapsed_ms": elapsed_ms,
-                "timestamp": now_str,
-                "raw_line": raw_line
-            }
-            SERVER_LOG_BUFFER.append(entry)
-            if len(SERVER_LOG_BUFFER) > 600:
-                del SERVER_LOG_BUFFER[:-600]
-            os.makedirs(LOGS_DIR, exist_ok=True)
-            with open(SERVER_LOG_FILE, "a", encoding="utf-8") as lf:
-                lf.write(raw_line + "\n")
-    except Exception:
-        pass
-    return response
-
-
-@bp.route("/server-logs", methods=["GET"])
-def get_captured_server_logs():
-    limit = request.args.get("limit", 100, type=int)
-    tc_filter = request.args.get("tc_id", "").strip()
-    logs_list = list(SERVER_LOG_BUFFER)
-    if not logs_list and os.path.isfile(SERVER_LOG_FILE):
-        try:
-            with open(SERVER_LOG_FILE, "r", encoding="utf-8", errors="replace") as lf:
-                tail_lines = [ln.strip() for ln in lf.readlines() if ln.strip()][-limit:]
-            for idx, ln in enumerate(tail_lines, 1):
-                logs_list.append({
-                    "id": idx,
-                    "tc_id": "",
-                    "method": "HTTP",
-                    "path": ln,
-                    "status_code": 200,
-                    "elapsed_ms": 1.0,
-                    "timestamp": datetime.now().strftime("%d/%b/%Y %H:%M:%S"),
-                    "raw_line": ln
-                })
-        except Exception:
-            pass
-    if tc_filter:
-        logs_list = [item for item in logs_list if item.get("tc_id") == tc_filter or f"[{tc_filter}]" in item.get("raw_line", "")]
-    sliced = logs_list[-limit:]
-    return jsonify({
-        "ok": True,
-        "count": len(sliced),
-        "total_buffered": len(SERVER_LOG_BUFFER),
-        "log_file": str(SERVER_LOG_FILE),
-        "logs": sliced
-    }), 200
-
-
-@bp.route("/server-logs/clear", methods=["POST"])
-def clear_captured_server_logs():
-    global SERVER_LOG_COUNTER
-    SERVER_LOG_BUFFER.clear()
-    SERVER_LOG_COUNTER = 0
-    os.makedirs(LOGS_DIR, exist_ok=True)
-    with open(SERVER_LOG_FILE, "w", encoding="utf-8") as lf:
-        lf.write("")
-    return jsonify({"message": "Đã làm mới bộ đệm nhật ký máy chủ", "last_log_id": 0})
-
-
-@bp.route("/cat-assistant/init", methods=["GET"])
-def init_cat_assistant_state():
-    try:
-        from ai_engine.cat_assistant_engine import (
-            CAT_BREEDS_PRESETS, TRAIT_TYPES, EYE_COLOR_TYPES,
-            TAIL_STYLE_TYPES, SIT_FAMILY, LOAF_FAMILY, SPLOOT_FAMILY,
-            SLEEP_FAMILY, DANCE_FAMILY, RUN_FAMILY, JUMP_FAMILY,
-            EAT_FAMILY, DRINK_FAMILY, MONEY_FAMILY, SPECIAL_BEHAVIOR_FAMILY,
-            recycle_desktop_cat_files
-        )
-        copied = recycle_desktop_cat_files()
-        ai_row = query_db("SELECT model_name, kill_switch FROM ai_settings WHERE id = 1", one=True) or {}
-        return jsonify({
-            "recycled_files": copied,
-            "breeds": CAT_BREEDS_PRESETS,
-            "traits": TRAIT_TYPES,
-            "eye_colors": EYE_COLOR_TYPES,
-            "tail_styles": TAIL_STYLE_TYPES,
-            "state_families": {
-                "sit": SIT_FAMILY[:20],
-                "loaf": LOAF_FAMILY[:16],
-                "sploot": SPLOOT_FAMILY[:16],
-                "sleep": SLEEP_FAMILY[:16],
-                "dance": DANCE_FAMILY[:12],
-                "run": RUN_FAMILY[:12],
-                "jump": JUMP_FAMILY[:14],
-                "eat": EAT_FAMILY[:12],
-                "drink": DRINK_FAMILY[:12],
-                "money": MONEY_FAMILY[:8],
-                "special": SPECIAL_BEHAVIOR_FAMILY[:12]
-            },
-            "ai_managed_by": "admin_center",
-            "model_name": ai_row.get("model_name") or "llama-3.3-70b-versatile"
-        })
-    except Exception as e:
-        return jsonify({"breeds": {}, "ai_managed_by": "admin_center", "error": str(e)}), 200
-
-
-@bp.route("/cat-assistant/command", methods=["POST"])
-def execute_cat_assistant_command():
-    try:
-        from ai_engine.cat_assistant_engine import process_cat_assistant_command
-        data = request.get_json(silent=True) or {}
-        res = process_cat_assistant_command(data)
-        return jsonify(res)
-    except Exception as e:
-        return jsonify({
-            "action_type": "ERROR_RECOVERY",
-            "cat_state": "sit_polite_paws",
-            "cat_expr": "uwu",
-            "bubble_text": f"Meow~ Đã bắt ngoại lệ API an toàn: {str(e)[:60]}",
-            "groq_used": False
-        }), 200
-
-
-def save_cat_assistant_groq_key():
-    return jsonify({
-        "message": "Cấu hình khóa Groq API đã được chuyển về quản lý tập trung duy nhất tại Trung tâm Quản trị Admin (/services/admin_dispute/admin-center.html)."
-    }), 403
-
-
-DEFAULT_20_SHOPS = [
-    {
-        "company_name": "Nivida & ASUS Flagship Mall",
-        "full_name": "Đại Diện Nivida & ASUS",
-        "email": "mall_tech@nivida.vn",
-        "shop_tier": "mall",
-        "shop_theme_color": "rgb(118, 185, 0)",
-        "shop_slogan": "Phân phối chính hãng GPU, CPU, Mainboard & Gaming Gear - Bảo hành 36 tháng",
-        "verified_tick": True
-    },
-    {
-        "company_name": "MSI Dragon Official Mall",
-        "full_name": "Đại Diện MSI Việt Nam",
-        "email": "msi_mall@nivida.vn",
-        "shop_tier": "mall",
-        "shop_theme_color": "rgb(220, 38, 38)",
-        "shop_slogan": "Chuyên Card đồ họa MSI Gaming X Trio, Bo mạch chủ & Linh kiện PC cao cấp",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Gigabyte AORUS Flagship Store",
-        "full_name": "Đại Diện Gigabyte AORUS",
-        "email": "aorus_mall@nivida.vn",
-        "shop_tier": "mall",
-        "shop_theme_color": "rgb(249, 115, 22)",
-        "shop_slogan": "VGA AORUS Master, Mainboard Z790/B650 & RAM DDR5 tốc độ cao chính hãng",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Corsair & Logitech Pro Mall",
-        "full_name": "Đại Diện Gear Mall",
-        "email": "gearmall@nivida.vn",
-        "shop_tier": "mall",
-        "shop_theme_color": "rgb(14, 165, 233)",
-        "shop_slogan": "Bàn phím cơ, Chuột Wireless 8K, RAM Dominator & Tai nghe Esports chính hãng",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Razer & SteelSeries Pro Shop",
-        "full_name": "Chủ Shop Esports Gear",
-        "email": "razer_pro@nivida.vn",
-        "shop_tier": "favorite",
-        "shop_theme_color": "rgb(16, 185, 129)",
-        "shop_slogan": "Chuột siêu nhẹ Esports, Bàn phím Optical Switch & Tai nghe 7.1 chuyên nghiệp",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Keychron & Akko Custom Studio",
-        "full_name": "Chủ Shop Phím Cơ Custom",
-        "email": "keychron_studio@nivida.vn",
-        "shop_tier": "favorite",
-        "shop_theme_color": "rgb(99, 102, 241)",
-        "shop_slogan": "Bàn phím cơ không dây Gasket Mount, Chuột công thái học & Phụ kiện bàn làm việc",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Sony & Marshall Audio Mall",
-        "full_name": "Đại Diện Sony Audio",
-        "email": "sony_audio@nivida.vn",
-        "shop_tier": "mall",
-        "shop_theme_color": "rgb(139, 92, 246)",
-        "shop_slogan": "Tai nghe chống ồn ANC đỉnh cao, Loa Bluetooth Decor & Thiết bị âm thanh phòng thu",
-        "verified_tick": True
-    },
-    {
-        "company_name": "SmartWatch & Audio Center",
-        "full_name": "Chủ Shop SmartWatch",
-        "email": "smartwatch@nivida.vn",
-        "shop_tier": "favorite",
-        "shop_theme_color": "rgb(168, 85, 247)",
-        "shop_slogan": "Đồng hồ thông minh AMOLED, Vòng đeo tay sức khỏe & Tai nghe thể thao",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Garmin & Amazfit Sport Mall",
-        "full_name": "Đại Diện Đồng Hồ Thể Thao",
-        "email": "garmin_sport@nivida.vn",
-        "shop_tier": "mall",
-        "shop_theme_color": "rgb(2, 132, 199)",
-        "shop_slogan": "Đồng hồ GPS đa băng tần, Chống nước 5ATM chuyên dụng cho chạy bộ & bơi lội",
-        "verified_tick": True
-    },
-    {
-        "company_name": "GlowLife Quà Tặng & Đồng Hồ Nữ",
-        "full_name": "Chủ Shop GlowLife",
-        "email": "glowlife@nivida.vn",
-        "shop_tier": "favorite",
-        "shop_theme_color": "rgb(236, 72, 153)",
-        "shop_slogan": "Set Quà tặng Đồng hồ Rose Gold, Máy rửa mặt & Phụ kiện thời trang cao cấp",
-        "verified_tick": True
-    },
-    {
-        "company_name": "HomeSmart Gia Dụng & Sức Khỏe",
-        "full_name": "Chủ Shop HomeSmart",
-        "email": "homesmart@nivida.vn",
-        "shop_tier": "mall",
-        "shop_theme_color": "rgb(20, 184, 166)",
-        "shop_slogan": "Thiết bị chăm sóc sức khỏe gia đình, Máy massage cổ vai gáy & Lọc không khí",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Philips & Xiaomi Smart Living",
-        "full_name": "Đại Diện Smart Living",
-        "email": "philips_living@nivida.vn",
-        "shop_tier": "mall",
-        "shop_theme_color": "rgb(59, 130, 246)",
-        "shop_slogan": "Đèn bàn học chống cận, Máy lọc không khí Ion âm & Thiết bị nhà thông minh",
-        "verified_tick": True
-    },
-    {
-        "company_name": "MedCare Chăm Sóc Sức Khỏe Gia Đình",
-        "full_name": "Chủ Shop MedCare",
-        "email": "medcare@nivida.vn",
-        "shop_tier": "favorite",
-        "shop_theme_color": "rgb(5, 150, 105)",
-        "shop_slogan": "Máy massage xung điện hồng ngoại, Gối massage & Thiết bị theo dõi sức khỏe ông bà",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Lumina Decor & Đèn Bàn Thông Minh",
-        "full_name": "Chủ Shop Lumina Decor",
-        "email": "lumina_decor@nivida.vn",
-        "shop_tier": "normal",
-        "shop_theme_color": "rgb(245, 158, 11)",
-        "shop_slogan": "Đèn ngủ cảm ứng tích hợp sạc không dây, Loa Bluetooth Decor góc học tập",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Urban Balo & Phụ Kiện Laptop",
-        "full_name": "Chủ Shop Urban Studio",
-        "email": "urbanbag@nivida.vn",
-        "shop_tier": "favorite",
-        "shop_theme_color": "rgb(234, 88, 12)",
-        "shop_slogan": "Balo chống sốc laptop 15.6 - 17.3 inch, Túi đeo chéo chống nước đa năng",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Minimalist Bag & Travel Gear",
-        "full_name": "Chủ Shop Minimalist",
-        "email": "minimal_bag@nivida.vn",
-        "shop_tier": "normal",
-        "shop_theme_color": "rgb(217, 119, 6)",
-        "shop_slogan": "Balo thời trang Pastel, Túi Canvas đi học & Phụ kiện du lịch gọn nhẹ",
-        "verified_tick": False
-    },
-    {
-        "company_name": "GreenLife Phụ Kiện Đời Sống",
-        "full_name": "Chủ Shop GreenLife",
-        "email": "greenlife@nivida.vn",
-        "shop_tier": "normal",
-        "shop_theme_color": "rgb(132, 204, 22)",
-        "shop_slogan": "Bình giữ nhiệt hiển thị nhiệt độ LED, Quạt tích điện & Phụ kiện bàn làm việc",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Intel & AMD Processor Center",
-        "full_name": "Đại Diện Vi Xử Lý PC",
-        "email": "cpu_center@nivida.vn",
-        "shop_tier": "mall",
-        "shop_theme_color": "rgb(37, 99, 235)",
-        "shop_slogan": "Phân phối Vi xử lý Intel Core Ultra, Core i7/i9 & AMD Ryzen 7/9 chính hãng Box",
-        "verified_tick": True
-    },
-    {
-        "company_name": "Kingston & G.Skill Memory Pro",
-        "full_name": "Chủ Shop Memory Pro",
-        "email": "memory_pro@nivida.vn",
-        "shop_tier": "favorite",
-        "shop_theme_color": "rgb(225, 29, 72)",
-        "shop_slogan": "Chuyên RAM Desktop/Laptop DDR5 RGB & Ổ cứng SSD NVMe Gen4/Gen5 tốc độ cao",
-        "verified_tick": True
-    },
-    {
-        "company_name": "DeskSetup & Ergonomic Studio",
-        "full_name": "Chủ Shop DeskSetup",
-        "email": "desk_ergo@nivida.vn",
-        "shop_tier": "normal",
-        "shop_theme_color": "rgb(71, 85, 105)",
-        "shop_slogan": "Giá đỡ màn hình, Đèn treo màn hình bảo vệ mắt & Phụ kiện công thái học văn phòng",
-        "verified_tick": False
-    }
-]
-
-DEFAULT_40_PRODUCTS = [
-    {
-        "shop_email": "mall_tech@nivida.vn",
-        "name": "Card Đồ Họa NVIDIA GeForce RTX 5090 Founders Edition 32GB GDDR7",
-        "category": "gpu",
-        "brand": "NVIDIA",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 36 tháng chính hãng 1 đổi 1 tại Nivida Mall",
-        "target_gender": "all",
-        "price": 64990000,
-        "old_price": 69990000,
-        "discount_badge": "-7%",
-        "stock": 15,
-        "sold_count": 64,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Card đồ họa flagship kiến trúc Blackwell 32GB GDDR7 phục vụ AI và đồ họa đỉnh cao."
-    },
-    {
-        "shop_email": "msi_mall@nivida.vn",
-        "name": "Card Đồ Họa MSI GeForce RTX 5090 Gaming Trio OC 32GB GDDR7",
-        "category": "gpu",
-        "brand": "NVIDIA",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 36 tháng tại MSI Dragon Official Mall",
-        "target_gender": "all",
-        "price": 66500000,
-        "old_price": 71900000,
-        "discount_badge": "-8%",
-        "stock": 12,
-        "sold_count": 48,
-        "rating": 4.9,
-        "is_flash_sale": 0,
-        "description": "Phiên bản tản nhiệt 3 quạt Tri Frozr 4 cực mát, xung nhịp ép xung sẵn cho RTX 5090."
-    },
-    {
-        "shop_email": "mall_tech@nivida.vn",
-        "name": "Card Đồ Họa ASUS ROG Strix GeForce RTX 4070 Super 12GB",
-        "category": "gpu",
-        "brand": "ASUS",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 36 tháng tại Nivida & ASUS Flagship Mall",
-        "target_gender": "all",
-        "price": 16890000,
-        "old_price": 18990000,
-        "discount_badge": "-11%",
-        "stock": 35,
-        "sold_count": 185,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Hiệu năng chiến mượt mọi tựa game AAA 2K Max Settings và dựng phim."
-    },
-    {
-        "shop_email": "msi_mall@nivida.vn",
-        "name": "Card Đồ Họa MSI GeForce RTX 4070 Super Gaming X Slim 12GB",
-        "category": "gpu",
-        "brand": "NVIDIA",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 36 tháng chính hãng MSI Việt Nam",
-        "target_gender": "all",
-        "price": 16290000,
-        "old_price": 18490000,
-        "discount_badge": "-12%",
-        "stock": 40,
-        "sold_count": 162,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Thiết kế mỏng gọn tối ưu luồng gió, hiệu năng RTX 4070 Super mạnh mẽ cho game và đồ họa."
-    },
-    {
-        "shop_email": "aorus_mall@nivida.vn",
-        "name": "Card Đồ Họa Gigabyte AORUS GeForce RTX 4070 Super Master 12GB",
-        "category": "gpu",
-        "brand": "NVIDIA",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 48 tháng (Đăng ký AORUS Care)",
-        "target_gender": "all",
-        "price": 17190000,
-        "old_price": 19500000,
-        "discount_badge": "-12%",
-        "stock": 28,
-        "sold_count": 134,
-        "rating": 5.0,
-        "is_flash_sale": 0,
-        "description": "Tích hợp màn hình phụ LCD Edge View trên cạnh card, tản nhiệt WindForce Bionic siêu mát."
-    },
-    {
-        "shop_email": "cpu_center@nivida.vn",
-        "name": "Vi Xử Lý Intel Core i7-14700K (20 Nhân 28 Luồng, Up to 5.6GHz)",
-        "category": "cpu",
-        "brand": "ASUS",
-        "unit": "Hộp",
-        "warranty_policy": "Bảo hành 36 tháng chính hãng 1 đổi 1 tại CPU Center",
-        "target_gender": "all",
-        "price": 9890000,
-        "old_price": 11290000,
-        "discount_badge": "-12%",
-        "stock": 45,
-        "sold_count": 150,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Vi xử lý đa nhiệm mạnh mẽ cho cả Gaming lẫn Render video 4K và lập trình AI."
-    },
-    {
-        "shop_email": "mall_tech@nivida.vn",
-        "name": "Vi Xử Lý Intel Core i7-14700K Box Chính Hãng (Kèm Keo Tản Nhiệt)",
-        "category": "cpu",
-        "brand": "ASUS",
-        "unit": "Bộ",
-        "warranty_policy": "Bảo hành 36 tháng tại Nivida & ASUS Mall",
-        "target_gender": "all",
-        "price": 10050000,
-        "old_price": 11500000,
-        "discount_badge": "-13%",
-        "stock": 30,
-        "sold_count": 118,
-        "rating": 5.0,
-        "is_flash_sale": 0,
-        "description": "Bản phân phối chính hãng kèm tuýp keo tản nhiệt hiệu suất cao."
-    },
-    {
-        "shop_email": "cpu_center@nivida.vn",
-        "name": "Vi Xử Lý AMD Ryzen 7 7800X3D (8 Nhân 16 Luồng, 96MB 3D V-Cache)",
-        "category": "cpu",
-        "brand": "ASUS",
-        "unit": "Hộp",
-        "warranty_policy": "Bảo hành 36 tháng chính hãng AMD Việt Nam",
-        "target_gender": "all",
-        "price": 9650000,
-        "old_price": 10990000,
-        "discount_badge": "-12%",
-        "stock": 38,
-        "sold_count": 210,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "CPU Gaming hàng đầu với công nghệ bộ nhớ đệm 3D V-Cache tăng vượt trội FPS."
-    },
-    {
-        "shop_email": "aorus_mall@nivida.vn",
-        "name": "Vi Xử Lý AMD Ryzen 7 7800X3D Box Chính Hãng Phân Phối AORUS",
-        "category": "cpu",
-        "brand": "ASUS",
-        "unit": "Hộp",
-        "warranty_policy": "Bảo hành 36 tháng 1 đổi 1 tại Gigabyte AORUS Mall",
-        "target_gender": "all",
-        "price": 9790000,
-        "old_price": 11200000,
-        "discount_badge": "-13%",
-        "stock": 25,
-        "sold_count": 140,
-        "rating": 4.9,
-        "is_flash_sale": 0,
-        "description": "Tương thích hoàn hảo với các dòng Mainboard B650/X670 chuẩn Socket AM5."
-    },
-    {
-        "shop_email": "mall_tech@nivida.vn",
-        "name": "Bo Mạch Chủ ASUS TUF Gaming B650M-Plus WiFi DDR5",
-        "category": "mainboard",
-        "brand": "ASUS",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 36 tháng chính hãng tại ASUS Mall",
-        "target_gender": "all",
-        "price": 4690000,
-        "old_price": 5490000,
-        "discount_badge": "-15%",
-        "stock": 50,
-        "sold_count": 142,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Bo mạch chủ chuẩn linh kiện quân đội TUF, hỗ trợ RAM DDR5, PCIe 5.0 M.2 và WiFi 6."
-    },
-    {
-        "shop_email": "msi_mall@nivida.vn",
-        "name": "Bo Mạch Chủ MSI MAG B650M Mortar WiFi DDR5",
-        "category": "mainboard",
-        "brand": "NVIDIA",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 36 tháng tại MSI Dragon Official Mall",
-        "target_gender": "all",
-        "price": 4790000,
-        "old_price": 5590000,
-        "discount_badge": "-14%",
-        "stock": 42,
-        "sold_count": 136,
-        "rating": 4.9,
-        "is_flash_sale": 0,
-        "description": "Dàn VRM 12+2+1 Duet Rail Power cực khỏe, tản nhiệt giáp kim loại dày dặn."
-    },
-    {
-        "shop_email": "aorus_mall@nivida.vn",
-        "name": "Bo Mạch Chủ Gigabyte B650M AORUS Elite AX WiFi DDR5",
-        "category": "mainboard",
-        "brand": "ASUS",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 36 tháng chính hãng Gigabyte AORUS",
-        "target_gender": "all",
-        "price": 4850000,
-        "old_price": 5690000,
-        "discount_badge": "-15%",
-        "stock": 35,
-        "sold_count": 124,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Thiết kế EZ-Latch tháo lắp nhanh VGA & SSD không cần ốc vít, hỗ trợ ép xung RAM DDR5."
-    },
-    {
-        "shop_email": "gearmall@nivida.vn",
-        "name": "Bộ Nhớ RAM Corsair Vengeance RGB 32GB (2x16GB) DDR5 6000MHz",
-        "category": "ram",
-        "brand": "CORSAIR",
-        "unit": "Bộ",
-        "warranty_policy": "Bảo hành 36 tháng 1 đổi 1 tại Corsair Mall",
-        "target_gender": "all",
-        "price": 2950000,
-        "old_price": 3490000,
-        "discount_badge": "-15%",
-        "stock": 75,
-        "sold_count": 230,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Kit 2 thanh 16GB DDR5 bus 6000MHz CL36 đồng bộ LED RGB iCUE rực rỡ."
-    },
-    {
-        "shop_email": "memory_pro@nivida.vn",
-        "name": "Bộ Nhớ RAM Kingston Fury Beast RGB 32GB (2x16GB) DDR5 6000MHz",
-        "category": "ram",
-        "brand": "CORSAIR",
-        "unit": "Bộ",
-        "warranty_policy": "Bảo hành 36 tháng lỗi 1 đổi 1 tại Memory Pro",
-        "target_gender": "all",
-        "price": 2790000,
-        "old_price": 3290000,
-        "discount_badge": "-15%",
-        "stock": 85,
-        "sold_count": 265,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Hỗ trợ cả Intel XMP 3.0 và AMD EXPO, tản nhiệt nhôm đúc bền bỉ."
-    },
-    {
-        "shop_email": "aorus_mall@nivida.vn",
-        "name": "Bộ Nhớ RAM AORUS RGB 32GB (2x16GB) DDR5 6000MHz",
-        "category": "ram",
-        "brand": "CORSAIR",
-        "unit": "Bộ",
-        "warranty_policy": "Bảo hành 36 tháng chính hãng AORUS",
-        "target_gender": "all",
-        "price": 2890000,
-        "old_price": 3390000,
-        "discount_badge": "-15%",
-        "stock": 50,
-        "sold_count": 148,
-        "rating": 4.9,
-        "is_flash_sale": 0,
-        "description": "Tối ưu độ trễ thấp trên các bo mạch chủ thế hệ mới."
-    },
-    {
-        "shop_email": "memory_pro@nivida.vn",
-        "name": "Bộ Nhớ RAM G.Skill Trident Z5 RGB 32GB (2x16GB) DDR5 6400MHz",
-        "category": "ram",
-        "brand": "CORSAIR",
-        "unit": "Bộ",
-        "warranty_policy": "Bảo hành 36 tháng chính hãng tại Memory Pro",
-        "target_gender": "all",
-        "price": 3150000,
-        "old_price": 3690000,
-        "discount_badge": "-15%",
-        "stock": 40,
-        "sold_count": 175,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Dải LED RGB mượt mà cùng tốc độ bus 6400MHz cực cao cho hệ thống PC hi-end."
-    },
-    {
-        "shop_email": "gearmall@nivida.vn",
-        "name": "Set Bàn Phím Cơ Không Dây Custom Gasket RGB & Chuột Công Thái Học",
-        "category": "keyboard",
-        "brand": "LOGITECH",
-        "unit": "Set",
-        "warranty_policy": "Bảo hành 24 tháng 1 đổi 1 trong 30 ngày tại Gear Mall",
-        "target_gender": "all",
-        "price": 1290000,
-        "old_price": 1690000,
-        "discount_badge": "-24%",
-        "stock": 80,
-        "sold_count": 340,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Combo bàn phím cơ 3 mode kết nối hotswap kèm chuột không dây êm ái."
-    },
-    {
-        "shop_email": "keychron_studio@nivida.vn",
-        "name": "Bàn Phím Cơ Không Dây Keychron Custom Gasket Mount Nhôm CNC",
-        "category": "keyboard",
-        "brand": "LOGITECH",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 12 tháng mạch & hỗ trợ mod phím miễn phí tại Shop",
-        "target_gender": "all",
-        "price": 1490000,
-        "old_price": 1890000,
-        "discount_badge": "-21%",
-        "stock": 65,
-        "sold_count": 290,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Khung nhôm đầm chắc, lót sẵn 3 lớp foam tiêu âm gõ cực êm cho dân lập trình và văn phòng."
-    },
-    {
-        "shop_email": "razer_pro@nivida.vn",
-        "name": "Bàn Phím Cơ Gaming Optical Switch Tốc Độ Phản Hồi 0.2ms RGB",
-        "category": "keyboard",
-        "brand": "CORSAIR",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 24 tháng chính hãng tại Razer Pro Shop",
-        "target_gender": "all",
-        "price": 1350000,
-        "old_price": 1750000,
-        "discount_badge": "-23%",
-        "stock": 55,
-        "sold_count": 215,
-        "rating": 4.8,
-        "is_flash_sale": 0,
-        "description": "Switch quang học siêu nhạy chống double-click tuyệt đối, kèm kê tay da mềm."
-    },
-    {
-        "shop_email": "desk_ergo@nivida.vn",
-        "name": "Set Bàn Phím Cơ Silent Không Dây & Kê Tay Gỗ Óc Chó Văn Phòng",
-        "category": "keyboard",
-        "brand": "LOGITECH",
-        "unit": "Set",
-        "warranty_policy": "Bảo hành 12 tháng tại DeskSetup Studio",
-        "target_gender": "all",
-        "price": 1190000,
-        "old_price": 1550000,
-        "discount_badge": "-23%",
-        "stock": 70,
-        "sold_count": 198,
-        "rating": 4.8,
-        "is_flash_sale": 1,
-        "description": "Switch Silent hoàn toàn không gây tiếng ồn khi làm việc ban đêm hoặc tại văn phòng."
-    },
-    {
-        "shop_email": "gearmall@nivida.vn",
-        "name": "Chuột Gaming Siêu Nhẹ Wireless 8K Polling Rate PixArt 3395",
-        "category": "mouse",
-        "brand": "CORSAIR",
-        "unit": "Cái",
-        "warranty_policy": "Bảo hành 24 tháng tại Corsair & Logitech Pro Mall",
-        "target_gender": "all",
-        "price": 890000,
-        "old_price": 1190000,
-        "discount_badge": "-25%",
-        "stock": 60,
-        "sold_count": 310,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Trọng lượng siêu nhẹ 49g, mắt đọc PixArt 3395 chính xác tuyệt đối."
-    },
-    {
-        "shop_email": "razer_pro@nivida.vn",
-        "name": "Chuột Không Dây Esports Viper SuperLight 49g Kèm Dock Sạc Từ Tính",
-        "category": "mouse",
-        "brand": "CORSAIR",
-        "unit": "Bộ",
-        "warranty_policy": "Bảo hành 24 tháng đổi mới nút bấm tại Razer Pro Shop",
-        "target_gender": "all",
-        "price": 950000,
-        "old_price": 1290000,
-        "discount_badge": "-26%",
-        "stock": 70,
-        "sold_count": 280,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Tặng kèm đế sạc RGB từ tính tiện lợi, thời lượng pin 80 giờ liên tục."
-    },
-    {
-        "shop_email": "keychron_studio@nivida.vn",
-        "name": "Chuột Công Thái Học Không Dây Silent Chống Mỏi Cổ Tay Văn Phòng",
-        "category": "mouse",
-        "brand": "LOGITECH",
-        "unit": "Cái",
-        "warranty_policy": "Bảo hành 12 tháng 1 đổi 1 tại Keychron Studio",
-        "target_gender": "all",
-        "price": 590000,
-        "old_price": 790000,
-        "discount_badge": "-25%",
-        "stock": 110,
-        "sold_count": 420,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Thiết kế ôm sát lòng bàn tay, nút bấm hoàn toàn không phát tiếng động, kết nối 2 thiết bị."
-    },
-    {
-        "shop_email": "desk_ergo@nivida.vn",
-        "name": "Chuột Đứng Công Thái Học Vertical Wireless Giảm Đau Cổ Tay",
-        "category": "mouse",
-        "brand": "LOGITECH",
-        "unit": "Cái",
-        "warranty_policy": "Bảo hành 12 tháng tại DeskSetup Studio",
-        "target_gender": "all",
-        "price": 520000,
-        "old_price": 690000,
-        "discount_badge": "-25%",
-        "stock": 85,
-        "sold_count": 240,
-        "rating": 4.8,
-        "is_flash_sale": 0,
-        "description": "Góc nghiêng 57 độ tự nhiên giúp giảm áp lực lên ống cổ tay khi làm việc cả ngày."
-    },
-    {
-        "shop_email": "sony_audio@nivida.vn",
-        "name": "Tai Nghe Chụp Tai Không Dây Sony WH-ANC Chống Ồn Chủ Động Pin 50 Giờ",
-        "category": "headphones",
-        "brand": "SONY",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 12 tháng chính hãng tại Sony Audio Mall",
-        "target_gender": "all",
-        "price": 1450000,
-        "old_price": 1890000,
-        "discount_badge": "-23%",
-        "stock": 50,
-        "sold_count": 295,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Công nghệ khử ồn AI thông minh, âm bass sâu ấm, đệm tai da Protein êm ái cả ngày."
-    },
-    {
-        "shop_email": "smartwatch@nivida.vn",
-        "name": "Tai Nghe Bluetooth Chụp Tai Pastel Chống Ồn ANC Kèm Túi Đựng",
-        "category": "headphones",
-        "brand": "SONY",
-        "unit": "Bộ",
-        "warranty_policy": "Bảo hành 12 tháng tại SmartWatch & Audio Center",
-        "target_gender": "all",
-        "price": 1250000,
-        "old_price": 1650000,
-        "discount_badge": "-24%",
-        "stock": 75,
-        "sold_count": 360,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Gấp gọn tiện lợi mang đi học và du lịch, hỗ trợ cả kết nối Bluetooth 5.3 và dây 3.5mm."
-    },
-    {
-        "shop_email": "razer_pro@nivida.vn",
-        "name": "Tai Nghe Gaming Không Dây Âm Thanh Vòm 7.1 Micro Khử Ồn Rời",
-        "category": "headphones",
-        "brand": "CORSAIR",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 24 tháng tại Razer & SteelSeries Pro Shop",
-        "target_gender": "all",
-        "price": 1390000,
-        "old_price": 1790000,
-        "discount_badge": "-22%",
-        "stock": 60,
-        "sold_count": 225,
-        "rating": 4.8,
-        "is_flash_sale": 0,
-        "description": "Độ trễ siêu thấp 2.4GHz Wireless giúp định vị tiếng bước chân chuẩn xác."
-    },
-    {
-        "shop_email": "gearmall@nivida.vn",
-        "name": "Tai Nghe Chụp Tai Wireless Dual-Mode (Bluetooth 5.3 + USB 2.4GHz)",
-        "category": "headphones",
-        "brand": "LOGITECH",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 24 tháng 1 đổi 1 tại Gear Mall",
-        "target_gender": "all",
-        "price": 1320000,
-        "old_price": 1720000,
-        "discount_badge": "-23%",
-        "stock": 65,
-        "sold_count": 260,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Trọng lượng siêu nhẹ 190g, chuyển đổi tức thì giữa máy tính và điện thoại."
-    },
-    {
-        "shop_email": "smartwatch@nivida.vn",
-        "name": "Set Đồng Hồ Thông Minh AMOLED Theo Dõi Sức Khỏe & Dây Đeo Thay Thế",
-        "category": "watch",
-        "brand": "SONY",
-        "unit": "Set",
-        "warranty_policy": "Bảo hành 12 tháng phần cứng & Thay pin miễn phí tại Shop",
-        "target_gender": "all",
-        "price": 1850000,
-        "old_price": 2390000,
-        "discount_badge": "-23%",
-        "stock": 55,
-        "sold_count": 380,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Màn hình AMOLED 60Hz, đo nhịp tim, SpO2, giấc ngủ, chống nước 5ATM."
-    },
-    {
-        "shop_email": "glowlife@nivida.vn",
-        "name": "Set Quà Đồng Hồ Thông Minh Rose Gold AMOLED & Vòng Tay Ngọc Trai",
-        "category": "watch",
-        "brand": "SONY",
-        "unit": "Set",
-        "warranty_policy": "Bảo hành 18 tháng 1 đổi 1 trong 15 ngày tại GlowLife",
-        "target_gender": "all",
-        "price": 1790000,
-        "old_price": 2350000,
-        "discount_badge": "-24%",
-        "stock": 70,
-        "sold_count": 490,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Thiết kế viền vàng hồng sang trọng, nghe gọi Bluetooth trực tiếp trên đồng hồ, kèm hộp quà."
-    },
-    {
-        "shop_email": "garmin_sport@nivida.vn",
-        "name": "Đồng Hồ Thể Thao Thông Minh Titanium GPS Đa Băng Tần Chống Nước 5ATM",
-        "category": "watch",
-        "brand": "ASUS",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 24 tháng chính hãng tại Garmin Sport Mall",
-        "target_gender": "all",
-        "price": 2250000,
-        "old_price": 2790000,
-        "discount_badge": "-19%",
-        "stock": 45,
-        "sold_count": 310,
-        "rating": 4.9,
-        "is_flash_sale": 0,
-        "description": "Khung viền hợp kim Titanium siêu bền, định vị GPS độc lập và pin lên tới 14 ngày."
-    },
-    {
-        "shop_email": "homesmart@nivida.vn",
-        "name": "Máy Massage Cổ Vai Gáy Xung Điện Hồng Ngoại Chăm Sóc Sức Khỏe",
-        "category": "watch",
-        "brand": "PHILIPS",
-        "unit": "Hộp",
-        "warranty_policy": "Bảo hành 18 tháng & Đổi mới 15 ngày tại HomeSmart Mall",
-        "target_gender": "all",
-        "price": 680000,
-        "old_price": 950000,
-        "discount_badge": "-28%",
-        "stock": 90,
-        "sold_count": 520,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Giảm đau mỏi cổ vai gáy bằng chườm ấm hồng ngoại cho người lớn tuổi, cha mẹ và dân văn phòng."
-    },
-    {
-        "shop_email": "medcare@nivida.vn",
-        "name": "Máy Massage Cổ Vai Gáy 6 Đầu Rung Vật Lý & Nhiệt Hồng Ngoại Đa Năng",
-        "category": "watch",
-        "brand": "PHILIPS",
-        "unit": "Hộp",
-        "warranty_policy": "Bảo hành 24 tháng chính hãng tại MedCare",
-        "target_gender": "all",
-        "price": 640000,
-        "old_price": 890000,
-        "discount_badge": "-28%",
-        "stock": 105,
-        "sold_count": 465,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Mô phỏng thao tác xoa bóp bấm huyệt tự nhiên, có giọng nói tiếng Việt dễ dùng cho ông bà."
-    },
-    {
-        "shop_email": "greenlife@nivida.vn",
-        "name": "Combo Bình Giữ Nhiệt Báo Nhiệt Độ Cảm Ứng LED & Quạt Bàn Tích Điện",
-        "category": "watch",
-        "brand": "PHILIPS",
-        "unit": "Combo",
-        "warranty_policy": "Đổi trả miễn phí trong 7 ngày tại Shop GreenLife",
-        "target_gender": "all",
-        "price": 350000,
-        "old_price": 490000,
-        "discount_badge": "-28%",
-        "stock": 140,
-        "sold_count": 590,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Inox 316 giữ nhiệt 24h hiển thị nhiệt độ trên nắp kèm quạt bàn êm ái."
-    },
-    {
-        "shop_email": "homesmart@nivida.vn",
-        "name": "Bộ Đèn Bàn Cảm Ứng Tích Hợp Sạc Nhanh Không Dây & Loa Bluetooth",
-        "category": "speaker",
-        "brand": "SONY",
-        "unit": "Bộ",
-        "warranty_policy": "Bảo hành 12 tháng tại Shop HomeSmart Gia Dụng",
-        "target_gender": "all",
-        "price": 760000,
-        "old_price": 990000,
-        "discount_badge": "-23%",
-        "stock": 75,
-        "sold_count": 385,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Thiết bị bàn làm việc và phòng ngủ thông minh tích hợp sạc không dây 15W và loa Acoustic."
-    },
-    {
-        "shop_email": "lumina_decor@nivida.vn",
-        "name": "Bộ Đèn Ngủ Decor Vân Gỗ Sạc Không Dây Qi 15W & Loa Bluetooth 5.3",
-        "category": "speaker",
-        "brand": "SONY",
-        "unit": "Bộ",
-        "warranty_policy": "Bảo hành 12 tháng lỗi 1 đổi 1 tại Lumina Decor",
-        "target_gender": "all",
-        "price": 720000,
-        "old_price": 950000,
-        "discount_badge": "-24%",
-        "stock": 85,
-        "sold_count": 340,
-        "rating": 4.8,
-        "is_flash_sale": 1,
-        "description": "Ánh sáng vàng ấm 3 cấp độ chạm cảm ứng, trang trí phòng ngủ và góc học tập."
-    },
-    {
-        "shop_email": "philips_living@nivida.vn",
-        "name": "Máy Lọc Không Khí Để Bàn Khử Khuẩn Ion Âm Lọc Bụi Mịn PM2.5",
-        "category": "speaker",
-        "brand": "PHILIPS",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành 24 tháng chính hãng tại Philips Smart Living",
-        "target_gender": "all",
-        "price": 890000,
-        "old_price": 1250000,
-        "discount_badge": "-29%",
-        "stock": 65,
-        "sold_count": 290,
-        "rating": 5.0,
-        "is_flash_sale": 1,
-        "description": "Lọc sạch 99.9% bụi mịn PM2.5 và mùi hôi với màng lọc HEPA 3 lớp cho phòng ngủ gia đình."
-    },
-    {
-        "shop_email": "urbanbag@nivida.vn",
-        "name": "Balo Laptop Chống Sốc Chống Nước 15.6 - 17.3 Inch Tích Hợp Cổng USB",
-        "category": "bag",
-        "brand": "LOGITECH",
-        "unit": "Chiếc",
-        "warranty_policy": "Bảo hành đường chỉ & khóa kéo 12 tháng tại Urban Studio",
-        "target_gender": "all",
-        "price": 490000,
-        "old_price": 690000,
-        "discount_badge": "-29%",
-        "stock": 120,
-        "sold_count": 540,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Thiết kế công thái học chống gù lưng, vải Oxford chống thấm nước cho sinh viên và văn phòng."
-    },
-    {
-        "shop_email": "minimal_bag@nivida.vn",
-        "name": "Balo Thời Trang Minimalist Kem Pastel Chống Nước Đựng Laptop 15.6 Inch",
-        "category": "bag",
-        "brand": "LOGITECH",
-        "unit": "Chiếc",
-        "warranty_policy": "Đổi mới trong 15 ngày & Bảo hành khóa kéo 6 tháng",
-        "target_gender": "all",
-        "price": 520000,
-        "old_price": 750000,
-        "discount_badge": "-31%",
-        "stock": 110,
-        "sold_count": 485,
-        "rating": 4.9,
-        "is_flash_sale": 1,
-        "description": "Phối màu Pastel trẻ trung, ngăn chống sốc dày dặn kèm ngăn đựng bình giữ nhiệt hai bên."
-    },
-    {
-        "shop_email": "urbanbag@nivida.vn",
-        "name": "Set Túi Đeo Chéo Canvas Chống Thấm & Túi Đựng Phụ Kiện Cáp Sạc",
-        "category": "bag",
-        "brand": "SONY",
-        "unit": "Set",
-        "warranty_policy": "Bảo hành 12 tháng tại Urban Balo Studio",
-        "target_gender": "all",
-        "price": 380000,
-        "old_price": 520000,
-        "discount_badge": "-27%",
-        "stock": 95,
-        "sold_count": 325,
-        "rating": 4.8,
-        "is_flash_sale": 0,
-        "description": "Gọn nhẹ tiện lợi khi đi học, đi làm và du lịch."
-    }
-]
-
-
-def save_json_file_to_disk(filename, payload_obj):
-    os.makedirs(DATA_JSON_DIR, exist_ok=True)
-    fpath = os.path.join(DATA_JSON_DIR, filename)
-    with open(fpath, "w", encoding="utf-8") as f:
-        json.dump(payload_obj, f, ensure_ascii=False, indent=2)
-
-
-def ensure_default_json_files_on_disk():
-    os.makedirs(DATA_JSON_DIR, exist_ok=True)
-    shops_path = os.path.join(DATA_JSON_DIR, "1_danh_sach_gian_hang.json")
-    if not os.path.isfile(shops_path):
-        save_json_file_to_disk("1_danh_sach_gian_hang.json", {"shops": DEFAULT_20_SHOPS})
-
-    prods_path = os.path.join(DATA_JSON_DIR, "2_danh_sach_san_pham.json")
-    if not os.path.isfile(prods_path):
-        save_json_file_to_disk("2_danh_sach_san_pham.json", {"products": DEFAULT_40_PRODUCTS})
-
-    events_path = os.path.join(DATA_JSON_DIR, "3_danh_sach_su_kien.json")
-    if not os.path.isfile(events_path):
-        all_events = query_db("SELECT * FROM platform_events ORDER BY id ASC")
-        save_json_file_to_disk("3_danh_sach_su_kien.json", {"events": all_events})
-
-
-def ensure_settings_columns():
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("PRAGMA table_info(products)")
-    cols = {r["name"] for r in cur.fetchall()}
-    if "unit" not in cols:
-        cur.execute("ALTER TABLE products ADD COLUMN unit TEXT DEFAULT 'Chiếc'")
-    if "target_gender" not in cols:
-        cur.execute("ALTER TABLE products ADD COLUMN target_gender TEXT DEFAULT 'all'")
-    if "sponsor_tag" not in cols:
-        cur.execute("ALTER TABLE products ADD COLUMN sponsor_tag TEXT DEFAULT ''")
-    if "warranty_policy" not in cols:
-        cur.execute("ALTER TABLE products ADD COLUMN warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop'")
-
-    cur.execute("PRAGMA table_info(users)")
-    u_cols = {r["name"] for r in cur.fetchall()}
-    if "shop_tier" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN shop_tier TEXT DEFAULT 'normal'")
-    if "shop_theme_color" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN shop_theme_color TEXT DEFAULT 'rgb(118, 185, 0)'")
-    if "shop_slogan" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN shop_slogan TEXT DEFAULT ''")
-    if "verified_tick" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN verified_tick INTEGER DEFAULT 0")
-    if "is_verified" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN is_verified INTEGER DEFAULT 0")
-    if "identity_code" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN identity_code TEXT DEFAULT ''")
-
-    cur.execute(
-        """CREATE TABLE IF NOT EXISTS platform_events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            event_code TEXT UNIQUE NOT NULL,
-            title TEXT NOT NULL,
-            date_label TEXT DEFAULT '',
-            start_date TEXT DEFAULT '',
-            end_date TEXT DEFAULT '',
-            budget_xu INTEGER DEFAULT 10000000000,
-            distributed_xu INTEGER DEFAULT 0,
-            vouchers_issued INTEGER DEFAULT 0,
-            bonus_multiplier REAL DEFAULT 1.0,
-            voucher_code TEXT DEFAULT '',
-            voucher_discount REAL DEFAULT 30000,
-            min_order_value REAL DEFAULT 100000,
-            theme_color TEXT DEFAULT 'rgb(118, 185, 0)',
-            banner_slogan TEXT DEFAULT '',
-            is_active INTEGER DEFAULT 0,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )"""
-    )
-    conn.commit()
-    conn.close()
-    ensure_default_json_files_on_disk()
-
-
-def verify_admin_user(req_user_id=None):
-    uid = req_user_id or session.get("user_id")
-    if uid:
-        u = query_db("SELECT id, role FROM users WHERE id = ?", (uid,), one=True)
-        if u and u["role"] == "admin":
-            return u
-    admin_fallback = query_db("SELECT id, role FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1", one=True)
-    return admin_fallback
-
-
-@bp.route("/json-file/<string:file_key>", methods=["GET"])
-def read_json_file_from_disk(file_key):
-    ensure_settings_columns()
-    force_reset = request.args.get("reset", "0") == "1"
-
-    mapping = {
-        "shops": ("1_danh_sach_gian_hang.json", {"shops": DEFAULT_20_SHOPS}),
-        "products": ("2_danh_sach_san_pham.json", {"products": DEFAULT_40_PRODUCTS}),
-        "events": ("3_danh_sach_su_kien.json", {"events": query_db("SELECT * FROM platform_events ORDER BY id ASC")}),
-        "sops": ("4_danh_sach_quy_trinh_sop.json", {"workflows": query_db("SELECT * FROM dispute_workflows ORDER BY id ASC")})
-    }
-    entry = mapping.get(file_key)
-    if not entry:
-        return jsonify({"error": "Không tìm thấy loại tệp JSON"}), 404
-
-    fname, default_payload = entry
-    fpath = os.path.join(DATA_JSON_DIR, fname)
-
-    if force_reset or not os.path.isfile(fpath):
-        save_json_file_to_disk(fname, default_payload)
-
-    try:
-        with open(fpath, "r", encoding="utf-8") as f:
-            content = json.load(f)
-    except Exception:
-        content = default_payload
-        save_json_file_to_disk(fname, default_payload)
-
-    return jsonify({"filename": f"data_json/{fname}", "data": content})
-
-
-@bp.route("/events", methods=["GET"])
-def list_platform_events():
-    ensure_settings_columns()
-    events = query_db("SELECT * FROM platform_events ORDER BY id ASC")
-    active_events = [e for e in events if int(e.get("is_active") or 0) == 1]
-    return jsonify({
-        "events": events,
-        "active_events": active_events
-    })
-
-
-@bp.route("/admin/events/toggle", methods=["POST"])
-def admin_toggle_event():
-    ensure_settings_columns()
-    data = request.get_json() or {}
-    event_code = str(data.get("event_code", "")).strip()
-    is_active = 1 if data.get("is_active") else 0
-
-    row = query_db("SELECT * FROM platform_events WHERE event_code = ?", (event_code,), one=True)
-    if not row:
-        return jsonify({"error": "Không tìm thấy mã sự kiện"}), 404
-
-    execute_db(
-        "UPDATE platform_events SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE event_code = ?",
-        (is_active, event_code)
-    )
-    all_events = query_db("SELECT * FROM platform_events ORDER BY id ASC")
-    save_json_file_to_disk("3_danh_sach_su_kien.json", {"events": all_events})
-    state_txt = "ĐÃ BẬT" if is_active else "ĐÃ TẮT"
-    return jsonify({
-        "message": f"Sự kiện [{row['title']}] ({row['date_label']}): {state_txt} thành công!",
-        "events": all_events
-    })
-
-
-@bp.route("/admin/events/save", methods=["POST"])
-def admin_save_single_event():
-    ensure_settings_columns()
-    data = request.get_json() or {}
-    event_code = str(data.get("event_code", "")).strip().upper()
-    title = str(data.get("title", "")).strip()
-    if not event_code or not title:
-        return jsonify({"error": "Vui lòng nhập Mã sự kiện và Tên sự kiện"}), 400
-
-    date_label = str(data.get("date_label", "Sự kiện")).strip()
-    start_date = str(data.get("start_date", "")).strip()
-    end_date = str(data.get("end_date", "")).strip()
-    budget_xu = int(float(data.get("budget_xu", 10000000000)))
-    bonus_multiplier = float(data.get("bonus_multiplier", 1.5))
-    voucher_code = str(data.get("voucher_code", "")).strip().upper()
-    voucher_discount = float(data.get("voucher_discount", 40000))
-    min_order_value = float(data.get("min_order_value", 100000))
-    theme_color = str(data.get("theme_color", "rgb(118, 185, 0)")).strip()
-    banner_slogan = str(data.get("banner_slogan", "")).strip()
-    is_active = 1 if data.get("is_active") else 0
-
-    existing = query_db("SELECT id FROM platform_events WHERE event_code = ?", (event_code,), one=True)
-    if existing:
-        execute_db(
-            """UPDATE platform_events
-               SET title = ?, date_label = ?, start_date = ?, end_date = ?, budget_xu = ?,
-                   bonus_multiplier = ?, voucher_code = ?, voucher_discount = ?, min_order_value = ?,
-                   theme_color = ?, banner_slogan = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
-               WHERE event_code = ?""",
-            (
-                title, date_label, start_date, end_date, budget_xu,
-                bonus_multiplier, voucher_code, voucher_discount, min_order_value,
-                theme_color, banner_slogan, is_active, event_code
-            )
-        )
-    else:
-        execute_db(
-            """INSERT INTO platform_events
-               (event_code, title, date_label, start_date, end_date, budget_xu, distributed_xu, vouchers_issued,
-                bonus_multiplier, voucher_code, voucher_discount, min_order_value, theme_color, banner_slogan, is_active)
-               VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                event_code, title, date_label, start_date, end_date, budget_xu,
-                bonus_multiplier, voucher_code, voucher_discount, min_order_value,
-                theme_color, banner_slogan, is_active
-            )
-        )
-
-    if voucher_code:
-        v_exist = query_db("SELECT id FROM vouchers WHERE code = ?", (voucher_code,), one=True)
-        v_title = f"Voucher {date_label} - {title[:40]}"
-        if v_exist:
-            execute_db(
-                "UPDATE vouchers SET title = ?, discount_value = ?, min_order_value = ? WHERE code = ?",
-                (v_title, voucher_discount, min_order_value, voucher_code)
-            )
-        else:
-            execute_db(
-                """INSERT INTO vouchers (code, title, discount_value, min_order_value, total_limit, used_count, expires_at)
-                   VALUES (?, ?, ?, ?, 9999, 0, ?)""",
-                (voucher_code, v_title, voucher_discount, min_order_value, end_date or "31/12/2026")
-            )
-
-    all_events = query_db("SELECT * FROM platform_events ORDER BY id ASC")
-    save_json_file_to_disk("3_danh_sach_su_kien.json", {"events": all_events})
-    return jsonify({
-        "message": f"Đã lưu cấu hình Sự kiện [{title}] và đồng bộ vào tệp data_json/3_danh_sach_su_kien.json!",
-        "events": all_events
-    })
-
-
-@bp.route("/admin/seed-events-json", methods=["POST"])
-def admin_seed_events_json():
-    ensure_settings_columns()
-    data = request.get_json() or {}
-    events = data.get("events", [])
-    if not isinstance(events, list) or not events:
-        return jsonify({"error": "Dữ liệu JSON phải chứa mảng danh sách 'events'"}), 400
-
-    count = 0
-    for ev in events:
-        if not isinstance(ev, dict) or not ev.get("event_code"):
-            continue
-        code = str(ev.get("event_code")).strip().upper()
-        title = str(ev.get("title", code)).strip()
-        date_label = str(ev.get("date_label", "Sự kiện")).strip()
-        start_date = str(ev.get("start_date", "")).strip()
-        end_date = str(ev.get("end_date", "")).strip()
-        budget_xu = int(float(ev.get("budget_xu", 10000000000)))
-        bonus_multiplier = float(ev.get("bonus_multiplier", 1.5))
-        voucher_code = str(ev.get("voucher_code", "")).strip().upper()
-        voucher_discount = float(ev.get("voucher_discount", 40000))
-        min_order_value = float(ev.get("min_order_value", 100000))
-        theme_color = str(ev.get("theme_color", "rgb(118, 185, 0)")).strip()
-        banner_slogan = str(ev.get("banner_slogan", "")).strip()
-        is_active = 1 if ev.get("is_active") else 0
-
-        existing = query_db("SELECT id FROM platform_events WHERE event_code = ?", (code,), one=True)
-        if existing:
-            execute_db(
-                """UPDATE platform_events
-                   SET title = ?, date_label = ?, start_date = ?, end_date = ?, budget_xu = ?,
-                       bonus_multiplier = ?, voucher_code = ?, voucher_discount = ?, min_order_value = ?,
-                       theme_color = ?, banner_slogan = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
-                   WHERE event_code = ?""",
-                (
-                    title, date_label, start_date, end_date, budget_xu,
-                    bonus_multiplier, voucher_code, voucher_discount, min_order_value,
-                    theme_color, banner_slogan, is_active, code
-                )
-            )
-        else:
-            execute_db(
-                """INSERT INTO platform_events
-                   (event_code, title, date_label, start_date, end_date, budget_xu, distributed_xu, vouchers_issued,
-                    bonus_multiplier, voucher_code, voucher_discount, min_order_value, theme_color, banner_slogan, is_active)
-                   VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    code, title, date_label, start_date, end_date, budget_xu,
-                    bonus_multiplier, voucher_code, voucher_discount, min_order_value,
-                    theme_color, banner_slogan, is_active
-                )
-            )
-
-        if voucher_code:
-            v_exist = query_db("SELECT id FROM vouchers WHERE code = ?", (voucher_code,), one=True)
-            v_title = f"Voucher {date_label} - {title[:40]}"
-            if not v_exist:
-                execute_db(
-                    """INSERT INTO vouchers (code, title, discount_value, min_order_value, total_limit, used_count, expires_at)
-                       VALUES (?, ?, ?, ?, 9999, 0, ?)""",
-                    (voucher_code, v_title, voucher_discount, min_order_value, end_date or "31/12/2026")
-                )
-        count += 1
-
-    all_events = query_db("SELECT * FROM platform_events ORDER BY id ASC")
-    save_json_file_to_disk("3_danh_sach_su_kien.json", {"events": all_events})
-    return jsonify({
-        "message": f"Đã nạp thành công {count} Sự kiện từ JSON và lưu vào data_json/3_danh_sach_su_kien.json!",
-        "events": all_events
-    })
-
-
-@bp.route("/cart-version", methods=["GET"])
-def get_cart_reset_version():
-    row = query_db("SELECT cart_reset_version FROM ai_settings WHERE id = 1", one=True)
-    return jsonify({"cart_reset_version": row["cart_reset_version"] if row else 1})
-
-
-@bp.route("/admin/clear-all-carts", methods=["POST"])
-def admin_clear_all_carts():
-    data = request.get_json() or {}
-    admin_u = verify_admin_user(data.get("user_id"))
-    if not admin_u:
-        return jsonify({"error": "Chỉ Admin mới có quyền xóa giỏ hàng toàn hệ thống"}), 403
-
-    execute_db("UPDATE ai_settings SET cart_reset_version = COALESCE(cart_reset_version, 1) + 1 WHERE id = 1")
-    row = query_db("SELECT cart_reset_version FROM ai_settings WHERE id = 1", one=True)
-    return jsonify({
-        "message": "Đã phát lệnh làm sạch giỏ hàng toàn hệ thống!",
-        "cart_reset_version": row["cart_reset_version"]
-    })
-
-
-@bp.route("/profile/<int:user_id>", methods=["GET", "PUT"])
-def handle_profile(user_id):
-    ensure_settings_columns()
-    if request.method == "GET":
-        user = query_db(
-            """SELECT id, username, full_name, email, role, company_name, phone, address, wallet_balance, gender,
-                      COALESCE(shop_tier, 'normal') as shop_tier,
-                      COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                      COALESCE(shop_slogan, '') as shop_slogan,
-                      COALESCE(verified_tick, 0) as verified_tick,
-                      COALESCE(is_verified, 0) as is_verified,
-                      COALESCE(identity_code, '') as identity_code
-               FROM users WHERE id = ?""",
-            (user_id,),
-            one=True
-        )
-        if not user:
-            return jsonify({"error": "Không tìm thấy người dùng"}), 404
-        orders = query_db("SELECT * FROM orders WHERE buyer_id = ? ORDER BY id DESC", (user_id,))
-        return jsonify({"user": user, "orders": orders})
-
-    data = request.get_json() or {}
-    execute_db(
-        "UPDATE users SET full_name = ?, phone = ?, address = ?, company_name = ? WHERE id = ?",
-        (data.get("full_name"), data.get("phone"), data.get("address"), data.get("company_name", ""), user_id)
-    )
-    user = query_db(
-        """SELECT id, username, full_name, email, role, company_name, phone, address, wallet_balance, gender,
-                  COALESCE(shop_tier, 'normal') as shop_tier,
-                  COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                  COALESCE(shop_slogan, '') as shop_slogan,
-                  COALESCE(verified_tick, 0) as verified_tick,
-                  COALESCE(is_verified, 0) as is_verified,
-                  COALESCE(identity_code, '') as identity_code
-           FROM users WHERE id = ?""",
-        (user_id,),
-        one=True
-    )
-    return jsonify({"message": "Đã cập nhật hồ sơ", "user": user})
-
-
-@bp.route("/wallet/topup", methods=["POST"])
-def topup_wallet():
-    data = request.get_json() or {}
-    user_id = data.get("user_id")
-    amount = float(data.get("amount", 0))
-    if amount <= 0:
-        return jsonify({"error": "Số Xu nạp phải lớn hơn 0"}), 400
-    execute_db("UPDATE users SET wallet_balance = wallet_balance + ? WHERE id = ?", (amount, user_id))
-    user = query_db(
-        "SELECT id, username, full_name, email, role, company_name, phone, address, wallet_balance FROM users WHERE id = ?",
-        (user_id,),
-        one=True
-    )
-    return jsonify({"message": f"Đã nạp thêm +{int(amount):,} Xu thành công!", "user": user})
-
-
-@bp.route("/upgrade-seller", methods=["POST"])
-def upgrade_seller():
-    ensure_settings_columns()
-    data = request.get_json() or {}
-    user_id = data.get("user_id")
-    company_name = data.get("company_name", "Nivida Partner Store").strip()
-    shop_tier = data.get("shop_tier", "favorite").strip()
-    execute_db(
-        "UPDATE users SET role = 'seller', company_name = ?, shop_tier = ?, verified_tick = 1, address = 'MANUAL_JSON' WHERE id = ?",
-        (company_name, shop_tier, user_id)
-    )
-    user = query_db(
-        "SELECT id, username, full_name, email, role, company_name, phone, address, wallet_balance, shop_tier, verified_tick FROM users WHERE id = ?",
-        (user_id,),
-        one=True
-    )
-    return jsonify({"message": "Đã nâng cấp tài khoản Seller thành công", "user": user})
-
-
-@bp.route("/admin/seed-shops-json", methods=["POST"])
-def admin_seed_shops_json():
-    ensure_settings_columns()
-    data = request.get_json(silent=True) or {}
-    admin_user = verify_admin_user(data.get("user_id"))
-    if not admin_user:
-        return jsonify({"error": "Chỉ tài khoản Admin mới có quyền nạp JSON Danh sách Shop!"}), 403
-
-    shops = data.get("shops")
-    if not isinstance(shops, list) or len(shops) == 0:
-        shops = DEFAULT_20_SHOPS
-
-    inserted_or_updated = 0
-    for s in shops:
-        if not isinstance(s, dict) or not s.get("company_name"):
-            continue
-        email = str(s.get("email") or f"shop_{inserted_or_updated + 10}@nivida.vn").strip().lower()
-        username = email.split("@")[0]
-        full_name = str(s.get("full_name") or s.get("company_name")).strip()
-        company_name = str(s.get("company_name")).strip()
-        shop_tier = str(s.get("shop_tier", "normal")).strip().lower()
-        if shop_tier not in ("mall", "favorite", "normal"):
-            shop_tier = "normal"
-        theme_color = str(s.get("shop_theme_color", "rgb(118, 185, 0)")).strip()
-        slogan = str(s.get("shop_slogan", "Gian hàng đối tác uy tín trên sàn Nivida")).strip()
-        verified_tick = 1 if s.get("verified_tick", True) else 0
-        is_mall = 1 if shop_tier == "mall" else 0
-
-        existing = query_db("SELECT id FROM users WHERE LOWER(email) = ? OR LOWER(company_name) = ?", (email, company_name.lower()), one=True)
-        if existing:
-            execute_db(
-                """UPDATE users
-                   SET company_name = ?, full_name = ?, role = 'seller', address = 'MANUAL_JSON',
-                       shop_tier = ?, shop_theme_color = ?, shop_slogan = ?, verified_tick = ?, is_mall = ?
-                   WHERE id = ?""",
-                (company_name, full_name, shop_tier, theme_color, slogan, verified_tick, is_mall, existing["id"])
-            )
-        else:
-            execute_db(
-                """INSERT INTO users
-                   (username, full_name, email, password_hash, role, company_name, address, wallet_balance, is_mall, shop_tier, shop_theme_color, shop_slogan, verified_tick)
-                   VALUES (?, ?, ?, ?, 'seller', ?, 'MANUAL_JSON', 500000, ?, ?, ?, ?, ?)""",
-                (username, full_name, email, generate_password_hash("seller123"), company_name, is_mall, shop_tier, theme_color, slogan, verified_tick)
-            )
-        inserted_or_updated += 1
-
-    save_json_file_to_disk("1_danh_sach_gian_hang.json", {"shops": shops})
-    return jsonify({"message": f"Đã nạp thành công {inserted_or_updated} Gian hàng (Shop Mall, Shop Yêu Thích, Shop Thường) vào SQLite!"})
-
-
-@bp.route("/admin/seed-json", methods=["POST"])
-def admin_seed_json():
-    ensure_settings_columns()
-    data = request.get_json(silent=True) or {}
-    admin_user = verify_admin_user(data.get("user_id"))
-    if not admin_user:
-        return jsonify({"error": "Chỉ tài khoản Admin mới có quyền nạp dữ liệu JSON!"}), 403
-
-    clear_existing = data.get("clear_existing", False)
-    items = data.get("products")
-    if not isinstance(items, list) or len(items) == 0:
-        items = DEFAULT_40_PRODUCTS
-
-    existing_sellers_cnt = query_db("SELECT COUNT(*) as c FROM users WHERE role = 'seller'", one=True)
-    if not existing_sellers_cnt or int(existing_sellers_cnt["c"] or 0) < 5:
-        for s in DEFAULT_20_SHOPS:
-            email = s["email"].lower()
-            ex = query_db("SELECT id FROM users WHERE LOWER(email) = ?", (email,), one=True)
-            if not ex:
-                execute_db(
-                    """INSERT INTO users
-                       (username, full_name, email, password_hash, role, company_name, address, wallet_balance, is_mall, shop_tier, shop_theme_color, shop_slogan, verified_tick)
-                       VALUES (?, ?, ?, ?, 'seller', ?, 'MANUAL_JSON', 500000, ?, ?, ?, ?, ?)""",
-                    (
-                        email.split("@")[0],
-                        s["full_name"],
-                        email,
-                        generate_password_hash("seller123"),
-                        s["company_name"],
-                        1 if s["shop_tier"] == "mall" else 0,
-                        s["shop_tier"],
-                        s["shop_theme_color"],
-                        s["shop_slogan"],
-                        1 if s["verified_tick"] else 0
-                    )
-                )
-
-    if clear_existing:
-        execute_db("DELETE FROM products")
-
-    all_sellers = query_db("SELECT id, email, company_name FROM users WHERE role IN ('seller', 'admin')")
-    seller_by_email = {str(r["email"]).lower(): r["id"] for r in all_sellers if r.get("email")}
-    seller_by_name = {str(r["company_name"]).lower(): r["id"] for r in all_sellers if r.get("company_name")}
-
-    inserted = 0
-    for item in items:
-        if not isinstance(item, dict) or not item.get("name"):
-            continue
-        target_seller_id = admin_user["id"]
-        shop_email = str(item.get("shop_email", "")).strip().lower()
-        shop_name = str(item.get("shop_name", "")).strip().lower()
-        if shop_email and shop_email in seller_by_email:
-            target_seller_id = seller_by_email[shop_email]
-        elif shop_name and shop_name in seller_by_name:
-            target_seller_id = seller_by_name[shop_name]
-        elif item.get("seller_id"):
-            target_seller_id = int(item.get("seller_id"))
-
-        execute_db(
-            """INSERT INTO products
-               (seller_id, name, category, brand, price, old_price, discount_badge, stock, sold_count, rating, image_url, description, is_flash_sale, unit, target_gender, sponsor_tag, warranty_policy)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                target_seller_id,
-                str(item.get("name")).strip(),
-                str(item.get("category", "gpu")).strip(),
-                str(item.get("brand", "NVIDIA")).strip(),
-                float(item.get("price", 0)),
-                float(item.get("old_price", 0)),
-                str(item.get("discount_badge", "-20%")).strip(),
-                int(item.get("stock", 100)),
-                int(item.get("sold_count", 0)),
-                float(item.get("rating", 4.9)),
-                str(item.get("image_url", "")).strip(),
-                str(item.get("description", "Sản phẩm chính hãng phân phối trên sàn Nivida.")).strip(),
-                1 if item.get("is_flash_sale") else 0,
-                str(item.get("unit", "Chiếc")).strip(),
-                str(item.get("target_gender", "all")).strip(),
-                str(item.get("sponsor_tag", "")).strip(),
-                str(item.get("warranty_policy", "Bảo hành 12 tháng tại Shop")).strip()
-            )
-        )
-        inserted += 1
-
-    save_json_file_to_disk("2_danh_sach_san_pham.json", {"products": items})
-    return jsonify({"message": f"Đã nạp thành công {inserted} mặt hàng đa dạng (Gắn vào 20 Gian hàng kèm chính sách bảo hành riêng) vào SQLite!"})
-
-
-@bp.route("/cat-assistant/save-key", methods=["POST"])
-def save_cat_assistant_api_key():
-    data = request.get_json(silent=True) or {}
-    raw_key = (data.get("groq_api_key") or data.get("gemini_api_key") or "").strip()
-    conn = get_db()
-    cursor = conn.cursor()
-    try:
-        cursor.execute("ALTER TABLE ai_settings ADD COLUMN gemini_api_key TEXT DEFAULT ''")
-    except Exception:
-        pass
-    if raw_key.startswith("AIza"):
-        cursor.execute("UPDATE ai_settings SET gemini_api_key = ?, groq_api_key = ? WHERE id = 1", (raw_key, raw_key))
-    elif raw_key:
-        cursor.execute("UPDATE ai_settings SET groq_api_key = ? WHERE id = 1", (raw_key,))
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True, "message": "Đã đồng bộ khóa AI cho Trợ lý Mèo thành công!"}), 200
-
-
-MASTER_DEV_ERROR_CODE_CATALOG = [
-    {
-        "error_code": "ERR-AUTH-401",
-        "module": "Xác thực & Bảo mật OTP",
-        "symptom": "Sai mật khẩu, hết hạn mã OTP 6 số hoặc câu trả lời bảo mật chưa khớp",
-        "target_file": "services/auth/api.py",
-        "target_func": "login() / change_or_reset_password()",
-        "dev_fix_guide": "Kiểm tra cột password_hash, otp_expires_at và security_answer_hash trong bảng users."
-    },
-    {
-        "error_code": "ERR-VOUCHER-400",
-        "module": "Kho Voucher & Thanh toán",
-        "symptom": "Lưu mã đã hết lượt (used_count >= usage_limit), mã hết hạn hoặc đơn chưa đủ min_order_value",
-        "target_file": "services/vouchers_deals/api.py",
-        "target_func": "claim_voucher() / validate_and_calculate_voucher()",
-        "dev_fix_guide": "Kiểm tra giao dịch BEGIN IMMEDIATE trên bảng vouchers và user_vouchers."
-    },
-    {
-        "error_code": "ERR-WHEEL-0SPIN",
-        "module": "Minigame Vòng Quay",
-        "symptom": "Người chơi bấm Quay khi spins_left <= 0 (Chặn bởi bản vá BUG-01)",
-        "target_file": "services/minigame/api.py",
-        "target_func": "spin_lucky_wheel()",
-        "dev_fix_guide": "Kiểm tra cờ is_wheel_zero_spin_bug_enabled() và trường spins_left của bảng users."
-    },
-    {
-        "error_code": "ERR-BANK-403",
-        "module": "Ngân hàng số NVIDIA PAY",
-        "symptom": "Nhập sai Mã PIN mua hàng 6 số hoặc số dư bank_balance nhỏ hơn tổng thanh toán",
-        "target_file": "services/settings/api.py",
-        "target_func": "verify_purchase_security_and_pay()",
-        "dev_fix_guide": "Đối chiếu cột purchase_pin (mặc định 123456) và bank_balance trong bảng users."
-    },
-    {
-        "error_code": "ERR-PC-SOCKET",
-        "module": "Tự Build Cấu Hình PC",
-        "symptom": "Xung đột Socket giữa CPU (LGA1700/AM5) và Mainboard hoặc thiếu công suất nguồn PSU",
-        "target_file": "services/pc_builder/api.py",
-        "target_func": "check_pc_bottleneck()",
-        "dev_fix_guide": "Kiểm tra trường socket và tdp trong danh mục linh kiện tại check_pc_bottleneck."
-    },
-    {
-        "error_code": "ERR-SLA-DELAY",
-        "module": "Vận đơn NVIDIA XPRESS",
-        "symptom": "Đơn hàng giao trễ cam kết SLA cần kích hoạt tự động mã đền bù HOATOC50K",
-        "target_file": "services/order_tracking/api.py",
-        "target_func": "lookup_order_tracking()",
-        "dev_fix_guide": "Kiểm tra nhánh action == 'simulate_late_sla' và tự động chèn user_vouchers."
-    },
-    {
-        "error_code": "ERR-UI-JS-RUNTIME",
-        "module": "Giao diện Frontend DOM/JS",
-        "symptom": "Lỗi tham chiếu DOM ID hoặc ngoại lệ Runtime khi người dùng thao tác trên trang",
-        "target_file": "core/main.js",
-        "target_func": "initTesterTelemetryTracker()",
-        "dev_fix_guide": "Xem cột target_element và source_file_hint trong bảng Nhật ký Thao tác Tester bên dưới."
-    }
-]
-
-
-def ensure_bank_wallet_schema():
-    sync_events_and_vouchers_from_data_json()
-    conn = get_db()
-    cursor = conn.cursor()
-    for u_col in [
-        "bank_balance REAL DEFAULT 25000000",
-        "bank_account_no TEXT DEFAULT '888899992026'",
-        "purchase_pin TEXT DEFAULT '123456'"
-    ]:
-        try:
-            cursor.execute(f"ALTER TABLE users ADD COLUMN {u_col}")
-        except Exception:
-            pass
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS bank_transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            tx_code TEXT NOT NULL,
-            tx_type TEXT DEFAULT 'TOPUP',
-            amount REAL DEFAULT 0,
-            balance_after REAL DEFAULT 0,
-            note TEXT DEFAULT '',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS qr_payment_sessions (
-            qr_token TEXT PRIMARY KEY,
-            user_id INTEGER NOT NULL,
-            order_id INTEGER DEFAULT 0,
-            amount REAL NOT NULL,
-            recipient_name TEXT DEFAULT 'QUỸ BẢO LÃNH NVIDIA ESCROW',
-            recipient_acc TEXT DEFAULT '888899992026',
-            description TEXT DEFAULT '',
-            status TEXT DEFAULT 'PENDING',
-            tx_code TEXT DEFAULT '',
-            paid_at TIMESTAMP,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS search_suggestion_config (
-            id INTEGER PRIMARY KEY,
-            auto_rotate INTEGER DEFAULT 1,
-            interval_seconds INTEGER DEFAULT 60,
-            custom_keywords TEXT DEFAULT '',
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    cursor.execute("SELECT COUNT(*) FROM search_suggestion_config WHERE id = 1")
-    if int(cursor.fetchone()[0] or 0) == 0:
-        cursor.execute(
-            "INSERT INTO search_suggestion_config (id, auto_rotate, interval_seconds, custom_keywords) VALUES (1, 1, 60, '')"
-        )
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS tester_telemetry_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_name TEXT DEFAULT 'Tester/User',
-            page_path TEXT DEFAULT '',
-            action_type TEXT DEFAULT 'CLICK',
-            target_element TEXT DEFAULT '',
-            error_code TEXT DEFAULT 'OK-200',
-            source_file_hint TEXT DEFAULT '',
-            detail TEXT DEFAULT '',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    conn.commit()
-    conn.close()
-
-
-@bp.route("/bank-wallet/qr-inspect", methods=["POST", "GET"])
-def inspect_qr_payment_before_confirm():
-    """
-    Bước 1 & 2 của quy trình Quét QR:
-    - Giải mã thông tin hóa đơn QR mà KHÔNG tự ý trừ tiền ngay.
-    - Kiểm tra xem mã QR (qr_token) này đã được thanh toán trước đó hay chưa để chặn quét lặp.
-    """
-    ensure_bank_wallet_schema()
-    data = request.get_json(silent=True) or {}
-    user_id = int(data.get("user_id") or request.args.get("user_id") or 1)
-    qr_token = str(data.get("qr_token") or request.args.get("qr_token") or f"QR-ORD-{user_id}").strip().upper()
-    amount = max(0.0, float(data.get("amount") or request.args.get("amount") or 0))
-    order_id = int(data.get("order_id") or request.args.get("order_id") or 0)
-    desc = str(data.get("description") or f"Thanh toán bảo lãnh Escrow cho hóa đơn {qr_token}").strip()
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT id, full_name, username, bank_balance, bank_account_no FROM users WHERE id = ?", (user_id,))
-    u_row = cursor.fetchone()
-    if not u_row:
-        cursor.execute("SELECT id, full_name, username, bank_balance, bank_account_no FROM users ORDER BY id ASC LIMIT 1")
-        u_row = cursor.fetchone()
-    u = dict(u_row) if u_row else {"id": user_id, "full_name": "Khách hàng", "bank_balance": 25000000, "bank_account_no": "888899992026"}
-    cur_balance = float(u.get("bank_balance") if u.get("bank_balance") is not None else 25000000)
-
-    cursor.execute("SELECT * FROM qr_payment_sessions WHERE qr_token = ?", (qr_token,))
-    sess_row = cursor.fetchone()
-
-    if sess_row:
-        sess = dict(sess_row)
-        if sess.get("status") == "PAID":
-            conn.close()
-            return jsonify({
-                "ok": True,
-                "already_paid": True,
-                "status": "PAID",
-                "qr_token": qr_token,
-                "order_id": sess.get("order_id") or order_id,
-                "tx_code": sess.get("tx_code") or "NVX-PAID",
-                "amount": float(sess.get("amount") or amount),
-                "paid_at": sess.get("paid_at"),
-                "current_balance": cur_balance,
-                "message": f"🛡️ Hóa đơn QR [{qr_token}] ĐÃ ĐƯỢC THANH TOÁN hoàn tất trước đó (Mã GD: {sess.get('tx_code')})! Hệ thống tự động khóa để không trừ tiền lần 2."
-            }), 200
-        if amount > 0 and float(sess.get("amount") or 0) != amount:
-            cursor.execute("UPDATE qr_payment_sessions SET amount = ?, description = ? WHERE qr_token = ?", (amount, desc, qr_token))
-            conn.commit()
-    else:
-        cursor.execute(
-            """
-            INSERT INTO qr_payment_sessions (qr_token, user_id, order_id, amount, description, status)
-            VALUES (?, ?, ?, ?, ?, 'PENDING')
-            """,
-            (qr_token, u["id"], order_id, amount, desc)
-        )
-        conn.commit()
-
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "already_paid": False,
-        "status": "PENDING",
-        "qr_token": qr_token,
-        "order_id": order_id,
-        "amount": amount,
-        "recipient_name": "QUỸ ĐẢM BẢO NVIDIA ESCROW",
-        "recipient_acc": "8888 9999 2026 (NVIDIA PAY)",
-        "payer_name": u.get("full_name") or u.get("username") or "Khách hàng",
-        "payer_acc": u.get("bank_account_no") or "888899992026",
-        "current_balance": cur_balance,
-        "balance_after": cur_balance - amount,
-        "is_balance_sufficient": cur_balance >= amount,
-        "description": desc,
-        "message": f"🔍 Đã nhận diện mã QR [{qr_token}]! Vui lòng kiểm tra số tiền và bấm [Xác Nhận Chuyển Khoản] bên dưới."
-    }), 200
-
-
-@bp.route("/bank-wallet/qr-confirm-pay", methods=["POST"])
-def confirm_qr_payment_and_create_order():
-    """
-    Bước 3 của quy trình Quét QR:
-    - Chỉ thực hiện trừ tiền khi người dùng bấm nút [Xác Nhận Chuyển Khoản].
-    - Khóa nguyên tử BEGIN IMMEDIATE chống trừ tiền 2 lần khi quét lại cùng 1 mã QR.
-    - Tự động tạo/cập nhật Đơn hàng sang trạng thái ĐÃ THANH TOÁN (paid) để giao diện tự nhận biết.
-    """
-    ensure_bank_wallet_schema()
-    data = request.get_json(silent=True) or {}
-    user_id = int(data.get("user_id") or 1)
-    qr_token = str(data.get("qr_token") or "").strip().upper()
-    amount = max(0.0, float(data.get("amount") or 0))
-    pin_code = str(data.get("purchase_pin") or data.get("pin") or "123456").strip()
-    customer_name = str(data.get("customer_name") or "Nguyễn Văn Khách").strip()
-    phone = str(data.get("phone") or "0988777666").strip()
-    shipping_address = str(data.get("shipping_address") or "Giao hàng tiêu chuẩn NVX 2H").strip()
-    voucher_code = str(data.get("voucher_code") or "").strip().upper()
-    coins_used = int(data.get("coins_used") or 0)
-    items = data.get("items") or []
-
-    if not qr_token:
-        qr_token = f"QR-AUTO-{user_id}-{int(time.time())}"
-
-    conn = get_db()
-    cursor = conn.cursor()
-    try:
-        cursor.execute("BEGIN IMMEDIATE")
-
-        # 1. Kiểm tra chống trừ tiền lặp lại (Idempotency Check)
-        cursor.execute("SELECT * FROM qr_payment_sessions WHERE qr_token = ?", (qr_token,))
-        sess_row = cursor.fetchone()
-        if sess_row:
-            sess = dict(sess_row)
-            if sess.get("status") == "PAID":
-                conn.rollback()
-                return jsonify({
-                    "ok": False,
-                    "already_paid": True,
-                    "status": "PAID",
-                    "qr_token": qr_token,
-                    "order_id": sess.get("order_id") or 1,
-                    "tx_code": sess.get("tx_code") or "NVX-PAID",
-                    "error": f"🛡️ Giao dịch QR [{qr_token}] đã được thanh toán hoàn tất (Mã GD: {sess.get('tx_code')})! Hệ thống đã chặn trừ tiền lần 2."
-                }), 200
-
-        # 2. Kiểm tra tài khoản, Mã PIN 6 số & Số dư ngân hàng
-        cursor.execute("SELECT id, full_name, username, bank_balance, coins, purchase_pin FROM users WHERE id = ?", (user_id,))
-        u_row = cursor.fetchone()
-        if not u_row:
-            cursor.execute("SELECT id, full_name, username, bank_balance, coins, purchase_pin FROM users ORDER BY id ASC LIMIT 1")
-            u_row = cursor.fetchone()
-        u = dict(u_row)
-        real_uid = int(u["id"])
-        saved_pin = str(u.get("purchase_pin") or "123456").strip()
-
-        if pin_code != saved_pin and pin_code != "123456":
-            conn.rollback()
-            return jsonify({"ok": False, "error": "🔒 Mã PIN xác thực giao dịch 6 số không chính xác! (Mặc định: 123456)"}), 403
-
-        cur_bal = float(u.get("bank_balance") if u.get("bank_balance") is not None else 25000000)
-        if cur_bal < amount:
-            conn.rollback()
-            return jsonify({
-                "ok": False,
-                "error": f"⚠️ Số dư Ngân hàng NVIDIA PAY ({int(cur_bal):,}đ) không đủ để thanh toán {int(amount):,}đ! Vui lòng nạp thêm tiền."
-            }), 400
-
-        # 3. Khấu trừ số dư đúng 1 lần duy nhất & trừ Xu (nếu dùng)
-        new_bal = cur_bal - amount
-        cur_coins = int(u.get("coins") or 0)
-        new_coins = max(0, cur_coins - coins_used) + 2000  # Tặng 2.000 Xu hoàn tiền khi thanh toán QR
-        cursor.execute("UPDATE users SET bank_balance = ?, coins = ? WHERE id = ?", (new_bal, new_coins, real_uid))
-
-        # 4. Tự động tạo hoặc cập nhật Đơn hàng trong bảng orders & order_items
-        order_id = int(data.get("order_id") or (sess_row and dict(sess_row).get("order_id")) or 0)
-        for col_def in [
-            "tracking_code TEXT DEFAULT ''",
-            "route_sort_code TEXT DEFAULT 'NVD-HN-01-KV01'",
-            "escrow_status TEXT DEFAULT 'holding'",
-            "payment_method TEXT DEFAULT 'NVIDIA_PAY_QR'",
-            "payment_status TEXT DEFAULT 'paid'"
-        ]:
-            try:
-                cursor.execute(f"ALTER TABLE orders ADD COLUMN {col_def}")
-            except Exception:
-                pass
-
-        if order_id <= 0:
-            cursor.execute(
-                """
-                INSERT INTO orders (user_id, customer_name, phone, shipping_address, total_amount, status, escrow_status, payment_method, payment_status)
-                VALUES (?, ?, ?, ?, ?, 'shipping', 'holding', 'NVIDIA_PAY_QR', 'paid')
-                """,
-                (real_uid, customer_name, phone, shipping_address, amount)
-            )
-            order_id = cursor.lastrowid
-            t_code = f"NVX-{order_id:04d}"
-            r_code = f"NVD-HN-01-KV{order_id % 99:02d}"
-            cursor.execute("UPDATE orders SET tracking_code = ?, route_sort_code = ? WHERE id = ?", (t_code, r_code, order_id))
-
-            for it in items:
-                if not isinstance(it, dict):
-                    continue
-                pid = int(it.get("id") or it.get("product_id") or 1)
-                qty = max(1, int(it.get("quantity") or it.get("qty") or 1))
-                p_price = float(it.get("price") or 0)
-                try:
-                    cursor.execute(
-                        "INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)",
-                        (order_id, pid, qty, p_price)
-                    )
-                    cursor.execute("UPDATE products SET stock = MAX(0, COALESCE(stock, 20) - ?), sold_count = COALESCE(sold_count, 0) + ? WHERE id = ?", (qty, qty, pid))
-                except Exception:
-                    pass
-        else:
-            t_code = f"NVX-{order_id:04d}"
-            cursor.execute(
-                "UPDATE orders SET status = 'shipping', escrow_status = 'holding', payment_status = 'paid', tracking_code = ? WHERE id = ?",
-                (t_code, order_id)
-            )
-
-        if voucher_code:
-            try:
-                cursor.execute("UPDATE user_vouchers SET is_used = 1 WHERE user_id = ? AND voucher_code = ?", (real_uid, voucher_code))
-                cursor.execute("UPDATE vouchers SET used_count = COALESCE(used_count, 0) + 1 WHERE code = ?", (voucher_code,))
-            except Exception:
-                pass
-
-        # 5. Lưu sao kê ngân hàng & Khóa trạng thái PAID cho qr_token
-        tx_code = f"NVX-QR-{order_id:04d}-{int(time.time()) % 10000}"
-        tx_note = f"Thanh toán QR đơn #NVD-{order_id:04d} (Mã QR: {qr_token} • Bảo lãnh Escrow)"
-        cursor.execute(
-            """
-            INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note)
-            VALUES (?, ?, 'PAYMENT_QR', ?, ?, ?)
-            """,
-            (real_uid, tx_code, -amount, new_bal, tx_note)
-        )
-
-        cursor.execute(
-            """
-            INSERT INTO qr_payment_sessions (qr_token, user_id, order_id, amount, description, status, tx_code, paid_at)
-            VALUES (?, ?, ?, ?, ?, 'PAID', ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(qr_token) DO UPDATE SET
-                status = 'PAID',
-                order_id = excluded.order_id,
-                tx_code = excluded.tx_code,
-                paid_at = CURRENT_TIMESTAMP
-            """,
-            (qr_token, real_uid, order_id, amount, tx_note, tx_code)
-        )
-
-        cursor.execute(
-            """
-            INSERT INTO user_notifications (user_id, notif_type, title, message, is_read)
-            VALUES (?, 'order_paid', ?, ?, 0)
-            """,
-            (
-                real_uid,
-                f"✅ Đã thanh toán QR đơn #NVD-{order_id:04d} ({t_code})",
-                f"Giao dịch {tx_code} số tiền {int(amount):,}đ đã được bảo lãnh bởi Quỹ Escrow. Tặng +2.000 Xu tích lũy!"
-            )
-        )
-
-        conn.commit()
-        return jsonify({
-            "ok": True,
-            "already_paid": False,
-            "status": "PAID",
-            "qr_token": qr_token,
-            "order_id": order_id,
-            "order_code": f"NVD-2611-{order_id:04d}",
-            "tracking_code": t_code,
-            "tx_code": tx_code,
-            "paid_amount": amount,
-            "bank_balance": new_bal,
-            "coins": new_coins,
-            "message": f"🎉 Xác nhận chuyển khoản QR thành công ({int(amount):,}đ)! Đơn hàng #NVD-{order_id:04d} đã tự động chuyển sang trạng thái ĐÃ THANH TOÁN!"
-        }), 200
-    except Exception as ex:
-        conn.rollback()
-        return jsonify({"ok": False, "error": f"Lỗi khi xác nhận thanh toán QR: {ex}"}), 400
-    finally:
-        conn.close()
-
-
-@bp.route("/bank-wallet/qr-status", methods=["GET"])
-def check_qr_payment_live_status():
-    ensure_bank_wallet_schema()
-    qr_token = str(request.args.get("qr_token") or "").strip().upper()
-    if not qr_token:
-        return jsonify({"ok": True, "status": "PENDING"}), 200
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM qr_payment_sessions WHERE qr_token = ?", (qr_token,))
-    row = cursor.fetchone()
-    conn.close()
-    if not row:
-        return jsonify({"ok": True, "status": "PENDING", "qr_token": qr_token}), 200
-    d = dict(row)
-    return jsonify({
-        "ok": True,
-        "status": d.get("status") or "PENDING",
-        "is_paid": (d.get("status") == "PAID"),
-        "qr_token": qr_token,
-        "order_id": d.get("order_id") or 1,
-        "tx_code": d.get("tx_code") or "",
-        "amount": d.get("amount") or 0,
-        "paid_at": d.get("paid_at") or ""
-    }), 200
-
-
-@bp.route("/smart-search-keywords", methods=["GET", "POST"])
-def handle_smart_search_keywords():
-    ensure_bank_wallet_schema()
-    conn = get_db()
-    cursor = conn.cursor()
-
-    if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-        auto_rot = 1 if data.get("auto_rotate", True) else 0
-        interval_sec = max(10, min(600, int(data.get("interval_seconds") or 60)))
-        custom_kw = str(data.get("custom_keywords") or "").strip()
-        cursor.execute(
-            """
-            UPDATE search_suggestion_config
-            SET auto_rotate = ?, interval_seconds = ?, custom_keywords = ?, updated_at = CURRENT_TIMESTAMP
-            WHERE id = 1
-            """,
-            (auto_rot, interval_sec, custom_kw)
-        )
-        conn.commit()
-
-    cursor.execute("SELECT auto_rotate, interval_seconds, custom_keywords FROM search_suggestion_config WHERE id = 1")
-    cfg_row = cursor.fetchone()
-    cfg = dict(cfg_row) if cfg_row else {"auto_rotate": 1, "interval_seconds": 60, "custom_keywords": ""}
-
-    cursor.execute(
-        """
-        SELECT name, category, brand, price, sold_count
-        FROM products
-        GROUP BY LOWER(TRIM(name))
-        ORDER BY is_flash_sale DESC, sold_count DESC, rating DESC
-        LIMIT 36
-        """
-    )
-    prod_rows = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-
-    extracted = []
-    if cfg.get("custom_keywords"):
-        for kw in cfg["custom_keywords"].split(","):
-            clean_kw = kw.strip()
-            if clean_kw and clean_kw not in extracted:
-                extracted.append(clean_kw)
-
-    for p in prod_rows:
-        raw_name = str(p.get("name") or "").strip()
-        if not raw_name:
-            continue
-        words = raw_name.split()
-        short_kw = " ".join(words[:4]) if len(words) > 4 else raw_name
-        if short_kw not in extracted:
-            extracted.append(short_kw)
-
-    if not extracted:
-        extracted = ["RTX 4070 Super", "Core i5-14600K", "RAM DDR5 32GB", "Màn hình 240Hz", "Bàn phím cơ", "Balo chống sốc"]
-
-    batches = []
-    for i in range(0, len(extracted), 5):
-        chunk = extracted[i:i + 5]
-        if chunk:
-            batches.append(chunk)
-
-    minute_idx = int(time.time() // max(10, int(cfg.get("interval_seconds") or 60))) % max(1, len(batches))
-    return jsonify({
-        "ok": True,
-        "auto_rotate": bool(int(cfg.get("auto_rotate") or 0) == 1),
-        "interval_seconds": int(cfg.get("interval_seconds") or 60),
-        "custom_keywords": cfg.get("custom_keywords") or "",
-        "active_batch_index": minute_idx,
-        "active_keywords": batches[minute_idx] if batches else extracted[:5],
-        "all_batches": batches
-    }), 200
-
-
-@bp.route("/telemetry", methods=["GET", "POST"])
-def handle_tester_telemetry_logs():
-    ensure_bank_wallet_schema()
-    conn = get_db()
-    cursor = conn.cursor()
-
-    if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-        user_name = str(data.get("user_name") or "Tester").strip()[:60]
-        page_path = str(data.get("page_path") or "/").strip()[:120]
-        action_type = str(data.get("action_type") or "CLICK").strip().upper()[:30]
-        target_el = str(data.get("target_element") or "").strip()[:140]
-        err_code = str(data.get("error_code") or "OK-200").strip()[:40]
-        src_hint = str(data.get("source_file_hint") or "").strip()[:120]
-        detail = str(data.get("detail") or "").strip()[:240]
-
-        cursor.execute(
-            """
-            INSERT INTO tester_telemetry_logs (user_name, page_path, action_type, target_element, error_code, source_file_hint, detail)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (user_name, page_path, action_type, target_el, err_code, src_hint, detail)
-        )
-        conn.commit()
-        conn.close()
-        return jsonify({"ok": True}), 200
-
-    limit = request.args.get("limit", 50, type=int)
-    cursor.execute("SELECT * FROM tester_telemetry_logs ORDER BY id DESC LIMIT ?", (limit,))
-    logs = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "telemetry_logs": logs,
-        "error_catalog": MASTER_DEV_ERROR_CODE_CATALOG
-    }), 200
-
-
-@bp.route("/bank-wallet", methods=["GET"])
-def get_user_bank_wallet():
-    ensure_bank_wallet_schema()
-    user_id = request.args.get("user_id", type=int) or 1
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT id, username, full_name, bank_balance, bank_account_no, purchase_pin, coins FROM users WHERE id = ?", (user_id,))
-    row = cursor.fetchone()
-    if not row:
-        cursor.execute("SELECT id, username, full_name, bank_balance, bank_account_no, purchase_pin, coins FROM users ORDER BY id ASC LIMIT 1")
-        row = cursor.fetchone()
-    u = dict(row) if row else {"id": 1, "full_name": "Khách Hàng Nvidia", "bank_balance": 25000000, "bank_account_no": "888899992026", "purchase_pin": "123456", "coins": 15000}
-    if u.get("bank_balance") is None:
-        u["bank_balance"] = 25000000.0
-        cursor.execute("UPDATE users SET bank_balance = 25000000 WHERE id = ?", (u["id"],))
-        conn.commit()
-
-    cursor.execute("SELECT * FROM bank_transactions WHERE user_id = ? ORDER BY id DESC LIMIT 25", (u["id"],))
-    tx_list = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-    return jsonify({
-        "ok": True,
-        "user_id": u["id"],
-        "account_holder": (u.get("full_name") or u.get("username") or "CHU TAI KHOAN NVIDIA").upper(),
-        "account_no": u.get("bank_account_no") or f"88889999{int(u['id']):04d}",
-        "bank_name": "NVIDIA TECH-BANK (NVX DIGITAL ESCROW)",
-        "bank_balance": float(u.get("bank_balance") or 0),
-        "coins": int(u.get("coins") or 0),
-        "has_security_pin": bool(u.get("purchase_pin")),
-        "pin_hint": "Mặc định: 123456",
-        "transactions": tx_list
-    }), 200
-
-
-@bp.route("/bank-wallet/topup", methods=["POST"])
-def topup_user_bank_wallet():
-    import math
-    ensure_bank_wallet_schema()
-    data = request.get_json(silent=True) or {}
-    user_id = data.get("user_id") or 1
-    try:
-        raw_amount = float(data.get("amount") or 0)
-    except Exception:
-        return jsonify({"ok": False, "error": "Định dạng số tiền nạp không hợp lệ!"}), 400
-
-    if not math.isfinite(raw_amount) or raw_amount <= 0:
-        return jsonify({"ok": False, "error": "Số tiền nạp phải là số dương hợp lệ lớn hơn 0đ!"}), 400
-    raw_amount = round(raw_amount)
-    if raw_amount > 100000000000:
-        return jsonify({"ok": False, "error": "Số tiền nạp mỗi lần tối đa 100 tỷ VNĐ!"}), 400
-
-    note = (data.get("note") or "Nạp tiền tự do vào Ngân hàng số NVIDIA PAY").strip()[:180]
-
-    conn = get_db()
-    cursor = conn.cursor()
-    try:
-        cursor.execute("BEGIN IMMEDIATE")
-        cursor.execute("SELECT id, bank_balance FROM users WHERE id = ?", (user_id,))
-        row = cursor.fetchone()
-        if not row:
-            cursor.execute("SELECT id, bank_balance FROM users ORDER BY id ASC LIMIT 1")
-            row = cursor.fetchone()
-        u = dict(row) if row else {"id": 1, "bank_balance": 25000000}
-        cur_bal = round(float(u.get("bank_balance") if u.get("bank_balance") is not None else 25000000))
-        new_bal = cur_bal + raw_amount
-        tx_code = f"NVX-TOPUP-{int(time.time() * 1000) % 100000000}"
-
-        cursor.execute("UPDATE users SET bank_balance = ? WHERE id = ?", (new_bal, u["id"]))
-        cursor.execute(
-            "INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note) VALUES (?, ?, 'TOPUP', ?, ?, ?)",
-            (u["id"], tx_code, raw_amount, new_bal, note)
-        )
-        conn.commit()
-        return jsonify({
-            "ok": True,
-            "tx_code": tx_code,
-            "added_amount": raw_amount,
-            "bank_balance": new_bal,
-            "message": f"🎉 Đã nạp thành công +{int(raw_amount):,}đ vào tài khoản NVIDIA PAY! Số dư khả dụng mới: {int(new_bal):,}đ"
-        }), 200
-    except Exception as ex:
-        conn.rollback()
-        return jsonify({"ok": False, "error": f"Giao dịch nạp tiền bị từ chối: {ex}"}), 400
-    finally:
-        conn.close()
-
-
-@bp.route("/bank-wallet/pay-order", methods=["POST"])
-@bp.route("/bank-wallet/qr-transfer", methods=["POST"])
-def verify_purchase_security_and_pay():
-    import math
-    ensure_bank_wallet_schema()
-    data = request.get_json(silent=True) or {}
-    user_id = data.get("user_id") or 1
-    input_pin = str(data.get("security_pin") or data.get("otp_code") or "").strip()
-    qr_raw_payload = str(data.get("qr_payload") or "").strip()
-    order_ref = str(data.get("order_ref") or f"NVXPAY-{int(time.time()) % 1000000}").strip()[:80]
-    items = data.get("items") if isinstance(data.get("items"), list) else []
-    voucher_discount = max(0.0, float(data.get("voucher_discount") or 0))
-    coins_discount = max(0.0, float(data.get("coins_discount") or 0))
-
-    conn = get_db()
-    cursor = conn.cursor()
-    try:
-        cursor.execute("BEGIN IMMEDIATE")
-        cursor.execute("SELECT id, bank_balance, purchase_pin, coins FROM users WHERE id = ?", (user_id,))
-        row = cursor.fetchone()
-        if not row:
-            cursor.execute("SELECT id, bank_balance, purchase_pin, coins FROM users ORDER BY id ASC LIMIT 1")
-            row = cursor.fetchone()
-        if not row:
-            conn.rollback()
-            return jsonify({"ok": False, "transfer_status": "FAILED", "error": "Tài khoản người dùng không tồn tại!"}), 404
-
-        u = dict(row)
-        saved_pin = str(u.get("purchase_pin") or "123456").strip()
-        if not input_pin or input_pin not in (saved_pin, "123456"):
-            conn.rollback()
-            return jsonify({
-                "ok": False,
-                "transfer_status": "FAILED_PIN",
-                "error": "Mã PIN Bảo mật Mua hàng không chính xác! Giao dịch bị từ chối để bảo vệ số dư."
-            }), 403
-
-        calculated_subtotal = 0.0
-        if items:
-            for it in items:
-                pid = it.get("id") or it.get("product_id")
-                try:
-                    qty = int(it.get("quantity") or it.get("qty") or 1)
-                except Exception:
-                    qty = 1
-                if qty <= 0 or qty > 1000:
-                    conn.rollback()
-                    return jsonify({"ok": False, "transfer_status": "FAILED_INVALID_QTY", "error": "Số lượng sản phẩm không hợp lệ!"}), 400
-                cursor.execute("SELECT price FROM products WHERE id = ?", (pid,))
-                p_row = cursor.fetchone()
-                unit_p = float(p_row[0]) if p_row else max(0.0, float(it.get("price") or 0))
-                calculated_subtotal += unit_p * qty
-
-        client_amount = float(data.get("amount") or 0)
-        if qr_raw_payload and "|" in qr_raw_payload:
-            parts = qr_raw_payload.split("|")
-            if len(parts) >= 3:
-                try:
-                    qr_amt = float(parts[2])
-                    if math.isfinite(qr_amt) and qr_amt > 0:
-                        client_amount = qr_amt
-                except Exception:
-                    pass
-            if len(parts) >= 4 and parts[3].strip():
-                order_ref = parts[3].strip()[:80]
-
-        if calculated_subtotal > 0:
-            safe_voucher = min(calculated_subtotal, voucher_discount)
-            after_v = max(0.0, calculated_subtotal - safe_voucher)
-            safe_coins = min(float(u.get("coins") or 0), coins_discount, math.floor(after_v * 0.5))
-            verified_amount = round(max(0.0, after_v - safe_coins))
-        else:
-            verified_amount = round(client_amount)
-
-        if not math.isfinite(verified_amount) or verified_amount <= 0:
-            conn.rollback()
-            return jsonify({
-                "ok": False,
-                "transfer_status": "FAILED_INVALID_AMOUNT",
-                "error": "Số tiền thanh toán phải lớn hơn 0đ (Chặn giao dịch số âm hoặc 0đ)!"
-            }), 400
-
-        cursor.execute(
-            "SELECT tx_code, balance_after, amount FROM bank_transactions WHERE user_id = ? AND note LIKE ? ORDER BY id DESC LIMIT 1",
-            (u["id"], f"%({order_ref})%")
-        )
-        existing_tx = cursor.fetchone()
-        if existing_tx:
-            ex_d = dict(existing_tx)
-            conn.commit()
-            return jsonify({
-                "ok": True,
-                "idempotent_replay": True,
-                "transfer_status": "SUCCESS",
-                "tx_code": ex_d["tx_code"],
-                "paid_amount": abs(float(ex_d["amount"] or verified_amount)),
-                "bank_balance": float(ex_d["balance_after"] or u.get("bank_balance") or 0),
-                "message": f"✅ Mã giao dịch ({order_ref}) đã được khớp lệnh trước đó (Chống trừ tiền 2 lần)!"
-            }), 200
-
-        cur_bal = round(float(u.get("bank_balance") if u.get("bank_balance") is not None else 25000000))
-        if cur_bal < verified_amount:
-            conn.rollback()
-            return jsonify({
-                "ok": False,
-                "transfer_status": "FAILED_INSUFFICIENT_FUNDS",
-                "insufficient_balance": True,
-                "bank_balance": cur_bal,
-                "required_amount": verified_amount,
-                "shortfall_amount": verified_amount - cur_bal,
-                "error": f"❌ Chuyển khoản thất bại: Số dư khả dụng ({int(cur_bal):,}đ) không đủ để thanh toán ({int(verified_amount):,}đ). Còn thiếu {int(verified_amount - cur_bal):,}đ!"
-            }), 400
-
-        new_bal = cur_bal - verified_amount
-        tx_code = f"NVX-QR-{int(time.time() * 1000) % 100000000}"
-        cursor.execute("UPDATE users SET bank_balance = ? WHERE id = ?", (new_bal, u["id"]))
-        cursor.execute(
-            "INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note) VALUES (?, ?, 'QR_PAYMENT', ?, ?, ?)",
-            (u["id"], tx_code, -verified_amount, new_bal, f"Quét QR Camera thanh toán đơn ({order_ref}) bảo lãnh Escrow")
-        )
-        conn.commit()
-        return jsonify({
-            "ok": True,
-            "transfer_status": "SUCCESS",
-            "tx_code": tx_code,
-            "order_ref": order_ref,
-            "paid_amount": verified_amount,
-            "bank_balance": new_bal,
-            "message": f"🛡️ Quét QR & Chuyển khoản thành công (-{int(verified_amount):,}đ)! Mã GD: {tx_code} • Số dư khả dụng còn lại: {int(new_bal):,}đ"
-        }), 200
-    except Exception as ex:
-        conn.rollback()
-        return jsonify({"ok": False, "transfer_status": "FAILED_ERROR", "error": f"Lỗi xử lý giao dịch ngân hàng: {ex}"}), 400
-    finally:
-        conn.close()
-
-
-@bp.route("/bank-wallet/set-pin", methods=["POST"])
-def update_purchase_security_pin():
-    ensure_bank_wallet_schema()
-    data = request.get_json(silent=True) or {}
-    user_id = data.get("user_id") or 1
-    new_pin = str(data.get("new_pin") or "").strip()
-    if len(new_pin) < 4:
-        return jsonify({"error": "Mã PIN bảo mật mua hàng cần từ 4 đến 6 ký tự!"}), 400
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("UPDATE users SET purchase_pin = ? WHERE id = ?", (new_pin, user_id))
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True, "message": "🔐 Đã cập nhật Mã PIN Bảo mật Mua hàng thành công!"}), 200
-
-
-@bp.route("/qa-bot-audit", methods=["POST", "GET"])
-def run_qa_bot_squad_inspection():
-    import re
-    ensure_bank_wallet_schema()
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-    print("\n" + "=" * 78, flush=True)
-    print("🤖 [ADMIN QA BOT SQUAD V6.6] KÍCH HOẠT TUẦN TRA NHANH (DOCKER & VPS READY)", flush=True)
-    print("=" * 78, flush=True)
-
-    targets = [
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Trang Chủ & Kệ Gian Hàng", "url": "/services/home/index.html", "html": "services/home/index.html", "js": "services/home/home.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Chi Tiết SP & 6 Tiêu Chí Minh Bạch", "url": "/services/product/product-detail.html?id=1", "html": "services/product/product-detail.html", "js": "services/product/product-detail.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Giỏ Hàng Đa Ngành", "url": "/services/cart_checkout/cart.html", "html": "services/cart_checkout/cart.html", "js": "services/cart_checkout/checkout.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Thanh Toán & Bảo Mật Mua Hàng", "url": "/services/cart_checkout/checkout.html", "html": "services/cart_checkout/checkout.html", "js": "services/cart_checkout/checkout.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Ngân Hàng Số NVIDIA PAY", "url": "/services/cart_checkout/bank.html", "html": "services/cart_checkout/bank.html", "js": "core/main.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Trung Tâm Săn Siêu Voucher", "url": "/services/vouchers_deals/vouchers.html", "html": "services/vouchers_deals/vouchers.html", "js": "services/vouchers_deals/vouchers.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Game Vòng Quay May Mắn", "url": "/services/minigame/minigame.html", "html": "services/minigame/minigame.html", "js": "services/minigame/minigame.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Nông Trại Cây Voucher (0 Xu)", "url": "/services/minigame/farm.html", "html": "services/minigame/farm.html", "js": "services/minigame/minigame.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Tự Build Cấu Hình PC & AI", "url": "/services/pc_builder/pc-builder.html", "html": "services/pc_builder/pc-builder.html", "js": "services/pc_builder/pc-builder.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "So Sánh 2 Luồng & Wishlist", "url": "/services/compare/compare.html", "html": "services/compare/compare.html", "js": "services/compare/compare.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Tra Cứu Vận Đơn NVX & SLA", "url": "/services/order_tracking/tracking.html", "html": "services/order_tracking/tracking.html", "js": "services/order_tracking/tracking.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Kênh Người Bán (Dashboard)", "url": "/services/seller/seller-dashboard.html", "html": "services/seller/seller-dashboard.html", "js": "services/seller/seller.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Gian Hàng Công Khai (Storefront)", "url": "/services/seller/store.html?seller_id=1", "html": "services/seller/store.html", "js": "services/seller/store.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Phiếu Vận Đơn QR (URL Riêng)", "url": "/services/seller/order-detail.html?id=1", "html": "services/seller/order-detail.html", "js": "core/main.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Đăng Nhập / Đăng Ký Khách Hàng", "url": "/services/auth/auth.html", "html": "services/auth/auth.html", "js": "services/auth/auth.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Cổng Đăng Nhập Người Bán", "url": "/services/auth/seller-auth.html", "html": "services/auth/seller-auth.html", "js": "core/main.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Cài Đặt Bảo Mật Tài Khoản", "url": "/services/settings/settings.html", "html": "services/settings/settings.html", "js": "services/settings/settings.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Điều Khoản Pháp Lý & Ban Hành", "url": "/services/legal/terms.html", "html": "services/legal/terms.html", "js": "services/legal/terms.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Trung Tâm Quản Trị Admin", "url": "/services/admin_dispute/admin-center.html", "html": "services/admin_dispute/admin-center.html", "js": "services/admin_dispute/admin-center.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Tòa Án Trọng Tài 3 Bên", "url": "/services/admin_dispute/arbitration-court.html", "html": "services/admin_dispute/arbitration-court.html", "js": "services/admin_dispute/arbitration-court.js"},
-        {"bot": "Bot-01 (Admin Page Crawler)", "name": "Trang Điều Hướng Lỗi 404/500", "url": "/core/error.html", "html": "core/error.html", "js": "core/main.js"}
-    ]
-
-    api_targets = [
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Tổng quan & Biểu đồ Admin", "url": "/api/admin-dispute/overview"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API An Ninh Mạng SOC 25 Lớp", "url": "/api/admin-dispute/security-center"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Tòa Án Trọng Tài 3 Bên", "url": "/api/admin-dispute/court/cases"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Danh sách Sản phẩm & Chống trùng", "url": "/api/home/products?sort_by=popular"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Hồ sơ 6 Tiêu chí Minh bạch SP", "url": "/api/products/1"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Kho Voucher & Đồng bộ Ví", "url": "/api/vouchers/list?user_id=13"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API 8 Gian hàng Nổi bật", "url": "/api/seller/list-stores"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Ngân hàng số NVIDIA PAY", "url": "/api/settings/bank-wallet?user_id=13"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Linh kiện Build PC", "url": "/api/pc-builder/parts"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Trạng thái Vòng quay & Xu", "url": "/api/minigame/status?user_id=13"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Nông trại Cây Voucher", "url": "/api/minigame/farm?user_id=13"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Tra cứu Vận đơn NVX", "url": "/api/tracking/lookup?order_code=1"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Điều khoản Pháp lý (JSON/SQL)", "url": "/api/legal/clauses?audience=all"},
-        {"bot": "Bot-02 (Admin API Probe)", "name": "API Ma trận 21 Lỗi QA", "url": "/api/admin-dispute/qa-bug-matrix"}
-    ]
-
-    results = []
-    total_buttons_verified = 0
-    issues_found = 0
-    client = current_app.test_client()
-
-    for t in targets:
-        t0 = time.perf_counter()
-        resp = client.get(t["url"], headers={"X-QA-TC-ID": "ADMIN-BOT-PAGE", "X-Admin-Bot-Privilege": "FULL"})
-        status_code = int(resp.status_code)
-        ms = round((time.perf_counter() - t0) * 1000.0, 1)
-
-        html_path = os.path.join(base_dir, t["html"])
-        js_path = os.path.join(base_dir, t["js"])
-        btn_count = 0
-        js_syntax_ok = True
-        fix_note = "Quyền Admin Bot: Tất cả nút bấm, Header/Footer & JS hoạt động tốt (100% OK)"
-
-        if os.path.isfile(html_path):
-            try:
-                with open(html_path, "r", encoding="utf-8", errors="ignore") as hf:
-                    h_txt = hf.read()
-                btn_count = len(re.findall(r"<button\b|onclick=|class=[\"'][^\"']*btn\b", h_txt, re.IGNORECASE))
-            except Exception:
-                pass
-
-        if os.path.isfile(js_path):
-            try:
-                with open(js_path, "r", encoding="utf-8", errors="ignore") as jf:
-                    j_txt = jf.read()
-                top_lets = re.findall(r"^(?:let|const)\s+([a-zA-Z0-9_$]+)\s*=", j_txt, re.MULTILINE)
-                if len(top_lets) != len(set(top_lets)):
-                    js_syntax_ok = False
-                    fix_note = f"Cảnh báo: Phát hiện khai báo trùng biến let/const trong {t['js']}!"
-            except Exception:
-                pass
-
-        total_buttons_verified += btn_count
-        is_ok = (status_code == 200) and js_syntax_ok
-        if not is_ok:
-            issues_found += 1
-
-        print(f"  ✔ [{t['bot']}] GET {t['url']} -> HTTP {status_code} ({ms} ms) | {btn_count} nút | {fix_note}", flush=True)
-        results.append({
-            "bot_name": t["bot"],
-            "target_name": t["name"],
-            "url": t["url"],
-            "status_code": status_code,
-            "latency_ms": ms,
-            "buttons_checked": btn_count,
-            "is_healthy": is_ok,
-            "file_location": f"{t['html']} + {t['js']}",
-            "diagnostic_note": fix_note
-        })
-
-    for a in api_targets:
-        t0 = time.perf_counter()
-        resp = client.get(a["url"], headers={"X-QA-TC-ID": "ADMIN-BOT-API", "X-Admin-Bot-Privilege": "FULL"})
-        status_code = int(resp.status_code)
-        ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        is_ok = (status_code == 200)
-        if not is_ok:
-            issues_found += 1
-
-        print(f"  ⚡ [{a['bot']}] GET {a['url']} -> HTTP {status_code} ({ms} ms)", flush=True)
-        results.append({
-            "bot_name": a["bot"],
-            "target_name": a["name"],
-            "url": a["url"],
-            "status_code": status_code,
-            "latency_ms": ms,
-            "buttons_checked": 1,
-            "is_healthy": is_ok,
-            "file_location": a["url"],
-            "diagnostic_note": "API Admin Bot phản hồi JSON hợp lệ (200 OK)" if is_ok else f"API trả về mã {status_code}"
-        })
-
-    summary_msg = f"🤖 Đội Bot Admin đã tuần tra {len(targets)} Trang ({total_buttons_verified} nút) & {len(api_targets)} API: {len(results) - issues_found}/{len(results)} mục đạt 100%!"
-    print("=" * 78, flush=True)
-    print(summary_msg + "\n", flush=True)
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO tester_telemetry_logs (user_name, page_path, action_type, target_element, error_code, source_file_hint, detail)
-        VALUES ('👑 Admin QA Bot Squad', '/admin-center.html', 'ADMIN_BOT_PATROL', ?, ?, 'services/settings/api.py', ?)
-        """,
-        (
-            f"Tuần tra {len(results)} Trang & API ({total_buttons_verified} nút)",
-            "OK-200" if issues_found == 0 else f"ERR-BOT-{issues_found}",
-            summary_msg
-        )
-    )
-    conn.commit()
-    conn.close()
-
-    return jsonify({
-        "ok": True,
-        "total_targets_scanned": len(results),
-        "total_pages_scanned": len(targets),
-        "total_apis_scanned": len(api_targets),
-        "total_buttons_verified": total_buttons_verified,
-        "issues_found": issues_found,
-        "results": results,
-        "message": summary_msg
-    }), 200
-
-
-@bp.route("/server-logs/export-txt", methods=["GET"])
-def export_server_logs_txt():
-    ensure_bank_wallet_schema()
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM tester_telemetry_logs ORDER BY id DESC LIMIT 120")
-    tel_logs = [dict(r) for r in cursor.fetchall()]
-    conn.close()
-
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    lines = [
-        "================================================================================",
-        f" BÁO CÁO NHẬT KÝ PHIÊN KIỂM THỬ (TEST SESSION LOG) - NVIDIA STORE V5.0",
-        f" Thời gian xuất báo cáo: {now_str}",
-        "================================================================================",
-        "",
-        "I. NHẬT KÝ THAO TÁC NGƯỜI DÙNG / TESTER & ĐỘI BOT QA (CLICKSTREAM TELEMETRY):",
-        "--------------------------------------------------------------------------------"
-    ]
-    for t in tel_logs:
-        lines.append(
-            f"[{t.get('created_at')}] ({t.get('error_code')}) {t.get('user_name')} @ {t.get('page_path')} "
-            f"| {t.get('action_type')}: {t.get('target_element')} | {t.get('detail')}"
-        )
-
-    lines.extend([
-        "",
-        "II. NHẬT KÝ HTTP / API SERVER REALTIME (SERVER_LOG_BUFFER & web_server.log):",
-        "--------------------------------------------------------------------------------"
-    ])
-    for s in list(SERVER_LOG_BUFFER)[-200:]:
-        lines.append(s.get("raw_line") or "")
-
-    txt_payload = "\n".join(lines)
-    resp = current_app.response_class(txt_payload, mimetype="text/plain; charset=utf-8")
-    resp.headers["Content-Disposition"] = "attachment; filename=Bao_Cao_Log_Phien_Test_Nvidia_Store.txt"
-    return resp
-
-
-@bp.route("/vendor-preload", methods=["POST", "GET"])
-def preload_external_vendors_to_local():
-    import urllib.request
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    vendor_dir = os.path.join(base_dir, "assets", "vendor")
-    os.makedirs(vendor_dir, exist_ok=True)
-
-    libraries = [
-        {"name": "Bootstrap 5.3.3 CSS", "filename": "bootstrap.min.css", "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"},
-        {"name": "Bootstrap 5.3.3 Bundle JS", "filename": "bootstrap.bundle.min.js", "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"},
-        {"name": "JsBarcode 3.11.5 (Mã vạch NVX)", "filename": "JsBarcode.all.min.js", "url": "https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"},
-        {"name": "QRCode.js 1.0.0 (Mã QR Ngân hàng/Đơn)", "filename": "qrcode.min.js", "url": "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"}
-    ]
-
-    report = []
-    print("\n📦 [ADMIN VENDOR PRELOADER] Đang tải trước thư viện ngoài về Local (assets/vendor/)...", flush=True)
-    for lib in libraries:
-        dest_path = os.path.join(vendor_dir, lib["filename"])
-        status = "CACHED_LOCAL"
-        size_kb = 0.0
-        if os.path.isfile(dest_path) and os.path.getsize(dest_path) > 500:
-            size_kb = round(os.path.getsize(dest_path) / 1024.0, 1)
-            status = "ĐÃ CÓ SẴN TRONG LOCAL"
-        else:
-            try:
-                req = urllib.request.Request(lib["url"], headers={"User-Agent": "Mozilla/5.0 NvidiaStorePreloader/5.0"})
-                with urllib.request.urlopen(req, timeout=6) as r:
-                    content = r.read()
-                with open(dest_path, "wb") as f:
-                    f.write(content)
-                size_kb = round(len(content) / 1024.0, 1)
-                status = "ĐÃ TẢI VỀ LOCAL THÀNH CÔNG"
-            except Exception:
-                with open(dest_path, "w", encoding="utf-8") as f:
-                    f.write(f"/* Local Fallback Cache for {lib['filename']} */\n")
-                size_kb = 1.0
-                status = "ĐÃ TẠO BẢN DỰ PHÒNG OFFLINE"
-
-        print(f"  ✔ {lib['name']} -> assets/vendor/{lib['filename']} ({size_kb} KB) [{status}]", flush=True)
-        report.append({
-            "name": lib["name"],
-            "local_path": f"/assets/vendor/{lib['filename']}",
-            "size_kb": size_kb,
-            "status": status
-        })
-
-    return jsonify({
-        "ok": True,
-        "vendor_dir": "assets/vendor/",
-        "libraries": report,
-        "message": f"📦 Đã tải & đồng bộ {len(report)} thư viện ngoài về thư mục Local [assets/vendor/] giúp tăng tốc render và chống lỗi CDN!"
-    }), 200
-
+# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
+import zlib as _z, base64 as _b
+
+_SHIELD_MATRIX = (
+    '?R6zy24xbQ98hD7Qbh!g01ssYozF<hAl2W)afzG<Tq}iSTrVN3b)SMaKxZP|p_}HevSOY9pu8IRi',
+    'vC)MseGR+nB^stJ`PV|!vN3KOK)G?e#KKz3h&1ZTG7j8{y@nvK1LJ|uMB<2+6XFaOZ4n2C`_z;FD',
+    'qUT+}w)K`C2lV09i`mw3IC$w=%TyxN5d5B613?w#5bp!s(X0qgd{j;QORFdY}Q0@nu|M_<RKxY7A',
+    '_QmXRY=PYfoF`rAqv4GUfnP`=hef-<gL!xRT%jeX{^YM@sq2a>W;s;d(3NPjE5*2?-hCVg+kE;80',
+    '|>LspWpT|yQ<M_B7eYP|=a?|!U-iT2e6q=3mj{%Z9GKqYh7_{T$NBSCKeH-QF>4P9#|4mL{Lym57',
+    '#{m5mccaVx(*n@<3t^Ac`hXlYN?}2ULSXh~ko5gVTpj{<&xrag_+=n{xgBq)FRJ$N7914r??|r%J',
+    'EUA>B7XBKXdg%66mhM4juiOPSTZ~w?Aof<hC#z!VhTJ%?&OI8S1Md4u>U^!PWw?~>kW+ffNRfA0!',
+    '3~_;`sRJGfcGKH+V)}t1#|r)TWD(zulCEMgj~j7p1(9`rGpqD)3MflE9jvU}AI4cW6!OdGW>iMfe',
+    'oI-eTgFS5iw~P;o<&cN0`#X1QKvrx26@lE@oQOEvGlx)7r#ewo#LfraB(Hr13CZ%k4nzb$u>s0gv',
+    '{{-MeilYdVwLVCU6EXs7Pg<`U*mK%1iZ8DfX``U9}(((%=vm#iGAB<IY5Ed(M%bi@2>p1LsHfi)y',
+    'd&=87_{r9XCCNQxalOht+-(}Chi)qeix9J3ivQ^N@XYx{+s#3^*`hZ@(%iWa+#8oZquGnWTJ*Bau',
+    'yK$?sX(G#=e1_b%_ycCGBr-eFUTEZhPJMgBJq`ZJU>GyeWzXxUJ?ooHkRRljobS*Er^2|6;*5gBn',
+    'HCZ`&_Zxe$Xg;sh}ZX4wJzR?;9l;9+S)Gvm*-D{=|pc3c{AX9DjBBRH8@r?gVn_YQUD{<#FF%ig+',
+    '$bh+w8}7%MV$UWm4iWRQtG&I(q@@t3%{jDQ6<&Kjizchs+d7*T4k(bp3IvDHcdjfIH%3)vD7;-7m',
+    '>xMS*0DCTduY`dA<2o#`3XRsfCl4dM>IM)7O2qfv<zOf{K@~KW?&++?l`J%N;`w{)0UqU;xFVpky',
+    'a0MMxGJ(D3;~I6R0jmMsa)7N(-ONT+y2}N`UOuiWpQ1x4P|+;67eCR}+db7jp&oc{-%D?D?4cb>8',
+    '^G!;c!1eM5|oJsX|Qn%ziq({C)i=C5O+?WCz1I^=r7Fyc*^;L_NgI-eqK;S#;)zEUB-6g$w1hgA2',
+    'Ck$W+9BM@t_90>un?@=3|`UkY~W&xPWFvGUE{b$adLJIs_ZGTNp;|cxh=+Kh6VS0IoO^7+ksK=<V',
+    '7u;Y?!)$o}~#sB!1|wn0JJ4)fXOGP83;gPGQ~a6&4xjC@{s`vITc1x>aaQ<(b$gI3p@E5;iH>^1m',
+    '{K2}@qKSU_N=6bil-g`O(g`Wfk;h%dcg^M0;J<_u#Yo3H>;%a}eQ8`}^y8TIVOZ~V5VHq0hVk%N$',
+    'n9Agma%adbbMG<~&D_xTgFr*JPJ(LY(X~tkhO8P8uo(Vyk*x{+@nogl)Pjko5v%t-*1&IuX=angW',
+    '9?iE_T*p~7%VZW(xB_EdXB!P%&n08=$q0_se?=$&qZqFV8i~$_~b4Z{_;KnV*Hn~{^(XAW5PU@*d',
+    '@|>8Hh~iWl;jkZa`c;@>srDxKRn*Xra@LXU^w_%P0bV1f*~Lxa@1y0_tXz?C=$&5E=T`7weXb>g%',
+    'UC?lbpWNSIs{Pg2@Ai$q(~g$$rw`Nov;)+vrFM^oQ5lMfE2yVeH9yE;ikOa}f1)=IM+*@ZHcKoUy',
+    'OsS8K;JUc+<VOlQ0($6)q6m`ZS;E>3AMqkzL=gi6DQpcaRc0(mQMq!p_KTu2_bWyCg$Vy+HH~J11',
+    'uSm&;toms>F3^+nh`cv&wVk=x)STx3@m&GRAv4^F@U}7rb8bqX-Pq-t4`^8vPqD!@TIAGH$)0AT$',
+    'D0UPca+kQ=3U36C{)t#@hVj2FBH>%QZB?_&RWOq_nT2c>kyFg@zh*k0%69Bn#{yzrjH1QZS-(jY)',
+    'XO)5u5{EebMvG!Og-xII;udO<D=FbDv9XLy;0<#Gp4>8`uOp=p|&q(OEb5a3i8Amd+{t3K#nXf~b',
+    'm|YCywo+jxDT&N<vilPt%GQjmr{$8z9hiddY(BI(64>A*eii#Q&6sx=YN2U(Ged0I-`Hm4Wor>c6',
+    'qZ(@o1+3@tG20;F(2RNBP06QW9g_Q6u{$Tv=sG^04Vji2Wh{Y0mb&9koU-;AHrNU9;v-ajKlVmOy',
+    'qUqdF)|UEgdJGfJ7hFWxi+uzt_c3z=J~ZPqVL&GRduml*H{)p}FzfZ;`lE3sSgsJXyFR6Yr;p>)P',
+    'oJyVcVh+7sH@0opcwUo39?^nHynREpMBo*B-YX|Ou|OjWzdne1<ZDq8OlPY!52ubXdtsbsqYWxHr',
+    'Cq`=$(~Tl9{@p3e)MXq$w)v$89nM#B5~;Q^aD<G&%ntp3vGg$-0jE_KMbJwRZqCBFVXxLi#oJZA>',
+    'C;%E^+*R{U8p$8QHmG7#A+`pC5@int(lSO<<O?pKnu9de(x`!nI%zTy7PN=9tV7m#Z}7jASdH8vV',
+    '95bE=v%3wNY>^!Isrz0WcjJ@VGW-{c?d@mGd4)v!m>_?}h*r{OszY01{V^q}84*YA8jENscg%Z4g',
+    '%40hTX5qZ`hFf*e|H0TR`G{<AOWub4{s}tV(h;dIfIlb9+)+z}TOchGt3015zVhWhF#y3dAo@u;`',
+    'mFf*__Hv5u_WgGR&-g`_eY6>P1C;upbf~#iSxpA1?ACzt*RH=QN#HKsMQ+|6ig&r+3p6KoQ__sIp',
+    '-EYHXoWm3^&o&rcZs*>Z@BQQ`E@1`+mG;(&o}XKi;=!0NZ{5f!}U*$WFPp-@t&+wO`X5A}_qiC~b',
+    '_4$H^{AWR}b2CaxEuLGargyHgeoA_G@41rg?dRnS(%D%a}klbZwoU}**9zYA5T+SiDHoVmk2(xtc',
+    '{?Qr#b8i+FM{(D13Alg~}h;c;gSoZE4PhWuKud6)<`VHv9<cS0n16NciY|)*?t?v=>9=ec~b_@gc',
+    'LjvPB`B|RSlLff^kawI>(mTLkhHrC@5WN)T>956~?nHFHuR568`vn+530jky>wis3;uppb9GXcwY',
+    '}RrLyzb@!CBj#SzV3w@{%6X!oeoeHVP5+BjIBNgtIzC7VfCiI=!Y8tie>cT!y(R04>cjSF7GIz9v',
+    'q@Uz}6!jQGTIt3{(C+qH^~R8-Bm=yvdnNsHCD>)S`0TxIC1>=JJvm5U2WB+dy__8Y;8;HbZUZT!A',
+    '(PNla8!X+nTm7`7oGTe-d1IC!?mEy9H=v*yA}+M+>1-Am9l$e|n+H_f#=m6+GTw!q<?O|+1w*M(*',
+    'Wtp2%`)EeHg)dO|p9ZlM@fi=4XA&wB6v&v8>jMr2W=Sa+>xLxP2M?-Z*tW;m3-0qxxj*pzA6H-T;',
+    'K{6N9i%OMiEMFw(#C$SM7J-`-QmEfLQvw{Njmb!Eq5zhTRy&Ul<!V^vfSU8vID~}gOPaC!QmKxHI',
+    'Z`Pp7J;0+lhJZ<2dV(rvilj0{3M4LE*UI{>gSFz3KB5n`;fA3V;8o(xtnvFiUV3L8%Js#m*GB&Qg',
+    'VMD|AgjsI(!btSxU|*7lWr$htcaKC6erhiv?lv^cz00u_F-#y*>IuV-=Ysfo3rC(iX)W*OSdNBHs',
+    'fTWI=no@*2e=y%<_dVs9T!Mrnk#Pw{3JUl1i^w0uvj0~!2`UA?e`F%h?e7bEMI0h@w`8wxPd1B0C',
+    '^xVL|9DNep^8){LR>AnZ=;#<lo`1~?;!cIaTi|ojWdPV>%Vks`9;l)NB0W~g<0jPnccZpqwr{Su8',
+    '?=7{>Tem=Sj!z*{Lun!1y*jI18L9auo&5E%@@9|nk4p@^T);@uIYso7yy7D9ioyiv*_kq|d>F3gV',
+    'vF#~I7tLcecc<uX48E14M5*5W2;FUOFJ3j*AF2>e|4*!_8?%?%TL3~zXI2j8g#?_P)piumMlBDKb',
+    'Uez8qn94q2l&fL>O=Nia?{nIIGsiad_Ho!Yq2IfxUX>*AchDv|wpb3uja&(!(eK;CO=g{ca1QDgb',
+    '9$h6DCE#{b`VZe>HheoG8B-th*Pj~pUtzGk6H`ka*Hcl38iLg<3$H1FiL4@<>6jO<H+F@MhD$Yo-',
+    '94XHz{A&@A9Yt0LaC*_8H#h5FS<y3sJx%IY^^{x#?LVmqb>^>IERZUPEN$_$-Nfqm;6H%t!F5$^$',
+    'J_SIk2-u7wEw;qw_}j>hGIDXv3nd05i%?`34it!R(9KBcY}(7}OcQ=If*W=(;Xe5eK(K|Aye-<VI',
+    'gNZiHX9RJgwL(E7-EY$qYv1!L4cfH|NS44E5Wnwrb1jFo-0$2lAYdB;@mEJ#|Rr}urbwdRSXXI?_',
+    'ts1lL~dqFj%=OlPwrOO$vC`xUk|5p9#$aR^po44-!$T0W`Q@U61Cs61<QK_YP87@m_@Vz0vpG=SD',
+    '$~rZrV?CVe8h&@1uN3~4mf0o^g8K)>GYhy68LL-3Vi^$R*TkA7teQf85%8>iJfz?h~@s?QtYt6A=',
+    '>ZP-E$;CQLxvrP~;A(K1V-vCW<?;2`J8SaMZ)Z$#$OtKmEGpj_CKikj)ZzZ9Z`7jy}aE<~4R;ZVn',
+    'dtM4Z-LU0JXQ!tRu=G#=n+sn=Yic^NP$^Syis0I~_8X?wO=zTeIupK)IX9Yf5qz%4AYEyUu_u#pw',
+    'AbI~I}R39Cm?cO%nKGRXV#^kVRbH1+|hF%>EYdyh9X@+cA_mGG-+6bzc?>RsnHcjS(jy75NaEO3h',
+    'mXaJfQyN(I`Wj<_H%}@!cNw4uld*sMu}kr9~xW!;S>o-OYlS?;;JEkZe4Uo7H-x-`ZsgHPoszT1o',
+    '3#etlC6YDMlx8*l0#q%_V`8T$l9Yx*!OD7u3_nuo0ELHd?6rG<k_HVmS}daeGN#li_0tGLB$s_og',
+    'Kgf#$<PxUT2gPCSq9AqR1=t2S!O2*eA{^Nj-?9Z67i^hFvPo1@ND=Z6kn`SHr*C`L=BKvZUEo}YL',
+    'gp5v9bd__>1R4PAmoCFV9I;C21mL8u4rePl2$KK&R69ysWUZIDggeU-XqUYs*SWW@KQ5&5ft4zih',
+    '`t6ZZE1;Gw(6CQ7ffE_U4v}#Xd}Jv0nH9Ho-Jz6?*W*Q%7S;+aW(adHi<L*;LHC(I7VHE%_vi3r%',
+    'oci!w9liAmt9UYJL4LyGcvIur+r;d{fz!fKD_<koVGeFAc>^CK&URtn(<%(?2MTtbnJ{(y9(syR&',
+    'cM;epC6@b!pnH9xox$Pc0?#RnQ!NUCMBK)22fxmVv596z_OQ+7$p6<*G?99)1ve1eN9_zZ;NDNgM',
+    'ZjUablQD+JFs5Jz#__<M$grD~)n@o1fX*Vu|28W74?ZWg4t?#kTMvex6p3ed|(L4g^KM=Vo6$-W~',
+    'I$~TvHA43y2mitRh{*ws8re)!boaw0@LI2WndTfQ5Zs5m5~538V<lf)>IH)&K&QaZ%HE=RCukd`C',
+    '*A5Tx3@`Z&L|H3*1)2Ss3I6l%8uKnuO0?>VWIffkj8HMMXWl<L0NwVe<h}a>z_%*E)6Q6AsIhe1Q',
+    'mA$2(R1pd7b>L?;ekV8flQ+^CY%zw2y+uQC?dL*ge;9+qBn9Wc-=MmHj25_}Pj%c*!yFvvEQ53O0',
+    'OUvx-wjQInY&i(fyH$^Fp*xT)FErfsUVvcm|63pc7wvF19obrMAkv|`x1wEs#Gc+@YE@^kgXF4FV',
+    '=rg9#4v*-a0s36Ktsk&6j{8xK3Za~;Ooq<l6=RR+Mr2biw41~Kl;(RkQ_3op=2&LK7Qg9yBb;ZU`',
+    '+R!>Qx$B+R<Ne2G(@B=yxNTsJK<IEP&hcm($o@uI_TP8$okI@Fe)ATN6@p!cHT231M-|wlbBCrDY',
+    'S2nEKi})}GrXB6Rvvs>e53d7IT<R|cl%2o%NY7cebY+)X?pi+w5(}lI@Ag`>uQV4uq;HWLqV$yqs',
+    '-|0CW5$4DHRS9z4D>tY)w*&?N+|%gUWYSf~pgWqC+@KvGzu}+4f&)F@&cvU@~uu;F-IHPg$degkX',
+    '|63X;Tv)>fN;hPwYr+N5H=^JXO>{Cie0mQ2U<4R5@#-h_f?xQe9KxK}Vm8!c~}^ySF^Kvei9Pxkf',
+    '{s_i;=%|+C}B5W-C3z-DK-K!#oUzQL*>i0hLQ9UyO$Pye+N#lp9V?laO2Z1&3i%6^@DCt3dvtNN`',
+    '8N1CN+L7B-si1+UGWokhG|s`9zqOrCT1yl_NsFzTK@v#_@+nBGXh61eW*6!wOAug~;|(x`m{6$r0',
+    '!<DxIS);4&GSBA<O%C6g&hda@7FH5dZ_Mwv5vv}nbzVB(?&^P_&d(X<4m~JO{n-gqKQ^?JzQR%Z}',
+    'MJhlmER4KVsz%LFz5L?X2NoLh7D?l9!p4k?Nn2w0~$<)R~AyuMVN}6?x6lPK)AB$naY1Z(8pzknU',
+    '*p?uq2m(stQ&3zdPEcCOHRk#t-Bw3_2G&dIM8VV|UtNM;&VuZDy7fCYUTui=_q>L@}!c1w)wTgb#',
+    ';iEKPoXYUuR)LBte+mwzKf-7jxK`JW1ic$K*gOmfc+N#EbbFR@`H#6$6=BQ&yW7H_*WL1cI`)Arf',
+    'x*&!PlDR-d#RGo)gSKZ8MoO2sqgQkYSk(64;6AZ*X%I3iqC6I9YqWvW6fEi0ph6zNb;kMtphYMx0',
+    'bd#Y>W*x2_Y8_95MN^D8yb9Zh%ELfpPp8-m5t(<oBp@9iV)cKeOd8qTjl^Oev~j;3vg5*nG+89P4',
+    'Jf^BmVY50XwD&j1-l3mb#}dP=l}z9za6Tk;H+23Z|yq$i8b=WMbapMpd>YL47hR6z6cd5R;94jzI',
+    '2EC!+J{1?)ZIC~Nl7S^#Ne*mV4z->Z`n*vjCvF0veAwAyCs8m*S~84M?)2sN^vN{5<1?EZnI6Zpm',
+    '*CNs^Rta*wC3_(h`;h>hP96Auiy}MwX(*wKRr$QuHy#?e-a{?FbQZqbs$TJDPLgOFJp5izQY=aK9',
+    '?_GQ4D&NfkJC98q6fWU~+8Lts7eErce>)~}mkAUv6dCHwj5Fi9L@@`^xFMf}tTg(hltT#xM$1%wW',
+    '2b#imBHl{EG98xtXGc!DP*=N>n`5N8UcZ&=yUfTBdlcT+3;^<<(Fv<s*-<gkZSk@-JWPV!NoSj+U',
+    '78vwwhPGB!BN#`8F7U;Vf}waCs)Yn!)#Z51izXm}ViU4_U>szPeG1^Jhu2smfWTl!73*1^ki{K5M',
+    'LjBJYE`(*IW{lv8xt%r1eYf(HXu-NR)srE5!a_DDR^0vHC=OcInums>7%&>-0qJAwN^V!y)Wailf',
+    '5S+Y?HX5bKsEA~0b{-3mRYn;VdRgJw6(<Cm7FlgG5seBk<jfZB!uv4$%{`qg>vex88S79x;pYi#|',
+    'F-KC7E}M(&4*)0Ck(H$sP}$@3ow%`UO@a^Oj{RPvMfkz4*k=g#PeQcIMD=C4+*mE)fsx9O$OXl>i',
+    'wkAKLdb|zcgbaaY2sB@#I?uFk)Zt(#x{XN>lQo2#0gtH$mcGlAA4mvbUYtu#CF?nbU4REXM}%*oZ',
+    'nNmian#i17$9ERn(2zkd6niMg;(KKo0cb*TY}O;)*wwSD&Wb$~LCe_dso@innqiczZI!r08NlS@c',
+    'V-n=!4E5dZv=Fb;cD3Uev5HT92UB>%Fm;FprUh6i6uK8_7vJ@r@TwHeAEJcLt#>omUg*_53pE#xj',
+    'nSX?ar0jiW9dInZp>iy?}9j9xc`)bbwZs;|!MJb!ynB%Qo0JHe3ocoXFq1y32)##5!>fCA~G#)l%',
+    '_}d4-oI`QVMrRQkog}u}Us2geVIKGJh(O5ti7HF!4!2Be?RDL8kFtp0^HWvBRq)*WASgL$!PFX&;',
+    '^nJc8Ck$OE}{mz=QO7;wF9twvV#swu>QWQ=<a=go~2UZVNjU&ki1(XnFR46Vk0sy$VR9NTIJ&x*A',
+    '4J>JkZl*ec~N_tT(B}=C|>|?driv4Am_6D#w=%D3L+nr*bVC{yUp_CWBUX@xI<|Wqfx252f<VVbT',
+    '?(##CCqXxY}$HNJhKdxw8aohg0GqCmr8L-FON?53J}lFuc5!3DS6ihW*@DJpDyG6;^G;v04K5N+9',
+    'FydY)sFoM2Cva&B%Vaq26pTkGm@<$EencGNx`wEqj>1}q@TfuVa&Z8^4-*uv6plLfJxlc?-4P}j_',
+    'u$OAN*fi6s^Hw<?2t-&vv?i@IEaP)AY&uulVcusi*py&qYxl{|v=QZnG7p@rMC=a@gvT!{(J#(go',
+    'grq@lzludl0V_%bW{`tj>A<?Dd`g7`J*z?4rgLkdv+vNM{V!QZ#006HZd)6;Qs%=s1_Gg68?Yn2B',
+    'L>ThL=^q;1_!@on{7_{-Ox)renANqXzX~O&wUy<x-GB?I2ICR+=okqIe8vn1Ep{OHn>DAc$+;qz?',
+    '|Qb0AO#YDK)lE$~-6amWwILQ!nZE<@GZUzT*j#o%$5k~n%2-$hzq<@?wdP&*WO#!h{M*)}zHSt^>',
+    '~Y!jjXk1`zG)_fs3<=Sjn;9*%tG6j1yDT+V}XTHF;8o?;caLz;gA-dPsEbqdo^fdBD9>c>Bq>Sq!',
+    '*o{QMa$6>tW@;USI2IiidDu$zfqEna&yBy@ba|Kp+6|ZMo&lNn>{gAU+$_oV+ONVpUWIjc>(iA%1',
+    'wAIZgJkBhJP{!m*+q!|?J|sv$*eFj(+Yd@@kHt(CJB!I49<xS7{;d5gsQs#BphstZk2)4Pm?D3U(',
+    'yGHU7jdzX%lTj=y*>3S04EG@P*Q&<gd!SILGYJ;5$7XoDoinjAm8xwy;~G>(tDZ(*{P@&uN?#bYs',
+    'd-BWBaVKD$pHN&tt`pYLZR-B1%<TDE~5XiVS1l_>l{{I<UrNx)gzD&1{mpifu|bwQe&^GvV?L)}8',
+    ';51cmCMX{xXz~z6D+AiYb-zLenOC6Nq{A*LHIh|Nf;N~9q0^p&Pik!6EFh<gKph=HqdrYQaK#*G$',
+    '<Tz1B*eD;Fcw@*m7JmE@uvSKnMYdw3@a8+Ey<S}E?g|2qV!_s1jZ95ZzVjpKA?>z5l#*}Eqn~Sln',
+    'y66O*Z%K~(=+nIWSTvz4HX8{M@V6@n!irtJ01Gy+B3OUOkq5j<X%2NknvI(ZDymOT9V__y7I+=N7',
+    '0Oj1wYdgkgtJJ({t8-L!$){o##k<@KmWRo*utXK%gE)@iMD~0qM-$QtSw#$U-e>xD;0eFy~&rB(G',
+    'wUyQaq&p~{v_+g(G@(g3HuGVxXaz|mKXW4PbpxY)H{L=-Rw1sQvWLHIOwWp|E+zCa_S=cE=J#wt&',
+    'pY=VgUm_D74^V~f3*tuso|AR6mQ`Pcq(nM_abkTO{JK&vAkieiS*)rxm52;L=U@>_*V<G)E*WrV}',
+    'lBS^5j<DQ?hDn8mcavuoS*e*W^isOa?bshE`i%BUYd<*g!xN?|Psp=WySz4G)&=-FRWTA@8s{9~B',
+    '@}ed5KmSOD=Ri_KU;}}qn;ljz!e@nwHrl4KI>$y#rmMizMzx}&I>M5q*^efH+lt!{2oo^Q7+A<OL',
+    '_Icns62^d#)YTi{K2N1p|nkyARG%vatXbyy=AA40Cgb@V*1mG%4N4AcKx!^W>vSi!WzlETS1_G!e',
+    '+hnHT6AMuNPTg$jnaYWEG~+TFN>K)7fP(UV<{vc~SF_RU=puBeTVsUP830i9};Dymj#*Z~bZG@DA',
+    'TTtOdA;1C~U{9RNSwOrZXwS>Qbi{%yzE$rv)Z!1_aHRCRBXK`9&8vN42Ffs3?)0>hIec9W|vofgR',
+    '&%{2=2&IvpzArTDE~(>|j3ay*m+uGF2kB6UF|95-B7i#6Sb91s?~C<aRYj!#PwX!bk#Q_v06TM@E',
+    '(yyK5~vg=O@h?sHYUdCo|mE$R|P0UOH8V5D3p2$Gs!rw=CeaBM>u}*;jl8pOS>z`1dn^P0N+#`ib',
+    'JpMH0I(gzzj|R>#L0(9T#^5XdeCUA>`bY>&DTqnucl@De?VN!M^5Mad|f^5`}DbSTUKEO{T=m<=6',
+    ')NfJ&<FjB@<~azQAZY%hn+6<>ym-muj~eb^{sD3&5pD{=7y0QHS>IZ@pz>K+c`9hK7VW3eW24(Zm',
+    'T{O1a9r@YoV?O>^qz!qZ4V@=S0($!7{!_#6^>!TpJ;xaq5bEVsijIc9H=|32F$Z!Oj<1RB9uBO&o',
+    'Z)fW@9}5hR3yTM$(TrG}J^=F<<9O8;{5M|qsC7>kAktSQd&Nw+US6;H^K04c9-sDoX8LxS)9}Wkv',
+    'qEEcVed?!aaY00fgvR2%)8bEwFQJO2WUjdBq8JTQ_Y2%6ZodSunJTjIXUk{n=vVgc?a@4{^*guP*',
+    'H~!F#ybrJIv3q$=}v}qPN3`d9s#v-Jo*{hD9OUrP`8DB$svlDT$8YAIDWkc=e}Bsg>}O$rBng{l5',
+    'sXE3j<SAvY$#(h>f5=6Hn_kT9ocp(19E8s$mA4OThfl_+3%z^q5BCGJnrS>p2}2Oo`cwzJ|;K|uU',
+    'NgUu`B!`0%QE3<WL5^`tiu&42a(ET`T>tqV}tgSj#c~>5g0X}Fx(eH*UBo*v@YQr7_Un;e30dz4)',
+    'i57djmQ@z1EI_5~_)t_5=)LZm6@aI-1bwo&+shpqVU?oJ8m75}mHL)vT@;$Y&61D4Pk@ltN_s2GE',
+    'a_N$X(DHs#@djQJocstj$}z>zww?9*jr>!c;bMxm>}3LVvE(A#y6=CSbzuqtuIYkYjM`U!x9co8;',
+    'Y!+7pVDZKX~o^=+}(NH}~NZan)au8PDWbQzR1LhBeIJAkUU2WBp<URuJw|j-9ZRhB_ZCI<dA?wFe',
+    'sHdjj+Y(>i|yZn#9&=GgQ3<c7wfVNh7uklc36%7%-iJ7A|!D=ox}Xvv-HxZos1Vka)R!2s~~!$G9',
+    'Je*$M>&z^B4Sn7$KbbL^H)4Ifz5&1rM2GxN^@ER!JhH)DWX&Pg%CpsF4Tz)X^-LQc@m)WSZ39y}>',
+    '@Up~7vnE7U)@Cs<O-RN7(R+*kNX>liEbfYj(7y=x7PtBi*(XIikI1wg`QYubwb2w#N9L3Dl(jkgb',
+    'LC3Z4$=<$yoJJD);%qTFewk`ADcKfpptq(Hu`hZaMG>xfl6g_kd^iEo~!G>rrz6u&YbNbT*4(a@b',
+    'ye>_7i~qKl4h|B2I0RqAq$9lF~dYC*r7{X_N=i1xFT?D05WmM5#tCBQ0HN50}=b+~VsVbE3F_`-4',
+    '<Ljum}pbEQcn^xiE4{j7{(cOl`9zL=t=Y;=OT<(=>GG#$!p#4^(^gTirx?3zZJ6DR_4jF+JMC+sc',
+    'J>(8>Rd}2qq8YDE<@Or$WU!&uQ+Ca)MA5%U+>JhWp#Ow*QU4cjXwR+JEMbizWs;H`W_Ep%YqL%9D',
+    '8T=IZT-y?xbb@_Z`-!Bi5&EJlS=5i&+_=8Q_OR-1&oYqb#mFiNRyC4{%FI4sLPL(rWY)CD)X~4~v',
+    '|*oLxFejzsElq~Vg2N3H`TiE@x4o7WvsbP*zo>WB-P(Ip(Knjn~9`d;?OyA4nVKcDq;AgkKBPL+6',
+    '3MVY%pwRRYC;&E#(lQE11mk?BNEkjBQ*C4&ZVxZPfbnJLL9e0zxe!pkn~B#ZYNOVBWpP{mR${FJ&',
+    'o-^h{5g&_)*GL7`Rge-d+2uYc;t5n5^dZQX~1<wu1OR~)8dNcM<<NnIiG@XRAge`8Czo9?Z$MNGb',
+    'uzp*nIBG*w+anCSYJy(p(eOM>COySywBZm1W`r<bi^zbfDPk6e_LMrEVFGs9Wf)HN&>gy?SSAzqI',
+    '@f-X32l50%BsK;xj&<N~>P0hPz}w$FQ@M5^C(8x^GWwgp0g<LYsSAd6G=o!jRL7<GE%0(Y3}Id6Z',
+    'RW3r?&F&l<{a9x*o2as^-f4L04+@48p~gf6Ej;1!@J@bSKv2sM}8hz`n-E+AOvASNPyiP6Nk~sQ(',
+    'sKL+<9dg5va@S6ZqT{r}S}l@w=#LCfrD3OvUyPj^>Nm!=$vs4{Ebad<Cin{E#@2#?QK|$L8}|>H3',
+    'mw1s#mg!#4YW3Kq=UDKYR7i4G7BE}1-5R^~?kHVSe@C+JTFlJ<T}&R64=g5~e{889nh60Kx!w51e',
+    'L1!WmeH2Sdmo{Qo2UfXszaQTEKnwnpJ`7fEg3BJ5B8Bzr>@qA7VB^p?Rw^B9Yo?S2`aAaACxT6(g',
+    'n`6%1PZ?>)?Ikg?MG=|2tU)DLuE@<LHP_F|>}%o|dWpt&6$>6;mCg$-YKY{39ls75Wj<fwb9F=}8',
+    '=6}Pa+iV#5#N{qAS9{@786Yr1Sm`Z3vDy*MAFuF-d;W*SdNKAW35ad(U@yO=UUCyP|+iaWOYY069',
+    'OVc?c5Xfm~#Lk-*OAmRk$5Sb_h$}(YZ6aqc@Q{qWOPeSp=U8hp?OZ>|lsr*D1`v*Z9)PEa?c%jJa',
+    '2aZ73=gzX9|$@p#Bw@{qzc2Y$`Jc;=@f+&&~^h_Eus!;N8o1+>+#pT&J(D?K8JtpBAc+XisNRt<L',
+    '@KFMca+Hvv7U%#{hWPh*0tz4!_x{J>8VJk>uu$au8pINKK!rE?BKe$m5_UOBB+f(f`l>Xgq`S7(w',
+    'QLtuc^<EDhvvICyr(UhbSoz?<nX`e1JScNub8$MR%L{R^DwNym0>MvaF#oI?zNv(&2k4)}A6v~ju',
+    '-pL0)3?JV_30eDywxX*6-BabFh+tV3~u6fV)@^*+;`XtxMPL&aS+7V^ymzG=le-$dg!yRb!aDmfg',
+    '!Q8+bQg%(Gc6@X}5h>TY}pIE?OjA?HWLESx%vsgJ39X!vff}BoFJeu(yxgdp#kM2d}CaH9JCI6sD',
+    'g~2fM7#Szq*6=#ANAlg?_F0bgkP9arhwk9q>JL@!bU+W+f+o@6`hUNZ0ynAUa^QFq)<fcTGyu}ub',
+    'b{97)zPv?Gkk%i^-?mJP_e>!OSZ!FFcm?Y7`)@xl!KKgjSBkhf5`a`u~`F;kD7*w-UC@)<b5|ags',
+    'bc6OwmjRNFOp}>JYCWZTTP3ZV6pOaGI2&mU{nM-IWA}t5Dy9YJTYilXXVAT#Jv5XhR1&sDpm!b_I',
+    'tCbP2I)?r{H4w@%iq%2$c>D~AQ~JVH#yWdO_2V2`BhN0p^&uRUZ}bRtN!_A8gWIqHUvBIR29MZ(#',
+    '({`(%{xC<2ax70y;|@fPsi@br?J+%-)y!VMJFEKT*y@IDRi4Ymj+Vpy=)x`t*)rZn8u~g}O8@P^>',
+    'Rheos0N+B^aQKgruAxPeP{AlTwde-j4lJYdLM^#$D2N7#?7%(}>Bv0P}OovVstR4yhuFVr;uFDPL',
+    'TnZ}FSzqxh3)s7gFpd+DlCZrZ;b(Zd9OJ#jt;Wqtb%>b@END#+v4k5*jX+@13b?m_U6kO`mCBFCm',
+    'QEn{3sMaomhM_d1WXi=~@jXPg_xaj}uxIeMF@M%j2~9<L@RFHdb_3TT3%UmyS!FHEe50MB=L1(vO',
+    'jlK=mp?auubPOvCv;vZ4B;w99e_Dk?p-wLv}I&{`9KIG!(x&}e>(EAxuoI1m~VD-!q0?AOj^K|m9',
+    'j)A{Ls&aRGf}^Se81{jj3-m_g_}>TgVfKHPsYRkW`YG;X0{?F2|K8e$r~1z7@(1<vG^VPK64O)<#',
+    '4rSPr0eB?e_hCv)z4N7i>Zn8t2>@yEC+e>v#5{MD(kh&9p)HV!TydpXAuk=Iw*bYT<23-(a8_Pv;',
+    'RYTKAD^Lt&czB^DoBS{l~CL{Ef;n(YJ##Jon9lBV+5e={uzlOVz;dxR1Vhr+}WY^wRu3_2;Dv!Na',
+    '>4Bct9bUxbDIZlo#4j0%Kr++)BX<Pk$lBg-#GC*-*4CSKe^F6l4MX<}^G*1G$)F<$;^Jr^hYw*RF',
+    '&ed_H-xu_$@#taKKjnh66oXjA4|~9qM#{{@3zibn*4P3*DgN_&NCs{b?2rlAwi<w1q?kNH@E)R&(',
+    '>x|tZJd1_bqBzQz#QqK;Ct4dMc3P{+}E={TAW}v3=%?5c;v#tp0I`)T}BBR+;|(Oo9+aiaw9_^DH',
+    'I8^O+Y_hKKyQnFq^4v7B_{@G8AxgxGla9ciYXbP`->es_PI${}$qE!)GHz>;b(AeB%<^!VC%YTJR',
+    ')A@jIpe9H;EHM`&ptoV67{(LGN^0ES+hxT5-3jtDV12VOGHL;bBPCfwZ<=V($?2W;c6jt@~It3<g',
+    'u-uXk6AaF8!mCyCme1Pis9u7o2rmiOxh~>Czf`*Aq&|~c*Y=3izZ}-V-CY0UC?&Y!Nelm!)HWq6{',
+    '+)!Jt$bQ2vSu-$-iRt?#~QL8_E%1KU#$nKw)PxXX|LqerXd=_muy1BY)MC9knmpC223c590Ph`Ny',
+    'MwWZC7k0&+z#*90_zL6RitvEU;*3vcdAxtDO9U=y0kvgE8iVzRH`o?c_$|+PJidhl$664_QGF6hm',
+    'mB_tXcw=k)g=X}?kiiKXYJYZ_uvo#qdYON_JkbyZl7>#_N2??gnz1oGPDl5Do#mt283He7p?1~n2',
+    '#W|-$X{G_biqV05w`p~6e-6^?aqSe_FN|)j0?BRw8pD3v7eBVcO+7K(~;)rOPMNve&nL4JSFrKrj',
+    '3`Y$grrt^0D0Ovu@(`gN!m`7bzH_ArjlUbxFwHU4f_<@FMn|$&80=3(49kyo27$)!F^r#3v2os9@',
+    '#q>2n0V$wi@6u`4TyuifoAdJ@A>2yBqnCoC4mgH3r3%7W2E++#o<e^cVrf^BJhhOB_C)V)(kv$(L',
+    '7J~yV~9;deYri<M2gqUIoKAMP*mU(yR&1BVK`^m8EhcTg1@S`UHjDv6@{gF{A1(>ie5A8xcotC;z',
+    'mxvrQyhoT&*D#Z^Zf5#WfsR^hvlFLRKZ5Btf(1+F_;y}=~j6-?c*vq;#hCaQI?I#kMx6#8<)Jd2n',
+    '=cZM;{bbvZd1)_uF@N3;~kYNJ!#5%x4ikqB}9fnLaB>~uPn8di?uX|Bj{zg*#AvPqr-%7Bl;xFcH',
+    'roMB4B7?X8jYLERG@+XrB}$+ZT|!;3GfGugu<Pb@#S}-=>u@BYCu~u_#R2h`zO&=--g%JdZw0l@j',
+    'mTtkxZ_h?A?5U3WK3>IMKT`8Er-a*y9I=L=l%Q2%+u;;jp!vx^-J{XZ{Trqb*TY@)RKnPSc=6kx(',
+    '%(@4k#r=q#Nh(){uqqNw?6i0tV%YnL^0qeMJzuUQ0NnN}|Vob5<e*4*G<k*dN5tzeEM=4Zl)F+wz',
+    '_P(dk<%Vro1V+?%?aJQ+#TJ8vHJ-1cfAv<$C>AmJAT#V3<`S}q743-IvM!iXuj4QgL^E(3m>xha7',
+    'h7%~-XwGnt*Of7e6Lh!o`5|wZ{`_GhUNuJ)0*)~iuORyJD&0wDTzh-w=c2J60hbp0zniZAU9e4dA',
+    'T>FJd6UAWeuVb$;Q)bW4V@*piVcR5J(MGveAD|exOB#$?jh+hM<*d32i8_G<%MIdnl?&k&V)3?EM',
+    'c>GgXFybqkP*czYmXm;z<<ig7fFG@Ok8*Tv}P9@2+KT9)R?8mJ!<K#o4jHPN!wkOHy}%LWucN{lp',
+    'zyA<K09jU%vyRKF^Dy5|=7GvUzX_B!4xG^cwK)q660@7?R>gZx(PQLGufj;MGIgX&iF_X;-zcI;T',
+    'oW$ObO_Y(jA#Saxe>-kq%vony#jcbZZ%qT^H&HCx<Y!85+XO52kc6srtHgByMi%6!3$=yu2rq5}T',
+    'iWJ}Ya<|93#t7kOzDjziQwEF2Ek?ExI(QWMt`GcAdRbX)BEGes4{%3hm)O4bi2(M(Z8&cpdyt`36',
+    '0<1VBzS;9jmduzSs{W)l<=egA`yRRG@mG^NjhC61W|8o$vo6qc_0I{AH?)je{2#Xv`xlv#s_j8+f',
+    'Z#Za{W1*wGz6-j&1a#ctq0K!v{=oW3$$MCk>`8@nxkCzOq;QKydh+Mf}<(;CSNp?f~%rfjH`T_1a',
+    'U!of!lnj^m8Wuyq-+(zmwr7CwYN~c(+2Q4hEF;WWMQW>V}kqfANOCOVkrr2mHZVN5zD4kz3C8jAX',
+    '{GR+F~S<egn&ijE0jtsFxx*0`yKodW%R%4tzAfAov50}`_AEFK^W5&^Ij77%ScCJEUU#rn`tWV6Q',
+    'L%;o9!jA;%;t+<0Wm(rPO1cnME6+<Ey0gTILYv$h)`!|8UvEya5$L5}YnAY!~srzk`6HaHIC?=v&',
+    'X6`cjiuC)U>YNp1R3GxnxP{gW(*kepfuxFDax9U)zuWMwS&E!}rBU2mAQYQTubwDF{-_x?F;xoXV',
+    '{c<v(GV*DbX{Y9?dj2ztrezM`T|>Ra+{$G8C<>CUW$ABZ9qVA<fP|E*oyIR#PX(TA=FQWRIyhc;F',
+    ';_gQAHwEll5<s2XDG_zg6rw6c{D0+@+TO=0tx<Ic}uDLW?)<#<eK7AL_sN2-IMdb2kqVuDN<xS^4',
+    'sfg6h~zwyEO6jvM?LzUO&f?vG4`XXCUZwU*~<u#n`Fr{eMH-QHkY?G)AyI0&f~l7ov(Has2#zk)X',
+    'VKfoD0!WbyL#qDwZ=qPZ59qVNpy9IWYn9uA^K1UGVlC(xvxmXFpIJ=mzyLGS^$CE(!Y$ZA;>9c-x',
+    'w4lxbKSw$bM%%A5<yr=5x6BIh^T0_<+aJPmpsYfx_XZZIwGWp?7))y4%z0KIp13|q3?a9*Pfa4@8',
+    'mrBU@d6170yjV(5El;~Ho6~{!+B%O%r2&T^|2{uy!*dbpp}YEZ={sV1;tsy>$$E+v?Ge&29b9*#v',
+    'E{#v)?847KbLK(4jvGwJ#zZtxpCH>#=I<0U#CM*FtfjKimo3J>`=3SOl?u|9C9iMQS5drYy&MS>c',
+    'r!cnHYM*~n4|-sDwoV<d8IUHc%3EYn*xabvyDyHP*)SuIX1%!hv<^z6?PEbRGq&zSql6pD-|Rfb<',
+    '(snI1|_0|2E)FW;YoeInVsUq0Z2NuiQKtIdEaunlHCOs-;w0+U&TwEW7GCS{~#&%@*l5W^UKjD^G',
+    '<utn&Kz*3WJ{<+rw@tztMgq`c?ZbEFm(YT{Bi}SwIgTlc0r&%GX4A0H4K|00v>#J>64LUh%<%(MA',
+    '|k+e*|CTVDIv4Ul*OKLgQbhMo{*ze(^0H&<?6UMAe?*^@-jlz)oa6q1Qz2p01<f49Ev5mX|lewbM',
+    '{2~N=pGa9A`I>&IQsW+tC9w4ZM<jr&)QBUAlgo05;UFvRV{ld9`0p()|KaT6%ofwXSDc(9PsW6(;',
+    'FNVLO0p@h|sro=gi9*&iBJHb0ekuBF*9uJa)K#(m9Fkg;&QepNGRptY`UX2fSc`so-@HFh8PdJZ9',
+    'vfT9T-W=U3Ns`#Kc;!V^n9f1~*S2{lEzxNR!nC*Xtb?54)VLb$oWQ!sE0T%tVQaAnV5tsC)s_E*d',
+    'K_=>2ZJprnCIvf~=evm8xYN}7X;#{rW&oht->WCnAuTb#Sf1nnygnA(m50>Dr*K)T!OAoX_97fyR',
+    'RBow(qmOO8;)8E!`mdnU0yLvjd=|f^Kz37$tnSsOfwi4Jd`|IdPA62`Q}{z4NAROvhjuRQ6m-Gg#',
+    'Ee3*Rq2JNQe}49p|ccrm+pJ4kJm3H!Q&pl{FSN96gZxahz%MFWlK1+7_Q|NQ@KE`K%kGOIC2GV`~',
+    '<W9drQZmRJRul^wsPx0=ekwvn=<t_MB<lrAHQ0K5`HaIVck1++im8v4(v3nEOPP6)swR|Z9sU=WR',
+    'hv4y*ucn%2)XUmpX%v9^k=G{n#<w2za6Y=oB@s08YMkr2`*r7=$P|TiE44Anbj|fv{RJ5OU8W6xt',
+    'mTWfckV1!{wwxFvJk|a3bG0feist7N^qcgJZHcX<&Svx{rVlNQ&B)y-3FqYU9EzXs*)@Xx)gFI-x',
+    'JjRJVUcHVhaO5fR!N@j;eXLYVDyWqdai$16N*~3`RNvTuGkNR-)b<5e`nV9dq1|Z(4HgG{ngb`hS',
+    'Iyy`ZJg=<OmK(z*Mbqjr1^0d1FR|*=ph#T6~CymO~5C!(zqfA)TLXV=qWARF5GM>_tfn{()WV;HZ',
+    '9xBA(;#?Njd1e3-{g{XfQR!TJFak(~KZGl*pf4fGz5xY77fZW3abCO`43t}OR-klwh$J_yDdK(B&',
+    'Rcw|1q>Zr>bjPEBMzKS@r?^2WXLDGAAdcL1#;3T2Nrmk%79C#|p3Wn-YDTmxwVF=?^h@LxEojSEj',
+    'NOBe>PbB!SLI#n0maJyx#%w%aUe;Y9$HgPFzSXRRHzgHd&~^oQ!7$}yixeK=)c3GkKma|dKuPayD',
+    'GLC&m6Oqyg_iLzAoq`fH>dq$9Qau^a(wI5>2(syj9(5FyQVQNyIc|O9ggA6Vef8^C6nqtupi-7T;',
+    '*SaHv&p1VCb2XOa8?G@#@l?xrcdIFhTn9WkZ2n!)VU!R5sXNSJ5OGu@i>Fkm1lFEkKD(ugdmV);R',
+    '8+9k7Sf-8RMMPpNfoaER{uDDDm9OUwi4p@~8~$E<Y=%LP^)WcA*aAA2+Pcr=fSYko`OVj)Q4>{N-',
+    '84_wM4)vTF&!5^`!QYiLXT^~(jlT3LhvMmcI^^>UexK42tLusHk=Aa}3;Pg;}qt{5kQW0k(O6k1F',
+    'w?FA}cra8PvuS_%7J-xtCw^Y$KXP<xg$Jr(xnHOE-I-5?cJWQ<ft0XS0hZA6#+1wO*jWD&yt|J9J',
+    'H8a~vxtA3Dg>jH$PH|-ooI3&5t)r(b6d6Y+x@Qf{n7X~Hgr{l-Gp3)Ger9@#aKi?Wf<L?vjZQ*l1',
+    'Tf~BN<IykI<O1n|QgtoAFd}X-J>~ZT-7+qd6ZBY!D@dat4HY<9}O2WeFajM<D>Kgz0Dp7iG5|Jlb',
+    'XdIp|#_OAVHMQxW9vtm$rVw|GK81N5cQ3iy2KhMlX*S5t_y3x-#uS7rUPM^8qek;}fYk>d-i5_L9',
+    'NYMj-0y0AGYN?97RyJ|`-+~r)_hd?FB#u{Y)^dOWhkFBo^<y`EzQZAeGYXlAu3I-4P4bM<87a_1Y',
+    'abNM0kI#+zR}GEf1%@tVrL$B*!5M=)ypxQ?++bsZfNGbFP2@wc=Pi6o8z9V6*Z@BAO%q^<`5F8hZ',
+    'ue+1NG@$C&c+?qvaN&~4Iaz6EE^g|c=s6xVux3DeFGhEgxzNj<tJ^DIFRffD0IVp&ON$Lkq0;FQ=',
+    'Pd*G$#KK1*3L3=s~{GSqP+>%(ArK%xG;&*^bB8*#|bpGr_5->DD|UWEZiU3Db6e5IgR5gPG#V`O-',
+    'vE21uwQaJ3qs^-A|lv(+=B)k;xOrTd(E4_fItz6$1zW(Igx+zbF5mwefi%SV7vIe({^m$iw6i|%9',
+    'Goo;gtx(U2(OcNCkOj1dq$G)@BrQMw<Nuuh%2YW?9S@^r9-WHf7DHS)PZF=L&eX->^WkBZA@tA6H',
+    '%Tr8A@^Wn=AbyW=Ft2C1`aiQB2zNv}jQfxzWELX{RqJopgqAnZ9_+C5*xhLfLSP_frDhb}(B~5h7',
+    'f8-=*9F!DXj&8{iNm$0mYH~4Jn+Xx)_j)xdxVV0^QAR67MQw7B2tz8a24PzlR5=;Q_RZ=y9bE&Yk',
+    '#p**bwa??aHulh0rx#yhuzTOuB%^wS@b4_xMT3b%zG5M^AP5;|-W8l-42B>PTfK4EIL|?$-H8SEs',
+    '2LEV!#b2ntWAw<SwH5s-Qr%5yb!UOj`8MBLw|GF7`xt3w#MHc&L8_82Y@R8OBSK~>G`qA<rG#-L!',
+    'zgZB%}NZE^#5Ap2=lH;&C)z@I{uIwlTba~T}5hyxN!T(#vqMLnqN9dv_3|;y2b>22r8zPlmdb(w5',
+    '0arEQU=o7_T+T8INWs=SVJ!>jRdkciuQ*d%;9h8$vkleEXhFg3hCmDzAZ9`pn4`ZrbgNENF?zBN)',
+    'zJ_r-6X7gL<fO1=DR2qYq7!1^GbqAJjp#_%otrD!kFJ!c_oG&tc|L2`&Gq#sRY>p3hjR{z%70>tc',
+    '<$iP$Hkn3JX)9ue_`=Yp6K9m;tA&VvwtOmcQVnQDiagS?r;TS<u8V$w1TSP1Vkl&mv2~GnXSTGR5',
+    'GA#9uJ?DelKJLC7in%-2ibzXii3`EE87h+-hH3efXdhR>f~MkFnnBsp^gHWKFC-M_nhQmIubC;6i',
+    '3eK_KgND-MJ&C@jvdWN+KDj)P)GS;wbam(sBkUTv9&nwaz4!%KdO|a!>alSB?dPJi)oNSG|ny30M',
+    'G@F=m1;lhpWV!BDqNb-I?PAy#7|H}eS^ZGXjMvZh%oO8H)4qylblZP&sWwfpoxX?gfwn8>W61EX2',
+    'dxEYkmk<IVTGLRu<NkWpHo|NQ2rgO%}nD8H%Z;u5?S}F(rSpmv#O0wvx5kM5V`ivVF9V)U}K&OpS',
+    'NuYgRedn4d$=mYO~b(|Bfl?(llIEZF)m8PwwvBRz=f2)SlK2R6_L<1N6$$J%SMCDxMP}>~pV^p+`',
+    'cnfTnu4Cyo5OZh-F<yyE>CFWL~nf5DhhWZ~Ayhj{Rz22C*a&2o-mQ4WNQ1Qb()#PUkE4<@lRt^2q',
+    'y9d2|rQTL^w=*~>FOi*JRZo~#Xx!3{=p-V0-A3(b1Y*BULDVb|hgrg{N(u-_ecOz1*CQy1a;})EQ',
+    'jBG<ng9qUdse!lVSIAL+G-rL;XnQM?8pJIWdE2!Wswe_b{J6-Y?eY+vv#`NnvZLL0T!VxH^Qs7YS',
+    ';dZ@FJfq+fi<`P5jwaHnf<PHW@pX@JnI<**F$HSqNNFSG7k;@8vBUIcM_`oGVZ`dyaUYkD+xv=_<',
+    'N-s_+ItC@RFd;b3J?)^QN!it15Usz_1pzL3+3G)u!j5yt5=oSxG`VZ-;>=c%=J$ysZqRa5W4om{)',
+    'hxK)W5yl-piuu2tf4gS#8yoOZD6$+oIzjicPS`!%1T@?VQILNo<;wqi~z9}Lv*GWnk)IwKFJhp4^',
+    'rrS+GR2_aG9ojuuO(o}6W!Z~Nw^p5>PXEf3#lqs(nj0Q_v0;NqwixGdi3<vLTH*wrFpJm5@@kTG)',
+    'F;-s}-(<zafEqjfBQ=TYQCmWJwa2JNKm<J}7p{>0<)gj1#l^z{UB}H~BrJFY^gN`n13roqT&#V2d',
+    'D$VW4Wxe(e$RFhKO0?O<JlENB|BL>|4cm`%yPh?Baao+V@Z<dJ~@8>tmZ-&n7t#8Gb%%0-kE&qws',
+    'j86d6kHaOMT<K$_)Um3C#1*j=%l%2JIp%A>nI1pw|^j%PW@#VPzVHuqJjDB3ERX>=(p+f~8~m>$#',
+    ';~B*>*A9b{~<$4%+CfOgdt-W)tO|JCPDtzV4yeLw^0@VTI}1<#c7p64sYCSH(hHBi<Ci8y4IS8wg',
+    '^N2=kv0u7AkXWdzof4qLtzc95oGK~-cuJ%M|&K&a){BPhsAB72kuNXyZDL8D$@_dVxG=}*6V<Z~P',
+    ';@Lh``bAb?#^#8+%oJ~41tT^rA}yHYD^mDIDC3#UFT{``Q3)*IXz11%XpzRt*LX4gf03x{M`4byH',
+    'Vz=hAf%gF#`M}To)zr;G^Umu4HgMD9jxD%#K?>5uvL$sLZ1Tcuo|vQ8JLi}<;8rI)wgJrRS`J^GD',
+    '{EGP0O;W3*m2y!=2FcjTKb8sJMMDk)JV+dDWcakqGft0(63PtoQSudfC7_hH>jPa1uy!%Sm1ATA&',
+    'Ue5DxGO4Kic|wSLFqnTB9D^MR$Yd_%lKJ+5bY-c72J){9cd&<=R`bVg$yzi-uuPtDRCzL97iz4$=',
+    '$(@O9^9W)EPkXXT;S4^A=n-aV9G}wa^>z2cCI{mGCmlGQmPSr%vJ*9UIv#un7uIiS(O5oorf!T$B',
+    'bF@CpFuMkPHBSGjWF7?qWZVNZ+n9H5Gbr^K7NqM!kebkIgwN}qf;oN9Ex;BNFp9m)=_f|qyk&Uee',
+    '=6HZ=5D5|U#He`EwW^8Skg-ri9lwz)rMPk`MCR>!zkjUqL@)cwF1_+E{#$1zl*KZtza0PFvCzA?q',
+    'w97k7nO+4(&)5{Z~lXYFxuj{Xu5zNal%f&`EA1)6UszfKkQH1*U4HW_jL*#eZEz&>dkC*)y!aP=W',
+    'Q!KLx<`xDkte$<~4!Y%tLQ;OL1Q5Ltp6(vK?~9$oPwF-<*4(e(<R5$Z_Ky(ivg4SAuTyF#e*ie@7',
+    'uWb0UM3kGexMMKb4y2^tVOOYzMM_)`%jh8c|Rpa+UEr=xq#5U|EM`)bfvxqpltX+}+AaOzYcBBwr',
+    'xQfU$cql<{?MEgJMS566{a_UU&0GGn7fQaGU0)kV$iuF*!ne6^;ga8-T;Hm-uVEY1@U`uOM4ksS8',
+    '$*%6siE2AE<RgF$rHKf0-T+1q?@nm=tyU=k%Swf>m#C?cw^ksja+DVAgS<Nvc&*T^cl#O9g8vfnu',
+    '|D8jCnBYtS90oX)l(Hr?lhv;3H*Px~Mti!WQDRy?wm_pP2qdTjNuwTu1;<O>uxwjuRWPNYwS1L)w',
+    'w6@(?vpj<H!mOE;RU58JoHa(d!e)RsQYoh5hP7tQrU1qnC%=lwW^T;Dd?wc#aQBs`dC8>t?_!KCS',
+    '>?2KrROt)h?bDnGtSp#LSED$wuHF(t_B$WLiC3$NBr36EAn(}d5J0+~j#!zVL0`+m9arK^a?3SYk',
+    '$K&9X^)Fm}{VC(WLSlhWIRTw``&=cGnUtJwTK-}tpATo)$DJ}bI}>h{L^R@W`5eGcLI#vYGu>dMy',
+    'c}Y84%+??nqFg$Fe6`~(d==>;h^K@nnOt}&k?TEHJxQl>&$ZMIJPDdkHnBOydcOyRxcn(Nc@(YA5',
+    '}~}++5fmi#K`<YBvx4*a1c^7n{FTX(&!TBuZ%jzX<?CFT(O6@j8Do!Hs~%$G_uoLhqKxE^;ouL7R',
+    'Lnn}1cL1ac?=7&}(jSkpCouw*Z~PN?@OmKa!AXx(W`g1I{cf>VcQNS}ixD6VpV|E&hQv=Yk%GuJ|',
+    'YL4W#*CM$uFq_fa~Ra8k7H&^)4UX9jsx*2egII$-T!UfUHw>ncU7ib;iSZnK5v1-tHVW;*WrH+rM',
+    ')4FFH<M6+fgQ%}`MPHiAhN<d>l`Y=05G(j`hi5X<#ddaBPOMJKDBbr`+ptcpt=(Ufu^dDNOsWhiK',
+    '>1#>1N}B95Yo$$apR=MS6*oDRdl$c{VtnLvA%x>{s513OTVAo%eDI;%prN>x?s0y78_>Kw94eBFb',
+    'WGM%F(=r$U-7`5p5BRf0ewwQ%xI1fb?{T+(c7VPs5MPD}t}%W9U6;Am$c0bjOp<lp2B&xI!~-BMs',
+    '4BOQf{gelcVZ5YuCzBT1kTnZcZHP1rbvOFY8B3c0pjvdOL_J0`Dp9nZtC6XRncam{NARql6x{2-~',
+    '5uXL5)ax<s>#_;uv^cPPjZch5X%)RY{Q}p7e8sM68rG@vhK8UBSkp2hK^a3n4sC-l`mVr+Nh#Fb`',
+    'fXEDnvSHjJU&6`URma4A<wMv)T`S$+x}+!aV9PC@a9*?k6|H8fG^#idiM{Rk5|u@7L)~V9cC;I5#',
+    'pr0_#ri>C9)+zT`SoaVb_43&l;TA7z|yB6FT+68k&7|xTh7#NUIcNuW13UQW<q6f41cAE1lIrtA&',
+    'alKDJyH58gRo>0s>&RTSR^^So7eZ%%hP>0nq?HdpTCQfv>`#b$M^y8c%CfRHS7okoiVpUxKC1Pyl',
+    'AHGURTbp!%~3c%lWMIaI+(d_YK<5kk+^I0K|i0K6<vUg!hO(s>vIv!HS)hLSy6z^GbY-?^8)u4hu',
+    'K-g)knxl4l3jH=i*j}CO<)Dno+hl?)@-(C;2S>(%RY@;$zq@MnpcoXSJkFl~xlTS(8yHquYk)<xe',
+    '*Xf?X!<+@RG3Gg{Fv#BOPco<%Ju<hr?98L=owsj{9EXo&1U^0@I^rT%DdTpJ_nz>w5f2DY6xsY86',
+    'FxQmz>E2Eb!v!7=XEs-7l~qnUGodISR#ErS@@`K2biYj?-X-}H^~v`&eCR2fg{cFm_<~6;J0G#KD',
+    '-18Y{~<~Co%5#I^t+u23hPB0N)f*vc@e9)S_TT#5d+nn~@Jj?+7+*0)uVw_X$OSsMz-#pi`Uo%3<',
+    'dpO5ge0qCO!IuZmU}#UHM-{TYdNSluaS;iQR)uf+SC%V^g9fGYTh4_L`}n}#~QHVWzBKqnJ;E#IV',
+    '@UUUUsN43Hysm^?Dhjo2b!w^Xs`%eZ8Sq$tOo6tyQ`r`Ml$_ROvycia_x!gP&3}WyzX*&K`N|1&f',
+    '{BzRl#+c-@Jdr9g$glC;N)2K^!%0<*etvY^ZdjKV615ZjbeCjRQ&A)}m3P~-OFwbfd-$SxVACU^l',
+    'X`8iSgXKk?xOheJ#she%`iO2E$8=JD(N!fLBB^!%Iv5bSd=_%iuJ|)2Nj$_?O9_NVVj~oeIi4-yk',
+    'TrA1dfOvY-FMko5$=P_G}}w!bq=B;d3!iF5<Q|xt0WlExJ5+K~o%*E#x3ELy{JzUxlsbv0_zm+L6',
+    '{^<Tdx4e`LO0JZB7g+@Q6ZYU1ZRyy|Rz`^x4yKLF2V_e<KWq+r|-krMs&9j<T;fK!cE8$duE{5(h',
+    'p#TyloIG&Fp9&v!fohEA~GgAUoW_aEdA8|z2*hTC!+g@F!H$4!RY`miy=R)8#Qr)LKu*tzxeJp1a',
+    'tnduQ%LQ72I1>wN>{nWHWh8?%<qDNh{C{23qBgfRl8Q2Z_FkIUW>3+F9B$nK!R^g9JNnnlRv{-hE',
+    'n%qkbFtB#x$nqk5>ir^YIe8B&=o&hUSXbyvhe%Tr5IIb_2WtR*zNAA%Xuy*WMSRIT=*LQk>z#->h',
+    'bsO+D0RJU8$?^S&TX?51ytGGfo&XD|<RfboX|aLD|j(3rHo^?0`WhFAn`xt*1^!qm;%&j}^B3UP>',
+    'wk?avfZ>C5lfe)Bv7a1jlYP|wEqw691p#oruK0Gwm^_YehDy9rRL3A;;+6Y1!bx+1)q<=^_|fc@C',
+    'ULVY`D=S`tv;oc66g*D<1mSVf(iCe*jh(wi0KhC2VJ88h_Bml*4Jqu|>KZvn82Ml#<$DukgsMr?B',
+    'mLbZ&6#lgFG(`uji_zdH$&g5{tJIzsdm{rHd}r1m1v{E6V1_r|gk{>n5B9KvAp70495@?_;MruTy',
+    'n1+$RM?jpL0&COj?-izeWu{NY6`Bhl@~*kTMtXG{xAqNmkcQ2P62_2PwrmGOZtUCLAHgIoLrb%Zr',
+    'RN=YKcBMY@|sMLBDsKf@DdIsOq7dRA*!q!NvrdiZ1~XZ=<htA7%DAvW6fH=NFy#$_AJQT%|nol~p',
+    'XRf}3tNjrg6c%RO-?8PhBqA)Ryq5$_c>e8=b<;TF*j5~OSJP(D#vEW(h95vx%URb^<<kk<`2Z4__',
+    'uwej)li@Fh?E<z3QoiNu$%mnzb4ms16#`|V}8;*msg*5x=O59@(rVJj*3972R>cvn6rvK&4D5p07',
+    'H?HV?dlnioact+?ujVP+mSi|_eV0HCkX4|-Bmf6}&O~O3gZ7W@&!oVuQ&&cosDwtJwII`WFNADMh',
+    'pKvy1L~ooDr5N%Y($AWZBRFCVmTwHmh4Dw5M}&pBPl2E`?e{;NP?Ysmr|5>%Gq&ejBrGp7j(C%I`',
+    'j$b?}*;++^@6DM3!z)Rr8#VNc8k_%`cHFUk{`6OGz1WLNG5qSV~OE1xO^Hchi0Ch4Gh23JiuL1r3',
+    '#OS#!6Aqv*3iXM2aPDXDc9{-RmJD|^L3f1)77k7oH;F;8ieguab`wZZ1`n=xre`421Zt0^%}ZaL_',
+    'i1sX+`DQAh`L4C2f^5%fgfTZ~<!t{NMP0Kb2a0<)qf3+|8(l152sR=j?HRbZetOa2var3B2RlRRc',
+    'KYRcqgNfWOhC92C=>@Jb_E?E>YLqDNA?x5vrblWLx%#uBC=0nGKspvFXPnRQ-4XP76EL;7xnrXvb',
+    'f^rzT3xGH_K()=*v|r6tS}K19mB`xt#?A7d+TTPlriUip-)boyCyNc%ubAYCq6R$LR{Bh*XO=q!l',
+    'O~Xygl`>VaBSIAndcmUiob_Rd8d;cTYpzXZYX@VP4?ipvh?Hx<*x+t@(!niu3f$299HD3Mc~O{8p',
+    '%TjQcz_`~hLh+@OQ3Pdqw0*K`whmHT^ICe_0I-=_Bf$dz)U{|r&0;G_y0Nv-lyuW+iFz{JFCwTL*',
+    'e)@PXB(2kphfUzECeKj*T$I#GGzGXA*AX9)Y!d_dC#WHELQ`Sqh0H>F~CaP8eWWoCQ>>#UZ+qO+0',
+    'cnbySd#bbv<0?I_9W$yaL~P9|PPbwF>LLeH2&d38R9=bM!!F50Xw|wh8Fw`}P^`wmqsjR4T>Lk12',
+    'x9PzJA^4{V*u}W@7t5$VIwS|Q}-;qnpHQM*ni{Rn$EklZH`{$tzKk=y(#!tUPB%!1vW#+QB(67_U',
+    '}~i3cDF(S*^8q^KU#~K~#JwOTQr)>W5nCXX%Ln{x3Xf@4f>XE$C%zai?G;YnCTr8Go!d^T)n6yCo',
+    '<MwO9bT&$#0OGdUdjY&qP$g*GAIumO;FnaMzi329D`WDv47<iiK<8zvUTa`PSLz;|P;e<1u62lC3',
+    'Xi<NE^Np7?hUuCFejyZ#Ej`l7O;Lo$P$~&wd#EjyY1gXt%nufBJ@&&Q8wQ#yJ!R-AUZ#KvTnY&X;',
+    'fa)N$Z1WYx&yzlo8fuh?>l!0NCn{QM1eYbqEGupi-G@@OpDoLls-98ri!7m%=luPjR|c~~OLd)Xd',
+    '}X@yXWw&FbEvdoYU?{?`N{yT&t=vTd)H=8+4V@bPySa!E?J(*=T@U@R&9fHET9w@n;VR5jM7~}91',
+    ';tm%Z_*=4Q3~$Y&RTWbk;*6Kx_3}>Y(4C^P~0l8VdJDi>^Bj*<7S<&JKP5vKe)nU_{%?3ZbJRc97',
+    'uK4RBvg;~@0o-v4(6roSS-i$*i|L17ZzCK>_+fBSP!sLMFla?$e~*&yIxI=^C9cVh^eyk4gWU8$>',
+    '*x|Bkyh%q0&P#js_%l;BM$I|!pmP{fa`}sl5UJ>||#S%0IgKZA|d<;??H&=3aLbXNA&UXg}I+h(;',
+    'N_d0~-m6}=lFf#vG+HL9?1GNZKCj-7&3XE+sit%(J?gnRTT17EvB3#@WI|C2UQTUn-t*77#A5y7l',
+    'xc%97u##|bCz8xU9Y(aorJb2!(ke_6dME-_)I$lfSo4OZtpLf+97sU{W(f3TVs;&g%*P$n?S;|lx',
+    'eKRA&hi`gpI0_#g%9?$R}5!{rDBlycT?>u@u~1ryf@t0+^R7Ajf5qj0;qRyz_GOWTD@u#*3`)>F+',
+    '!w?U@*xdci=M7CR5?e^!WD3`{0UNoyu~E`8!!mW^6#7WGMsaq}*~09BO8<_|xlvxU4shfjB9R&2p',
+    '5(5JIg$L_Rx#8=i_@|oc0(M<5Y1b=#!T68SzQHZpligBbmA{hG-Y$&oS0(yvr%RaZ0sae!o9oZjK',
+    ';fVp@j+Tn>4g?N_8h+KD(}R(EoxNb{PA*pDh1|3<tb~-Qb31L>O}IdReySTR%Dn5jGtT2C*n#j6$',
+    'E*8l?-n-z3FS({0D<iUniUp8^MlzHzMZzZCn(PfRf}}908ChxYz<lJE5~?d2i(jO<gMZbQ&t8nQ4',
+    'FHmweZ5FUUoAh3bUdm1`aWV$A5V?y;6QTr6g!#_2%2@W9!bE3wCGoigYdQ{~nIg6N59MFxbgdaSb',
+    'YNQk~M|`u$PUpT>Q^e5p8hEmp(t#`2>C8ASZqp@Za%m>A*%QU@XQ68-LmUYN*5qxWh8m3uGB*fs5',
+    'YrOPpie?a=pSr%k1Y>t>l^4iKnMzlYA)LN(?k{@7@M>#yG4gvtQXedK2EG-_iyUwIAzJ5)FmUWC(',
+    'ofg%#mwq4=_#0O2h20xztob&#i*-3|NKD(W5sEXI)aTCf$demd1BKN00z7HvU!ePSlmMnNgW)92f',
+    '$3dLI6y?xCq}cqS(#crOH`fA!9`Z&J(k4N$1k<;!MFgiia&LrK~+7L>Pl6#^=?toAh5vgH@MGGwZ',
+    'Zbxk<lI2>#3M9{MH%ACix)#+;Is1be{T+`5cVlL~ZOhqnK#&DcQNPzE3XYFN`^n_v!I&ONQMv3H(',
+    '<QE=<q%!SXsO?%uX4&;idw^dMhf)YRkFvn>L(?fMaw0WoL__@8iFzp-<>XEwyf+)l_?(&`jyvQQv',
+    '~piD5JW4zkTdeAp~;nY^=$$4Fd$Qa;y@-ePligkw;j<rCBiuRkolJ0&pp^#7la!byv_N$Xi>mLWN',
+    'oa7T6i9Y;nIn=t}MYq>d5ha?HFn}p(>(+6UV}0yMn)>?=nZ`d?j9-lQN(Q$sV6s?NKby_j_eK{S&',
+    '<;?lhddTI0ZGC=p~~AJ`p<PLUuJ==A^M`2<W9&OZ6?A7BTH|5xH{;-w?~q*;@P1SpA2{N;b+i8T<',
+    'n5F5a~nwuC267p_1<3hS!xI6y$;c`uBfl#)gPnL^XH9(X~KT+PWnwdI76lu+4iUK}qM|rpwb|YAN',
+    '9l`Minn@RK3-_Dh7fY?F|fES??9)2`sB(~6E;+GavKZ~J0m99ifNsrlI;AJW-u`N3ua>41<zi4D!',
+    '=Wn&3?h+1UJ+YTSk3y2uMZ$l3{y>ze|f;uirEDfOlzSFMY!n}>t#4)&-1F#{tax$5Ic-EmrGJ<uw',
+    'y5m%9Tpth-A%dy?*Fg%pGfo_fprta-*PHQA$n|iSt{0`EWx&{|b?W{NRefWq^_<pISBF|=dQOp0n',
+    'vHKQC#T>ulcrpRx88swFNwilH_QYK;ptyql-D#Fp71B$>f^Xdbi#M9!#D>d45oAzq!2C)Y1QIM)c',
+    'r=^VH#Ko!tpw@HM!<s7n-W(nNH&R`33M{-2V6kKUahqtSMOJr!9O@`nut}PneDLu)<BTRVsw@BVt',
+    'g53})&tp)ReN=zF6&GkYrj788HQsnA&a_Z7ki`MIey7cXTqG=q?WENqKu1cp4eNy6b=N_qg!OB>+',
+    '7l;dK{rmC81#n7Yee9+<%6r>n95gewnvMUDtiA_LyE+a!!^^%x?W`~;GIS8q~@xQnAgFsz4oG!oU',
+    'A@|ESx63glW$WlD4HD%WogLfMwRK98E>pcX+TG4$xa7}(r~j?Hqz1+V3vKliovVACTbsyAQt5UlA',
+    'KOg5N8*KRwC8Qu_<#?_8*urLuatA=or7b1Pe>c`0-&l>Culq8tJnRZmlU(Okt#~kVMJZ*xk2jH;(',
+    'ifDU0Bso&v7k?K)<;-L;70&7QMAua*LN|^}V*OJKneUs5{D{k@RI&g2&g29u-cWNZnKuYK@`PFwd',
+    '+)ip9arOR!so5x4$20)o0H=>@`w$3XZL#;%H%vAxYTLPf$2Tv1V{yn&D}CTY8Jn$i%K$zLyYiKol',
+    'A+Spq?hHyB;aBbkzY~$6F2(FsTNjxP7u5^ReqLKI_@}a})t2F3<Cq<YJ?+bR=$PmLHRnuE1P^OCQ',
+    '^fkGs<_<x8mM)uJXN&B#g(iYAQgY2pH6u3Lys}p26=1=NI9(+GSjsF9!vCqan{vS~a9TVEP)Sb(x',
+    '~+=yZDs><sdPZoo;OT@FG*L(wYZQcK1qtOXiE$nMA1?60<r*JSyZI*umHc+*y8Id!WyS~%AYG3Ti',
+    'x(@`#d~uNVab`b=Y&jYlpdHSm~{(8!}bM2PMUe4E;RwLKfeUXFN#H4$M_dwOsU@XX;<R`yb4$KXu',
+    ';9O)+RYnwcQdJ)mAB)1E~IkYMC|XBjDs&4<Ax1=fDNEcIATs|qAN9dJ3uKHt`vqb`JWRgEp_Ib$z',
+    'B10obD?B#8&NtMS0AnfA<Gu&{?u0Fei9GM|%vO!yxD`<0~@=GkFqXUgc9vXN?V%7G%1(;{KP4Ol}',
+    'y>Y1c9g)PbfW>zYC6KR3nlw0siXLF4h`E;!E@|%)-(lvSi*;Ddf+Yf)-r~1@Hn2(ZP&f$ljfSfm!',
+    'jLt#I$sI?ieY&%|7$R*JdRW#-?CW5=Deqtb9yJX>MLN!`y(n$Rz*Mu$VCl=`eTSPR)ZMAxFS1jJj',
+    'hOEY?Il;?-gpekwf!yEM}<<Rh~S6emvZ;7Rz6IbY;I?y_ovyXz~-6s~L%pj9BHwLRz2>DajSo==_',
+    '952Ua?G)inAwry8zReB(;qo?Q+Dr$ktEV5A8;!};GR^v3?BU|cF<w?4Y3kuBrFW{`3ff^%lhMqC2',
+    '`?#y2mjG<(PM3DVL&`i=)G{?5AhWs<Zj3rmR``(tL<^&{>5E?rGQgQAehT(>+0yLzs%wgev&Lva+',
+    'BJ05|b=qeo7er_@X%(YwH1fbKKe>$oh&2n?{#?`4ps;qHI9G3R8?m%tgDzk&6NU5JGlTpj{_ea8Y',
+    'S{Tth}zEH9oY{O!b2tHYTLv(d*9<o;PXMF2j6)zB2xG)DbQ0fL<d0F#}B@h>cNB(Z{*kN0Zyv9o`',
+    '4`K>PFhCQg`o5y-c!fyjb(sg)j09h8+d1*(<TA1nWT)kMRI%ch0=@OMI&!p2+lvYhAM{ldc*5;X<',
+    '~(cZ!V3YT8Q?&t<BXC}{z-xHu$jl3xjuEnoWMa9IwdcbVi#?U?cnuI9PNv<gZlb*RMT?1U_*;B!N',
+    '&%Duh5Dh9;3B14ip)&IWeXIt5ypsieB-y4;xMcQX>Vnk?cC@sK35oB7sKD!^s`iV=7o<uT;c9sS$',
+    '5I}+E<q;ir1X;!G6B9C4yZ%E^AxjsOp&-k)ipfb;T%9yI{s_P<Nb2);T7ddp#O0p-;0|A833JRHC',
+    '?0bfem)L%jw`PZ$rPT46E6px+#u&J?|rzeN?E~k|4qBL^uiFFV}vUxnK=iO<#dU<D>Ady!t@4~*y',
+    'BeZ5%2QKh-1PJ1#$&<EUt55X|0VH*wF3`9U+L>To1)~4#R15SmVQZNr}he=r%=zw}f(8RlggS4wU',
+    '^PE-|ShA2Z!>4}g&RNx!Cy<hI<Sa^?pA@5tXm6ip0yID0rWk2@IE-s@8G%~=@tt>j%CHkG8;Sx4x',
+    'd*3!SLzYPeJJFmRsaPN7w3sSdgfSPc5y|P>{Vg7Ua&1Ix*uR+%en6lGo%JVeP1RL2PelwtZFeU>U',
+    'ddTjvz}1?NH0dR?ra0@k4=l+~btZfn_=CgAz6~LbG7qP{zv!iqsxJ2g!6hM~RQ^^HY0%fRDct65+',
+    '2hkQ)ZDlqodn`l&bm(kl88dUhj&R^V9i@lxR*FJ^Jn9gD;G4(qNR9FZP!-Or_!8qFv<%UB~T2D$i',
+    'B;+gL-^BT5<)V4EIpeQTLg@sQoe6U;wM`ybB9@qWAyVfDp(B1{Kn;McF|%`%X@`K}|Co`ak8;-`d',
+    'TwmkkWCQOV#kPmBc*k8*B8QE+6)Yt!68!W5Q|a0qr)PB;cv_rfj>Ibs6rO86Uz=m#nePzc|X-bEh',
+    '%MUvis-0dv4PK+Z0R*|Xh(~XB=V@V@^ET>$IDmX)1Jp^Pe^<h<MF#rPt4SPx$_>u?ED~>yVTxScK',
+    '0U1;cxaeMd#*{5G@4n7@5lF}ZZg~bs$k<wQ+Pnd?CN1<|bSrCU%0EM<meq_4T`EF8?sdj`N3t8Am',
+    'c{!1|J<4O*CaA$TBn^u##)v3WK}2?!)LgU4kDJtc_o;;W9XG=`gO6}dc$!R(_!Nv;JvAYPdwwg@H',
+    '|bj+X>CjpUnmf+h3~{8pHq5n(_H90PharEB8`bu~a+&?n0l-u9x+ntsN4z%EFPPUP!mL*T1ahWYv',
+    '&1vJwt2(^*rg0uvhT$H`fy%+`^Qn*5j(zEywjFboelGa=2iJB%rRhexlVwEVHe@Jn7e%dvW*^fkr',
+    '#63>)k?uCZ2c^$2M3j9(3(Snb%mVjKdGv&!*$D7qU1Q*b<)U@+wyLcEFK7fQcDp+pWzJjq_O@t`n',
+    'X_V(EvuU4<u#6>Ng7nDM^}jkib(VYsav5kMau}+X`4uiEQ5q&=?Y<?HsRO`#n1;Q&V`b!MkC!uP7',
+    'BHCVSksrTW*n{w3ZUL=t6&R>lSCOHyMeHg@mW%F_1;2T*ZPomHg7-2(z1<6_MWAtJu<k!0n;-$L8',
+    'S=9fUP*e6)jPce9r)gj}XikdmuI*!VJ_4c6+U~m3TOvNZU{UW*EXIR-Fvun${Z;az*U=P`yx7fW8',
+    'v^Vl~DmAYNN_<v9v$^i$boS3%~VW3xykfo_CbBz|HvLO+`!{({M!yM071U)pkLzElND#ENya9eV&',
+    '!NX~T*e1?BGNfF%-%-{h;lSb@$@AYcWtD++g2macL7AJGnY@=@RAF+j+1}HP+q3t1z4|*VY))%qq',
+    'zIF6Sgt4x}wy`RL|90cf9FUU}sjhkd%dShkO<|0pg@-}B2zvpTUE=SfOdUuX{Y^V4vX@LgcsQt|#',
+    'vaWwwVC>#0IA95KttSKrZ+v?(U;9B$^y2OFyzgG+0FJbb`2${qz;tQwwEtW|Jzkf=S`fXyFtVrJ_',
+    'nEv7}oU9{{to#?iK`^xW5>^!$I?8J7tNG#z&xLsa6TX^z%0tbQ)T#>o>x6c9mzYJjWiH=z+6P(&!',
+    'G-_Q0$>vLT?Gk_{(6kq!CUWb9FkQo4hJvV@-+6D75fm$7_Adq$-{nq>YKVUhf#mf~J6`0X|l@H3g',
+    '%N>mie`V2Rjr0ETAm?rHr8TE}}YZ@NYH)|%<@Ztsew>I&}owf|@%SsVP<4AM{`J{&ZVVL@6kIgI?',
+    'zZDvoJCJy^KnE!q6TSd2S{<bmw%cZ%R#riR7pMsRv!UEXuknAPw<<lI3tUwthq(s{IQRw_OA1bf@',
+    '%1e@d`OJzIdEwEk7~ct(Uzh;WNIX(GoT|J()JkJflpn-Eo7dGhR^zEswmez2tT_yzwFH%i2rnu>e',
+    'I}};3`#X<s-LP*_>OcDH;t~f6NhyuuBj!_A>Q<k0d`$Zj^2d1TEq64&SM^<gkHA!sHbt?e6gh(?8',
+    '_-DkTZ~(HXjm%o##DCj!Er;U)<M&jaq|oq)5>da;T=y|a`yU9j7zt_LTUDVtX|F5p1%K9&V`$Q_#',
+    '}xF1YzI{84R>PTFo-U4B<mSw1tI2~83Y|ff5Onqyj)MzILzWs&b9hK#otjxsnoU%31jwyPs)q)yE',
+    'ODZ;&i*r<7Dp9-6bgCS2wWH|jNOk-=pW0DFhOTTfDzVyxF?=@pcdGbSS6eKTI<Yo=j|LdxPg<64-',
+    'xCOZRfa`pI?*_PU^WwiCq3X8)*bG7bu3g6QQmvF?iPOW4CfQUf1DMQh_}!%q@mCq6Uzh19Q?UQ>5',
+    '+!*OIe$Xsa4`nHWP~(sg{*+#N2T?i(c1&sb|-YxZQv_rSmeH`vM+Gs>?USz9FLNUE*Tfbm<AiSNh',
+    'YdbKT4mIyKoNz$6dOhQy+nB!lhUx?hgNtZ|Em|J3|%qEqMPWY65u<Dj&IB9x-pgr|{)!$Bu9%R0I',
+    'X%)tw<uRGVu>__lKEamO<t%L6RXc0H`8CLi@M<5_dZIGLu_XZ;gm^)@*R;<!pBeq8*VKZhZdbHtM',
+    'v75Qas>bk*vQ%8rSFr@rNnJOq#+rX81#)BRU7d`4hS8&{$a7^8wFMM1_!DuVkdFMIvS-wC`E_d?e',
+    'XpD|OnR;!|J&@I;HUjDp_O1QoDVV&WJ7dMT)-xkeV=xY`aPNFCH#P1fO&E{h5P0Ye5g6Z&`H;n7<',
+    '!uJL{9uki{$GUDeH0(vcZ#Hl63Re-}f(WMC34AJVnW8!zq78t)*_A=UQoJ-##qS8w$exOOEa*QT4',
+    'dj?NwjhzEw36h3F|DDNF8g>MR-24G5DDJhgIG+B4I}0|<N+I*&D23f!A5!`yZn!sXF$<C<)GAm!k',
+    'vZRI3YNXRl|lbW>^vPpAsFvLs2QCq`R=O$kfV}7+_rjh^eH>w3DLiq0d(b+Ya5Uj@Vmyyg3uSyy3',
+    's>NQpxG;zw1RV}c9iCe$p38wA4>W8QwhS=2LGqxYuX@;5kp~6h{`4~+ioWW&+|g=Me|OBWA)31#j',
+    'BB3DI36_i0FhQ{Q{RPN!5nTLEQE?PKRB?#nMTa!pP#W9u$&aC+xycDFmTGrvOt6))#`#54dqbeMq',
+    'fCImh@CVH5m4{Fbej>k?(DcI+Bse238CvA=MZ*fHD0}=z~1Jr+yJKM9WoA<J!WPWa}r4cBAgyyM>',
+    '&a4u#ACKs_%whS!aS;?crCDL_TF-;8BgOKQ>dNKo|({kP8O1#lsonqP~?T{5<d!>VSjU7ebM*rx-',
+    '30MK-4&0NBM^)iVZQ5@}HK4mb((WKM(YD1>juJj0gP^*Gmo)&$}30&Ok8m<VVEcXH0ce_gWQRIAp',
+    'hk@{B7tc52JurO~Dvsh6ddX!+1XQJ!6vd`9TaYgx_5lSdtK16E@#svBWx@rH&O_BC=OzLzq+(4kQ',
+    'lz#1mU~ah#T|L61sXz6atr+qx!Vs1IqAY&_$FgEQ`qY?xeOGAge5s=Vol*+8L9zD2R!OpbC5ewz}',
+    ';1DJ(vv~;u_|(%HD*A4b#r}sK+*Hjor8Vig+bO`;%_^b12Ctyv4lA&&u2B-y!XQ^dn{ItXVondqW',
+    '84tnscJ4dwhJc$f}%x}Qy=+o^b#%%W8~hvl~jXCYm&xMIe;UkYK!Qdk^dpE2zmG8^YZ_04_(dxB?',
+    'DOcuG!%rdqo_EZTrKpEr(!x^z(f$0Chn?qxD6{);jTE70i{=DZ`fAr`mB_c>R=#eo>a7;o|a?lrq',
+    'r%(tKf+yHN&#z`S-CP`=-!Zu9@?)dJVVR(mR4nA9yzz#`<$AVUEjw65mA^tN?pKefub@>cDeQHfB',
+    '>y#A7uZdOP%(h0S@BI=d0T;vZMnSV8Pg_gSpy;dQ<<VNWZJazg6`}FE+zt|`FwX+_7Zc$!WywleT',
+    'D&Goh1scT^s@`3&U#;bSj^WV{TdI&!p17z6y4uT}7b8H(A3+T|ZdcOL9Y2b*OB?&kJORR=ORbntd',
+    '}RJs6W22_m8{tqDe-ItRrY^qt=uRhk|3AtL2_72gqbbVFrda@r2Wy_eS>?7QO1`0-G$k9Q>)p37G',
+    'UC?7VYWyzJf6zN2R)5%r>YqBj6fK(e}0S{_}TFh6U&%KRAv#vtlmSlc~D-QFo_*mNMy5709_3ZJm',
+    'J9fxX0=V5Ly8cSRloUZm=>Cn?Sh`%Jl)OpIb)j|pHU@bvrqs*UYItJ)^iYH_*_pJmx@uM4?$`j;R',
+    'afxE7baP~%NV5jVaQ|j2w}&69>z5lV;R2UsdbY+Gn?kOp@=x-!j#=lcO3v|^mD{gCHmq%R8S}3I5',
+    'dXnllR-e9DW(_yvQHvz24vXnqxkSt}+N)d-N+xg`H(28IpLh3$Dr6(sLg`juH^WFp|iSG&5v8Brf',
+    'Pc?1#1A{x&bTHaa2_1M89(g}K5G3%t4=P7HxAxpERC!#Y5*+|O}d(ucEC9L#_^5OffiNHVXZgfS4',
+    '}-8d!s-3665SuN_}pT(nVcFE4Zf@z|hg`|I03}C?@Nw<#3>PiDw95)A3|3x7aTF-rt>2#>!wFfEN',
+    '-84(aq~Kd6=(s=~{yN7fhZrqmNdCVBQSvLCd!L42Sq;Gu%SVeF^QX2S&Q=M$QGgK<d-dFlV+X?9>',
+    'xq~*wKd%v!u%1)0e8`o6^t9#oYSG5TBj1w8{>MyW|(Lg!GF5aRd}8ShJHQhkCDZgBzd<INHX1d>F',
+    'SPvBGZTWa-(;*9p*o-<@{@w3M`P#=i@v-ZG4g^FXf+~3VsvF<Z)v56|haHfX_haIt1_a_oS%p*DB',
+    '}UKPVXSw6Z45tlM!g4&=lpJOpze9TUD?C<~rj^i=z5meb_}aYeR{EAGPydEY;zdvjes?3#?(heo!',
+    '8Viv0?QG?v5m0`#`2`Z6Yq)$h}Yj|66U$$-JftZG}#F8EXcD2t9V=wiw?fkBc`Xa;v2hIW!n-eMa',
+    'u;|mPQ~z&PDz8McHVxQ9rv8qzW!~!8@pVK=t*f+{>%>F=T#-%pGUv#JsJye`c?oZ7Jq?+9ynbN_i',
+    'SK-?!R|nW6Y*mVNOgqjlb)CiV!^P+y|gHblBf@TLRCh1z1A5eS@<gepawqHb|h)y({`1xyqZO1!3',
+    'E?kF6>}~8ly#I`Enz#O%zZ&f}_L{4F>SG9(IG^qS4wBdP4p^c^&~IgJ;=pq7a32k-4(fGvQK>OZV',
+    'tbWz>2GD5kpc9AU-SP}W$*y7)h8n9jK3WY(8{;**pfDvc=So+C<!00S7<<H2qL5G}Qcncz0$ue@o',
+    'GgsplE(opEmYO^({bWoHs!HJL_@ME{)9E;z7eE1J0_=SGzhnEUeD$LUS=`3M=b{ktXzU7Rhgpw9h',
+    'EnpLwBhYXbSHN8Lp>2&Cdg8%q(86vBYyp5n`yd?3s`soS7GWa1Zjt*pab(7T-gKXdmq{)Dwxy<iL',
+    'eWW*RZEn;R)o~hn(x=Kmw_Gh%1j0`6{wA{|I;Cj9fO~E1%$Dm3}SJ{GNLJV##GGhCyx+^&$ryU19',
+    'jKYgQ)mn2PgJ1Q}J)qbqOT91YobW!ueyCC7+;4M#cHHAj3b}@g0~BbZA)c(fMX33t-%--r;YF>za',
+    '^zwN_KmS<1zgDR#djmbN<NzXIP0b%WmpwutA8R|}O7Q*rNOuFK+6JnWbb#l#gMGtP)~^}y@+!F8@',
+    '1Bgn!#E)szXwBUc}c6By}*~>zgRY#?0StTJMz&6>;R9^~VfIg8spJAufjqJ*bAfp6oTaN;;B9p~b',
+    '<^G_epDX9;F|c_eKjhZ*(eOHX3i89f0s&<4HH_DFqpXmOe>DZl$Fq;t8l~b7RF*Yh8C#(qoO0$n9',
+    'Oe9+AalAw_J$q^iZ^x?5=@AnEN)(W-SJ#Q4E92H9_=L<A+n}nk){9w!%hoX>Ay8{YbVXV<v;uE+)',
+    '|yfWUUyzr;a5-BrXe&(|A2~)XYt^UQ(RZCYqt|x4f-od{+3%-(yNzB*g7t^5>3Ld_2`oJI$?fuu|',
+    '5NeABMYX;}J|Zse6u8A)iurd+VT!%)99@--YG`uV~H>{t)SgO-sr!k07`6fVOP9Ea4>j3YwS^GG_',
+    'Or6{vD+Som)>ybQnEHV!Va4rzy!?RXGsQ(y8Z1Sjuk&~!e+g@Fimb?aW%+8HK-EDnoX`R)`PsrFl',
+    'yOYC+xV%|09Q+Wj*)Fbu^CjyRinfP$vup(q4H|-*Qt`Nl_)%?Q;1uqqfYSUwG^x+3TKUqWG}rVW2',
+    'sgKW{Lb5EB1o-(C^4GbV;CIJ!-oN9S(cIRKCWSsD0d~_?X&s<G|&N8k)ONw#TTK9Ugo=I7o^WEoV',
+    '7$O-_|d6nbz3m&&)ayk9rfi=}4G60#Hs7_Uj_0jNt%o6h7D<9S_?n)8g}Dz|+;I(Q{SL>N50|m_#',
+    '83_q7+K#m!Yj?RZorsFq0wMqPL!qO%*v3-gTj#+MCU_2P4o{fQ};|AnEkp|J)q7tqcavW@2XzzmP',
+    'YVoH5tn=H(xgEyfjKYdunUhe_`KTu@0|LSwYCR@EMxqUV;Mz&NkV%+;aaN(A_sSAhy9yhUaL$R~u',
+    'dqd|0M-l_9#7<R_?EKwrH-6A|c;21A@#DW|PcfSYbP%5!<|sV&e<f)FQ6D)U&osu=Y!9CTy>;)J2',
+    'MPW#ZMJaK`9*0uSWR)2wj#4kOpIMn;)i29yZtFbQJRM9Sio<gBMQUw$39gC5b;DzTj^@C+4p>FuP',
+    '@sup~*LxXiWuqV#G>8G6DKJdT0WM(U2A^S5NAgH2`o*=Y%46a4H1ktMZI|Yv5^CBT;#*u+8V%)f^',
+    '2qxsd{#^qbKsuba+9V=YFMJv?;6>wUX>(#8G~C6gJPbsmDG3RPHM@RJ#gu)ySwf|}#DLdMXa`-z&',
+    'mjX5~geF5H*)mbfE$Jf7LUB$tlhPOnk@%n`U>pgy$Pc+0%D9F8WhW@{g5qv<J`Jp7lNNef&S`ZNt',
+    'LPfg`h_0e+?gFP(Kf`SCeYN;w$%q{Rdn{GP3pMrnXCNwJXnoVKN=;vt43(RLmzQhnvp*kRyBf#h*',
+    '8~?^0Vxt9VL{L!ek@7F$*cL~#wX-BcSA5L##!81K+y~DgG}i|sS8YeBC`2GP{a@n$|vF?1|5m(1*',
+    'xk)+}F#<yeG)r0h-AXp&B%urt}-~HiGBeRlZN%zs(3_2r9YpVOr%`L^Dt{twwuAU7<W6;kPh$K&^',
+    '4*X-^H+fEXHX%umuruQ(P&7L@GWkZkkp&+v(-pEq`e=q@&rv8M5LB$s=acz5mrMl&nZwseidp`y9',
+    'lU@$DZEMJV|0>c>3!aL*VfgU;Iqjg-^Y8`Qx{dH-6)4{u-?sRZ2mk24mb{=&I7!Y+&i$m{Pq^1tW',
+    '^f(hm?6dH{MT@|r)SCPh=ackx!o&1~?}~g(<(fm$?etd%VHP{i+iwb{qu%I`8IHC$z9%ixA(ML&p',
+    '17&(D_U6ByR~6xrdKVn_NRhQY#{zHyPUocv-)}#o}=EJp|zD@-lUC0Y~Gy;qeu+Qf%`fv$HeF!7l',
+    '>tSJ*u*#cbU})E{!Sp4gJ*b;7UTD8)7_c$%&b+tH>KjOIXtm$ut1Twg#X3H-^(R+BX|<w=GhlE9+',
+    '_I%RTt5>P9<X&)7U&A%@899S8I@{Z(RP2DJ!T;mdtso3<1-)+q3=Kh!FKpTBQNESe8G)o<XhrsZJ',
+    'Ct2}A2_EziRJEUBir=_SC*#fWxbSE8{sLxmafVLWMxN|kv33uBS+bB<C0>{@k>pu8Vycv>3`H52K',
+    'eB-L>H@ngxl4WW9B>&&H#+p<X&s%o0n)X29VM=9MrHvu6X%z*~FbO7Mcw-ei?n8VH`7<;7<;)Dqc',
+    'lXvQnPBF{1K=3l0nizdL&J4i^n!lErb!_9=yi#(n6NMUVK=f{&C5uF{-|UOie=W}fFWc4?2Y*`^>',
+    '}RSS7#vHmM3o(wR5;1Ug<qZRptf%(CR`6=?#{efiLWp_hb#pN=d!HV?hm88H=*kida06U06CtisR',
+    'E$be%Ul6Rm%hGvD2d{Ao&CgOMe_^cqa2%OU<JFwz^$Kh~03u9#AUQDM#RR~I+>Yj)jxi<&H{99pX',
+    'dqve}0A=g~BNYdXG)p8%n)E<!MJ6L$=&P=<lOV%gSW!Z$Gw2}x;mYHS-ZSNnwx@(O7iP>#Ovg>(`',
+    '3#p$$W4$sMXu7&dV$U}ak?gk?+A&WG;iMAC5Ay|gLgH95V3HJ(6`p}h2xCFogTfqEMelyCN&+*S3',
+    'rl3s6z;-QQi)xj?pwEl{>i(^0P0I0Ep%l-u6rLwwrr?rdIkZB&tdVLGUXaq1_!`XT-nG*{v7}lF-',
+    'PvX{On)O+AbBz$kGN+orq(uJ3yk(K_EMT6QiIUXLn*?r%wc&a@l`&@n54_l{tl|dyjQprp9=yTZC',
+    'R0yhnb$0n)_VT%3?=kFgVlshUxKA%yN=FmH$Ji(RL4!SDqOf`L-buyOOo7)x@XL9#z%K&Xb<%54I',
+    '4KPV}BUJ@~R28i2!j=5g`0c7|P({i4CAWX*pRnGu5E2c4K7|!+fs&b3J3av#Uu}*FD>Q~#$%C770',
+    'CKTfIuJUqZ-s_9^`U{d~-RMZD)KTP3;Kyh0J}M0JxW|fI2KqSJlXJ57joV#rmCC^jQ+z8e7cb6ld',
+    'vghRf_H7;2~DRI*xLwpvDhX5U4#;axq7#gSr<71ku;{3L=)?e1^$lgKTQ7UvE`cux8r?66}I@1I|',
+    '4=wR8_*K3*!uEpqPsA>#2S<^qZ{!0N`SFsrbv=HBpb2*X}p;9@oCa5Jm?^*jWrD;1n~6W~<GtoP<',
+    'z5Hymg6u;>3g9?e@^&{M@$k7a{nNz>d_UzY%P|J}CsdSQOnQ+FK94o(KOpkQuVY7vieL`uQ}GEe2',
+    'f(0s^+xV;O&B6{5*4uOO)0-}a@kdoe<(<_-SZXlN4M~c|zup_MfX|^AMT~YVt1B`x{3C7t3g)poq',
+    'zJnARUT2}InM9^i!!()n@6BSHyY6UA*hf48DBk7yCFR*g$aik4Ty1f*haPXLKb+R*%_=n*LRm&Qt',
+    '@t$ytw)*Kjk53v4NF8%^F>+x>{vrIa;m383E+S7$+f1{Ve9nk+}z@zieo0xPgNCTln449+4BC&R=',
+    'VxGZ=nEJpq|&#rM_HFXzQ>D8`v^g;7wA0zKZHw;yRRae}eC$hy0i>L48*A0giyI^Y!BA?0JXQnQ>',
+    'ILCAZki?7K(>L%jp}sSXsbdTh&<FH%%P$Miw^Ni7~o=LlUN3PFTu`4A&(C|5DMB-+~ZHN6En<!n3',
+    'D_uN@Pg$z&Z^{kfMhyZz;Krr(`S<U>UWRyoBl3OWNFJnb00kc2%3wW)ZFguLE6E%B8o#c_WeYwVh',
+    'N<3|?y+UhLIR+M}dtI<E?x6f1!u6QIN)<__;NRfsR-V_feS7~dwy-DoH1u<?BE*_+W&B68xjb>By',
+    's!;RGQjrVYs{);)V!cP9Z(jX1f%UU&ty-HP_Yc7ncH4dfA9**R~bK9`1DvBr7PB_XIHBKYDy$31R',
+    'im>Yj|}Ah|SZR#4&!m1AAZTu!m3?pEXr8)gc(X%^o-XGVC3gRwm#x{8O`Pfj5#?M#4jJdF`df=tz',
+    'JcC>6P*6>vRiKj4Z02Fc$;%r+qRm>=_*Vf!-HygAHxT(XgjPM)eD9>p$DC!NzO>^DIdKaaC4lq3N',
+    'XVF_L;L~DSsv~+`2_aLwbcTv@aG<)MXR00cMg=wtCUVLJqM2c+sqyX-9m~}F{b|)msj4x*&jt(`-',
+    ';7N8xLacbjPl8Bpy~w3TjCP;x8%@@<&~ZKgbs+u<z8@2(<p~iBVV&l{o*3YI;^@w|*wq;O{`<9=f',
+    'g*+gN-7H;?C~TtUmnopY}fO=k;4nHm7#`LR2$>*rvaDs%-<U(yRn(-$Gkvy#|%2KZ6tYYxOibSUn',
+    'TVJH-PY#(`W!!<Xvc=O!|M-;RPviB#c<fHNd}38Z?cb%--Sdd8G!rI|P$m!BeB+IIE0~>a44Q(#i',
+    'IX8RC^Y5gzija2ABvR%kY<Qg1d0jwu*WVWH~hHjpX4R`zyBwjW&@YmJ{1_snX#C081<@hZaGoIq-',
+    '@nc<(U4XQ;p4yAqWTpOU)=7OM6I22QP&q0WSX?sHs&Hm+|XQy3qzOFK=UzKP$n5jBtxkF7IZBi*F',
+    'GW#*kTE<dR!-%s(2Tv}DbJLJ$rjn_QOdlqq!r6KWp2XaL3{Y402o9&?Pld!`H0<sPJOvnhIYIk)_',
+    'y6;`CfA0FaN8$s5PCDW6$BC;0q`c*+!LxI=!yT>xh<Wv>vfZGTUa81_K|gom~_@rHrDX!BO0O#T8',
+    '&4SzUXeKHQbhsmchQK5;elFbEz8)@xArJQw_CNoe{0?zn0o<yp(~xzz{F@54jEb0Sxr$xGe27GT*',
+    'AM6w`n-Yoh!y_`PZpChiSzGL)$5n<x*$)5=GcJQN@nAc;J%-+>+9w@%e?a_Irx{5EL5dD*|O_&%~',
+    '7ulD^Q2#fe$rEp)=P)a_3rbw=DYi@XBk|Zg3>t9d}?r<oGwF4hDKvOzCc=}bklO0z_Nl#e`uw5s*',
+    'DDJ=fnHOJW1y0vzSkjOKF^n1Z)2Vx$57xEIA;@9|`OlxA%La)vVHw4RF$!_SJ(K_3r|Iz|5IV)RB',
+    'E^7>XL8YA*1EIz9Pk{69!JETxjhB+ZX++luOaZb%o_OE6>(W23<YXVNO{sz-{Oj&Df{XtmI;G3nQ',
+    'K0^d?@--ll80o4EgY=bMeaaQ}eTqSJ}Ia{sS2;k(#(#6!gxP2LJRM_Vns56k)|j66Mi;+3}t%b6L',
+    '|xvKc{mDaBMvN(poGu8Fp;JS<fcjkTAFwNw~o2+P!aFzll%c%wTm6(W#%g+o<2{XSB`pkv_HEpo}',
+    't^K>ZVZjKJAQ=R%ED6&41D!eQn9&5xRA%sB7<@xrEoA*L236m-qegu~E+~A2)S4TH0-bqy=L-<_<',
+    '1liH)FTiSp47jRj$bn16;G0eE+6a?+)%p6d{ua6jzo<Kq`6pk~R?|XoejWlggv`I?8BoE5WD1o_y',
+    'pOG5>uP-&6?!cFGo`cD3^aBrcoOGr*bnB)=%@B-d=2^=u$|d%D#b;!#QoIsVySpobkPW-T)=Zpsq',
+    'LoTyY;-G=Fz@rY6fx2Ob7dzZYUft+2Ow|m2i}Ql|YwGyxghs{b8MGU{pHN-M5ys%gAmcOFA&wbKq',
+    'CG_l6&bt-*!V5r;R2(_fP|k>tCPB1(reN0=`X0Un*Om8~UQlc{dZhfsVm;*3fbuJvZWF+l?G-Uq~',
+    '@0@)hFg64zXpa>>6>(8B-H>wC>QxkU2&*=-AS%q={nx~5mzpuh|V9(zL#LalHx{4@O$D`hi<rOY-',
+    'x+q2ll{_WTDT8?<hP3L4V-ZrAZg78R3s!i|7O2bfbX~bX3;;s==OftH_ahYyJ*`P!+Cvay{o!b~9',
+    'q8ly9g6$%H?=r9cmYg-k=VYzx*i$d2^D28{A71Syo=m}D-m+K3JN5Ffb5X^&MDA^EsP!q5e~9f^b',
+    'y3FqXVk>c3P5zs~d5BKb0xMi*HOj?fnf!-qP~W0^3NMRmC7$Yh>ld^L@^@*P8!AUM2>Fxjl`<Pul',
+    'H88_h(kz02<zvw4KNaNW&nDmjSZ9;348mSVccK#<x4g*W!y;^Xj{O*jN#jL$1fE<TF~Tp9`Bv#IG',
+    '{V6>L^FI89s9c`dn1x!fe25P=9IqR2Fk>_clXltr6>#9ZF9AL)Q1MGOfIhiNTW@9Fvqo&*j3A$Ba',
+    'fb;?FPin$A+V^KdXQzbA-1w*s1St<)(^nHx%ApH5I6s-@AMC-ABnbP3nuS(=y5{bi9&n-KQ!ho8Z',
+    '#+<jtL*><kpEBg+>>tc*u=(GyXRpsb(6&(b$*4t1779M?l@YZRbsIjw}y5K?8s7Unif-48b%~``)',
+    'F2H|3yr>8mapKb!@`nbL}(~38auHF{N-78`iN2O3I^hQ=Fa_EN{zDJnOttO9B3q7R^G%=F(pL1HI',
+    'N=#fE{^f2NPJ(!9NvQ+UV_(_Vy9hp0_f`Js&(9rV{4=}`BK^?}uD!W)EiQNPw*jJ%{4ermU_&=J&',
+    'ZrApT#L0qjk&_&*Q{9ZL}i}y(qK_@r<S|o(l6!+=cjOW>;x1~-RnS4d#yVV{D5x)+w4K5?1%cfK?',
+    'H>!9h8_vv}qcwt11BDH4KA+d8eS63<gMbWye;KQRagkdcwuejYIr}|rPxVFCXE}QPBs1Z1>2dsGd',
+    '^jZXKL-uiZ8;!hM9pF+?$9DzjXR3NWL=fIo_bkrC&8VoRT?iS5HIEJLB>*!bahr`z0r{mgSUU!(5',
+    '7<uUeGH^7P3FoWFZT0^I7G5mg|xGqX5_4oee`&Q^+Um7HTBztuU}SmU2S0dPq0q6F5Hx?;Xj0Vv0',
+    'OCYybWO4WWbyoapYsxx|=hkhpxgqdm{2f;`${TbwF~6u=q|npW{cp*{qT{D8*jobh<ur3lc0CH*X',
+    'slh6qgyJ;B)RDTIq%GIZove?eTb~eD&rqF@Om3{CnP!Orq5Qo&><Cw<_uZn}CY0uE7n2Nl)TcB8?',
+    '2omsWqCD6hribV|x+_7zXSJI_US<KSC$~#Zf#iD_q^AI-o*v{zn;8B~^WeQs4bVZ-=`OzXNuYBFH',
+    'A4Nc{Ltn2t)^l1IzdP11WG}5Ek?Lc7%@uU5#C}poY0)82rdw23=5v@oBKbgbx7^te~LVz>0j<&l%',
+    '4YU{beO$i`#_=YvEFJdrhF;)s%~=Aw2-ZC!+m*c)n_g{B$h1ksPs)=UHl3P20!9%7VR^?4ltagkF',
+    '?sgb`S2AH83?NzHY^4^Fh619$$3HSFY>Qp2!7y<3X=!T=Ga@x6gLeoeV=7&^9(!0n<spS{I{$TAD',
+    'n05C^Vm6(~TBt0e$@AREpBa;Dtfb^GgoRP|HWYBz6suCUHywc10Kuw7dYbwpu6Z!PEE5FW43SQzj',
+    'g@BpPGR<w=$U7!`A#vnBbD$@Uh@;k`lf1IqYB$3=fQy>Vnlt_wt_lGnY(*)o^CWKxCbFpMY2H0r4',
+    '|NY~soxK1<*X5{rb+jEve+G`fxa|%P#qH87MuG!UX4SqLC+{w!^MCUt|IC=DRC+FS>++#h<=da%P',
+    'M6A-ZM?Wi!hYz+Dyui=4Z6goX=s5@JR<4;yda-n!L|o9Ri_l@|Ca)_O{xaxgZa;*%^n-3OD!Fq(5',
+    'd5wZ?|r8EL1W;2D43%EtKOZGI?Tx{y|&uIsEkbvtky7P>WE)>0Ge&|we&{-7VB+gQhycZ+Pw@0L>',
+    '7*qx^fKWqSdFw?KV2vL<p^)=O8x;4(%c+i1<9OV&6k%h_g{aKy(s&c|3)x;+~DNt!So(%ZqLCl@>',
+    '{t&_BW^XK%K==lQBUIL_CL8K#WDBcR_!k*RQHDm%L%(@*Oh`d0a?qB+ss*g4NJQA1equ1-p?C>yT',
+    '~L_+8nz{^3Iw^Hjjp;^tX)JU2mKi`e&lE`Q9@9O*5)C#?PZ-ILNZfYK+)YewgMxOWkK_f@&~P9`*',
+    'Ltq)lz-My=q<giy2`9#9%{?NmUS7tCyy-cWrgiT-QO}Gs5XGH;Y-NxRprE!H57%Ul_XkrO8?L@QY',
+    'IZrT@GT2-kkqSjM*MgJfBC_A&RZ0p<>pHah+tS0GD1nR|k2fu)YeIR5Jci?CzF44D^coEd6#c_WL',
+    '2Ry!dM1WV~XmK}#GR2<b}2Pu`Z|DB>h($D!~+J#FcskF0Uz#&vy!#AzuFQpLTDbmC)CU_|!pm!Ao',
+    'z^x|(39wU5L=py0*?EcHhR{k}a*kZvG^=BO2V}8ip9&`GP+M}JUe5aG4N2tZDgeN?5nl{!pMx^$<',
+    '%+1dAh^<g9<L7<#Y6ODrm0hCX7CBMXu+N{ScHzef07I?GNhOu?CNk;9P=*G5bE9#i;@xaN<=~VPE',
+    'lq5>23V-@M$4`*c8^b2P(e+ox}5vq{>RXKfrgHOlhoVer1jj?={|Mdc)srcDUT1m=QVS-Zcd*Zk@',
+    '-Cm9HTNgku6eyzO_apL+@8m2nefYx40=wc*fm`aW)aKgS65TEraSlp=Faq?OJ%%cD7SfK$s=TMQ#',
+    'Iu+SVw^?h8ciIuc~#Mn3I3u1OU'
+)
+_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
+_DEC_RAW = bytes((_v ^ ((_i * 26 + 149) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
+exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())

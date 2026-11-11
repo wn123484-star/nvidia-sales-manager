@@ -1,1237 +1,233 @@
-import os
-import uuid
-import json
-import time
-import random
-from datetime import datetime, timedelta
-from flask import Blueprint, request, jsonify
-from database.db_manager import get_db, query_db, execute_db
-from services.admin_dispute.api import call_groq_with_fallback
-from services.compare.api import trigger_wishlist_price_drop_notifications
-
-bp = Blueprint("seller_service", __name__)
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PRODUCT_UPLOAD_DIR = os.path.join(BASE_DIR, "assets", "uploads", "products")
-
-
-def ensure_seller_product_columns():
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("PRAGMA table_info(products)")
-    cols = {r["name"] for r in cur.fetchall()}
-    if "unit" not in cols:
-        cur.execute("ALTER TABLE products ADD COLUMN unit TEXT DEFAULT 'Chiếc'")
-    if "target_gender" not in cols:
-        cur.execute("ALTER TABLE products ADD COLUMN target_gender TEXT DEFAULT 'all'")
-    if "sponsor_tag" not in cols:
-        cur.execute("ALTER TABLE products ADD COLUMN sponsor_tag TEXT DEFAULT ''")
-    if "warranty_policy" not in cols:
-        cur.execute("ALTER TABLE products ADD COLUMN warranty_policy TEXT DEFAULT 'Bảo hành 12 tháng tại Shop'")
-
-    cur.execute("PRAGMA table_info(users)")
-    u_cols = {r["name"] for r in cur.fetchall()}
-    if "shop_tier" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN shop_tier TEXT DEFAULT 'normal'")
-    if "shop_theme_color" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN shop_theme_color TEXT DEFAULT 'rgb(118, 185, 0)'")
-    if "shop_slogan" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN shop_slogan TEXT DEFAULT 'Gian hàng chính hãng bảo hành uy tín tại Shop'")
-    if "verified_tick" not in u_cols:
-        cur.execute("ALTER TABLE users ADD COLUMN verified_tick INTEGER DEFAULT 0")
-
-    cur.execute("PRAGMA table_info(orders)")
-    o_cols = {r["name"] for r in cur.fetchall()}
-    if "tracking_code" not in o_cols:
-        cur.execute("ALTER TABLE orders ADD COLUMN tracking_code TEXT DEFAULT ''")
-    if "carrier_name" not in o_cols:
-        cur.execute("ALTER TABLE orders ADD COLUMN carrier_name TEXT DEFAULT 'Giao Hàng Nhanh (GHN)'")
-    if "confirmed_at" not in o_cols:
-        cur.execute("ALTER TABLE orders ADD COLUMN confirmed_at TEXT DEFAULT ''")
-    if "shipped_at" not in o_cols:
-        cur.execute("ALTER TABLE orders ADD COLUMN shipped_at TEXT DEFAULT ''")
-    if "eta_timestamp" not in o_cols:
-        cur.execute("ALTER TABLE orders ADD COLUMN eta_timestamp REAL DEFAULT 0")
-    conn.commit()
-    conn.close()
-
-
-@bp.route("/list-stores", methods=["GET"])
-def list_seller_stores():
-    brand_catalog = [
-        {"title": "ASUS ROG Official Mall", "tier": "mall", "badge": "👑 Flagship Mall", "voucher": "Giảm 150K", "rating": 4.9, "followers": "86.5k", "specialty": "Card đồ họa RTX & Mainboard Z790"},
-        {"title": "MSI Gaming Flagship Store", "tier": "mall", "badge": "👑 Shop Mall", "voucher": "Giảm 100K", "rating": 4.9, "followers": "64.2k", "specialty": "Laptop Gaming, VGA & Màn hình 240Hz"},
-        {"title": "Logitech G & Gear Official", "tier": "mall", "badge": "👑 Shop Mall", "voucher": "Freeship NVX", "rating": 5.0, "followers": "92.1k", "specialty": "Chuột Pro X Superlight & Phím cơ"},
-        {"title": "Corsair & Elgato Vietnam", "tier": "mall", "badge": "👑 Shop Mall", "voucher": "Giảm 80K", "rating": 4.8, "followers": "45.8k", "specialty": "RAM DDR5, Nguồn ATX 3.0 & Tản nhiệt"},
-        {"title": "Samsung Semiconductor Mall", "tier": "mall", "badge": "👑 Shop Mall", "voucher": "Giảm 50K", "rating": 4.9, "followers": "71.0k", "specialty": "Ổ cứng SSD NVMe 990 PRO & Màn hình"},
-        {"title": "Razer Zone & Audio Store", "tier": "favorite", "badge": "⭐ Yêu Thích+", "voucher": "Tặng Xu 20K", "rating": 4.8, "followers": "38.4k", "specialty": "Tai nghe Gaming & Phụ kiện Streamer"},
-        {"title": "NZXT & Lian Li Custom PC", "tier": "favorite", "badge": "⭐ Yêu Thích+", "voucher": "Giảm 5%", "rating": 4.9, "followers": "29.6k", "specialty": "Vỏ Case Panoramic & Tản nước AIO"},
-        {"title": "Smart Home & Sức Khỏe 247", "tier": "favorite", "badge": "⭐ Yêu Thích", "voucher": "Giảm 30K", "rating": 4.8, "followers": "51.3k", "specialty": "Đèn Decor, Máy Massage & Balo chống sốc"}
-    ]
-    rows = query_db(
-        """
-        SELECT u.id, u.full_name, u.company_name, u.role,
-               COUNT(p.id) as product_count
-        FROM users u
-        LEFT JOIN products p ON p.seller_id = u.id
-        WHERE u.role IN ('seller', 'admin')
-        GROUP BY u.id
-        ORDER BY product_count DESC, u.id ASC
-        """
-    )
-    stores = []
-    for idx, r in enumerate(rows or []):
-        d = dict(r)
-        meta = brand_catalog[idx % len(brand_catalog)]
-        raw_name = (d.get("company_name") or d.get("full_name") or "").strip()
-        if not raw_name or "nivida official" in raw_name.lower() or "quản trị" in raw_name.lower():
-            display_name = meta["title"]
-        else:
-            display_name = raw_name
-        stores.append({
-            "id": d["id"],
-            "store_name": display_name,
-            "company_name": display_name,
-            "full_name": d.get("full_name") or display_name,
-            "shop_tier": meta["tier"],
-            "tier_badge": meta["badge"],
-            "voucher_tag": meta["voucher"],
-            "rating": meta["rating"],
-            "followers": meta["followers"],
-            "specialty": meta["specialty"],
-            "verified_tick": 1,
-            "product_count": max(6, int(d.get("product_count") or 0))
-        })
-
-    while len(stores) < 8:
-        idx = len(stores)
-        meta = brand_catalog[idx % len(brand_catalog)]
-        stores.append({
-            "id": idx + 1,
-            "store_name": meta["title"],
-            "company_name": meta["title"],
-            "full_name": meta["title"],
-            "shop_tier": meta["tier"],
-            "tier_badge": meta["badge"],
-            "voucher_tag": meta["voucher"],
-            "rating": meta["rating"],
-            "followers": meta["followers"],
-            "specialty": meta["specialty"],
-            "verified_tick": 1,
-            "product_count": 12 + idx * 4
-        })
-    return jsonify(stores[:8])
-
-
-@bp.route("/storefront/<int:seller_id>", methods=["GET"])
-def get_public_storefront(seller_id):
-    ensure_seller_product_columns()
-    shop = query_db(
-        """SELECT id, username, full_name, company_name, role, is_mall,
-                  COALESCE(shop_tier, 'normal') as shop_tier,
-                  COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                  COALESCE(shop_slogan, 'Gian hàng phân phối chính hãng bảo hành uy tín tại Shop') as shop_slogan,
-                  COALESCE(verified_tick, 0) as verified_tick,
-                  created_at
-           FROM users WHERE id = ?""",
-        (seller_id,),
-        one=True
-    )
-    if not shop:
-        return jsonify({"error": f"Không tìm thấy Gian hàng ID={seller_id}"}), 404
-
-    category = request.args.get("category", "").strip()
-    q = request.args.get("q", "").strip()
-    sort_by = request.args.get("sort_by", "bestseller").strip()
-
-    sql = """SELECT p.*,
-                    COALESCE(u.company_name, u.full_name, 'Nivida Store') as company_name,
-                    COALESCE(u.shop_tier, 'normal') as shop_tier,
-                    COALESCE(u.shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                    COALESCE(u.verified_tick, 0) as verified_tick
-             FROM products p
-             LEFT JOIN users u ON p.seller_id = u.id
-             WHERE p.seller_id = ?"""
-    params = [seller_id]
-
-    if category:
-        sql += " AND p.category = ?"
-        params.append(category)
-    if q:
-        sql += " AND (p.name LIKE ? OR p.description LIKE ? OR p.brand LIKE ?)"
-        params.extend([f"%{q}%", f"%{q}%", f"%{q}%"])
-
-    if sort_by == "price_asc":
-        sql += " ORDER BY p.price ASC"
-    elif sort_by == "price_desc":
-        sql += " ORDER BY p.price DESC"
-    elif sort_by == "newest":
-        sql += " ORDER BY p.id DESC"
-    else:
-        sql += " ORDER BY p.sold_count DESC, p.id DESC"
-
-    products = query_db(sql, params)
-    all_shop_products = query_db("SELECT category, sold_count, stock, rating FROM products WHERE seller_id = ?", (seller_id,))
-    total_products = len(all_shop_products)
-    total_sold = sum(int(p.get("sold_count") or 0) for p in all_shop_products)
-    total_stock = sum(int(p.get("stock") or 0) for p in all_shop_products)
-    avg_rating = round(
-        sum(float(p.get("rating") or 5.0) for p in all_shop_products) / total_products, 2
-    ) if total_products > 0 else 5.0
-    categories = sorted(list({p["category"] for p in all_shop_products if p.get("category")}))
-
-    other_stores = query_db(
-        """SELECT id, company_name, full_name,
-                  COALESCE(shop_tier, 'normal') as shop_tier,
-                  COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                  COALESCE(verified_tick, 0) as verified_tick
-           FROM users
-           WHERE role IN ('seller', 'admin') AND id != ?
-           ORDER BY id ASC LIMIT 6""",
-        (seller_id,)
-    )
-
-    return jsonify({
-        "shop": shop,
-        "stats": {
-            "total_products": total_products,
-            "total_sold": total_sold,
-            "total_stock": total_stock,
-            "avg_rating": avg_rating,
-            "categories": categories
-        },
-        "products": products,
-        "other_stores": other_stores
-    })
-
-
-@bp.route("/store-customization", methods=["GET", "PUT"])
-def handle_store_customization():
-    ensure_seller_product_columns()
-    if request.method == "GET":
-        seller_id = request.args.get("seller_id", "").strip()
-        if seller_id and seller_id.isdigit():
-            row = query_db(
-                """SELECT id, full_name, company_name, role, is_mall,
-                          COALESCE(shop_tier, 'normal') as shop_tier,
-                          COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                          COALESCE(shop_slogan, 'Gian hàng uy tín bảo hành tại Shop') as shop_slogan,
-                          COALESCE(verified_tick, 0) as verified_tick
-                   FROM users WHERE id = ?""",
-                (int(seller_id),),
-                one=True
-            )
-            if row:
-                return jsonify(row)
-        fallback = query_db(
-            """SELECT id, full_name, company_name, role, is_mall,
-                      COALESCE(shop_tier, 'normal') as shop_tier,
-                      COALESCE(shop_theme_color, 'rgb(118, 185, 0)') as shop_theme_color,
-                      COALESCE(shop_slogan, 'Gian hàng uy tín bảo hành tại Shop') as shop_slogan,
-                      COALESCE(verified_tick, 0) as verified_tick
-               FROM users WHERE role IN ('seller', 'admin') ORDER BY id ASC LIMIT 1""",
-            one=True
-        )
-        if not fallback:
-            return jsonify({"error": "Không tìm thấy Gian hàng nào"}), 404
-        return jsonify(fallback)
-
-    data = request.get_json() or {}
-    seller_id = data.get("seller_id")
-    if not seller_id or not str(seller_id).isdigit():
-        return jsonify({"error": "Thiếu seller_id hợp lệ"}), 400
-
-    target_user = query_db("SELECT id FROM users WHERE id = ?", (int(seller_id),), one=True)
-    if not target_user:
-        return jsonify({"error": f"Không tìm thấy Gian hàng có ID={seller_id} trong cơ sở dữ liệu"}), 404
-
-    actual_sid = target_user["id"]
-    company_name = data.get("company_name", "").strip()
-    shop_tier = data.get("shop_tier", "normal").strip().lower()
-    if shop_tier not in ("normal", "favorite", "mall"):
-        shop_tier = "normal"
-    shop_theme_color = data.get("shop_theme_color", "rgb(118, 185, 0)").strip() or "rgb(118, 185, 0)"
-    shop_slogan = data.get("shop_slogan", "").strip()
-    verified_tick = 1 if data.get("verified_tick") else 0
-    is_mall = 1 if shop_tier == "mall" else 0
-
-    execute_db(
-        """UPDATE users
-           SET company_name = COALESCE(NULLIF(?, ''), company_name),
-               shop_tier = ?,
-               shop_theme_color = ?,
-               shop_slogan = ?,
-               verified_tick = ?,
-               is_mall = ?
-           WHERE id = ?""",
-        (company_name, shop_tier, shop_theme_color, shop_slogan, verified_tick, is_mall, actual_sid)
-    )
-    updated = query_db(
-        """SELECT id, username, full_name, email, role, company_name, phone, address, wallet_balance,
-                  shop_tier, shop_theme_color, shop_slogan, verified_tick, is_mall
-           FROM users WHERE id = ?""",
-        (actual_sid,),
-        one=True
-    )
-    return jsonify({
-        "message": "Đã lưu cấu hình cá nhân hóa Gian hàng & Phân hạng Shop thành công!",
-        "user": updated
-    })
-
-
-@bp.route("/upload-image", methods=["POST"])
-def upload_product_image():
-    if "file" not in request.files:
-        return jsonify({"error": "Không có file upload"}), 400
-    f = request.files["file"]
-    if not f or not f.filename or f.filename.strip() == "":
-        return jsonify({"error": "Tên file trống"}), 400
-
-    ext = os.path.splitext(f.filename)[1].lower() or ".jpg"
-    if ext not in [".jpg", ".jpeg", ".png", ".gif", ".webp"]:
-        ext = ".jpg"
-
-    new_name = f"{uuid.uuid4().hex}{ext}"
-    os.makedirs(PRODUCT_UPLOAD_DIR, exist_ok=True)
-    save_path = os.path.join(PRODUCT_UPLOAD_DIR, new_name)
-    f.save(save_path)
-
-    relative_url = f"/assets/uploads/products/{new_name}"
-    return jsonify({"image_url": relative_url, "filename": new_name})
-
-
-@bp.route("/products", methods=["GET", "POST"])
-def handle_seller_products():
-    from services.product.api import ensure_product_detail_schema
-    ensure_product_detail_schema()
-    if request.method == "GET":
-        seller_id = request.args.get("seller_id")
-        role = request.args.get("role", "seller")
-        if not seller_id and role != "admin":
-            return jsonify([])
-        if role == "admin":
-            rows = query_db("SELECT * FROM products ORDER BY id DESC")
-        else:
-            rows = query_db("SELECT * FROM products WHERE seller_id = ? ORDER BY id DESC", (seller_id,))
-        return jsonify(rows or [])
-
-    data = request.get_json(silent=True) or {}
-    seller_id = data.get("seller_id") or 1
-    image_url = (data.get("image_url") or "").strip() or "/assets/icons/icon.png"
-    unit_val = (data.get("unit") or "Chiếc").strip()
-    warranty_val = (data.get("warranty") or "36 tháng Chính hãng").strip()
-
-    pid = execute_db(
-        """INSERT INTO products (seller_id, name, category, price, old_price, discount_badge, stock, unit, warranty, image_url, description, is_flash_sale)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            int(seller_id),
-            (data.get("name") or "Sản phẩm mới").strip(),
-            data.get("category") or "gpu",
-            float(data.get("price") or 0),
-            float(data.get("old_price") or 0),
-            (data.get("discount_badge") or "").strip(),
-            int(data.get("stock") if data.get("stock") is not None else 50),
-            unit_val,
-            warranty_val,
-            image_url,
-            (data.get("description") or "").strip(),
-            int(data.get("is_flash_sale") or 0)
-        )
-    )
-    return jsonify({"ok": True, "message": "Đã đăng bán sản phẩm mới thành công!", "product_id": pid, "image_url": image_url})
-
-
-@bp.route("/products/<int:product_id>", methods=["PUT", "DELETE"])
-def handle_single_product(product_id):
-    from services.product.api import ensure_product_detail_schema
-    ensure_product_detail_schema()
-    if request.method == "DELETE":
-        execute_db("DELETE FROM products WHERE id = ?", (product_id,))
-        return jsonify({"ok": True, "message": "Đã xóa sản phẩm khỏi gian hàng", "product_id": product_id})
-
-    data = request.get_json(silent=True) or {}
-    existing = query_db("SELECT * FROM products WHERE id = ?", (product_id,), one=True) or {}
-    image_url = (data.get("image_url") or "").strip() or existing.get("image_url") or "/assets/icons/icon.png"
-    unit_val = (data.get("unit") or existing.get("unit") or "Chiếc").strip()
-    warranty_val = (data.get("warranty") or existing.get("warranty") or "36 tháng Chính hãng").strip()
-
-    execute_db(
-        """UPDATE products
-           SET name = ?, category = ?, price = ?, old_price = ?,
-               discount_badge = ?, stock = ?, unit = ?, warranty = ?,
-               image_url = ?, description = ?, is_flash_sale = ?
-           WHERE id = ?""",
-        (
-            (data.get("name") or existing.get("name") or "").strip(),
-            data.get("category") or existing.get("category") or "gpu",
-            float(data.get("price") if data.get("price") is not None else (existing.get("price") or 0)),
-            float(data.get("old_price") if data.get("old_price") is not None else (existing.get("old_price") or 0)),
-            (data.get("discount_badge") if "discount_badge" in data else (existing.get("discount_badge") or "")).strip(),
-            int(data.get("stock") if data.get("stock") is not None else (existing.get("stock") or 0)),
-            unit_val,
-            warranty_val,
-            image_url,
-            (data.get("description") if "description" in data else (existing.get("description") or "")).strip(),
-            int(data.get("is_flash_sale") if "is_flash_sale" in data else (existing.get("is_flash_sale") or 0)),
-            product_id
-        )
-    )
-    return jsonify({"ok": True, "message": "Đã cập nhật sản phẩm & chính sách bảo hành thành công!", "product_id": product_id, "image_url": image_url})
-
-
-def ensure_shopee_order_waybill_columns():
-    from database.db_manager import get_db
-    conn = get_db()
-    cursor = conn.cursor()
-    for col_def in [
-        "tracking_code TEXT DEFAULT ''",
-        "route_sort_code TEXT DEFAULT 'NVD-HN-01-SG'",
-        "sender_address TEXT DEFAULT 'Kho Trung Tâm Nvidia Partner, Quận Long Biên, Hà Nội'",
-        "weight_grams INTEGER DEFAULT 550",
-        "escrow_status TEXT DEFAULT 'holding'",
-        "packaging_proof_url TEXT DEFAULT ''",
-        "packaging_note TEXT DEFAULT ''",
-        "packaged_at TEXT DEFAULT ''"
-    ]:
-        try:
-            cursor.execute(f"ALTER TABLE orders ADD COLUMN {col_def}")
-        except Exception:
-            pass
-    conn.commit()
-    conn.close()
-
-
-@bp.route("/orders/<int:order_id>/packaging-proof", methods=["POST"])
-def save_order_packaging_proof(order_id):
-    ensure_shopee_order_waybill_columns()
-    data = request.get_json(silent=True) or {}
-    proof_url = (data.get("packaging_proof_url") or data.get("image_url") or "").strip()
-    note = (data.get("packaging_note") or "Đã kiểm tra ngoại quan, dán tem niêm phong & đóng gói chống sốc trước Camera").strip()
-    auto_confirm = bool(data.get("auto_confirm", True))
-
-    if not proof_url:
-        return jsonify({"ok": False, "error": "Chưa có hình ảnh minh chứng đóng gói!"}), 400
-
-    now_str = time.strftime("%Y-%m-%d %H:%M:%S")
-    tracking_code = f"NVX-{int(order_id):04d}"
-    route_code = f"NVD-HN-01-KV{int(order_id) % 99:02d}"
-
-    if auto_confirm:
-        execute_db(
-            """
-            UPDATE orders
-            SET packaging_proof_url = ?,
-                packaging_note = ?,
-                packaged_at = ?,
-                status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END,
-                tracking_code = COALESCE(NULLIF(tracking_code, ''), ?),
-                route_sort_code = COALESCE(NULLIF(route_sort_code, ''), ?)
-            WHERE id = ?
-            """,
-            (proof_url, note, now_str, tracking_code, route_code, order_id)
-        )
-    else:
-        execute_db(
-            "UPDATE orders SET packaging_proof_url = ?, packaging_note = ?, packaged_at = ? WHERE id = ?",
-            (proof_url, note, now_str, order_id)
-        )
-
-    return jsonify({
-        "ok": True,
-        "order_id": order_id,
-        "packaging_proof_url": proof_url,
-        "packaging_note": note,
-        "packaged_at": now_str,
-        "tracking_code": tracking_code,
-        "message": f"📸 Đã lưu ảnh minh chứng đóng gói cho đơn #NVD-{order_id} lúc {now_str} & xác nhận niêm phong!"
-    }), 200
-
-
-@bp.route("/orders", methods=["GET"])
-def get_seller_orders():
-    ensure_shopee_order_waybill_columns()
-    seller_id = request.args.get("seller_id")
-    role = request.args.get("role", "seller")
-    if not seller_id and role != "admin":
-        return jsonify([])
-
-    if role == "admin":
-        rows = query_db(
-            """SELECT oi.id as item_id, oi.order_id, oi.product_id, oi.quantity, oi.unit_price,
-                      p.name as product_name, p.unit, p.warranty, p.image_url, p.category,
-                      o.customer_name, o.phone, o.shipping_address,
-                      o.status, o.escrow_status, o.created_at,
-                      o.tracking_code, o.route_sort_code, o.sender_address, o.weight_grams,
-                      o.packaging_proof_url, o.packaging_note, o.packaged_at
-               FROM order_items oi
-               JOIN orders o ON oi.order_id = o.id
-               JOIN products p ON oi.product_id = p.id
-               ORDER BY o.id DESC, oi.id ASC"""
-        )
-    else:
-        rows = query_db(
-            """SELECT oi.id as item_id, oi.order_id, oi.product_id, oi.quantity, oi.unit_price,
-                      p.name as product_name, p.unit, p.warranty, p.image_url, p.category,
-                      o.customer_name, o.phone, o.shipping_address,
-                      o.status, o.escrow_status, o.created_at,
-                      o.tracking_code, o.route_sort_code, o.sender_address, o.weight_grams,
-                      o.packaging_proof_url, o.packaging_note, o.packaged_at
-               FROM order_items oi
-               JOIN orders o ON oi.order_id = o.id
-               JOIN products p ON oi.product_id = p.id
-               WHERE oi.seller_id = ? OR p.seller_id = ?
-               ORDER BY o.id DESC, oi.id ASC""",
-            (seller_id, seller_id)
-        )
-
-    grouped_orders = {}
-    order_seq = []
-    for r in (rows or []):
-        d = dict(r)
-        oid = int(d.get("order_id") or 1)
-        qty = max(1, int(d.get("quantity") or 1))
-        u_price = float(d.get("unit_price") or 0)
-        line_total = qty * u_price
-
-        if oid not in grouped_orders:
-            t_code = normalize_nvidia_tracking_code(d.get("tracking_code"), oid)
-            raw_route = str(d.get("route_sort_code") or "")
-            r_code = f"NVD-HN-01-KV{oid % 99:02d}" if (not raw_route or raw_route.startswith("HN-LB")) else raw_route
-            st = (d.get("status") or "pending").lower()
-            esc = "released" if st == "completed" else (d.get("escrow_status") or "holding")
-
-            grouped_orders[oid] = {
-                "order_id": oid,
-                "order_code": f"NVD-2611-{oid:04d}",
-                "tracking_code": t_code,
-                "route_sort_code": r_code,
-                "customer_name": d.get("customer_name") or "Khách hàng",
-                "phone": d.get("phone") or "0988 777 666",
-                "shipping_address": d.get("shipping_address") or "Hà Nội",
-                "sender_address": d.get("sender_address") or "Kho Trung Tâm Nvidia Partner, Quận Long Biên, Hà Nội",
-                "status": st,
-                "escrow_status": esc,
-                "created_at": d.get("created_at") or time.strftime("%Y-%m-%d %H:%M:%S"),
-                "packaging_proof_url": d.get("packaging_proof_url") or "",
-                "packaging_note": d.get("packaging_note") or "",
-                "packaged_at": d.get("packaged_at") or "",
-                "product_name": d.get("product_name") or "Sản phẩm công nghệ",
-                "quantity": 0,
-                "unit_price": u_price,
-                "total_amount": 0.0,
-                "weight_grams": 0,
-                "unique_url": f"/services/seller/order-detail.html?id={oid}",
-                "items": []
-            }
-            order_seq.append(oid)
-
-        g = grouped_orders[oid]
-        g["quantity"] += qty
-        g["total_amount"] += line_total
-        g["items"].append({
-            "item_id": d.get("item_id"),
-            "product_id": d.get("product_id"),
-            "product_name": d.get("product_name"),
-            "category": d.get("category") or "gpu",
-            "quantity": qty,
-            "unit_price": u_price,
-            "line_total": line_total,
-            "unit": d.get("unit") or "Chiếc",
-            "warranty": d.get("warranty") or "24 tháng"
-        })
-
-    result = []
-    for oid in order_seq:
-        g = grouped_orders[oid]
-        g["unit_price"] = g["total_amount"] / max(1, g["quantity"])
-        g["weight_grams"] = g["quantity"] * 450
-        if len(g["items"]) > 1:
-            g["product_name"] = f"{g['items'][0]['product_name']} (+{len(g['items']) - 1} mặt hàng khác)"
-        result.append(g)
-
-    return jsonify(result)
-
-
-@bp.route("/orders/<int:order_id>/detail", methods=["GET"])
-def get_single_order_waybill_detail(order_id):
-    ensure_shopee_order_waybill_columns()
-    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
-    items = query_db(
-        """SELECT oi.*, p.name as product_name, p.unit, p.warranty, p.category, p.seller_id,
-                  u.company_name, u.store_name, u.full_name, u.phone as seller_phone
-           FROM order_items oi
-           JOIN products p ON oi.product_id = p.id
-           LEFT JOIN users u ON p.seller_id = u.id
-           WHERE oi.order_id = ?""",
-        (order_id,)
-    )
-    if not order and not items:
-        return jsonify({
-            "order_id": order_id,
-            "order_code": f"NVD-2611-{int(order_id):04d}",
-            "tracking_code": f"NVX-{int(order_id):04d}",
-            "route_sort_code": f"NVD-HN-01-KV{int(order_id) % 99:02d}",
-            "status": "shipping",
-            "escrow_status": "holding",
-            "packaging_proof_url": "",
-            "packaging_note": "",
-            "packaged_at": "",
-            "seller_name": "Nvidia Flagship Official Store",
-            "seller_phone": "0848 307 774",
-            "sender_address": "Kho Trung Tâm Nvidia Partner, Quận Long Biên, Hà Nội",
-            "customer_name": "Khách Hàng Nvidia",
-            "phone": "0988 777 666",
-            "shipping_address": "161/3 Đường Số 1, Phường 13, Quận Gò Vấp, TP. Hồ Chí Minh",
-            "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "weight_grams": 650,
-            "total_amount": 15990000,
-            "unique_url": f"/services/seller/order-detail.html?id={order_id}",
-            "items": [{
-                "product_name": "Thiết bị Công nghệ Chính hãng Nvidia Store",
-                "quantity": 1,
-                "unit_price": 15990000,
-                "unit": "Chiếc",
-                "warranty": "36 tháng"
-            }]
-        }), 200
-
-    ord_dict = dict(order) if order else {}
-    items_list = [dict(i) for i in (items or [])]
-    first_it = items_list[0] if items_list else {}
-    seller_name = first_it.get("company_name") or first_it.get("full_name") or first_it.get("store_name") or "Nvidia Partner Store"
-    seller_phone = first_it.get("seller_phone") or "0848 307 774"
-    tracking_code = normalize_nvidia_tracking_code(ord_dict.get("tracking_code"), order_id)
-    route_code = f"NVD-HN-01-KV{int(order_id) % 99:02d}"
-    sender_addr = ord_dict.get("sender_address") or "Kho Trung Tâm Nvidia Partner, Quận Long Biên, Hà Nội"
-    total_qty = sum(int(i.get("quantity") or 1) for i in items_list) or 1
-    total_amt = sum(float(i.get("unit_price") or 0) * int(i.get("quantity") or 1) for i in items_list) or float(ord_dict.get("total_amount") or 0)
-
-    return jsonify({
-        "order_id": order_id,
-        "order_code": f"NVD-2611-{int(order_id):04d}",
-        "tracking_code": tracking_code,
-        "route_sort_code": route_code,
-        "status": ord_dict.get("status") or "shipping",
-        "escrow_status": ord_dict.get("escrow_status") or "holding",
-        "packaging_proof_url": ord_dict.get("packaging_proof_url") or "",
-        "packaging_note": ord_dict.get("packaging_note") or "",
-        "packaged_at": ord_dict.get("packaged_at") or "",
-        "seller_name": seller_name,
-        "seller_phone": seller_phone,
-        "sender_address": sender_addr,
-        "customer_name": ord_dict.get("customer_name") or "Khách nhận hàng",
-        "phone": ord_dict.get("phone") or "0988 777 666",
-        "shipping_address": ord_dict.get("shipping_address") or "Hà Nội",
-        "created_at": str(ord_dict.get("created_at") or time.strftime("%Y-%m-%d %H:%M:%S")),
-        "weight_grams": int(ord_dict.get("weight_grams") or (total_qty * 450)),
-        "total_amount": total_amt,
-        "unique_url": f"/services/seller/order-detail.html?id={order_id}",
-        "items": items_list
-    }), 200
-
-
-@bp.route("/orders/<int:order_id>/status", methods=["PUT", "POST"])
-def update_order_status(order_id):
-    ensure_shopee_order_waybill_columns()
-    data = request.get_json(silent=True) or {}
-    status = (data.get("status") or "confirmed").strip().lower()
-    tracking_code = f"NVX-{int(order_id):04d}"
-    route_code = f"NVD-HN-01-KV{int(order_id) % 99:02d}"
-
-    if status == "completed":
-        escrow_status = "released"
-        execute_db(
-            "UPDATE orders SET status = ?, escrow_status = 'released', tracking_code = ?, route_sort_code = ? WHERE id = ?",
-            (status, tracking_code, route_code, order_id)
-        )
-        msg = f"🎉 Đơn #NVD-{order_id} đã giao thành công (POD)! Tiền hàng đã được giải ngân từ Escrow về Ví Shop."
-    elif status == "cancelled":
-        escrow_status = "refunded"
-        execute_db("UPDATE orders SET status = ?, escrow_status = 'refunded' WHERE id = ?", (status, order_id))
-        msg = f"Đã hủy đơn #NVD-{order_id} & hoàn tiền Escrow cho người mua."
-    elif status == "shipping":
-        escrow_status = "holding"
-        execute_db(
-            "UPDATE orders SET status = 'shipping', tracking_code = ?, route_sort_code = ? WHERE id = ?",
-            (tracking_code, route_code, order_id)
-        )
-        msg = f"🚚 Đã bàn giao kiện hàng #NVD-{order_id} (Vận đơn {tracking_code}) cho Shipper NVIDIA XPRESS!"
-    else:
-        escrow_status = "holding"
-        execute_db(
-            "UPDATE orders SET status = ?, tracking_code = ?, route_sort_code = ? WHERE id = ?",
-            (status, tracking_code, route_code, order_id)
-        )
-        msg = f"📦 Đã xác nhận đóng gói đơn #NVD-{order_id} & cấp mã vận đơn {tracking_code}!"
-
-    return jsonify({
-        "ok": True,
-        "message": msg,
-        "order_id": order_id,
-        "status": status,
-        "escrow_status": escrow_status,
-        "tracking_code": tracking_code,
-        "route_sort_code": route_code
-    })
-
-
-@bp.route("/orders/<int:order_id>/tracking-code", methods=["POST", "PUT"])
-def update_order_tracking_code(order_id):
-    ensure_seller_product_columns()
-    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
-    if not order:
-        return jsonify({"error": "Không tìm thấy đơn hàng"}), 404
-
-    data = request.get_json(silent=True) or {}
-    tracking_code = str(data.get("tracking_code", "")).strip().upper()
-    carrier_name = str(data.get("carrier_name", "Giao Hàng Nhanh (GHN)")).strip() or "Giao Hàng Nhanh (GHN)"
-    if not tracking_code:
-        tracking_code = f"GHN-NVD-{order_id}-{random.randint(1000, 9999)}"
-
-    now_dt = datetime.now()
-    now_str = now_dt.strftime("%H:%M %d/%m/%Y")
-    eta_ts = float(order.get("eta_timestamp") or 0)
-    if eta_ts <= 0:
-        eta_ts = (now_dt + timedelta(hours=24)).timestamp()
-
-    new_status = order.get("status")
-    if new_status in ("pending", "confirmed"):
-        new_status = "shipping"
-
-    execute_db(
-        """UPDATE orders
-           SET tracking_code = ?,
-               carrier_name = ?,
-               status = ?,
-               confirmed_at = CASE WHEN COALESCE(confirmed_at, '') = '' THEN ? ELSE confirmed_at END,
-               shipped_at = CASE WHEN COALESCE(shipped_at, '') = '' THEN ? ELSE shipped_at END,
-               eta_timestamp = ?
-           WHERE id = ?""",
-        (tracking_code, carrier_name, new_status, now_str, now_str, eta_ts, order_id)
-    )
-
-    buyer_id = order.get("buyer_id")
-    if buyer_id:
-        execute_db(
-            """INSERT INTO user_notifications
-               (user_id, order_id, notif_type, title, message, link_url, is_read)
-               VALUES (?, ?, 'shipping_code', ?, ?, ?, 0)""",
-            (
-                buyer_id,
-                order_id,
-                f"🚚 Đơn hàng #{order_id} đã có Mã vận chuyển!",
-                f"Đơn hàng #{order_id} đã được bàn giao cho {carrier_name} với Mã vận đơn: {tracking_code}. Bấm để theo dõi hành trình!",
-                f"/services/order_tracking/tracking.html?q={tracking_code}"
-            )
-        )
-
-    return jsonify({
-        "success": True,
-        "order_id": order_id,
-        "tracking_code": tracking_code,
-        "carrier_name": carrier_name,
-        "status": new_status,
-        "message": f"Đã gắn Mã vận chuyển [{tracking_code}] ({carrier_name}) cho đơn hàng #{order_id}!"
-    })
-
-
-@bp.route("/orders/<int:order_id>/receipt", methods=["GET"])
-def print_order_receipt(order_id):
-    from flask import redirect
-    return redirect(f"/services/seller/order-detail.html?order_id={order_id}")
-
-
-@bp.route("/orders/<int:order_id>/notify-shipper", methods=["POST"])
-def notify_shipper_webhook(order_id):
-    ensure_shopee_order_waybill_columns()
-    order = query_db("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
-    tracking_code = f"NVX-{int(order_id):04d}"
-    route_code = f"NVD-HN-01-KV{int(order_id) % 99:02d}"
-    timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
-    if order:
-        execute_db(
-            "UPDATE orders SET status = 'shipping', tracking_code = ?, route_sort_code = ? WHERE id = ?",
-            (tracking_code, route_code, order_id)
-        )
-    return jsonify({
-        "success": True,
-        "order_id": order_id,
-        "tracking_code": tracking_code,
-        "route_sort_code": route_code,
-        "unique_url": f"/services/seller/order-detail.html?id={order_id}",
-        "shipper_partner": "NVIDIA XPRESS (NVX)",
-        "ping_status": "SENT_200_OK",
-        "timestamp": timestamp,
-        "message": f"Đã phát lệnh điều phối Shipper NVIDIA XPRESS thành công! Mã vận đơn: {tracking_code}"
-    })
-
-
-@bp.route("/market-trends", methods=["GET"])
-def get_seller_market_trends():
-    ensure_seller_product_columns()
-    behavior_stats = query_db(
-        """SELECT category_tag, COUNT(*) as interactions
-           FROM user_behavior_logs
-           WHERE category_tag IS NOT NULL AND category_tag != 'all'
-           GROUP BY category_tag
-           ORDER BY interactions DESC"""
-    )
-    voucher_stats = query_db(
-        """SELECT v.code, v.title, v.discount_value, v.used_count, COUNT(uv.id) as claimed_users
-           FROM vouchers v
-           LEFT JOIN user_vouchers uv ON v.code = uv.voucher_code
-           GROUP BY v.code
-           ORDER BY claimed_users DESC, v.used_count DESC
-           LIMIT 6"""
-    )
-    unit_breakdown = query_db(
-        """SELECT COALESCE(unit, 'Chiếc') as unit, COUNT(*) as product_count, COALESCE(SUM(sold_count), 0) as total_sold, COALESCE(SUM(stock), 0) as total_stock
-           FROM products
-           GROUP BY COALESCE(unit, 'Chiếc')
-           ORDER BY total_sold DESC"""
-    )
-
-    cat_labels = {
-        "gpu": "Card đồ họa & Linh kiện PC",
-        "cpu": "Vi xử lý & Bo mạch",
-        "keyboard": "Bàn phím & Thiết bị gõ",
-        "mouse": "Chuột máy tính",
-        "headphones": "Tai nghe & Âm thanh",
-        "watch": "Đồng hồ thông minh & Thiết bị sức khỏe",
-        "speaker": "Loa & Thiết bị gia dụng thông minh",
-        "bag": "Balo & Phụ kiện"
-    }
-
-    hot_trends = []
-    for b in behavior_stats:
-        c_key = b["category_tag"]
-        cnt = int(b["interactions"] or 0)
-        hot_trends.append({
-            "category": c_key,
-            "label": cat_labels.get(c_key, c_key.upper()),
-            "interactions": cnt,
-            "recommendation_for_shop": f"Dữ liệu SQL thực tế ghi nhận {cnt} lượt tương tác/thu hoạch Voucher ở nhóm '{cat_labels.get(c_key, c_key)}'."
-        })
-
-    return jsonify({
-        "hot_trends": hot_trends,
-        "voucher_demand": voucher_stats,
-        "unit_breakdown": unit_breakdown
-    })
-
-
-def generate_fallback_seller_report(metrics):
-    name = metrics.get("name", "Sản phẩm")
-    stock = metrics.get("stock", 0)
-    sold = metrics.get("sold_count", 0)
-    price = metrics.get("price", 0)
-    conv = metrics.get("conversion_ratio", 0)
-
-    if conv >= 40:
-        speed_eval = f"Tốc độ tiêu thụ tốt (Tỷ lệ chuyển đổi {conv}%). Hàng bán chạy."
-        risk_eval = f"Tồn kho còn {stock} sản phẩm. Rủi ro đọng vốn thấp, cần chủ động nhập thêm."
-    elif conv >= 15:
-        speed_eval = f"Tốc độ tiêu thụ ổn định (Tỷ lệ chuyển đổi {conv}%)."
-        risk_eval = f"Tồn kho {stock} sản phẩm ở mức vừa phải. Cần đẩy mạnh chiến dịch marketing."
-    else:
-        speed_eval = f"Tốc độ tiêu thụ còn chậm (Tỷ lệ chuyển đổi {conv}%)."
-        risk_eval = f"Cảnh báo rủi ro đọng vốn với {stock} sản phẩm tồn kho (đã bán {sold} sản phẩm)."
-
-    if conv < 20:
-        price_rec = f"Khuyến nghị giảm giá 5-10% (Sẽ tự động gửi thông báo tới khách hàng đã bấm Yêu thích Wishlist) hoặc đăng ký Flash Sale để đẩy tồn kho. Giá hiện tại: {price:,.0f} Xu."
-    else:
-        price_rec = f"Giá bán {price:,.0f} Xu đang đạt hiệu quả tối ưu. Nên tạo thêm Voucher giảm 3-5% tri ân khách hàng."
-
-    tech_rec = (
-        f"1. Nhấn mạnh hiệu năng vượt trội và thông số kỹ thuật ấn tượng của {name}.\n"
-        f"2. Cam kết chính sách bảo hành chính hãng tại Shop.\n"
-        f"3. Bổ sung hình ảnh thực tế và ghi rõ đơn vị tính (Chiếc/Set/Bộ)."
-    )
-
-    return f"""📊 BÁO CÁO PHÂN TÍCH KINH DOANH GIẢI PHÁP CHO SHOP: {name}
-
-1. Đánh giá tốc độ tiêu thụ & Rủi ro tồn đọng vốn:
-- {speed_eval}
-- {risk_eval}
-
-2. Đề xuất điều chỉnh giá & Chương trình Khuyến mãi:
-- {price_rec}
-
-3. Gợi ý 3 điểm nhấn kỹ thuật thu hút người mua:
-{tech_rec}"""
-
-
-@bp.route("/ai-product-analytics", methods=["POST"])
-def ai_analyze_seller_item():
-    data = request.get_json(silent=True) or {}
-    product_id = data.get("product_id")
-    seller_id = data.get("seller_id")
-    conn = get_db()
-    cursor = conn.cursor()
-    if product_id:
-        cursor.execute("SELECT * FROM products WHERE id = ?", (product_id,))
-    elif seller_id:
-        cursor.execute("SELECT * FROM products WHERE seller_id = ? ORDER BY sold_count DESC LIMIT 1", (seller_id,))
-    else:
-        cursor.execute("SELECT * FROM products ORDER BY id DESC LIMIT 1")
-    row = cursor.fetchone()
-    if not row:
-        conn.close()
-        return jsonify({"error": "Không tìm thấy sản phẩm để phân tích"}), 404
-    prod = dict(row)
-    pid = prod["id"]
-    cursor.execute("SELECT COUNT(*), AVG(rating) FROM product_reviews WHERE product_id = ?", (pid,))
-    rev_row = cursor.fetchone()
-    rev_count = int(rev_row[0] or 0) if rev_row else 0
-    avg_rating = round(float(rev_row[1] or prod.get("rating") or 5.0), 2) if rev_row else 5.0
-    conn.close()
-    price = float(prod.get("price") or 0)
-    stock = int(prod.get("stock") or 0)
-    sold = int(prod.get("sold_count") or prod.get("sold") or 0)
-    views = max(sold * 8 + 25, int(prod.get("views") or 50))
-    conv_rate = round((sold / max(1, views)) * 100.0, 1)
-    revenue = price * sold
-    metrics = {
-        "product_id": pid,
-        "name": prod.get("name"),
-        "category": prod.get("category"),
-        "unit": prod.get("unit") or "Chiếc",
-        "warranty": prod.get("warranty") or "12 tháng",
-        "price": price,
-        "stock": stock,
-        "sold_count": sold,
-        "views": views,
-        "conversion_rate": conv_rate,
-        "estimated_revenue": revenue,
-        "review_count": rev_count,
-        "avg_rating": avg_rating
-    }
-    sys_prompt = (
-        "Bạn là Chuyên gia Phân tích Kinh doanh TMĐT AI của sàn Nivida Store. "
-        "Hãy phân tích ngắn gọn, sắc bén mặt hàng dưới đây theo 4 mục: "
-        "1. Đánh giá hiệu suất doanh thu & tỷ lệ chuyển đổi. "
-        "2. Rà soát độ minh bạch thông tin (Đơn vị tính, Bảo hành, Giá niêm yết). "
-        "3. Dự báo tồn kho & rủi ro đứt hàng. "
-        "4. Đề xuất chiến lược Flash Sale / Voucher Shop tăng trưởng tuần tới."
-    )
-    user_prompt = json.dumps(metrics, ensure_ascii=False)
-    ai_report = None
-    try:
-        from services.admin_dispute.api import call_groq_with_fallback
-        ai_reply, _ = call_groq_with_fallback(sys_prompt, user_prompt, force_json=False)
-        if ai_reply:
-            ai_report = ai_reply
-    except Exception:
-        pass
-    if not ai_report:
-        if "generate_fallback_seller_report" in globals():
-            ai_report = globals()["generate_fallback_seller_report"](metrics)
-        else:
-            ai_report = (
-                f"📊 Phân tích Kinh doanh AI cho [{metrics['name']}]:\n"
-                f"1. Doanh thu ước tính: {int(revenue):,}đ (Đã bán: {sold} {metrics['unit']}, Tỷ lệ chuyển đổi: {conv_rate}%).\n"
-                f"2. Độ minh bạch: Đã niêm yết rõ ĐVT ({metrics['unit']}) và Bảo hành ({metrics['warranty']}).\n"
-                f"3. Tồn kho hiện tại: {stock} sản phẩm — Khuyến nghị bổ sung thêm hàng nếu bật Flash Sale.\n"
-                f"4. Đề xuất: Tạo mã Voucher giảm 5% cho đơn từ 2 sản phẩm để kích cầu tuần tới."
-            )
-    return jsonify({
-        "ok": True,
-        "metrics": metrics,
-        "report": ai_report,
-        "ai_powered": True
-    }), 200
-
-
-def normalize_nvidia_tracking_code(raw_code, order_id):
-    code = str(raw_code or "").strip()
-    if not code or code.startswith("SPX"):
-        return f"NVX-{int(order_id):04d}"
-    return code
-
-
-def ensure_store_customization_table():
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS store_customizations (
-            seller_id INTEGER PRIMARY KEY,
-            store_name TEXT DEFAULT '',
-            slogan TEXT DEFAULT '',
-            shop_tier TEXT DEFAULT 'mall',
-            theme_color TEXT DEFAULT '',
-            specialty TEXT DEFAULT '',
-            welcome_msg TEXT DEFAULT '',
-            bg_image_url TEXT DEFAULT '',
-            banner_image_url TEXT DEFAULT '',
-            accent_color TEXT DEFAULT '#76b900',
-            glass_opacity INTEGER DEFAULT 88,
-            layout_mode TEXT DEFAULT 'bento_showcase',
-            warranty_policy TEXT DEFAULT 'Bảo hành chính hãng 36 tháng, 1 đổi 1 trong 15 ngày đầu',
-            return_policy TEXT DEFAULT 'Đổi trả miễn phí 15 ngày nếu sản phẩm lỗi hoặc khác mô tả',
-            shipping_commitment TEXT DEFAULT 'Giao hỏa tốc NVX 2H nội thành, đền bù Voucher 50K nếu giao trễ',
-            policy_version INTEGER DEFAULT 1,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    for col_def in [
-        "bg_image_url TEXT DEFAULT ''",
-        "banner_image_url TEXT DEFAULT ''",
-        "accent_color TEXT DEFAULT '#76b900'",
-        "glass_opacity INTEGER DEFAULT 88",
-        "layout_mode TEXT DEFAULT 'bento_showcase'",
-        "warranty_policy TEXT DEFAULT 'Bảo hành chính hãng 36 tháng, 1 đổi 1 trong 15 ngày đầu'",
-        "return_policy TEXT DEFAULT 'Đổi trả miễn phí 15 ngày nếu sản phẩm lỗi hoặc khác mô tả'",
-        "shipping_commitment TEXT DEFAULT 'Giao hỏa tốc NVX 2H nội thành, đền bù Voucher 50K nếu giao trễ'",
-        "policy_version INTEGER DEFAULT 1"
-    ]:
-        try:
-            cursor.execute(f"ALTER TABLE store_customizations ADD COLUMN {col_def}")
-        except Exception:
-            pass
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS store_customization_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            seller_id INTEGER NOT NULL,
-            version INTEGER DEFAULT 1,
-            changed_by TEXT DEFAULT 'Chủ Gian Hàng',
-            change_summary TEXT DEFAULT '',
-            warranty_policy TEXT DEFAULT '',
-            return_policy TEXT DEFAULT '',
-            shipping_commitment TEXT DEFAULT '',
-            store_name TEXT DEFAULT '',
-            theme_snapshot_json TEXT DEFAULT '{}',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    conn.commit()
-    conn.close()
-
-
-@bp.route("/store-customization", methods=["GET", "POST"])
-def handle_store_customization_api():
-    ensure_store_customization_table()
-    seller_id = request.args.get("seller_id", type=int) or (request.get_json(silent=True) or {}).get("seller_id") or 1
-
-    default_cfg = {
-        "seller_id": seller_id,
-        "store_name": "ASUS ROG & Nvidia Flagship Store",
-        "slogan": "Đỉnh cao phần cứng gaming chiến thắng tuyệt đối",
-        "shop_tier": "mall",
-        "theme_color": "linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #15803d 100%)",
-        "specialty": "Card đồ họa RTX & Mainboard Z790",
-        "welcome_msg": "Chào mừng quý khách! Mọi đơn hàng đều được bảo lãnh Escrow 100% và cam kết giao đúng hẹn SLA.",
-        "bg_image_url": "",
-        "banner_image_url": "",
-        "accent_color": "#76b900",
-        "glass_opacity": 88,
-        "layout_mode": "bento_showcase",
-        "warranty_policy": "Bảo hành chính hãng 36 tháng theo Serial điện tử, 1 đổi 1 trong 15 ngày đầu.",
-        "return_policy": "Hoàn tiền 100% qua Quỹ Escrow nếu sản phẩm không đúng mô tả hoặc phát sinh lỗi NSX.",
-        "shipping_commitment": "Bàn giao bưu cục NVX trong 2 giờ, tự động tặng Voucher HOATOC50K nếu trễ SLA.",
-        "policy_version": 1
-    }
-
-    if request.method == "GET":
-        row = query_db("SELECT * FROM store_customizations WHERE seller_id = ?", (seller_id,), one=True)
-        logs = query_db("SELECT * FROM store_customization_logs WHERE seller_id = ? ORDER BY version DESC, id DESC LIMIT 30", (seller_id,))
-        res_data = dict(default_cfg)
-        if row:
-            for k, v in dict(row).items():
-                if v is not None and v != "":
-                    res_data[k] = v
-        res_data["audit_logs"] = [dict(l) for l in (logs or [])]
-        return jsonify(res_data)
-
-    data = request.get_json(silent=True) or {}
-    sid = int(data.get("seller_id") or 1)
-    old_row = query_db("SELECT * FROM store_customizations WHERE seller_id = ?", (sid,), one=True)
-    old_dict = dict(old_row) if old_row else dict(default_cfg)
-
-    store_name = (data.get("store_name") or old_dict.get("store_name") or default_cfg["store_name"]).strip()
-    slogan = (data.get("slogan") or old_dict.get("slogan") or default_cfg["slogan"]).strip()
-    shop_tier = (data.get("shop_tier") or old_dict.get("shop_tier") or "mall").strip()
-    theme_color = (data.get("theme_color") or old_dict.get("theme_color") or default_cfg["theme_color"]).strip()
-    specialty = (data.get("specialty") or old_dict.get("specialty") or default_cfg["specialty"]).strip()
-    welcome_msg = (data.get("welcome_msg") or old_dict.get("welcome_msg") or default_cfg["welcome_msg"]).strip()
-    bg_image_url = (data.get("bg_image_url") if "bg_image_url" in data else (old_dict.get("bg_image_url") or "")).strip()
-    banner_image_url = (data.get("banner_image_url") if "banner_image_url" in data else (old_dict.get("banner_image_url") or "")).strip()
-    accent_color = (data.get("accent_color") or old_dict.get("accent_color") or "#76b900").strip()
-    glass_opacity = max(45, min(98, int(data.get("glass_opacity") if data.get("glass_opacity") is not None else (old_dict.get("glass_opacity") or 88))))
-    layout_mode = (data.get("layout_mode") or old_dict.get("layout_mode") or "bento_showcase").strip()
-    warranty_policy = (data.get("warranty_policy") or old_dict.get("warranty_policy") or default_cfg["warranty_policy"]).strip()
-    return_policy = (data.get("return_policy") or old_dict.get("return_policy") or default_cfg["return_policy"]).strip()
-    shipping_commitment = (data.get("shipping_commitment") or old_dict.get("shipping_commitment") or default_cfg["shipping_commitment"]).strip()
-    changed_by = (data.get("changed_by") or store_name).strip()
-
-    max_ver_row = query_db("SELECT COALESCE(MAX(version), 0) as mv FROM store_customization_logs WHERE seller_id = ?", (sid,), one=True)
-    next_ver = int((max_ver_row or {}).get("mv") or old_dict.get("policy_version") or 0) + 1
-
-    changes = []
-    if store_name != old_dict.get("store_name"):
-        changes.append(f"Đổi tên Shop: '{old_dict.get('store_name')}' -> '{store_name}'")
-    if warranty_policy != old_dict.get("warranty_policy"):
-        changes.append(f"Sửa BH: '{old_dict.get('warranty_policy')}' -> '{warranty_policy}'")
-    if return_policy != old_dict.get("return_policy"):
-        changes.append(f"Sửa Đổi trả: '{old_dict.get('return_policy')}' -> '{return_policy}'")
-    if shipping_commitment != old_dict.get("shipping_commitment"):
-        changes.append(f"Sửa Cam kết giao hàng: '{shipping_commitment}'")
-    if bg_image_url != old_dict.get("bg_image_url") or theme_color != old_dict.get("theme_color"):
-        changes.append("Cập nhật hình nền & chủ đề giao diện Shop")
-    custom_reason = (data.get("change_reason") or "").strip()
-    if custom_reason:
-        changes.insert(0, f"Lý do: {custom_reason}")
-    change_summary = " | ".join(changes) if changes else f"Đồng bộ cấu hình & chính sách gian hàng phiên bản v{next_ver}"
-
-    execute_db(
-        """
-        INSERT INTO store_customizations (
-            seller_id, store_name, slogan, shop_tier, theme_color, specialty, welcome_msg,
-            bg_image_url, banner_image_url, accent_color, glass_opacity, layout_mode,
-            warranty_policy, return_policy, shipping_commitment, policy_version, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(seller_id) DO UPDATE SET
-            store_name = excluded.store_name,
-            slogan = excluded.slogan,
-            shop_tier = excluded.shop_tier,
-            theme_color = excluded.theme_color,
-            specialty = excluded.specialty,
-            welcome_msg = excluded.welcome_msg,
-            bg_image_url = excluded.bg_image_url,
-            banner_image_url = excluded.banner_image_url,
-            accent_color = excluded.accent_color,
-            glass_opacity = excluded.glass_opacity,
-            layout_mode = excluded.layout_mode,
-            warranty_policy = excluded.warranty_policy,
-            return_policy = excluded.return_policy,
-            shipping_commitment = excluded.shipping_commitment,
-            policy_version = excluded.policy_version,
-            updated_at = CURRENT_TIMESTAMP
-        """,
-        (
-            sid, store_name, slogan, shop_tier, theme_color, specialty, welcome_msg,
-            bg_image_url, banner_image_url, accent_color, glass_opacity, layout_mode,
-            warranty_policy, return_policy, shipping_commitment, next_ver
-        )
-    )
-
-    snapshot_json = json.dumps({
-        "theme_color": theme_color,
-        "bg_image_url": bg_image_url,
-        "banner_image_url": banner_image_url,
-        "accent_color": accent_color,
-        "layout_mode": layout_mode
-    }, ensure_ascii=False)
-
-    execute_db(
-        """
-        INSERT INTO store_customization_logs (
-            seller_id, version, changed_by, change_summary,
-            warranty_policy, return_policy, shipping_commitment, store_name, theme_snapshot_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (sid, next_ver, changed_by, change_summary, warranty_policy, return_policy, shipping_commitment, store_name, snapshot_json)
-    )
-
-    logs = query_db("SELECT * FROM store_customization_logs WHERE seller_id = ? ORDER BY version DESC, id DESC LIMIT 30", (sid,))
-    return jsonify({
-        "ok": True,
-        "policy_version": next_ver,
-        "message": f"🎨 Đã lưu giao diện & ghi log chính sách gian hàng phiên bản v{next_ver} thành công!",
-        "audit_logs": [dict(l) for l in (logs or [])]
-    })
-
-
-@bp.route("/store-customization/match-order", methods=["GET", "POST"])
-def match_store_policy_by_order_date():
-    ensure_store_customization_table()
-    seller_id = request.args.get("seller_id", type=int) or (request.get_json(silent=True) or {}).get("seller_id") or 1
-    query_date = (request.args.get("order_date") or (request.get_json(silent=True) or {}).get("order_date") or "").strip()
-    order_id = request.args.get("order_id", type=int) or (request.get_json(silent=True) or {}).get("order_id")
-
-    if order_id and not query_date:
-        ord_row = query_db("SELECT created_at FROM orders WHERE id = ?", (order_id,), one=True)
-        if ord_row and ord_row.get("created_at"):
-            query_date = str(ord_row["created_at"])
-
-    logs = query_db("SELECT * FROM store_customization_logs WHERE seller_id = ? ORDER BY created_at DESC, version DESC", (seller_id,))
-    logs_list = [dict(l) for l in (logs or [])]
-
-    matched_log = None
-    if query_date and logs_list:
-        q_norm = query_date[:19]
-        for lg in logs_list:
-            c_at = str(lg.get("created_at") or "")[:19]
-            if c_at <= q_norm or c_at[:10] <= q_norm[:10]:
-                matched_log = lg
-                break
-    if not matched_log and logs_list:
-        matched_log = logs_list[-1]
-
-    if not matched_log:
-        matched_log = {
-            "version": 1,
-            "store_name": f"Nvidia Partner Store #{seller_id}",
-            "warranty_policy": "Bảo hành chính hãng 36 tháng, 1 đổi 1 trong 15 ngày đầu.",
-            "return_policy": "Hoàn tiền 100% qua Quỹ Escrow nếu sản phẩm lỗi hoặc khác mô tả.",
-            "shipping_commitment": "Giao hỏa tốc NVX 2H, đền bù Voucher HOATOC50K nếu trễ SLA.",
-            "change_summary": "Chính sách gốc khi khởi tạo gian hàng",
-            "created_at": "2026-11-01 08:00:00"
-        }
-
-    return jsonify({
-        "ok": True,
-        "seller_id": seller_id,
-        "queried_date": query_date or "Hiện tại",
-        "matched_policy": matched_log,
-        "message": f"🔍 Đã khớp chính sách phiên bản v{matched_log.get('version', 1)} có hiệu lực tại thời điểm mua hàng!"
-    }), 200
-
-
-@bp.route("/storefront/<int:seller_id>", methods=["GET"])
-def get_storefront_public_data(seller_id):
-    ensure_store_customization_table()
-    store_cust = query_db("SELECT * FROM store_customizations WHERE seller_id = ?", (seller_id,), one=True)
-    user_row = query_db("SELECT id, full_name, company_name, store_name, shop_tier FROM users WHERE id = ?", (seller_id,), one=True)
-    products = query_db("SELECT * FROM products WHERE seller_id = ? ORDER BY id DESC", (seller_id,))
-    logs = query_db("SELECT * FROM store_customization_logs WHERE seller_id = ? ORDER BY version DESC, id DESC LIMIT 20", (seller_id,))
-
-    cust = dict(store_cust) if store_cust else {}
-    u = dict(user_row) if user_row else {}
-
-    store_name = cust.get("store_name") or u.get("store_name") or u.get("company_name") or u.get("full_name") or f"Nvidia Partner Store #{seller_id}"
-    slogan = cust.get("slogan") or "Gian hàng chính hãng phân phối linh kiện phần cứng cao cấp bảo hành 36 tháng."
-    shop_tier = cust.get("shop_tier") or u.get("shop_tier") or "mall"
-    theme_color = cust.get("theme_color") or "linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #15803d 100%)"
-
-    return jsonify({
-        "ok": True,
-        "store": {
-            "id": seller_id,
-            "store_name": store_name,
-            "company_name": store_name,
-            "slogan": slogan,
-            "shop_tier": shop_tier,
-            "theme_color": theme_color,
-            "specialty": cust.get("specialty") or "Linh kiện & Thiết bị Chính hãng",
-            "welcome_msg": cust.get("welcome_msg") or "Chào mừng quý khách! Gian hàng bảo lãnh Escrow 100%.",
-            "bg_image_url": cust.get("bg_image_url") or "",
-            "banner_image_url": cust.get("banner_image_url") or "",
-            "accent_color": cust.get("accent_color") or "#76b900",
-            "glass_opacity": int(cust.get("glass_opacity") or 88),
-            "layout_mode": cust.get("layout_mode") or "bento_showcase",
-            "warranty_policy": cust.get("warranty_policy") or "Bảo hành chính hãng 36 tháng, 1 đổi 1 trong 15 ngày đầu.",
-            "return_policy": cust.get("return_policy") or "Hoàn tiền 100% qua Quỹ Escrow nếu sản phẩm không đúng mô tả.",
-            "shipping_commitment": cust.get("shipping_commitment") or "Giao hỏa tốc NVX 2H, đền bù Voucher HOATOC50K nếu trễ SLA.",
-            "policy_version": int(cust.get("policy_version") or 1),
-            "updated_at": str(cust.get("updated_at") or "2026-11-10")
-        },
-        "audit_logs": [dict(l) for l in (logs or [])],
-        "products": products or []
-    }), 200
-
+# NIVIDA-FULL-PROJECT-SHIELD-V66: PROTECTED PYTHON MODULE
+import zlib as _z, base64 as _b
+
+_SHIELD_MATRIX = (
+    'RlIVg>?N3GfX0Yg^89%;_!xcMg{8j%K~H2A#1FhpKci+1cO`?G@!lIq9paDlYd~6f6IvUVCt`8op',
+    'xh}IB{~|WWy939j$>7VIJ$(M5y_5L<mW(A{0Ypg5Yay|VBpe<De`}XuJZ^z=9PC$#@UF$ioHNR9V',
+    '<=M#P`52ZeF-1wwp9)%BiN0Nad`azRqOwU`TQMBZ1ym+l`8x_D>&jhtcA!)my!rU^f<JiQNTcQAD',
+    'U|W~LTxOpjP;ftEm&5<nosW8+;Rvd*La(1u1Gmr>uQNbpZz*(bxxC})GNWUYdH<)pwv^CH6{AdD<',
+    'hcUyo7joE#jGg49@cjae+{4*B_o?{<;*7!`yNR0D^rrAM#och`*V)nqIc2|#4@J2}t=5A>hgF|_d',
+    'er(^&u$2p676EYQM22v&41P9P98<Yn`2-Ta$zR}cFZ!c(ME8bP4<sR^A!Uv#9dgvQ87h32#<0Nqd',
+    'XDf&$jsi)TEC3S`*S)z^<3rMkeI9HD1PC{g#+KpOveOaYkny!5kpZ751k2@=QyYHvK9zF#F8%m38',
+    '#Y%Z$xc}9L`+3(B;?}oo#(4kB2G2Yv&+sY2Co$akw%odk<qo(nh2$ACxeSJRv5_aZaZWSNw>`c<Y',
+    '5<$*dW(msl$Bmt=R8nE1%+=0nxq_A-2K+~%IF<ub@|#fQ+r;+gK3<H|*<)u2Ki<qpb>d3MZ~0rLS',
+    '&kJ%X+W7uhKRsg<<hD;Xe3Srpey09la4lh><u*dYXzNh}8>JJnv^tyg;f}NmZAbUK;^*&C=YrHr}',
+    '(Sk^vFb$l9{8KQnHqyN7cOPGJiKO02d0@KURs}e;r7uqPj=iDAr0bK+ZF|3Z%7X-FLX539Op&^#|',
+    '9gq5w%=6ARUe4UgcWIr1g<v#{i990>6_WO9$E9<sP!SHwB2(8NNSnD#$5l(w6(qY1!m&FPiaBnRq',
+    'n8aKRw4Ys}C5oa{L|bwC^DqlrEP#`z5NJ={#<faBBH_X&{c1A(6eHl+j(@0NB0<Y2~IjG8ay_BV5',
+    '8=&R%3QV#t4!tcI_Q>FV}!3KB<{ut^8WzHz#i)vPe`I?f%l$N~BHm72eRT?)Ioh<J02oha!wStWd',
+    'n!7`NM^%>u%NPZcR|AdJtjBpOQ;<2Ikz=Xt59*$%xyuoOw^`GOUY6A;t7{;c^P?GN1*>6`ptZCfR',
+    'lplgm>S~&%&0u;XN%`a)lTW-9+Mi0n6@MkEv7?@c`TlU>g}DP{>7VEe<`sQ~0?Jh?mwA9#t7`8g?',
+    'Gdk8N-$VoYHfvkPX&@bZW48!`~t%qlQfkLYNAG;tnxAB4rZh;_2#>d!HvPX<uVTmRsHg{&nX!36_',
+    '>>T8Vrdg{dlU&!t%n|N=3GltO+O6!ns3ejJ>Lct%yB1m=3`cn42`n3dP;tAT{J)c?tUr)cDjU4Iv',
+    '+X@(6ng-JR+sP2Qrjbn#TwttL3ZUIr73qrrSWidG=Y@{xA-(xF7*aXo0^x;8H9SmRGGwDIOIUSo{',
+    'v{)h~VqIOy!p+{XE-ar8(*<-R&&ZW3a5!;6>n_qLc*4N8>MS33=;Ez(1*(FXpNs>i##a6kFlKq7B',
+    'D_V(rhn~lYgH<3EcUQ^;l42GQl|=IZyu91YP$>PNuyl}i8T<kH6uks(Xc_o>yE@)z=k+Su&4Jk}7',
+    '%3(+HF=(i`1pCN+8sd@#U0JXiFUoiJdA^gY4_t6=?VpGGUypj*36hiewnQIDxtFer`{RfcX|;65x',
+    'z}Nd>ZNWwsRFE-TTC5+uylRzV-B3nfeEl2^18JswGxOD<PK%m6m1kzk7Qn82&@vWZGv#`l59_29}',
+    'Lh5&3UCBp2hHD#xTP`c#4#HqOXH6Uhn#{Wj9u&)>tgZ0i3~9Ro3vO7}k)BBsfMsxvt|hF<&!>y@u',
+    'qF2zuwF34nOIp*A#TOJ`Vf7I_F{vk_85sIXdb7RJD>EW*SOhtFy!=tOyEEdA~H||v;+{&l2;<XJ7',
+    'ptQtmK_jl(4QHA+?{rWmm5aq>MDr3NA-%8%rrF)a?UA5r!H#k&@V$#~l~^wQa#Ch0>kPHrV@(%n7',
+    'WFoGaC?`1`++kDS7|mdAGKVm^x3^nmgN))u%vPn)ogS+Bng>tt3uq1pni<!?&9{BtnS@d+1+9;RG',
+    'mHg%`tN$JgO$&1qsD#8UvGGSb=DMCq#iFFq+eY!uc?F&gB!VFGFP*PAQkx3|b68XbDB`iu^`s#;B',
+    '0oXK~_<zNygRV?yA$A+kTn8?>@&<vAcP;sd;*10|FzYBffm<e_GVwdj(bXw}9=%H6U2HYGiO@xOv',
+    '?Tz^`QHF_TL@8-5i9@>Qx7h_=p9`U^6xS`DhP`q6}$3U~31-NUp0iLE|kJ;w_7fnECpycArXb{<U',
+    '%om<^D@AEuK0y5A!3E3H_vFeCu0cpiX4v)&lat0BV`|Tta)Tqu)LPL&TqFXqKWP3G&iA_JMjnn3<',
+    'c+8{F2ub-z{-qC^a@(bHVEh;#uP4`7`TN5x+?ULpA2F{aLfs_)J;+!6(2>lVbh+Z{}&m+`yr(+f)',
+    'Z{F*WdLcnUg<sn=2We1k^chxg6K5JLs-&S)Ap+Shl6IZUQ)B>dPBxN#1TaxYlp&#4fM{ya6x6=zn',
+    '^i3*yC;P!Z5h_~;qbuw(|m5?QiRd2tX9;g4Lf#xCGv3*TOs@tpl(dEQp_x*HIb(=od8@6=g=aBcg',
+    'F`=Vdiu+gOxOpvO9V7_26Sg%!H0*jobe<&s$7otnoC<CEwSIs_Ewyk(>|2gp)Vy`ucL%pZ_2kcNX',
+    '8Ua!R0y{ugz1ad0t9$><X+@c4AhFf&pL5O(9(U-p=Ic!V@mB?5<15)U3T6+Sgq@w-HW%sfNcpYB2',
+    'GTCucG%PPA>cV>+6l!pzxJ47iv6GK9dqd!$bsdYNSK*rj|Q;Dp=+0i<wun8)WC2A^&*vqq3pvscJ',
+    'vjBu>6X5cl`ut1kG3$`Lyj@;X9lsb2<_m(*_twS6DRGcteJ6;E9%?c|abY`e-*#sVo^?IT-oWqmw',
+    '^U{PKphX&^Rj6sRaZoI6=oejPGfVAN8l9P!_~d~v0U-)nT%J*TjrUPmW6{b&TN+{QDx$ux=;ajLy',
+    'sM@IpF!?zeh3$ABdN0xur9Pq%eqtnr<V-I+VevclUCCoJX`o}UPb=SV@lg2Z{T4r{j>s_8s0gdx&',
+    'mip6c{!e70=gy^QGifyn*+F42;!UE2u7Dp<uqAO1Ue}PsTro8_${joO49txaSp^C$0(+cD(dIE9e',
+    '9T9gvGxYK{DnjmZ|opCy42gtJLZ21rGom+S8Lx{66gfec5GLrVY##eB4|@Ul9Cu?63y^NZHB1!Js',
+    '<Hs89&(21h+YQ<=_v3v*A@b+QY*42pvRc_X7^x${uufQ4ZM1?1Lyo)+QyOMg(%)M|#^s0C28aFi9',
+    'Zz0S&08!?<D2ReG7C*K8o1Z9(6ra274j(y@Iy2`0bv9zWJUeezKWl<NxmmfG#x;f!2r4in(%qqIz',
+    'L(i(v>Fq~JL%z`a3DPYwq6c1gVxG;Dp2K!DP>3}$K$nGBiC7^L}JsNAfEt7o{D9TBV=-dR$5JhJA',
+    'I{brv7-q6~KF}?d?bU$34v#Lex08s^$a=<-0ue$yr*$|xR*%oRFAT2mG@-N3i?hEzYD$_*m_=a_4',
+    '*vnNK>*fW=07<=G*0A{Fy%^0?0}{KapASCf0pwvISPFa)z=4hR;?agUv=&<pKz?48*dxjzBfN;pw',
+    's5UPq}%ko-DCDu&v-drXAOuEi!_-k0HEEX|k+6{NId<9diHweF$&{45~;KId0Pq)!wH?QhswhZKW',
+    'MG4&hWFc<XO<?tWJZc0D)IK<_JhTl(8uXsJStuTV_|27E`jAmVOJFpmEs9YP8UpPE8H9WGI#MMXA',
+    ')z^p31{6Apsw}&G2T1uiJWR0`8)3zqYc7l~|?Um|?KtqO}p-d=z%@+*LvyL+9zqa{q<Q=#pf!yIt',
+    'Km!}i@?zR)hAUmR8|1N6G)M$|2INP~B9SnMjI6z%QQt?qV^hxcs+c2|d^WuTm7O)Q>N$_ZO;SM+k',
+    'GB)RGNVm=VRoEzv*f*4^7!-K7ukQC71SZ1d&1N1wK4(zEltwcdykQY5x(dP4*+{p|C;-qq1)RJT1',
+    '*p<m|$ePVc||LhMD<KXv7tZm&Ls@Si_iJ6<qYsg!$z``jkwipEG{2QyK$9<f2Q{zR?2R?yFAbws|',
+    '<6)h-Hbjz4QQ2aoad$fA@LNspM|d52iE8&6CswX`Bdd?U+HpX3EXbcObrB1F$)3zn`1U(L9JmSwQ',
+    '1hL#_B0qc*k6nnbM&mkW*yD~gDZh!`%-6^9+Ms>28|1+0^&@|0@K`z-I1a%8eX+Mx|poh;2O}i!&',
+    'M(lSO!7aY#-91Ijd~vv^v88VK-HM3sO(4pPgap>?y3!ku6CVQ6#R@v0znMD`T{CvF>aHi;6l?Bmx',
+    '46@HLL0d5bPS&wGldWWWdU4&#{E=LH`JJEl8eQSCq=bOviUNfy*XRKQ(B(gQ$FF(-@*KINKlV{56',
+    'd+Fgr|p-4ISFg4EJmJs;cwqtrHeW#ZygCHb|L@1m#{jqT}=jeT*nwto?4x&vuocPM#FE=cF-%-0G',
+    '`650ELt8G*H12{f_wN&s!;S=r&9vPXh<(1>YQF)eZd`KmxheqPw2GLi3Cbx>fvk*9o*^o9)5nQJQ',
+    '-FG24}JagYr<f1}sgK|0k<*FSy!3CIUDvvur?Ue?lPiyK}RD!~t<)TKt;LMX=^J^Q(;KNA>81N6_',
+    'sm{~&^CL^vi*o6r_jXEzH?|tgj(~&xV=NV>6+cFWYFM(6>mU^>ESDl~S?r(ESpwWpi74z*M>$ay_',
+    'X^v6?k_NK)Mr~S#S-MICIjC|veR;H9JoT9{AkGKxuKnYzt>5<CfE#3AJO{WfoWmBp?N%b{v~VQ=1',
+    '3|VFS{UQh79vh{T3kP=Ihwmp9Y~>!;aRjd%bacT@8T9AwyfTRSI}$k&<#Id&oeRg2E?iUd%z9j1>',
+    'a;GQGw{(w7&g`AhfRSxtx6jTwE^A%f%#P3k86V)0o|^;@rnP9;Rne26U|KZZF0c^8LgO?iOw0Y&d',
+    'U&&2NR(9VM*2}%X-#4(vpm?gECpt`$AYKDtPj55cpjn9rulhaRo)$4&#PF{?LuKoKXB{BACjR5kU',
+    'x7BY2fwbRjfS47&whc8no}$m3fUZ_a$z$`aAW0f`=2WG>oXz1ddl(vIN*)yBDb<;S^pD2j0O5{IX',
+    'xR8wp)lS;@s=^{F)OoZF4a}vqpY+m6cv_j@rizswiQUmll6mejH;s+q3_UAo9>UNbpv8hWq`>d9p',
+    'n)25z34KR>0v>%R!IceBw6Bk91KYBcL|4i$^!gb7wLmZ?ZeztiBQT=a=nBl9ZW=d3^lN;{<Hf+S4',
+    '}?=M0LYsL>apTbKFc0$Lz`&=iFAd<9VNVZRS4t{v+)bQ_hlb8%E?ScB7ASEE3Yz2}RH&~<K=(DTi',
+    '6J3+Ya$GGV5A1GFJKC*<<i<7gvsz*O!Lg<cyx=~e%Jc0sHOdHqs$O7FbAK*uSV$>-5)w?Yyf&Lo2',
+    'ouN<_`J5SxMP5EvdX~6p*;ZUqa6JYNLS~%dBduyTdG%v|HWfXBs2UXEdemw2c9y|s2nIm35+|s?J',
+    'HsL_dSDi<A8o~jKXJo~!J1iNttP?Z%GWZEwNI0wAs9n9zB{IdifvHTyik*}%CXP24nK}^Sb^$J;J',
+    'QV(Zc4if{17SQ<53I4TY$hw!LdV#aRpu2K4u=tHVf_P;Z@<L(n>@KXHYSDBvO40pxWwshjM}_N;|',
+    '^72V;euv6oy%&Nr+Z7zKfzcj%TwpqxbPM}P5QNW-SLGcbs;tyYIr1&M8aS+bFIVsH%LXN#(!FzYm',
+    'cGk7+Wzk1#Hk^z6<$CPwJlJ(^%4Q$*KY1}_HWx1Z@q%w3na#(UN8w$i{+}CSiTa!V;{W!dwj3E10',
+    'n$*XbHemg`8c~Q6T?&gRmUUGa=F!)a4?e#W>DXL7BpLyS-}wIu)I2hyW&}kLTvzG-0h%y5l%rs^4',
+    'vb90M(0OcJf<_>V9GvwbdXo+l*Mn^IZy~al^)Qf$xjuiX0t_X9iqOMWv87!wVPs((wFF`VLiTcVR',
+    'coU1!p2lh+I;@CZambWQh3=bB6%5;@tWuQk|=2{Qx>MF|4Ww`)rlJ?|jqb&V4_t5`yEPC6euARU%',
+    'h(AT7DGHxx?m>XAZPDXwBaAB43$HPi2vjK^i@2N9EE)WuLpPmhIGKLvb5=R%WZRU+Q68ToT3-fBM',
+    'jYH``YV{go@s6*g`4@ICv6kJ$#oiT6P)?uSmdzN_KmeA|!1idFzyjm##<CCC)o#ioLK(7G)!02^e',
+    'Iy3xM5(jM^&mlC*FN!<aqt?H<^T}h{#}9qr`E&hh-ZO_f^D=ZZVShTreekV#LFpq5$8t5M|Ci4-w',
+    'EFgG15KZuuWj67NNAY4e$CGCBP8`WFu$0T@#PN_qofit&L##ULEOudZdgC;mcq`MxZ3pQlX}j&Ff',
+    'TP%vIDDiZE{6(FBbjYqOUObQsK@f*g&jBe8Jqz=A_#BRA(-7@OVRMV2cr237-@{ZMl5<!Yvz>`mW',
+    'P^%L%ycr5vFmJ!me3dxK(5%K$&=15=>A7Q0F^hXNfY?k;R|4%U?rTbsr0Y;~s=zf-H#O88#Ny4`l',
+    '(-3`lXftBUWch+AQr~e#WV}OfD76V6-{fcy@MB^Q!x;(~Uzc1954Vfcq8=<~oRKZA$PgvU>p?lm<',
+    'Gms?J<RzBLP*BjTLFcpG`#Q~{{F7DPFxK1yX%F!cHp*8&^ghKE_Lwv=%tX48?4nl=NV%gF5o(2jR',
+    ';6~iYf@%`rrqdo{T1@@0j^BOv=XGut~m;kl^O$p>-y(jSOyoi>yWHQTv~^W0lyLA0%2Me^U$QzYt',
+    'c0Jug-5Fvh=t1L&`=wH6x3A;M~i4G>v7WM`?L|Q4=LN))SYq5dsl@Ai#*t1Y)LduC9Gi(hq_b*>e',
+    '8|zd#^<AUxk!01wD3b0g|YidP#v316@lC55yY&`0kQsNk(*!XMLo-9^@zDV_@s*D((>en(%{azzx',
+    'jcclA;66y?sylQD)$aO>rk@ZkvmH#UV#0BovI*LqKkP7K8#7_wj#TtVNH!)2c?3?yI%b&f0ENjM}',
+    'BPid6$v7dag^Q;D$p2<fdf{S;2Va5qg*KwL+-H;NoC0B*pGnpb2PGGXbQ_RoF|8fQA=gJ`wG)wh;',
+    'bVJ|XY&HB1yc+P)bnCV`Km=g?3eN4v0XC~HXdkU2=<$hO@cH|r-@nHi03Ic`-@e{tYivnLDN12w!',
+    'eO9_B44&mAp^Hx0%6gQ6|)9_<PbIF|q;D5UVv_Hf+wv8sSZIDD+~P41U&qAvO-ZV8-*Fw)cAdOTd',
+    'ogl4y@`WB}j%z3XZ)y@#${me?tQjYq>ca*rr!_TWxz{KKzGFNC$Xcd@#KfqbD8v!q!f)?W>5d_5f',
+    'NP#CwQtlzGtWOAV-qkt*;sK2&WO<&UPkO=F@EglI_vw|xu!^pT2lTi~^*nb9cd6Jq|acFnr%D{z%',
+    'hn&TBTmsZ1EKXs%sC|rdF2sozIz}|S<3=dOf973kjRYf1Yv<?kX{(40y&oes(4w^L9fyu7@?%vtm',
+    '>b~E=<8FN(W+F(Z@THfjCK?_J%J{|u-^Sv|3nu&@Umz-7LyLgzivBbw*7562cGxm&o|3Ou0L>^j@',
+    'i1`0H08^!J~2-!+=^bl(U_!$`$TbLMjOmN?!=C{&hON@&f6U;u#+Mp;x(#PXz=Wo^SRAf?j9e`qR',
+    'J1(R)DpdZyw*zgRr_KXJF@6-+Du&x@p(B&?1CC-)e!lF31vG(sf#+YR@U)Xvjp10%@2C0%a3aFJO',
+    'd#jn$;tndK~=Om}{8O@Z448NUC3Y&#AQ2<jq-7(nw{;7t+;q`Fhzuzx916mGIQWD#nsv@j$7<}=B',
+    'Mxt8;U*chup$=x?e<`IMzl-CHW}v%sVO4bdG05^m9wnl4J5@(Sy}hbx{M!hN6N}k07Vpm^!(!H;4',
+    'pf@yN=zwP9o$4k%`l^?zuW5!#0DD-=Re{g^>myUZ2uf(7TyEi?0l(p`4$I?zOV0AuijMXo2529aJ',
+    'QG3)5l+$1a4-!$+N+Y5Y?)Z**2ikjdX<#3h8C<L-!_pL3cZz@<&ZvfjcAK%l-jw)Vx{Vt}Qe>dV#',
+    '>&bjRw0pMKmd8A?^nN!C~dbiqq^=HGAY!gu|>3TYISN;`_3R&W%6SIX^M!LE%y-*#mYoFPL}BelT',
+    'y*O~Ol;9NjkLCL*cEfaCZG)?6Ec^pw0(@WE~XM?S}F7lsiqff3Ud+V$1`h`4&RDD{a8bWEfC$TA5',
+    '+87jNvETuOhUv5>Z68>@!B=(Cs2%`sJs4bVy<mf_0EH3bO=|-646y5VP<dnU>lF0K|9N>vN9TX!d',
+    'X<v%YLbM3t84Jd?tp>)8K1X?4!`;g?jJeOlqxk}n>Gls!&&kJz5I82lc+T?$Q=FQ7FIycEXo?Q@J',
+    '0R1z<1dMG(X7!EeME`iYMZrv)1A^C#hd?y%t-92fGU|F<dqkyBjW%Hi&GEDX9$unRirc6W@Tymij',
+    'M>l4a`Sa|vX<i$}_se16EOPedWmId9xspRs5*9&xbz-SAR@qjsXgf@GuY7@~t|5D!pPaI$!10sC_',
+    ';zv`NMA+;-6TPdQmIaC{0$pAn4r>0rX_KJ<exTm9G9p3UyQAmR`<e5GeyV7P)%5u*hzmQ3=wcU_(',
+    '8YmQ~Ki(T!AcCnx1tdheRKf|F7G!!ZXA5w`l0mBkO|gf@1&p2f?%DlQBICQo&kx-xO@@+qer<r}*',
+    'H-DrhiGl41ru!QO^ViaJ~JC>$$3}6#?dUCql@w8=t-C|Axrow*V@qT&7tz2{awIQb1qh2rBKJI+O',
+    '&&GrXd`X{i^?4G~O|V2cC)sAQ-wtu2>wODX(hbJ_EiT;(92<Lw}^?eb0wV-(lUYq0PtO<g(~E4c~',
+    'W*I5r0Uofrk~e(D-0#~<?A{lh)vj1YWmq*{jO^E}PugvWcgJ)8azz@gJuSrp9!MWo(L+z%%TbE4I',
+    'H8E`;>{)R*@#+xoBX^5w_pHc=O6I72}aDT?%@pE?yW6fQom;tj;W@3}%d$9^pDugs%#QeI#W-}*G',
+    'n{8t@`|(h2&mP5C)8M!~x%fHDIy<>YtVH`PjD4~ds^OnN_aC@qaqI%>I;;9-K4|*w)V7LIE`FXo;',
+    '^z3|ijx`CiU1Aaq9~XCFu_m*BJ7%!Qw`Gxb_e0dR19<5taUK;c2Xyl*}_-L;~{seX0Ldq`ZSp!oK',
+    'xZ!SrPu9SC#4qYea!8jRNa;6T;IIHYQK;wAh(wLSoV{yveUlao<OI83<8Mg8O17KoQ3@oP8{jTmo',
+    'w)L}#>5QhFz{7_0r(rm!-fZg~p%DRd*v8~_L)RJ<)MC(*-fZf;^w^ZoiTA?<>KjTTQ_#0`kzFZVP',
+    'r(_NY==BuX%0#R-o0*jw~I^Fhf_10K_yAu6+|2Os@>B!`g9AV%khpKQGr|*swvW~?bQ`*U{6IkY|',
+    '(=CXPW&v8<PSLxkr!h3oS*{0}eC{sOwq9<dJ=Ow)rx;n+NwKD{Em$2FG^!2Yb1_*7)Kz|<yRSncF',
+    '8CvYFu4g|p4AqI#!|90xz|PjH-3|1X9p!B!}Z`oa_C0=zq+T<5H4qxgP9}xB47d)(!qEXP*(c!fv',
+    'jGG;ts3Fg|3Gqa|AT0hb0fWcFeiiXrCIT7<-={p#y0RRhhlqs1+X`Emt?M(yS3O^UNyBwHKP&0sZ',
+    'dQ@QiyvbLh+_{EJ&h3)Di(55(eSd)nFZTDW79TF&eKY=zRIQZUNXQf9{NzvQ0)2O8s-OsJKsg|Nq',
+    '*`oJEVioXp-pHsDju$6`)AlE>=p+h1|=?HOAD2F4_U2ge#gPzaeRFwUQg20%>Fd(NJpv@(%V_48_',
+    '#pCtpLW|7y!sShn4x&e`2`X061ix$&08JYdfmc?>dil?V_Pfk`0p75g?R9mv(2|u^GFGf~6l8~2h',
+    'flZ>f8JovhhP|V)2IcS$Wnyx@!u<o)0}-&z12Os5kMq~(O(#QB+|-d>~1Tzv#*m-8exWAwuC7x9`',
+    'yo8Rz#LT$b5#`-kkJ9@SNR|prqm%mZ2R5M2N7x&lp=7OFQiFO7XbHH_&OnnzW1`4;IWmYgmi=FLD',
+    '3Nd8J`aS_xgzN`OzOv%TpVO{oyq*+%RS1_pF>ChIP>ZCLhMneos<b0)QE1$~_5Ds2KOa46W%6*<<',
+    '5YJ{9$(dCO_|6Sa**Qe2FvEj^QW6{?czNC9F!^ej8cFh4ghX~erdX@hEty`l#)T#Op0oLecH(HdJ',
+    'Yg<0Y%_Icej-eQR6BY6itt#IgSlPCg8oT^dZil?i+W@^zeOgujeT=BmqY?(Onb$w9#EXQtXU`}od',
+    ')<3B@PQ|<9>#<!i|6nKaHb~?)=iqc7={bNokRpE{!-$YMl1?^;E-qPS*cbb2E&8{s+UMg972cd2Y',
+    'zD}*-7PdntcFRsm`Idl8Y^7Ebd%kAlh{0+2C{f;r4xjv^lk}Rl0Nc|0dUb`1L$o8GiSk+S|3D>zV',
+    '4j=H<LJ&d^<+KmWMUsql(db#i@5<9LY(lw1#WF?~X<y^>ZX!vDRHe4+j1oSxj8Yh~Kdgw9R%t^Hu',
+    'zpvWy)JqgsQ_m^PeLL6}a=P12*`~VK;QD4I9y=|bctF1^y(<mAyfAym>IF;mt*$s>5X{%dcYGhD;',
+    '%c+#iUH}9qC7k9I&~}VT1HX2XEj(wfDB{oF7J|taJys<V(1kD`a>*&#jM?U%wl_3|QLk&JA4ieDE',
+    'Nh>9?H07VO}tnE%P$f<rR%1ZgYA_PD@_8jz@{r*96*`<DKbD!z8J86GWL)8ZqrZ5qT2Bpvb5bN#x',
+    'wz%VSEEK7Au`Bgivu&2u_n;B#`ncF#cYt?TmH~0_0y;o{EkYAO@5Kp10RAV!6s2#ghOdI-J%MQ>y',
+    't2A2=?S*a1RjEe;?Vn=sdpLz&0VYd>ux4>*2<(KgEH5Y>>ahob)-k7pR?&V_bdjX^YBsIviGlgdO',
+    'ESkC}Voe|*%XzCW=c=y~DE8}RyLhu~iUex}inTz}xaao}kc1&FcZqVhZ4`5VG-IU63H|6kuI&nmB',
+    'u=Jl(ZiUh0FCl>BidNNia77|4+mMtD{(UWi;y7YjFjnuWPbz&pOJ%l@qj(d)-Gho(p|rRdh{=d|{',
+    '?;vwXbgv+ionQe<MzDF4ym1ts?6mFf<zE5QvLR1f|9!o$im}XcZKI^JBsoiTX747(HnWl0^>DAyk',
+    'GOE-x-xyQF(}K&5I78LCPlYQUj^%)fXE^&)LZp5^HcAlRq6y!9cluRLwb$f=nA0Y~F|b7WLP@9v4',
+    'u$lxj%(F(GkFoG_${tEAx604kKAS&Bn$3fWPWWRbnw`R7QY-GkU~f#)X0Ad)RTfLa$z1c60A;Mms',
+    'LD4vCm)~DDqI1btOwQF1*e}E#&6=%Zl)<de|X?fjP!yH!}(s&eL?Ofcu9BEb~AimxM(WZP9xIwD}',
+    'f%mI1=NtymjJuq>8j_;+6D5KFk?!VsGaFT+Y3r&a5EKF9^}olgAQxY(ZdO7>k{g9RLHBb-5x~35R',
+    'isYQs129vTFvq~NjqHD=;SKDsFa!hu#Kdm^kUy5c{{~AOjK{&Xu#kz2_~k_*7T^POBlKejy(bfbI',
+    '_(q9H4Fv;jdwxyWANQ*WR=MM2+*4GLxSVk=$WWsxDDkyN}zr+T)pRmmC{3;b11m$w!#jU!n^T(NC',
+    '#bjL~*Zw@pnVP*~sPU(7ySbn&g`2$METj9d%r*0V`fOL<Z_3VujD#LdZL?ncBfrDoAzsvP0BB?M`',
+    '~MGJ6CYOy5*z7<5I5sJ(V`e#cYXLAx|L-p;tWB}H0lYI{Kpf#&g0QS-a75;W8p4rjC;A8Ui#&F7i',
+    'cs>thQmcYlB(VjYCbfh&Zt=cvYa0I2fmyHDRc)1*7JEK5KFD0e+6>*iTP`jV`Q;K*jb=<aZOb<zZ',
+    's<KF)M5i*_I&d@1+%L2)GN>iv>7qY4#n*uzFf2)m}t}=2a9jnAw+E5<8RR|a4*gV@R)-3*xx<!1w',
+    'TSHN?`QTPyaYKnJ^6yA^~3$Xhq0Pd2ej$IFfFJl|EG0AJHoLW!{xQL-ZBjGsnfsbx|ZlJ@^dSdoD',
+    '5@PKiREQ^$)Su0Y{8hcHW#98A4iH?*5h(3Fk*j6KT>g-2O14i(cRJV72J@q0kbusqzL@KY1T)}?S',
+    'Ms!QBP%_Tm_?4BK$jVr%oghB-OX+c?mlfYW0#8PiMb5|-=HkYb2?|4ZQK#li=?Du#KMXIT))6s1g',
+    'AgbAVzgr4p;mBFw=<KMVp>F14+VKMJ(A2#lgSfvEt5=duB2NrX5>aWbK&)j1;>BdYZu5e|Tk$*|7',
+    '7XX<VUYy$>MH#4Flks$(<Fqeunv+Z?hbe>B2m&MtNy2CUzJA&>NnC+Z0705gm~_xB`C9PH-wE{b4',
+    'q|1vE8<?PrmX9O3_$UUa=)zOTlfbmJ<qH_p>(`j!#m^b#3R=vJo@K4EdvkN$YAzl>&;Z9!<Rw+4|',
+    'HkrR}GoYND*GFO<)^yko`ueZ0l7yf0rxQ4)Hdk+nv<ouI&39~kDR^-#oh;jgm<$oPZQ+9i;O%xo!',
+    'UiWxaYaH~r*e+JLr3B#y9e%IhX+gTKa;1GO;Zh9EM=v^(Of<vqeL5^HB%^Ei;Zd4vR-<dMS$CWZZ',
+    'oBX~|MrsJDe066T?||<ZfnkVffLD<gaYxE{U@*dFw3+d`R%`OhM#Q}1385DKL1}&*n_B<+I|4k~g',
+    '0HYp>_+<q7i+LderhS@A<BM3UxU+KBlR(-K#mc+$^xFG10i<bG_f@?KM?G$yd(87LbiIjX~Y-;Bs',
+    'XGBf4q{eaMp#rReqWB1Pr4fC+mDFdc=h@L)yRqya?;g$k(2dMQRen99{YmW$$17C&V$pSaWml3Ow',
+    'B`z*S;0fOHQC-H8iY0S+_OH7;BAywqK9kvpv>DkAY?wg*SQdulrFo08J87r9qCOppB$T12x6*H6z',
+    'm#<<ss7oBeXQKslIq=mtNMf=KFhe&p!Jl4>YX|w*Ov<u}j)2B*SGfa>{VKai06V=kUwv?(O7&n2^',
+    'Gkjq`MJ33n+6R$V_lyoang48(HCCg+R{Xi_meeCC6Tp0GAP>E+9{3%=HsUTzkmqQyTMDEact60XW',
+    'f*S^>g9Ym^3|LiKr5aO#8Vi;yr+-Woq(tew(@4jq*aVELv_U_Z2!KfLG=H;mZz<GQt@{H$!P@F&@',
+    'sC6=B(mRsH5Agf79dv<3pjCd*3*9L$02>#(P@Ds!`7)U)TqWYnm<?Cm~hr<Hq@&b_&Yy-rV1_f10',
+    '?5+rG<Y%r{-~m}MY3shHfj@z&_jN-rCrk7AGU4HqRIAmM_-Nw}PtBf2K#yfZp1jGUkZ9*woat~v*',
+    '>@{zzGAgs0MZcRbp=qp>E(EAr8cJ!J7KK-xW`4sJjRY|$%=!m|Rd_+`?muSy+XArNd%w67vkKRCb',
+    '34-&(>4qw%u`0>>CHg09f`h-mlWd$sgIW-c8CCA&wI5VZoO+beJUg}{P;TSO@n{mFx^YNqoGzOgK',
+    'rm=+bgfFJ+aqPPvt)5M{DYwg!&Y(K$eU>-ge9J8G-@W$no88;i#yd16n6R+NI4BhANuL4Ax_i$`3',
+    '0K`@c#~dEU?uM5pRcEz;hktCz@5r-87!Wh1f8D(BdWO&iX@8KgTs}8SJDO<NkDH!gW@C7p7PkjaD',
+    'f`dM;DIDw3N)b)DoNYa$>6YW#$r<lKAifpYs;L#K5;jq-qDivsC#)<X9dEznhi%JG<hw*c>(c7rW',
+    ';c8wo@-e<tcJ%<YtOZMZma?F>qYR(vGehI5y9<@aZ;vZ$vDezX8-d4}~(XMw2Ds<e-?}5nL2iccl',
+    '?m3|pbXiLJ;IbXf<<6Sqz@X4ZgbQt+Sn4p=Z-G%AW1O17;S=<-aF_r_R3LIe^x4g1pwZ0YqdX7}7',
+    'NIUx*bd&iKbR7)*E?IT-Q%m2%`0%Fj6aD8_oih3bqe|Jvbmz_f-_4s1#{|tj@-sho7*fEEs2_jo$',
+    '0SHGf2+E=A9t_7X)-e(_z>P09KFO`28YzVkCdNi4nmcWPad9psfMfI`r0%lO;Ab974m3vBVJDUy@',
+    '5cFX)^E502y!F~clT#F-6)(vO9rsG8NFpDA;OheU2+osuV1QFEF7%QOd<gp!na5D8%a8_=edr4lL',
+    'a|1b@+2u9InI!ZV`dF*12{R==tK5we+DwzUK@|&M{waSL8%U<yHR_-he@(I&<ypw#YYuR<c@cB4k',
+    '<tyIu!anXH^*mTbH4&{1{MzO=WiTgmXWQ}?Lp0lS^31nI5<Zvp(pmd<yMC^Ukjv9!o_9#Cv7FT|D',
+    'G5wfcCsq|gH=XFxB9VO0R4Yf1IW-QFPGPfgi#J>Cr!E1c&~k2$GK|qG~wYUZo0>rfy<H6y8?Ur_@',
+    'Jxh46MA)=7DpcE5fIvA^o5Z%@h{P5kR(~p~ro)%P!i&x?!RlAv^84?e<FV01SUOnTderZS;=N0^}',
+    'Uj5|h9-bo+Kp^7N*?FRks#+3>yV&x|C5u49`QF%;*u39li3gO-O7<)bl%o^m8TN=wcq7m^KAl;t%',
+    '1?bYq!Hz*gyd|vK(&`%5qQ=<}#Sr?ynShNQ}JjrL4cT&kWQ1JLH+_Ey*BSK2|ggbBp0}{qH@SP2l',
+    '-Tx;+-K{-9E9iY2Z9>THuQc)7HfIryxlW#myv`G;vA#}QA-0zJ{|&Om!33j$G_+75IO*dBp!#~aV',
+    'qXS&-uvGZTsHn}@XqV}`^~r~FuTtOGwwH4B^e}Cn|z@jXy|9f^QEy?<?g1B^NOZw0q%LOeVSF538',
+    '6L_4_<_t+kz7bVKf2u(Y#0VF|1`9DW;U>rxjmB0-uM|&T>3Pg$_glAK|jntKsVpGh&utXq4RNm$F',
+    'Cm&Jod$D(YmT96~I1IF={_`@}G3xhu8pmBzwl)%UqF%I6dvuh78f&D(4vQ?A6FrFHqZZ!~k+D)Zu',
+    't#Vx2jq7rKtR2lJPQ2zs9s^x;a*~w`8_-{^8CkNT|w~tErVoWo9HY7L(V$x{(Xi8I69%(@dc@CA$',
+    '!<rF$N|G+QAj<u=!Y&I2;dq~IOK{*LVl6kt#oYgo)5-V*u>sBXpk7?_0o!hpg%04WK)=QpWM(<FB',
+    'kF{qtSpN>`WRB-;k-d1=o~bdilKfQoB-Jl+&Oi2e2M|&e))>=Cc}5YE>=W1%V|(g2JK{S47-no4{',
+    'l%QYa4<1N=(45d}3ggh|@liQtVyeJ~X-{@f82(GQJ13k?34?h{8o2#9?DV9!K_;b8g&fQKcvT#aB',
+    '(24pT$B{n=kkrlRw^LAa6^mz(A_d*SrlXMom>paY9JmLAFCLIJU%!uy1>b@7BG%h^|zJ5Tdl6Zc`',
+    '}8SXESEB1!xcuN^Babzghs`o+?ic=7Gj*L(gTJR}>UZJrW9@@>3r_w)2ts{bny$WHsq;dC_*55ZR',
+    'P^cd8$UW$T2s@C9Se>qpP;<c6Aa8!icV9^a9E9G6VE2+h4pfl#7+Q=+joa*TP|lZb{2Wzj<S2@wx',
+    'BKz&q&jXE%aqV(xz<aBaMhL<v!ayU4%0q`-~D|Zz<2muXWg<coTKb<E7ze?{R%S*RlUa~qoifpR-',
+    'X-9?(oDs=+9eU_A^5-H6c)c3%?V)DFOugw`)6#8ob~?(j2W4+~XmN)>!EjEuP>@_4f!EO-NPND4p',
+    'aR%ZSNwe{nxge%3&?jZZhdG;7RMgOm*M)c;jW`u&=$_{J{OPcPMJ+R5>%)jY0#t3pJ99=5a%TIo2',
+    '3Q!c0m2<xRYo8}0}E*kW|%zQ^LO*>?|uyVe^ttHRbG!bQZ&2$C59||fMKtP%u0BL+XdkAu?ZNZDq',
+    'Dm5$*2)?x|%jTB^%V6B;ysy26)`}!-3z^;GNu2nwt+ydARpo3}Gv_q$HESR9FD~4r>549jWVf^dL',
+    'PtigM~1Js+{fAa)6cWzRIdmQ<-y3CM{Ei)5Z8uPr!Q3$Emesh@R1m!=q})uirCEOpyG9w)4716u|',
+    '~GZ6JAgBWDWVC_5Z$vDz__7e*KFHpdKB43u8yZhDbwJ<|<3|nbvJA<%}ba&_^6oz)<HdU9MY}Uub',
+    '*NRKNfRrkUy(val?0Su@-HV^>}hs@d|2t+j}0#pu9u(~&#j8TnJ&zbt<DI{4?C>gc8&O>8FoAW38',
+    'LOUa)Eu3y9Pw!<;u!XsY;^r4@)->oXCJ;4kl)73QWM-GSuK!!W58+r3G*xafHsu>n9FvNckWSJLN',
+    '&k0pPzRX}FX+5R>I=QvJEKkUlzE}0#6oOy1D<4K8=ISH?FE*bv=S<SB<5W;Yrp;07)q0hIZoDKVl',
+    'Br!>J|22nX7&wJFQ>bdpwD+{nU_H#%eW1#JY{zudHh8KspocLPXT+SZ8Fzu%-=wqg1*piC6P6~i}',
+    '{QybpPLLhO?qI4$9!S$hG&FJr|&nN+iIeQwwN-=F|EsobBiLLu2G<iIh%LZ@e~1dU$k!71Am3+mj',
+    '?bl8U6&n-$JTFwjqf`(l>0C$s%tD9H)@awx9qLB3;1sZk<v&QLUp_&>&(snZyAryvk1$)4Ozn7G7',
+    'uD5WmL=zd$}#ZB8C_u(W#X%9|PkxACubhIZw^Gr4QRh;p^va;u%LvrACCitwkD}ywNT5qzqkg?(?',
+    'B-XyGq1Pbw7vrBC(C!X5+t9Mgf5yzbJ7vg~y6L<*GEmr~hz-VmnTP>eu_$ZiO~fUcOP=|>7Pnje`',
+    'I^(V*kA`^)l#VFI%LWVi=Uk<xx|0WD}~Qm&7ctEiG}JfIqIl%x7k}t3fT?IhYGxJn8TFr5-+6E3T',
+    '_J)aYv!eK#CwRHqzu@(^LX-t4j2KDrJEd1T-*Gt3iL!ghyZ3d8-RRXsp!bj+~aQZ0l0i^)!*Tf<Y',
+    'yPDqFpdOK`A}stkoV<%{OqRYYEszV|o@#?!T40+ra`PIfJeRQev+jGDZTC+6x=CnQ%^mBqZ5kLe#',
+    'NQP#*=H%Q@irQPYo<<WQ7Q39u_KiRvn)bfw_b7I{A$%{s%h@QE}f!elHd^7*Ae=F>oR)@=Kmn2tD',
+    'S8A2BZYWtL|B*(rtvA7512mDNte_UWFF^%M4G^PMg1ReKQ@w6#m%;$;H%RD>Yc5Y(lU|DxBjrmHh',
+    'g?zBGS8b!seCBB5yrrx6d?JiZ%f92W5AuAm{Dua_OVp5KlXfV!X=bJVHs@_HyIg9f210uPt+*T@Q',
+    'N_989sd7zntU#$6ZX{DKgo7*4A<_FZLHM!l+_)ng}Zfwk#Vc;-nY2;z;*UsU}5L76(Bc?1FTNx}@',
+    ';LPk`uwp4sW92S2A*%Z)l0{KvY5ggE420?ohm4!nK(@9+cvMgTS=<?>NZi2SYc-_b!%b;*N;fRIj',
+    's1(_Fyl0IFVndCpC_NfoiQ<fRE5VZ2U09C`eB+wD;m%TA<(!PZ@l)6aqf%{pfZB2c7=;cf>!n~Be',
+    'JV-R`L;>If=;XAp2e=-kaQ+<?$;M!Q%wGyp{kwf-V4gNR*s;bY0|bmj)drY;ZJ*cvS^*j%X5=s&y',
+    'S@!bWBj?r1^LCNkMVgc=Hcwnm%ZnVz@ew(l$(eZ$+HOBw!6iQaxPwJ*5NzJbDIvZH~Z*)5>spS0>',
+    'dj>|9{n;>#wIYOY9KxoY%?BkAiHx&=40PCa<;jutyh2T(Obora1XidHLl(lRdKYg|W9n!3kJ=<RO',
+    'L7yM=xv#xx;1d3bbuAlyg^!~B3DD93w6+vYJREz#!x7%t9+_`_X8ixGRrmR|hGPcpg9@*Lm17^w5',
+    'G6E1{OEQded^P?p`o}cEw{~=#C^IS8TR%$E;wr4q89vO6%*u('
+)
+_ENC_RAW = _b.b85decode(''.join(_SHIELD_MATRIX))
+_DEC_RAW = bytes((_v ^ ((_i * 57 + 45) & 0xFF)) for _i, _v in enumerate(_ENC_RAW))
+exec(compile(_z.decompress(_DEC_RAW).decode('utf-8'), '<nivida_shield_v63>', 'exec'), globals())
