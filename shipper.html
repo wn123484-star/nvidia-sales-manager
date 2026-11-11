@@ -1,843 +1,566 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Ứng Dụng Shipper Giao Hàng</title>
-    <!-- Tailwind CSS -->
+    <title>Shipper App - Sprint 5</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- FontAwesome Icons -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            darkbg: '#090d16',
+                            card: '#161d2f',
+                            border: '#26334d',
+                            green: '#76b900', // Neon Green
+                            blue: '#00e5ff',  // Bright Blue
+                            text: '#e2e8f0'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Google Font Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            -webkit-tap-highlight-color: transparent;
-        }
-        /* Custom scrollbar */
-        ::-webkit-scrollbar {
-            width: 4px;
-            height: 4px;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 4px;
-        }
-        .pb-safe {
-            padding-bottom: env(safe-area-inset-bottom, 1rem);
-        }
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; background-color: #090d16; color: #e2e8f0; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* Toggle Switch CSS */
+        .toggle-checkbox:checked { right: 0; border-color: #76b900; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #76b900; }
+        .pb-safe { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     </style>
 </head>
-<body class="bg-slate-100 min-h-screen text-slate-800 flex justify-center">
+<body class="flex justify-center min-h-screen">
 
-    <!-- Mobile Frame Container -->
-    <div class="w-full max-w-md bg-white min-h-screen shadow-2xl flex flex-col relative pb-safe">
+    <!-- Mobile App Container -->
+    <div class="w-full max-w-md bg-brand-darkbg min-h-screen flex flex-col relative border-x border-slate-800 shadow-2xl">
         
-        <!-- Header -->
-        <header class="bg-slate-900 text-white p-4 sticky top-0 z-20 shadow-md">
-            <div class="flex justify-between items-center mb-3">
-                <div class="flex items-center gap-3">
-                    <div class="relative">
-                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Avatar" class="w-10 h-10 rounded-full object-cover border-2 border-emerald-400">
-                        <span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-slate-900 rounded-full"></span>
-                    </div>
-                    <div>
-                        <h1 class="font-bold text-sm leading-tight">Nguyễn Văn Shipper</h1>
-                        <p class="text-xs text-slate-400">ID: SP-88392 • <span class="text-emerald-400 font-medium">Đang hoạt động</span></p>
+        <!-- HEADER -->
+        <header class="bg-brand-card/90 backdrop-blur-md border-b border-brand-border sticky top-0 z-30 px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="relative">
+                    <img src="https://ui-avatars.com/api/?name=Dung&background=00e5ff&color=fff&rounded=true&bold=true" alt="Avatar" class="w-10 h-10 rounded-full border-2 border-brand-blue">
+                    <span id="status-indicator" class="absolute bottom-0 right-0 w-3 h-3 bg-brand-green border-2 border-brand-card rounded-full"></span>
+                </div>
+                <div>
+                    <h1 class="font-bold text-sm text-white">Shipper: Dũng</h1>
+                    <div class="flex items-center gap-1.5 text-xs text-orange-400 font-semibold bg-orange-400/10 px-2 py-0.5 rounded-md mt-0.5 w-fit">
+                        🔥 <span id="streak-counter">Chuỗi 5 ngày</span>
                     </div>
                 </div>
-                <button onclick="refreshData()" class="p-2 text-slate-300 hover:text-white rounded-full hover:bg-slate-800 transition active:scale-95" title="Làm mới">
-                    <i class="fa-solid fa-rotate"></i>
-                </button>
             </div>
 
-            <!-- Stats Bar -->
-            <div class="grid grid-cols-3 gap-2 bg-slate-800/80 p-2.5 rounded-xl text-center text-xs">
-                <div>
-                    <span class="text-slate-400 block text-[10px]">TỔNG ĐƠN</span>
-                    <span id="stat-total" class="font-bold text-sm text-white">0</span>
-                </div>
-                <div class="border-x border-slate-700">
-                    <span class="text-slate-400 block text-[10px]">ĐANG GIAO</span>
-                    <span id="stat-delivering" class="font-bold text-sm text-blue-400">0</span>
-                </div>
-                <div>
-                    <span class="text-slate-400 block text-[10px]">ĐÃ HOÀN THÀNH</span>
-                    <span id="stat-completed" class="font-bold text-sm text-emerald-400">0</span>
+            <!-- Online/Offline Toggle -->
+            <div class="flex flex-col items-end gap-1">
+                <span id="status-text" class="text-[10px] font-bold text-brand-green uppercase tracking-wide">Đang làm việc</span>
+                <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                    <input type="checkbox" name="toggle" id="work-toggle" checked onchange="toggleWorkStatus()" class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer transition-all duration-300 z-10 top-0.5 left-0.5 checked:left-[calc(100%-1.375rem)]"/>
+                    <label for="work-toggle" class="toggle-label block overflow-hidden h-6 rounded-full bg-slate-600 cursor-pointer transition-colors duration-300"></label>
                 </div>
             </div>
         </header>
 
-        <!-- Search & Filter Controls -->
-        <div class="p-3 bg-slate-50 border-b border-slate-200 sticky top-[118px] z-10 space-y-2.5">
-            <!-- Search Input -->
-            <div class="relative">
-                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                <input type="text" id="search-input" oninput="filterOrders()" placeholder="Tìm theo tên khách, SĐT hoặc mã đơn..." class="w-full pl-9 pr-4 py-2 bg-white text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 shadow-sm">
+        <!-- MAIN CONTENT AREAS -->
+        <main class="flex-1 overflow-y-auto pb-safe">
+            
+            <!-- VIEW: ĐƠN MỚI -->
+            <div id="view-new" class="p-3 space-y-3">
+                <h2 class="text-xs font-bold text-slate-400 uppercase mb-2 px-1">Đơn hàng mới chờ nhận</h2>
+                <div id="list-new"></div>
             </div>
 
-            <!-- Filter Tabs -->
-            <div class="flex gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
-                <button onclick="setFilter('all')" id="tab-all" class="tab-btn px-3 py-1.5 rounded-full font-medium whitespace-nowrap bg-slate-900 text-white shadow-sm">
-                    Tất cả (<span id="count-all">0</span>)
-                </button>
-                <button onclick="setFilter('received')" id="tab-received" class="tab-btn px-3 py-1.5 rounded-full font-medium whitespace-nowrap bg-slate-200 text-slate-700 hover:bg-slate-300">
-                    Đã nhận (<span id="count-received">0</span>)
-                </button>
-                <button onclick="setFilter('delivering')" id="tab-delivering" class="tab-btn px-3 py-1.5 rounded-full font-medium whitespace-nowrap bg-slate-200 text-slate-700 hover:bg-slate-300">
-                    Đang giao (<span id="count-delivering">0</span>)
-                </button>
-                <button onclick="setFilter('completed')" id="tab-completed" class="tab-btn px-3 py-1.5 rounded-full font-medium whitespace-nowrap bg-slate-200 text-slate-700 hover:bg-slate-300">
-                    Đã giao (<span id="count-completed">0</span>)
-                </button>
+            <!-- VIEW: ĐANG XỬ LÝ -->
+            <div id="view-active" class="p-3 space-y-3 hidden">
+                <h2 class="text-xs font-bold text-slate-400 uppercase mb-2 px-1">Tiến trình giao hàng</h2>
+                <div id="list-active"></div>
             </div>
-        </div>
 
-        <!-- Orders List Container -->
-        <main id="orders-container" class="flex-1 p-3 space-y-3 overflow-y-auto">
-            <!-- Orders rendered dynamically via JS -->
+            <!-- VIEW: THỐNG KÊ -->
+            <div id="view-stats" class="p-4 space-y-4 hidden">
+                <h2 class="text-base font-bold text-white mb-2">Thống kê thu nhập ca làm việc</h2>
+                
+                <!-- Earnings Cards -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-brand-card border border-brand-border p-3 rounded-xl">
+                        <p class="text-[10px] text-slate-400 font-medium">TỔNG COD ĐÃ THU</p>
+                        <p class="text-lg font-bold text-brand-blue mt-1" id="stat-cod">0 đ</p>
+                    </div>
+                    <div class="bg-brand-card border border-brand-border p-3 rounded-xl">
+                        <p class="text-[10px] text-slate-400 font-medium">PHÍ SHIP (THU NHẬP)</p>
+                        <p class="text-lg font-bold text-brand-green mt-1" id="stat-fee">0 đ</p>
+                    </div>
+                    <div class="bg-gradient-to-r from-orange-500/20 to-rose-500/20 border border-orange-500/30 p-3 rounded-xl col-span-2 flex justify-between items-center">
+                        <div>
+                            <p class="text-[10px] text-orange-400 font-bold">THƯỞNG CHUỖI GIAO HÀNG (STREAK)</p>
+                            <p class="text-sm font-bold text-white mt-0.5" id="stat-bonus">+50.000 đ</p>
+                        </div>
+                        <i class="fa-solid fa-fire text-2xl text-orange-500 drop-shadow-lg"></i>
+                    </div>
+                </div>
+
+                <h3 class="text-xs font-bold text-slate-400 uppercase mt-4 mb-2">Lịch sử đơn thành công</h3>
+                <div id="list-history" class="space-y-2"></div>
+            </div>
+
         </main>
 
+        <!-- BOTTOM NAVIGATION TABS -->
+        <nav class="bg-brand-card border-t border-brand-border fixed bottom-0 w-full max-w-md flex justify-around items-center pb-[env(safe-area-inset-bottom)] z-30">
+            <button onclick="switchTab('new')" id="tab-new" class="flex-1 py-3 flex flex-col items-center gap-1 text-brand-green transition">
+                <div class="relative">
+                    <i class="fa-solid fa-inbox text-xl"></i>
+                    <span id="badge-new" class="absolute -top-1.5 -right-2 bg-rose-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full hidden">0</span>
+                </div>
+                <span class="text-[10px] font-semibold">Đơn mới</span>
+            </button>
+            <button onclick="switchTab('active')" id="tab-active" class="flex-1 py-3 flex flex-col items-center gap-1 text-slate-500 hover:text-slate-300 transition">
+                <div class="relative">
+                    <i class="fa-solid fa-motorcycle text-xl"></i>
+                    <span id="badge-active" class="absolute -top-1.5 -right-2 bg-brand-blue text-brand-darkbg text-[9px] font-bold px-1.5 py-0.5 rounded-full hidden">0</span>
+                </div>
+                <span class="text-[10px] font-semibold">Đang xử lý</span>
+            </button>
+            <button onclick="switchTab('stats')" id="tab-stats" class="flex-1 py-3 flex flex-col items-center gap-1 text-slate-500 hover:text-slate-300 transition">
+                <i class="fa-solid fa-chart-pie text-xl"></i>
+                <span class="text-[10px] font-semibold">Thống kê</span>
+            </button>
+        </nav>
     </div>
 
-    <!-- ==================== MODAL CAMERA POD ==================== -->
-    <div id="camera-modal" class="fixed inset-0 bg-black/80 z-50 hidden flex flex-col justify-between items-center p-4">
-        <!-- Header -->
-        <div class="w-full max-w-md flex justify-between items-center text-white py-2">
-            <div>
-                <h3 class="font-bold text-sm">Xác nhận giao hàng thành công</h3>
-                <p id="camera-order-id" class="text-xs text-slate-300">Đơn hàng #----</p>
-            </div>
-            <button onclick="closeCameraModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-800 text-slate-300">
-                <i class="fa-solid fa-xmark text-lg"></i>
-            </button>
-        </div>
+    <!-- ================= MODALS ================= -->
 
-        <!-- Camera View / Preview Container -->
-        <div class="w-full max-w-md flex-1 my-2 bg-slate-900 rounded-2xl overflow-hidden relative flex items-center justify-center border border-slate-700">
-            <!-- Video Stream -->
-            <video id="camera-stream" autoplay playsinline class="w-full h-full object-cover"></video>
-            
-            <!-- Canvas snapshot preview -->
+    <!-- Quick Message Modal -->
+    <div id="msg-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex justify-center items-end pb-10">
+        <div class="bg-brand-card w-full max-w-md rounded-t-2xl p-4 border-t border-brand-border shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-brand-blue text-sm">Gửi tin nhắn nhanh</h3>
+                <button onclick="closeMsgModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+                <button onclick="sendMsg('Shipper đang trên đường tới, dự kiến 5-10 phút nữa ạ.')" class="bg-brand-darkbg border border-slate-700 p-3 rounded-xl text-left text-xs hover:border-brand-blue transition">🚀 Đang tới (5-10 phút)</button>
+                <button onclick="sendMsg('Shipper đã đến nơi, bạn ra nhận hàng giúp mình nhé.')" class="bg-brand-darkbg border border-slate-700 p-3 rounded-xl text-left text-xs hover:border-brand-blue transition">📍 Đã tới nơi, ra nhận hàng</button>
+                <button onclick="sendMsg('Đơn hàng đã được gửi cho bảo vệ/lễ tân.')" class="bg-brand-darkbg border border-slate-700 p-3 rounded-xl text-left text-xs hover:border-brand-blue transition">🏢 Đã gửi bảo vệ/lễ tân</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Camera POD Modal -->
+    <div id="camera-modal" class="fixed inset-0 bg-black z-50 hidden flex flex-col">
+        <div class="p-4 flex justify-between items-center bg-brand-darkbg/50 absolute top-0 w-full z-10">
+            <h3 class="font-bold text-brand-green text-sm">Chụp ảnh xác nhận (POD)</h3>
+            <button onclick="closeCamera()" class="text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        
+        <div class="flex-1 relative flex items-center justify-center bg-slate-900">
+            <video id="camera-video" autoplay playsinline class="w-full h-full object-cover"></video>
             <canvas id="camera-canvas" class="hidden w-full h-full object-cover"></canvas>
             
-            <!-- Target Overlay (When Stream Active) -->
-            <div id="camera-guide" class="absolute inset-6 border-2 border-dashed border-white/50 rounded-xl pointer-events-none flex flex-col justify-between p-3">
-                <span class="text-[10px] text-white/80 bg-black/40 px-2 py-0.5 rounded self-start">Đặt gói hàng & địa chỉ vào khung</span>
-                <span class="text-[10px] text-white/80 bg-black/40 px-2 py-0.5 rounded self-end" id="camera-timestamp">--:--</span>
-            </div>
-
-            <!-- Fallback Image Input (If WebRTC Camera fails or user prefers file upload) -->
-            <div id="fallback-upload" class="hidden flex-col items-center p-6 text-center text-slate-400">
-                <i class="fa-solid fa-camera-retro text-4xl mb-3 text-slate-500"></i>
-                <p class="text-xs mb-4">Không thể mở camera trực tiếp trên thiết bị này</p>
-                <label class="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs px-4 py-2.5 rounded-lg cursor-pointer">
-                    <i class="fa-solid fa-upload mr-1.5"></i> Chọn ảnh từ thư viện / Máy ảnh
-                    <input type="file" id="file-input" accept="image/*" capture="environment" class="hidden" onchange="handleFileUpload(event)">
+            <!-- Fallback Input if WebRTC fails -->
+            <div id="camera-fallback" class="hidden absolute flex flex-col items-center text-center px-4">
+                <i class="fa-solid fa-camera text-4xl text-slate-500 mb-3"></i>
+                <p class="text-xs text-slate-400 mb-4">Trình duyệt không hỗ trợ Camera Live. Vui lòng tải ảnh lên.</p>
+                <label class="bg-brand-blue text-brand-darkbg font-bold py-3 px-6 rounded-full shadow-lg cursor-pointer">
+                    Chọn ảnh từ máy
+                    <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFallbackUpload(event)">
                 </label>
             </div>
         </div>
 
-        <!-- Controls Bar -->
-        <div class="w-full max-w-md bg-slate-900 p-4 rounded-xl border border-slate-800 flex justify-around items-center gap-3">
-            <!-- Before Snap -->
-            <div id="controls-capture" class="flex w-full justify-around items-center">
-                <label title="Tải ảnh lên" class="w-11 h-11 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center cursor-pointer">
-                    <i class="fa-solid fa-image"></i>
-                    <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileUpload(event)">
-                </label>
-                
-                <button onclick="takeSnapshot()" class="w-16 h-16 rounded-full bg-white border-4 border-emerald-500 flex items-center justify-center shadow-lg active:scale-95 transition">
-                    <div class="w-12 h-12 rounded-full bg-emerald-500"></div>
-                </button>
-
-                <button onclick="toggleCameraFacing()" class="w-11 h-11 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center">
-                    <i class="fa-solid fa-camera-rotate"></i>
-                </button>
-            </div>
-
-            <!-- After Snap (Retake / Confirm) -->
-            <div id="controls-confirm" class="hidden w-full flex gap-3">
-                <button onclick="retakePhoto()" class="flex-1 py-3 bg-slate-800 text-slate-200 font-semibold rounded-xl text-xs flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-rotate-left"></i> Chụp lại
-                </button>
-                <button onclick="confirmDeliveryWithPhoto()" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30">
-                    <i class="fa-solid fa-circle-check"></i> Xác nhận Đã Giao
-                </button>
-            </div>
+        <div class="p-6 bg-brand-darkbg pb-[env(safe-area-inset-bottom)] flex justify-center items-center gap-4">
+            <button id="btn-capture" onclick="takePhoto()" class="w-16 h-16 rounded-full border-4 border-brand-green flex items-center justify-center">
+                <div class="w-12 h-12 bg-brand-green rounded-full"></div>
+            </button>
+            <button id="btn-confirm-pod" onclick="confirmPOD()" class="hidden w-full py-3.5 bg-brand-green text-brand-darkbg font-bold rounded-xl text-sm shadow-[0_0_15px_rgba(118,185,0,0.4)]">
+                Xác nhận hoàn thành giao hàng
+            </button>
+            <button id="btn-retake" onclick="retakePhoto()" class="hidden py-3.5 px-4 bg-slate-800 text-white font-bold rounded-xl text-sm">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
         </div>
     </div>
 
-
-    <!-- ==================== MODAL CUSTOMER MESSAGING ==================== -->
-    <div id="message-modal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-end justify-center">
-        <div class="w-full max-w-md bg-white rounded-t-2xl max-h-[90vh] flex flex-col shadow-2xl animate-slide-up">
-            
-            <!-- Modal Header -->
-            <div class="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 rounded-t-2xl">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm">
-                        <i class="fa-solid fa-user"></i>
-                    </div>
-                    <div>
-                        <h3 id="msg-customer-name" class="font-bold text-sm">Tên Khách Hàng</h3>
-                        <p id="msg-customer-phone" class="text-xs text-slate-500">0900 000 000</p>
-                    </div>
-                </div>
-                <button onclick="closeMessageModal()" class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center hover:bg-slate-300">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <!-- Quick Action Call/SMS Bar -->
-            <div class="px-4 py-2 bg-blue-50 border-b border-blue-100 flex justify-between items-center text-xs">
-                <span class="text-blue-700 font-medium"><i class="fa-solid fa-phone-volume mr-1"></i> Liên hệ trực tiếp:</span>
-                <div class="flex gap-2">
-                    <a id="btn-call-direct" href="#" class="px-2.5 py-1 bg-blue-600 text-white rounded font-medium hover:bg-blue-700 flex items-center gap-1">
-                        <i class="fa-solid fa-phone text-[10px]"></i> Gọi điện
-                    </a>
-                </div>
-            </div>
-
-            <!-- Chat / Message History Log -->
-            <div id="chat-history" class="p-4 flex-1 overflow-y-auto space-y-3 min-h-[180px] max-h-[300px] bg-slate-50">
-                <!-- Messages populate dynamically -->
-            </div>
-
-            <!-- Quick Template Chips -->
-            <div class="p-3 border-t border-slate-200 bg-white">
-                <p class="text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Phản hồi nhanh:</p>
-                <div class="flex flex-wrap gap-1.5">
-                    <button onclick="useQuickReply('Tôi đang đến trong 5-10 phút nữa, anh/chị chuẩn bị nhận hàng giúp tôi nhé!')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 text-left transition">
-                        🚚 Tôi đang đến (5-10 phút)
-                    </button>
-                    <button onclick="useQuickReply('Tôi đã tới điểm giao, phiền anh/chị ra nhận hàng hoặc nghe máy ạ!')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 text-left transition">
-                        📞 Đã tới nơi, phiền nghe máy
-                    </button>
-                    <button onclick="useQuickReply('Tôi đã gửi hàng cho Bảo vệ / Lễ tân tòa nhà theo yêu cầu!')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 text-left transition">
-                        🏢 Gửi bảo vệ / lễ tân
-                    </button>
-                    <button onclick="useQuickReply('Dự kiến trễ 10-15 phút do tắc đường, mong anh/chị thông cảm ạ!')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 text-left transition">
-                        ⏰ Báo trễ do tắc đường
-                    </button>
-                </div>
-            </div>
-
-            <!-- Message Input Area -->
-            <div class="p-3 bg-white border-t border-slate-200 flex gap-2 items-center">
-                <input type="text" id="msg-input" placeholder="Nhập tin nhắn phản hồi..." class="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 bg-slate-50">
-                <button onclick="sendCustomerMessage()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl text-xs transition flex items-center gap-1.5 shadow-md shadow-blue-500/20">
-                    <span>Gửi</span>
-                    <i class="fa-solid fa-paper-plane"></i>
-                </button>
-            </div>
-
-        </div>
-    </div>
-
-    <!-- ==================== PHOTO VIEW LIGHTBOX MODAL ==================== -->
-    <div id="lightbox-modal" class="fixed inset-0 bg-black/90 z-50 hidden flex flex-col justify-center items-center p-4">
-        <button onclick="closeLightbox()" class="absolute top-4 right-4 w-10 h-10 bg-slate-800 text-white rounded-full flex items-center justify-center">
-            <i class="fa-solid fa-xmark text-xl"></i>
-        </button>
-        <div class="max-w-md w-full">
-            <h4 class="text-white text-xs font-semibold mb-2 flex items-center gap-1.5">
-                <i class="fa-solid fa-shield-halved text-emerald-400"></i> Bằng chứng giao hàng (Proof of Delivery)
-            </h4>
-            <img id="lightbox-img" src="" alt="POD Preview" class="w-full max-h-[70vh] object-contain rounded-xl border border-slate-700 bg-black">
-            <p id="lightbox-time" class="text-slate-400 text-center text-xs mt-3"></p>
-        </div>
-    </div>
-
-    <!-- ==================== TOAST NOTIFICATION ==================== -->
-    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-full shadow-2xl text-xs flex items-center gap-2 z-50 transition-all duration-300 opacity-0 pointer-events-none translate-y-[-10px]">
-        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
-        <span id="toast-message">Thông báo ở đây</span>
-    </div>
-
-
-    <!-- JavaScript App Logic -->
+    <!-- JS Logic -->
     <script>
-        // ================= STATE MANAGEMENT & INITIAL DATA =================
-        const SAMPLE_ORDERS = [
-            {
-                id: "DH-9401",
-                customer: "Trần Thị Mai",
-                phone: "0908123456",
-                address: "45 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM",
-                items: "Áo sơ mi nam x1, Quần Jeans x1",
-                cod: 350000,
-                isPaid: false,
-                status: "received", // 'received', 'delivering', 'completed'
-                createdTime: "10:15 - Hôm nay",
-                photoProof: null,
-                deliveredTime: null,
-                messages: [
-                    { sender: "system", text: "Đơn hàng đã phân công cho bạn", time: "10:15" }
-                ]
-            },
-            {
-                id: "DH-9402",
-                customer: "Lê Hoàng Nam",
-                phone: "0912345678",
-                address: "120 Điện Biên Phủ, Phường 15, Bình Thạnh, TP.HCM",
-                items: "Tai nghe Bluetooth Wireless x1",
-                cod: 0,
-                isPaid: true,
-                status: "delivering",
-                createdTime: "09:30 - Hôm nay",
-                photoProof: null,
-                deliveredTime: null,
-                messages: [
-                    { sender: "system", text: "Khách đã thanh toán qua VNPay", time: "09:30" },
-                    { sender: "shipper", text: "Tôi đang đến trong 5-10 phút nữa!", time: "10:40" }
-                ]
-            },
-            {
-                id: "DH-9403",
-                customer: "Phạm Minh Anh",
-                phone: "0987654321",
-                address: "88 Lê Lợi, Phường Bến Thành, Quận 1, TP.HCM",
-                items: "Bộ mỹ phẩm dưỡng da SK-II",
-                cod: 1250000,
-                isPaid: false,
-                status: "completed",
-                createdTime: "08:20 - Hôm nay",
-                photoProof: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=500&auto=format&fit=crop&q=80",
-                deliveredTime: "09:45 - Hôm nay",
-                messages: [
-                    { sender: "system", text: "Giao hàng thành công", time: "09:45" }
-                ]
-            },
-            {
-                id: "DH-9404",
-                customer: "Hoàng Đức Tâm",
-                phone: "0933112233",
-                address: "15 Võ Thị Sáu, Phường 6, Quận 3, TP.HCM",
-                items: "Giày Sneaker Sport Edition v2 (Size 42)",
-                cod: 680000,
-                isPaid: false,
-                status: "received",
-                createdTime: "11:00 - Hôm nay",
-                photoProof: null,
-                deliveredTime: null,
-                messages: []
-            }
+        // MOCK DATA & STATE MANAGEMENT
+        // Sprint 5 Req: Xem danh sách chờ lấy, đang giao. Thao tác nhận, cập nhật trạng thái, lưu localStorage
+        
+        /* 
+        FIREBASE SYNC ARCHITECTURE (COMMENTED AS REQUESTED)
+        ====================================================
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        const app = initializeApp(__firebase_config);
+        const db = getFirestore(app);
+        const shipperId = 'DUNG_001';
+
+        // Lắng nghe realtime từ Main System
+        onSnapshot(collection(db, `artifacts/${__app_id}/public/data/orders`), (snapshot) => {
+            orders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderAll();
+        });
+        */
+
+        const DEFAULT_ORDERS = [
+            { id: 'DH-901', customer: 'Lê Hoàng Anh', phone: '0987654321', address: '123 Đường số 4, KDC Trung Sơn, Bình Hưng, Bình Chánh, TP.HCM', cod: 250000, status: 'pending', note: 'Giao trong giờ hành chính', productName: 'Card màn hình RTX 4090', productType: 'Linh kiện PC', isFragile: true, isHighValue: true },
+            { id: 'DH-902', customer: 'Trần Thị Mai', phone: '0912345678', address: 'Tòa nhà Bitexco, 2 Hải Triều, Q1, TP.HCM', cod: 0, status: 'accepted', note: 'Gửi lễ tân sảnh', productName: 'Áo thun Castle-Tech', productType: 'Thời trang', isFragile: false, isHighValue: false },
+            { id: 'DH-903', customer: 'Phạm Văn C', phone: '0933445566', address: 'Hẻm 456 Nguyễn Tất Thành, Q4, TP.HCM', cod: 120000, status: 'picked_up', note: 'Gọi trước khi đến', productName: 'Màn hình Dell Ultrasharp 27"', productType: 'Thiết bị văn phòng', isFragile: true, isHighValue: false },
+            { id: 'DH-888', customer: 'Nguyễn B', phone: '0900112233', address: '789 Lũy Bán Bích, Tân Phú, TP.HCM', cod: 500000, status: 'completed', pod: null, productName: 'Bàn phím cơ Keychron K8', productType: 'Phụ kiện', isFragile: false, isHighValue: false }
         ];
 
-        let orders = [];
-        let currentFilter = 'all';
-        let activeOrderId = null;
-        let mediaStream = null;
-        let capturedImageData = null;
-        let facingMode = 'environment'; // 'user' or 'environment'
+        const FEE_PER_ORDER = 15000;
+        let activeOrderIdForPOD = null;
+        let activeOrderIdForMsg = null;
+        let cameraStream = null;
 
-        // ================= INITIALIZATION =================
-        window.addEventListener('DOMContentLoaded', () => {
-            loadLocalData();
-            renderApp();
-        });
-
-        function loadLocalData() {
-            const saved = localStorage.getItem('shipper_orders_v1');
-            if (saved) {
-                try {
-                    orders = JSON.parse(saved);
-                } catch (e) {
-                    orders = [...SAMPLE_ORDERS];
-                }
-            } else {
-                orders = [...SAMPLE_ORDERS];
-                saveLocalData();
-            }
+        let orders = JSON.parse(localStorage.getItem('shipper_orders_v3'));
+        if (!orders || orders.length === 0) {
+            orders = [...DEFAULT_ORDERS];
+            saveData();
         }
 
-        function saveLocalData() {
-            localStorage.setItem('shipper_orders_v1', JSON.stringify(orders));
+        function saveData() {
+            localStorage.setItem('shipper_orders_v3', JSON.stringify(orders));
+            // Trigger Firebase Update
+            /*
+            const orderDoc = doc(db, `artifacts/${__app_id}/public/data/orders`, orderId);
+            updateDoc(orderDoc, { status: newStatus, podUrl: uploadedImageUrl });
+            */
+            renderAll();
         }
 
-        function refreshData() {
-            showToast("Đã cập nhật danh sách đơn hàng mới nhất", "info");
-            renderApp();
+        // TAB NAVIGATION
+        function switchTab(tabId) {
+            document.querySelectorAll('main > div').forEach(div => div.classList.add('hidden'));
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+
+            document.querySelectorAll('nav button').forEach(btn => {
+                btn.classList.remove('text-brand-green');
+                btn.classList.add('text-slate-500');
+            });
+            document.getElementById(`tab-${tabId}`).classList.add('text-brand-green');
+            document.getElementById(`tab-${tabId}`).classList.remove('text-slate-500');
         }
 
-        // ================= RENDER LOGIC =================
-        function renderApp() {
+        // RENDER LOGIC
+        function renderAll() {
+            renderNewOrders();
+            renderActiveOrders();
             renderStats();
-            renderOrders();
+            updateBadges();
+        }
+
+        function formatMoney(amount) {
+            return amount.toLocaleString('vi-VN') + ' đ';
+        }
+
+        function buildOrderCard(order, actionHtml) {
+            const isPaid = order.cod === 0;
+            const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.address)}`;
+            
+            return `
+            <div class="bg-brand-card border border-brand-border rounded-2xl p-3.5 shadow-lg relative overflow-hidden">
+                <div class="flex justify-between items-start mb-3">
+                    <div>
+                        <span class="text-xs font-mono font-bold text-slate-300">#${order.id}</span>
+                        <h3 class="font-bold text-white text-sm mt-0.5">${order.customer}</h3>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[10px] text-slate-400">Tiền thu hộ (COD)</p>
+                        <p class="font-bold text-sm ${isPaid ? 'text-brand-green' : 'text-rose-400'}">${isPaid ? 'Đã thanh toán' : formatMoney(order.cod)}</p>
+                    </div>
+                </div>
+
+                <!-- Product Info & Tags -->
+                <div class="mb-3 p-2.5 bg-brand-darkbg rounded-lg border border-slate-700/50">
+                    <p class="text-xs font-semibold text-brand-blue truncate" title="${order.productName}">${order.productName}</p>
+                    <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                        <span class="text-[9px] font-medium text-slate-300 bg-slate-800 px-1.5 py-0.5 rounded border border-slate-600">${order.productType}</span>
+                        ${order.isFragile ? '<span class="text-[9px] text-rose-400 font-bold bg-rose-500/10 border border-rose-500/30 px-1.5 py-0.5 rounded shadow-[0_0_8px_rgba(244,63,94,0.2)]"><i class="fa-solid fa-wine-glass mr-0.5"></i> Dễ vỡ</span>' : ''}
+                        ${order.isHighValue ? '<span class="text-[9px] text-amber-400 font-bold bg-amber-400/10 border border-amber-400/30 px-1.5 py-0.5 rounded shadow-[0_0_8px_rgba(251,191,36,0.2)]"><i class="fa-solid fa-gem mr-0.5"></i> Giá trị cao</span>' : ''}
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-2 mb-2 text-xs text-slate-300">
+                    <i class="fa-solid fa-location-dot mt-0.5 text-rose-500 w-3 text-center"></i>
+                    <p class="leading-snug">${order.address}</p>
+                </div>
+                
+                ${order.note ? `
+                <div class="flex items-start gap-2 mb-3 text-[11px] text-amber-400/80 bg-amber-400/10 p-1.5 rounded-lg border border-amber-400/20">
+                    <i class="fa-solid fa-note-sticky mt-0.5"></i>
+                    <p>${order.note}</p>
+                </div>` : '<div class="mb-3"></div>'}
+
+                <!-- Quick Actions: Gọi, Map, Nhắn tin -->
+                <div class="grid grid-cols-3 gap-2 mb-3">
+                    <a href="tel:${order.phone}" class="bg-brand-darkbg border border-slate-700 hover:border-brand-blue text-white rounded-lg py-1.5 flex items-center justify-center gap-1.5 text-[10px] font-medium transition">
+                        <i class="fa-solid fa-phone text-brand-blue"></i> Gọi
+                    </a>
+                    <a href="${mapUrl}" target="_blank" class="bg-brand-darkbg border border-slate-700 hover:border-brand-green text-white rounded-lg py-1.5 flex items-center justify-center gap-1.5 text-[10px] font-medium transition">
+                        <i class="fa-solid fa-map-location-dot text-brand-green"></i> Bản đồ
+                    </a>
+                    <button onclick="openMsgModal('${order.id}')" class="bg-brand-darkbg border border-slate-700 hover:border-purple-400 text-white rounded-lg py-1.5 flex items-center justify-center gap-1.5 text-[10px] font-medium transition">
+                        <i class="fa-solid fa-message text-purple-400"></i> Nhắn tin
+                    </button>
+                </div>
+
+                <!-- Status Action Button -->
+                ${actionHtml}
+            </div>`;
+        }
+
+        function renderNewOrders() {
+            const container = document.getElementById('list-new');
+            const newOrders = orders.filter(o => o.status === 'pending');
+            if(newOrders.length === 0) {
+                container.innerHTML = `<p class="text-center text-xs text-slate-500 py-6 italic">Không có đơn hàng mới.</p>`;
+                return;
+            }
+            
+            container.innerHTML = newOrders.map(order => {
+                const actionBtn = `<button onclick="updateStatus('${order.id}', 'accepted')" class="w-full py-2.5 bg-brand-blue hover:bg-cyan-400 text-brand-darkbg font-bold rounded-xl text-xs transition shadow-[0_0_10px_rgba(0,229,255,0.3)]">Nhận đơn hàng này</button>`;
+                return buildOrderCard(order, actionBtn);
+            }).join('');
+        }
+
+        function renderActiveOrders() {
+            const container = document.getElementById('list-active');
+            const activeOrders = orders.filter(o => ['accepted', 'picked_up', 'delivering'].includes(o.status));
+            
+            if(activeOrders.length === 0) {
+                container.innerHTML = `<p class="text-center text-xs text-slate-500 py-6 italic">Chưa có đơn hàng nào đang xử lý.</p>`;
+                return;
+            }
+
+            container.innerHTML = activeOrders.map(order => {
+                let actionBtn = '';
+                // Sprint 5 Req Flow: Nhận đơn -> Đã lấy hàng -> Bắt đầu giao -> Giao thành công / Giao thất bại
+                if (order.status === 'accepted') {
+                    actionBtn = `<button onclick="updateStatus('${order.id}', 'picked_up')" class="w-full py-2.5 bg-purple-500 text-white font-bold rounded-xl text-xs">Xác nhận: Đã lấy hàng</button>`;
+                } else if (order.status === 'picked_up') {
+                    actionBtn = `<button onclick="updateStatus('${order.id}', 'delivering')" class="w-full py-2.5 bg-orange-500 text-white font-bold rounded-xl text-xs">Bắt đầu đi giao</button>`;
+                } else if (order.status === 'delivering') {
+                    actionBtn = `
+                    <div class="flex gap-2">
+                        <button onclick="updateStatus('${order.id}', 'failed')" class="w-1/3 py-2.5 bg-brand-darkbg border border-rose-500 text-rose-500 font-bold rounded-xl text-xs">Giao thất bại</button>
+                        <button onclick="openCameraForPOD('${order.id}')" class="w-2/3 py-2.5 bg-brand-green text-brand-darkbg font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-[0_0_10px_rgba(118,185,0,0.3)]"><i class="fa-solid fa-camera"></i> Giao thành công</button>
+                    </div>`;
+                }
+                return buildOrderCard(order, actionBtn);
+            }).join('');
         }
 
         function renderStats() {
-            const total = orders.length;
-            const delivering = orders.filter(o => o.status === 'delivering').length;
-            const completed = orders.filter(o => o.status === 'completed').length;
-            const received = orders.filter(o => o.status === 'received').length;
-
-            document.getElementById('stat-total').textContent = total;
-            document.getElementById('stat-delivering').textContent = delivering;
-            document.getElementById('stat-completed').textContent = completed;
-
-            document.getElementById('count-all').textContent = total;
-            document.getElementById('count-received').textContent = received;
-            document.getElementById('count-delivering').textContent = delivering;
-            document.getElementById('count-completed').textContent = completed;
-        }
-
-        function setFilter(filter) {
-            currentFilter = filter;
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.className = "tab-btn px-3 py-1.5 rounded-full font-medium whitespace-nowrap bg-slate-200 text-slate-700 hover:bg-slate-300";
-            });
-            const activeTab = document.getElementById(`tab-${filter}`);
-            if (activeTab) {
-                activeTab.className = "tab-btn px-3 py-1.5 rounded-full font-medium whitespace-nowrap bg-slate-900 text-white shadow-sm";
-            }
-            renderOrders();
-        }
-
-        function filterOrders() {
-            renderOrders();
-        }
-
-        function renderOrders() {
-            const container = document.getElementById('orders-container');
-            const searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
-
-            let filtered = orders.filter(order => {
-                // Filter by tab
-                if (currentFilter !== 'all' && order.status !== currentFilter) return false;
-                // Filter by search query
-                if (searchQuery) {
-                    const matchId = order.id.toLowerCase().includes(searchQuery);
-                    const matchName = order.customer.toLowerCase().includes(searchQuery);
-                    const matchPhone = order.phone.includes(searchQuery);
-                    return matchId || matchName || matchPhone;
-                }
-                return true;
-            });
-
-            if (filtered.length === 0) {
-                container.innerHTML = `
-                    <div class="text-center py-12 px-4">
-                        <div class="w-16 h-16 bg-slate-200 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3">
-                            <i class="fa-solid fa-box-open text-2xl"></i>
-                        </div>
-                        <p class="text-sm font-medium text-slate-600">Không có đơn hàng nào</p>
-                        <p class="text-xs text-slate-400 mt-1">Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm</p>
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = filtered.map(order => createOrderCardHtml(order)).join('');
-        }
-
-        function createOrderCardHtml(order) {
-            // Status Badges & Styling
-            let statusBadge = '';
-            let actionButtons = '';
-
-            if (order.status === 'received') {
-                statusBadge = `
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1">
-                        <i class="fa-solid fa-clock"></i> Đã nhận đơn
-                    </span>`;
-                actionButtons = `
-                    <button onclick="updateOrderStatus('${order.id}', 'delivering')" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
-                        <i class="fa-solid fa-truck-fast"></i> Bắt đầu giao hàng
-                    </button>`;
-            } else if (order.status === 'delivering') {
-                statusBadge = `
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-300 flex items-center gap-1 animate-pulse">
-                        <i class="fa-solid fa-truck-ramp-box"></i> Đang giao hàng
-                    </span>`;
-                actionButtons = `
-                    <button onclick="openCameraModal('${order.id}')" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 active:scale-95 transition">
-                        <i class="fa-solid fa-camera"></i> Chụp ảnh & Hoàn thành
-                    </button>`;
-            } else if (order.status === 'completed') {
-                statusBadge = `
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-                        <i class="fa-solid fa-circle-check"></i> Đã giao hàng
-                    </span>`;
-                actionButtons = `
-                    <div class="flex items-center gap-2 text-xs text-emerald-700 font-medium">
-                        <i class="fa-solid fa-circle-check text-emerald-600"></i> Đã hoàn tất lúc ${order.deliveredTime || 'Hôm nay'}
-                    </div>`;
-            }
-
-            const formattedCod = order.cod > 0 
-                ? `<span class="text-rose-600 font-bold">${order.cod.toLocaleString('vi-VN')} đ</span> (Thu COD)`
-                : `<span class="text-emerald-600 font-medium">0 đ (Đã thanh toán)</span>`;
-
-            return `
-                <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-3 relative overflow-hidden transition-all hover:shadow-md">
-                    <!-- Top Status Bar -->
-                    <div class="flex justify-between items-center pb-2 border-b border-slate-100">
-                        <div class="flex items-center gap-2">
-                            <span class="font-bold text-slate-900 text-xs">#${order.id}</span>
-                            <span class="text-[10px] text-slate-400">• ${order.createdTime}</span>
-                        </div>
-                        ${statusBadge}
-                    </div>
-
-                    <!-- Customer Info & Address -->
-                    <div class="space-y-1.5 text-xs">
-                        <div class="flex justify-between items-start">
-                            <p class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
-                                <i class="fa-solid fa-user text-slate-400 text-xs"></i> ${order.customer}
-                            </p>
-                            <a href="tel:${order.phone}" class="text-blue-600 font-semibold hover:underline flex items-center gap-1">
-                                <i class="fa-solid fa-phone text-[10px]"></i> ${order.phone}
-                            </a>
-                        </div>
-                        
-                        <div class="flex items-start gap-1.5 text-slate-600">
-                            <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 flex-shrink-0"></i>
-                            <p class="leading-relaxed">${order.address}</p>
-                        </div>
-
-                        <div class="flex items-center gap-1.5 text-slate-600 bg-slate-50 p-2 rounded-lg">
-                            <i class="fa-solid fa-box text-amber-500 flex-shrink-0"></i>
-                            <p class="truncate text-[11px]"><span class="font-medium">Hàng hóa:</span> ${order.items}</p>
-                        </div>
-                    </div>
-
-                    <!-- Payment Info & Proof Image Thumbnail -->
-                    <div class="flex justify-between items-center pt-1 text-xs">
-                        <div>
-                            <span class="text-slate-400 block text-[10px]">Tiền cần thu:</span>
-                            ${formattedCod}
-                        </div>
-                        
-                        ${order.photoProof ? `
-                            <button onclick="openLightbox('${order.photoProof}', '${order.deliveredTime}')" class="flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 font-medium bg-blue-50 px-2 py-1 rounded-md border border-blue-200">
-                                <i class="fa-solid fa-image"></i> Xem ảnh POD
-                            </button>
-                        ` : ''}
-                    </div>
-
-                    <!-- Actions Bar -->
-                    <div class="pt-2 border-t border-slate-100 flex gap-2 items-center">
-                        ${actionButtons}
-                        
-                        <!-- Customer Messaging / Feedback Button -->
-                        <button onclick="openMessageModal('${order.id}')" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition" title="Gửi phản hồi / Nhắn tin">
-                            <i class="fa-solid fa-comment-dots text-blue-600"></i>
-                            <span>Phản hồi</span>
-                            ${order.messages && order.messages.length > 0 ? `<span class="w-2 h-2 rounded-full bg-blue-600"></span>` : ''}
-                        </button>
-                    </div>
-                </div>
-            `;
-        }
-
-        // ================= STATUS UPDATE LOGIC =================
-        function updateOrderStatus(orderId, newStatus, photoData = null) {
-            const order = orders.find(o => o.id === orderId);
-            if (!order) return;
-
-            order.status = newStatus;
+            const completed = orders.filter(o => o.status === 'completed');
             
-            if (newStatus === 'completed') {
-                const now = new Date();
-                order.deliveredTime = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')} - Hôm nay`;
-                if (photoData) {
-                    order.photoProof = photoData;
-                }
-                order.messages.push({
-                    sender: "system",
-                    text: `Đã hoàn thành giao hàng thành công vào ${order.deliveredTime}`,
-                    time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`
-                });
-                showToast(`Đã giao thành công đơn #${order.id}`, "success");
-            } else if (newStatus === 'delivering') {
-                showToast(`Đã chuyển đơn #${order.id} sang trạng thái "Đang giao"`, "info");
-            }
+            let totalCod = 0;
+            completed.forEach(o => totalCod += o.cod);
+            
+            const totalFee = completed.length * FEE_PER_ORDER;
 
-            saveLocalData();
-            renderApp();
+            document.getElementById('stat-cod').textContent = formatMoney(totalCod);
+            document.getElementById('stat-fee').textContent = formatMoney(totalFee);
+
+            const histContainer = document.getElementById('list-history');
+            if(completed.length === 0) {
+                histContainer.innerHTML = `<p class="text-center text-xs text-slate-500 py-4 italic">Chưa có đơn hoàn thành.</p>`;
+            } else {
+                histContainer.innerHTML = completed.map(order => `
+                    <div class="bg-brand-darkbg border border-slate-700 p-2.5 rounded-xl flex justify-between items-center">
+                        <div>
+                            <p class="text-xs font-bold text-white">${order.customer}</p>
+                            <p class="text-[10px] text-slate-400">Mã: ${order.id}</p>
+                        </div>
+                        <span class="text-xs font-bold text-brand-green"><i class="fa-solid fa-check"></i> Đã giao</span>
+                    </div>
+                `).join('');
+            }
         }
 
+        function updateBadges() {
+            const newCount = orders.filter(o => o.status === 'pending').length;
+            const activeCount = orders.filter(o => ['accepted', 'picked_up', 'delivering'].includes(o.status)).length;
+            
+            const badgeNew = document.getElementById('badge-new');
+            const badgeActive = document.getElementById('badge-active');
 
-        // ================= CAMERA & POD LOGIC =================
-        async function openCameraModal(orderId) {
-            activeOrderId = orderId;
-            capturedImageData = null;
-            document.getElementById('camera-order-id').textContent = `Đơn hàng #${orderId}`;
+            if(newCount > 0) { badgeNew.textContent = newCount; badgeNew.classList.remove('hidden'); } else { badgeNew.classList.add('hidden'); }
+            if(activeCount > 0) { badgeActive.textContent = activeCount; badgeActive.classList.remove('hidden'); } else { badgeActive.classList.add('hidden'); }
+        }
+
+        function updateStatus(orderId, newStatus) {
+            const order = orders.find(o => o.id === orderId);
+            if(order) {
+                if (newStatus === 'failed') {
+                    if(!confirm('Bạn chắc chắn báo cáo Giao Thất Bại cho đơn này?')) return;
+                }
+                order.status = newStatus;
+                saveData();
+            }
+        }
+
+        // QUICK MESSAGE MODAL
+        function openMsgModal(orderId) {
+            activeOrderIdForMsg = orderId;
+            document.getElementById('msg-modal').classList.remove('hidden');
+        }
+        function closeMsgModal() {
+            document.getElementById('msg-modal').classList.add('hidden');
+            activeOrderIdForMsg = null;
+        }
+        function sendMsg(text) {
+            alert(`Đã gửi tin nhắn cho khách hàng đơn ${activeOrderIdForMsg}:\n"${text}"`);
+            closeMsgModal();
+        }
+
+        // ONLINE/OFFLINE TOGGLE
+        function toggleWorkStatus() {
+            const isOnline = document.getElementById('work-toggle').checked;
+            const statusText = document.getElementById('status-text');
+            const indicator = document.getElementById('status-indicator');
+            if(isOnline) {
+                statusText.textContent = 'ĐANG LÀM VIỆC';
+                statusText.classList.replace('text-slate-500', 'text-brand-green');
+                indicator.classList.replace('bg-slate-500', 'bg-brand-green');
+            } else {
+                statusText.textContent = 'ĐANG NGHỈ NGƠI';
+                statusText.classList.replace('text-brand-green', 'text-slate-500');
+                indicator.classList.replace('bg-brand-green', 'bg-slate-500');
+            }
+        }
+
+        // CAMERA POD LOGIC (WebRTC + Canvas Watermark + Fallback)
+        async function openCameraForPOD(orderId) {
+            activeOrderIdForPOD = orderId;
             document.getElementById('camera-modal').classList.remove('hidden');
             
-            // Reset UI states
-            document.getElementById('camera-stream').classList.remove('hidden');
-            document.getElementById('camera-canvas').classList.add('hidden');
-            document.getElementById('camera-guide').classList.remove('hidden');
-            document.getElementById('fallback-upload').classList.add('hidden');
-            document.getElementById('controls-capture').classList.remove('hidden');
-            document.getElementById('controls-confirm').classList.add('hidden');
-
-            // Set current time badge
-            const now = new Date();
-            document.getElementById('camera-timestamp').textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')} ${now.toLocaleDateString('vi-VN')}`;
-
-            // Try opening HTML5 Camera Stream
-            await startCameraStream();
-        }
-
-        async function startCameraStream() {
-            const video = document.getElementById('camera-stream');
-            const fallback = document.getElementById('fallback-upload');
+            const video = document.getElementById('camera-video');
+            const fallback = document.getElementById('camera-fallback');
+            const canvas = document.getElementById('camera-canvas');
             
-            if (mediaStream) {
-                stopCameraStream();
-            }
+            // Reset UI
+            video.classList.remove('hidden');
+            canvas.classList.add('hidden');
+            fallback.classList.add('hidden');
+            document.getElementById('btn-capture').classList.remove('hidden');
+            document.getElementById('btn-confirm-pod').classList.add('hidden');
+            document.getElementById('btn-retake').classList.add('hidden');
 
             try {
-                mediaStream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-                    audio: false
-                });
-                video.srcObject = mediaStream;
-                video.classList.remove('hidden');
-                fallback.classList.add('hidden');
+                cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }});
+                video.srcObject = cameraStream;
             } catch (err) {
-                console.warn("WebRTC Camera error or permission denied:", err);
-                // Fallback to File Upload input
+                console.warn("WebRTC Failed, showing fallback", err);
                 video.classList.add('hidden');
                 fallback.classList.remove('hidden');
-                document.getElementById('camera-guide').classList.add('hidden');
+                document.getElementById('btn-capture').classList.add('hidden');
             }
         }
 
-        function stopCameraStream() {
-            if (mediaStream) {
-                mediaStream.getTracks().forEach(track => track.stop());
-                mediaStream = null;
+        function closeCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
             }
+            document.getElementById('camera-modal').classList.add('hidden');
+            activeOrderIdForPOD = null;
         }
 
-        function toggleCameraFacing() {
-            facingMode = (facingMode === 'environment') ? 'user' : 'environment';
-            startCameraStream();
-        }
-
-        function takeSnapshot() {
-            const video = document.getElementById('camera-stream');
+        function takePhoto() {
+            const video = document.getElementById('camera-video');
             const canvas = document.getElementById('camera-canvas');
-            const context = canvas.getContext('2d');
-
-            if (video.classList.contains('hidden')) {
-                showToast("Vui lòng tải ảnh bằng nút chọn tệp bên dưới", "warning");
-                return;
-            }
-
-            canvas.width = video.videoWidth || 640;
-            canvas.height = video.videoHeight || 480;
-
-            // Draw video frame
-            context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-            // Add Watermark Timestamp to Photo POD
-            const now = new Date();
-            const timeStr = `POD • ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')} ${now.toLocaleDateString('vi-VN')} • ID: ${activeOrderId}`;
-            context.fillStyle = "rgba(0, 0, 0, 0.6)";
-            context.fillRect(10, canvas.height - 40, canvas.width - 20, 30);
-            context.font = "bold 14px Inter, sans-serif";
-            context.fillStyle = "#ffffff";
-            context.fillText(timeStr, 20, canvas.height - 20);
-
-            capturedImageData = canvas.toDataURL('image/jpeg', 0.85);
-
-            // Switch view to preview
+            
+            canvas.width = video.videoWidth || 720;
+            canvas.height = video.videoHeight || 1280;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            applyWatermark(ctx, canvas.width, canvas.height);
+            
             video.classList.add('hidden');
             canvas.classList.remove('hidden');
-            document.getElementById('camera-guide').classList.add('hidden');
-
-            // Switch controls
-            document.getElementById('controls-capture').classList.add('hidden');
-            document.getElementById('controls-confirm').classList.remove('hidden');
+            
+            document.getElementById('btn-capture').classList.add('hidden');
+            document.getElementById('btn-confirm-pod').classList.remove('hidden');
+            document.getElementById('btn-retake').classList.remove('hidden');
         }
 
-        function handleFileUpload(event) {
+        function handleFallbackUpload(event) {
             const file = event.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                capturedImageData = e.target.result;
-                
+            if(!file) return;
+            
+            const img = new Image();
+            img.onload = () => {
                 const canvas = document.getElementById('camera-canvas');
-                const img = new Image();
-                img.onload = function() {
-                    canvas.width = img.width;
-                    canvas.height = img.height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0);
-
-                    // Show preview
-                    document.getElementById('camera-stream').classList.add('hidden');
-                    document.getElementById('fallback-upload').classList.add('hidden');
-                    canvas.classList.remove('hidden');
-                    document.getElementById('camera-guide').classList.add('hidden');
-
-                    document.getElementById('controls-capture').classList.add('hidden');
-                    document.getElementById('controls-confirm').classList.remove('hidden');
-                };
-                img.src = capturedImageData;
+                canvas.width = img.width;
+                canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                
+                applyWatermark(ctx, canvas.width, canvas.height);
+                
+                document.getElementById('camera-fallback').classList.add('hidden');
+                canvas.classList.remove('hidden');
+                document.getElementById('btn-confirm-pod').classList.remove('hidden');
+                document.getElementById('btn-retake').classList.remove('hidden');
             };
-            reader.readAsDataURL(file);
+            img.src = URL.createObjectURL(file);
+        }
+
+        function applyWatermark(ctx, w, h) {
+            const now = new Date();
+            const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')} ${now.toLocaleDateString('vi-VN')}`;
+            const text = `POD: ${activeOrderIdForPOD} | ${timeStr}`;
+            
+            // Draw background bar
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillRect(0, h - 50, w, 50);
+            
+            // Draw Text
+            ctx.font = '24px Inter, sans-serif';
+            ctx.fillStyle = '#76b900'; // Neon green text
+            ctx.fillText(text, 20, h - 18);
         }
 
         function retakePhoto() {
-            capturedImageData = null;
             document.getElementById('camera-canvas').classList.add('hidden');
-            document.getElementById('camera-stream').classList.remove('hidden');
-            document.getElementById('camera-guide').classList.remove('hidden');
-
-            document.getElementById('controls-capture').classList.remove('hidden');
-            document.getElementById('controls-confirm').classList.add('hidden');
-        }
-
-        function confirmDeliveryWithPhoto() {
-            if (!capturedImageData) {
-                showToast("Vui lòng chụp hoặc tải ảnh bằng chứng giao hàng!", "warning");
-                return;
-            }
-
-            updateOrderStatus(activeOrderId, 'completed', capturedImageData);
-            closeCameraModal();
-        }
-
-        function closeCameraModal() {
-            stopCameraStream();
-            document.getElementById('camera-modal').classList.add('hidden');
-            activeOrderId = null;
-        }
-
-
-        // ================= CUSTOMER MESSAGING & FEEDBACK LOGIC =================
-        function openMessageModal(orderId) {
-            activeOrderId = orderId;
-            const order = orders.find(o => o.id === orderId);
-            if (!order) return;
-
-            document.getElementById('msg-customer-name').textContent = order.customer;
-            document.getElementById('msg-customer-phone').textContent = order.phone;
-            document.getElementById('btn-call-direct').href = `tel:${order.phone}`;
+            document.getElementById('btn-confirm-pod').classList.add('hidden');
+            document.getElementById('btn-retake').classList.add('hidden');
             
-            renderChatHistory(order);
-
-            document.getElementById('message-modal').classList.remove('hidden');
-        }
-
-        function renderChatHistory(order) {
-            const historyContainer = document.getElementById('chat-history');
-            
-            if (!order.messages || order.messages.length === 0) {
-                historyContainer.innerHTML = `
-                    <div class="text-center py-6 text-slate-400 text-xs">
-                        <i class="fa-regular fa-comments text-2xl mb-1 block"></i>
-                        Chưa có lịch sử tin nhắn/ghi chú cho đơn hàng này.
-                    </div>
-                `;
-                return;
-            }
-
-            historyContainer.innerHTML = order.messages.map(msg => {
-                if (msg.sender === 'system') {
-                    return `
-                        <div class="text-center my-2">
-                            <span class="bg-slate-200 text-slate-600 text-[10px] px-2.5 py-1 rounded-full font-medium">
-                                ${msg.text} • ${msg.time}
-                            </span>
-                        </div>
-                    `;
-                } else {
-                    return `
-                        <div class="flex flex-col items-end">
-                            <div class="bg-blue-600 text-white p-2.5 rounded-2xl rounded-tr-none text-xs max-w-[85%] shadow-sm">
-                                <p>${msg.text}</p>
-                            </div>
-                            <span class="text-[9px] text-slate-400 mt-1 mr-1"><i class="fa-solid fa-check-double text-blue-500"></i> Đã gửi ${msg.time}</span>
-                        </div>
-                    `;
-                }
-            }).join('');
-
-            // Scroll to bottom
-            historyContainer.scrollTop = historyContainer.scrollHeight;
-        }
-
-        function useQuickReply(text) {
-            document.getElementById('msg-input').value = text;
-        }
-
-        function sendCustomerMessage() {
-            const input = document.getElementById('msg-input');
-            const text = input.value.trim();
-            if (!text || !activeOrderId) return;
-
-            const order = orders.find(o => o.id === activeOrderId);
-            if (!order) return;
-
-            const now = new Date();
-            const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-            if (!order.messages) order.messages = [];
-            order.messages.push({
-                sender: "shipper",
-                text: text,
-                time: timeStr
-            });
-
-            saveLocalData();
-            renderChatHistory(order);
-            input.value = '';
-            
-            showToast("Đã gửi tin nhắn cho khách hàng!", "success");
-            renderOrders();
-        }
-
-        function closeMessageModal() {
-            document.getElementById('message-modal').classList.add('hidden');
-            activeOrderId = null;
-        }
-
-        // ================= LIGHTBOX PREVIEW LOGIC =================
-        function openLightbox(imgSrc, timeStr) {
-            document.getElementById('lightbox-img').src = imgSrc;
-            document.getElementById('lightbox-time').textContent = `Ảnh chụp hoàn tất lúc: ${timeStr || 'Hôm nay'}`;
-            document.getElementById('lightbox-modal').classList.remove('hidden');
-        }
-
-        function closeLightbox() {
-            document.getElementById('lightbox-modal').classList.add('hidden');
-        }
-
-        // ================= TOAST SYSTEM =================
-        function showToast(message, type = 'info') {
-            const toast = document.getElementById('toast');
-            const icon = document.getElementById('toast-icon');
-            const msgSpan = document.getElementById('toast-message');
-
-            msgSpan.textContent = message;
-
-            if (type === 'success') {
-                icon.className = "fa-solid fa-circle-check text-emerald-400 text-sm";
-            } else if (type === 'warning') {
-                icon.className = "fa-solid fa-triangle-exclamation text-amber-400 text-sm";
+            if(cameraStream) {
+                document.getElementById('camera-video').classList.remove('hidden');
+                document.getElementById('btn-capture').classList.remove('hidden');
             } else {
-                icon.className = "fa-solid fa-circle-info text-blue-400 text-sm";
+                document.getElementById('camera-fallback').classList.remove('hidden');
             }
-
-            toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-[-10px]');
-            toast.classList.add('opacity-100', 'translate-y-0');
-
-            setTimeout(() => {
-                toast.classList.remove('opacity-100', 'translate-y-0');
-                toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-[-10px]');
-            }, 3000);
         }
+
+        function confirmPOD() {
+            // Lấy ảnh base64 từ canvas (trong thực tế sẽ up lên server lấy URL)
+            const canvas = document.getElementById('camera-canvas');
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+            
+            const order = orders.find(o => o.id === activeOrderIdForPOD);
+            if(order) {
+                order.status = 'completed';
+                order.pod = dataUrl;
+                saveData();
+                closeCamera();
+                alert('Xác nhận giao hàng thành công!');
+                switchTab('stats'); // Auto switch to stats to see earnings
+            }
+        }
+
+        // Init
+        renderAll();
+
     </script>
 </body>
-</html>
+</html> 
