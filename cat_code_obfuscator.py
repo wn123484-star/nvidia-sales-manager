@@ -9,20 +9,28 @@ import shutil
 import base64
 import hashlib
 import secrets
-import traceback
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QLineEdit, QPlainTextEdit, QFileDialog, QMessageBox
 )
 
+SHIELD_SIGNATURE = "NIVIDA-CAT-SHIELD-OBFUSCATED-V25"
 
-CANDIDATE_CAT_FILES = [
-    "core/cat_widget.js",
-    "ai_engine/cat_assistant_engine.py",
-    "ai_engine/cat_assistant_engine.py"
-]
+# Dấu hiệu nhận diện Tệp 1 (Frontend JS của Mèo) khi quét toàn bộ mã nguồn
+JS_CAT_SIGNATURES = (
+    "WebLiquidCatAssistant",
+    "CohesiveSoftBody",
+    "cycleCatBreed",
+    "renderCatCanvas",
+    "runSearchAndCartChoreography"
+)
 
-SHIELD_SIGNATURE = "NIVIDA-CAT-SHIELD-OBFUSCATED-V22"
+# Dấu hiệu nhận diện Tệp 2 (Backend Python của Mèo) khi quét toàn bộ mã nguồn
+PY_CAT_SIGNATURES = (
+    "find_matching_products_for_cat",
+    "call_groq_for_cat_assistant",
+    "strip_accents_cat"
+)
 
 JS_INTERNAL_IDENTIFIERS_TO_MANGLE = [
     "CohesiveSoftBody",
@@ -84,15 +92,197 @@ PY_INTERNAL_IDENTIFIERS_TO_MANGLE = [
     "hunt_triggers"
 ]
 
+DEFAULT_CAT_ENGINE_PY_TEMPLATE = '''"""
+AI_ENGINE/CAT_ASSISTANT_ENGINE.PY - ĐỘNG CƠ XỬ LÝ NGÔN NGỮ & SĂN ĐỒ CỦA MÈO LỎNG AI
+"""
+import re
+import json
+import unicodedata
 
-class TwoWayCatObfuscatorV22:
-    def resolve_active_cat_files(self, project_root):
-        found = []
-        for rel_p in CANDIDATE_CAT_FILES:
-            full_p = os.path.join(project_root, rel_p)
-            if os.path.isfile(full_p):
-                found.append(rel_p)
-        return found
+stop_words = {"tim", "mua", "cho", "toi", "con", "meo", "oi", "shop", "san", "pham", "gia", "re"}
+cat_synonyms = {
+    "vga": "gpu",
+    "card": "gpu",
+    "man hinh": "oled",
+    "chip": "cpu",
+    "phim": "keyboard",
+    "chuot": "mouse",
+    "tai nghe": "headphones"
+}
+hunt_triggers = ("san", "tim", "tha", "mang", "mua", "chon", "goi y")
+
+
+def strip_accents_cat(text):
+    if not text:
+        return ""
+    norm = unicodedata.normalize("NFD", str(text))
+    clean = "".join(ch for ch in norm if unicodedata.category(ch) != "Mn")
+    return clean.replace("đ", "d").replace("Đ", "D").lower().strip()
+
+
+def find_matching_products_for_cat(query_text, products_list, limit=4):
+    q_norm = strip_accents_cat(query_text)
+    for k, v in cat_synonyms.items():
+        if k in q_norm:
+            q_norm += " " + v
+    tokens = [t for t in re.split(r"\\W+", q_norm) if len(t) > 1 and t not in stop_words]
+    scored = []
+    for prod in (products_list or []):
+        hay = strip_accents_cat(f"{prod.get('name', '')} {prod.get('category', '')} {prod.get('brand', '')} {prod.get('product_type', '')}")
+        score = sum(3 for tk in tokens if tk in hay)
+        if score > 0:
+            scored.append((score, prod))
+    scored.sort(key=lambda x: (-x[0], float(x[1].get("price") or 0)))
+    return [item[1] for item in scored[:limit]]
+
+
+def call_groq_for_cat_assistant(user_message, matched_products=None):
+    has_hunt = any(trig in strip_accents_cat(user_message) for trig in hunt_triggers)
+    if matched_products:
+        top_names = ", ".join(str(p.get("name") or "")[:36] for p in matched_products[:3])
+        return {
+            "reply": f"Meow~ Mèo đã đánh hơi và tha về cho bạn {len(matched_products)} món siêu hời: {top_names}!",
+            "hunt_mode": has_hunt,
+            "products": matched_products
+        }
+    return {
+        "reply": "Meow~ Bạn cứ gõ tên linh kiện PC, Laptop hoặc Voucher, Mèo Lỏng sẽ chạy đi tha về giỏ cho bạn ngay!",
+        "hunt_mode": False,
+        "products": []
+    }
+'''
+
+
+class TwoWayCatObfuscatorV25:
+    def auto_detect_project_root(self, initial_dir=None):
+        """
+        Tự động dò tìm thư mục gốc thực sự của dự án (nơi chứa app.py hoặc thư mục core/)
+        kể cả khi người dùng chạy script từ thư mục cha hoặc thư mục con.
+        """
+        candidates = []
+        if initial_dir:
+            candidates.append(os.path.abspath(initial_dir))
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        candidates.extend([
+            script_dir,
+            os.getcwd(),
+            os.path.dirname(script_dir),
+            os.path.dirname(os.getcwd())
+        ])
+
+        for base in candidates:
+            if not os.path.isdir(base):
+                continue
+            if os.path.isfile(os.path.join(base, "app.py")) and os.path.isdir(os.path.join(base, "core")):
+                return base
+            # Kiểm tra các thư mục con cấp 1 (VD: đang đứng ở Downloads -> tự tìm vào Downloads/Nvdia)
+            try:
+                for sub in os.listdir(base):
+                    sub_full = os.path.join(base, sub)
+                    if os.path.isdir(sub_full) and os.path.isfile(os.path.join(sub_full, "app.py")) and os.path.isdir(os.path.join(sub_full, "core")):
+                        return sub_full
+            except Exception:
+                pass
+
+        return os.path.abspath(initial_dir or ".")
+
+    def resolve_active_cat_files(self, project_root, auto_create_missing_py=True):
+        """
+        Quét toàn bộ cây thư mục mã nguồn (Full Source Tree Scan) để tìm chính xác 2 tệp làm nên con Mèo:
+        1. Tệp Frontend JS (Giao diện & Vật lý Mèo: core/cat_widget.js)
+        2. Tệp Backend PY (Động cơ AI của Mèo: ai_engine/cat_assistant_engine.py)
+        """
+        project_root = self.auto_detect_project_root(project_root)
+        self_abs = os.path.abspath(__file__)
+
+        skip_dirs = {
+            "venv", ".venv", "env", ".git", "node_modules", "__pycache__",
+            "backups", "recycled_cat_core", "logs", "database", "assets"
+        }
+
+        js_candidates = []
+        py_candidates = []
+
+        for curr_root, dirs, files in os.walk(project_root):
+            dirs[:] = [d for d in dirs if d not in skip_dirs and not d.startswith(".")]
+
+            for fname in files:
+                if fname.endswith((".bak", ".tmp", ".enc")):
+                    continue
+                full_p = os.path.join(curr_root, fname)
+                if os.path.abspath(full_p) == self_abs:
+                    continue
+
+                rel_p = os.path.relpath(full_p, project_root).replace("\\", "/")
+                low_name = fname.lower()
+
+                # --- XÉT TỆP 1: FRONTEND JS CỦA MÈO ---
+                if low_name.endswith(".js"):
+                    score_js = 0
+                    if low_name == "cat_widget.js":
+                        score_js += 100
+                    elif "cat" in low_name and "widget" in low_name:
+                        score_js += 60
+
+                    try:
+                        with open(full_p, "r", encoding="utf-8", errors="ignore") as rf:
+                            content = rf.read(25000)
+                        for sig in JS_CAT_SIGNATURES:
+                            if sig in content:
+                                score_js += 30
+                        if "NIVIDA-CAT-SHIELD-OBFUSCATED" in content and "cat" in low_name:
+                            score_js += 80
+                    except Exception:
+                        pass
+
+                    if score_js >= 50:
+                        js_candidates.append((score_js, rel_p))
+
+                # --- XÉT TỆP 2: BACKEND PYTHON CỦA MÈO ---
+                elif low_name.endswith(".py"):
+                    # Không mã hóa nhầm tệp chạy chính app.py hoặc server.py
+                    if low_name in ("app.py", "server.py", "smart_patcher.py", "cat_code_obfuscator.py"):
+                        continue
+
+                    score_py = 0
+                    if low_name == "cat_assistant_engine.py":
+                        score_py += 100
+                    elif "cat" in low_name and ("engine" in low_name or "assistant" in low_name):
+                        score_py += 70
+
+                    try:
+                        with open(full_p, "r", encoding="utf-8", errors="ignore") as rf:
+                            content = rf.read(25000)
+                        for sig in PY_CAT_SIGNATURES:
+                            if sig in content:
+                                score_py += 35
+                        if "NIVIDA-CAT-SHIELD-OBFUSCATED" in content and "cat" in low_name:
+                            score_py += 80
+                    except Exception:
+                        pass
+
+                    if score_py >= 50:
+                        py_candidates.append((score_py, rel_p))
+
+        js_candidates.sort(key=lambda x: (-x[0], len(x[1])))
+        py_candidates.sort(key=lambda x: (-x[0], len(x[1])))
+
+        # Nếu chưa tìm thấy tệp Python của Mèo trên ổ đĩa, kiểm tra trong Vault hoặc tự động khởi tạo ai_engine/cat_assistant_engine.py
+        if not py_candidates and auto_create_missing_py:
+            default_py_rel = "ai_engine/cat_assistant_engine.py"
+            default_py_full = os.path.join(project_root, "ai_engine", "cat_assistant_engine.py")
+            os.makedirs(os.path.dirname(default_py_full), exist_ok=True)
+            with open(default_py_full, "w", encoding="utf-8", newline="\n") as wf:
+                wf.write(DEFAULT_CAT_ENGINE_PY_TEMPLATE)
+            py_candidates.append((100, default_py_rel))
+
+        found_two_files = []
+        if js_candidates:
+            found_two_files.append(js_candidates[0][1])
+        if py_candidates:
+            found_two_files.append(py_candidates[0][1])
+
+        return found_two_files
 
     def derive_keys(self, passphrase, salt_bytes):
         master = hashlib.pbkdf2_hmac("sha256", passphrase.encode("utf-8"), salt_bytes, 200000, dklen=64)
@@ -115,7 +305,7 @@ class TwoWayCatObfuscatorV22:
         used_hex = set()
         for ident in sorted(JS_INTERNAL_IDENTIFIERS_TO_MANGLE, key=len, reverse=True):
             while True:
-                candidate = "_0x" + secrets.token_hex(2)
+                candidate = "_0x" + secrets.token_hex(3)
                 if candidate not in used_hex:
                     used_hex.add(candidate)
                     break
@@ -138,6 +328,10 @@ class TwoWayCatObfuscatorV22:
         return mangled
 
     def build_js_polymorphic_wrapper(self, original_js):
+        """
+        Sử dụng `var` trong IIFE để tương thích 100% với bộ lọc JS của app.py
+        và không bao giờ gây lỗi trùng biến `_0x...` trên trình duyệt.
+        """
         mangled_js = self.mangle_js_source(original_js)
         utf8_bytes = mangled_js.encode("utf-8")
 
@@ -146,7 +340,7 @@ class TwoWayCatObfuscatorV22:
         k3 = secrets.randbelow(45) + 7
 
         scrambled = [((b ^ ((i * k3 + k1) & 0xFF)) + k2) for i, b in enumerate(utf8_bytes)]
-        chunk_size = 32
+        chunk_size = 48
         chunks = [scrambled[i:i + chunk_size] for i in range(0, len(scrambled), chunk_size)]
         if not chunks:
             chunks = [[]]
@@ -164,21 +358,21 @@ class TwoWayCatObfuscatorV22:
         lines = [
             "/* " + SHIELD_SIGNATURE + ": MULTI-LAYER AST MANGLED & POLYMORPHIC STREAM */",
             "(function(_w,_d){",
-            "const " + fn_decoy + "=function(_a,_b){return Math.sin(_a)*Math.cos(_b)+0x5f3759df;};"
+            "var " + fn_decoy + "=function(_a,_b){return Math.sin(_a)*Math.cos(_b)+0x5f3759df;};"
         ]
         for vname, ch_list in zip(var_names, shuffled_chunks):
-            lines.append("const " + vname + "=[" + ",".join(str(x) for x in ch_list) + "];")
+            lines.append("var " + vname + "=[" + ",".join(str(x) for x in ch_list) + "];")
 
-        lines.append("const " + arr_map_name + "=[" + ",".join(var_names) + "];")
-        lines.append("const _ord=[" + ",".join(str(x) for x in perm) + "];")
-        lines.append("const _flat=[];")
-        lines.append("for(let _i=0;_i<_ord.length;_i++){_flat.push(..." + arr_map_name + "[_ord[_i]]);}")
-        lines.append("const _buf=new Uint8Array(_flat.length);")
+        lines.append("var " + arr_map_name + "=[" + ",".join(var_names) + "];")
+        lines.append("var _ord=[" + ",".join(str(x) for x in perm) + "];")
+        lines.append("var _flat=[];")
+        lines.append("for(var _i=0;_i<_ord.length;_i++){var _ck=" + arr_map_name + "[_ord[_i]];for(var _m=0;_m<_ck.length;_m++){_flat.push(_ck[_m]);}}")
+        lines.append("var _buf=new Uint8Array(_flat.length);")
         lines.append(
-            "for(let _j=0;_j<_flat.length;_j++){_buf[_j]=((_flat[_j]-"
+            "for(var _j=0;_j<_flat.length;_j++){_buf[_j]=((_flat[_j]-"
             + str(k2) + ")^((_j*" + str(k3) + "+" + str(k1) + ")&255))&255;}"
         )
-        lines.append("const _exec=new TextDecoder('utf-8').decode(_buf);")
+        lines.append("var _exec=new TextDecoder('utf-8').decode(_buf);")
         lines.append("(0,eval)(_exec);")
         lines.append("})(window,document);")
         return "\n".join(lines) + "\n"
@@ -211,7 +405,7 @@ class TwoWayCatObfuscatorV22:
         ast.parse(py_stub_code)
         m_k = re.search(r"\(_i \* (\d+) \+ (\d+)\) & 0xFF", py_stub_code)
         if not m_k:
-            raise RuntimeError("Không tìm thấy khóa giải mã trong bài kiểm tra Self-Test!")
+            raise RuntimeError("Không tìm thấy khóa giải mã trong bài kiểm tra Self-Test Python!")
         k2_val = int(m_k.group(1))
         k1_val = int(m_k.group(2))
         literals = re.findall(r"^\s*'([^']+)'", py_stub_code, re.MULTILINE)
@@ -222,19 +416,28 @@ class TwoWayCatObfuscatorV22:
         return True
 
     def load_vault_dict(self, vault_path, passphrase):
+        """
+        Đã sửa lỗi cắt byte (slice):
+        - Header: blob[0:4] == b"NVC2"
+        - Salt  : blob[4:20] (16 bytes)
+        - IV    : blob[20:36] (16 bytes)
+        - MAC   : blob[36:68] (32 bytes)
+        - Data  : blob[68:]
+        """
         with open(vault_path, "rb") as vf:
             blob = base64.b64decode(vf.read())
-        if len(blob) < 64 or not blob.startswith(b"NVC2"):
+        if len(blob) < 68 or not blob.startswith(b"NVC2"):
             raise ValueError("Định dạng tệp khóa '.cat_source_vault.enc' không hợp lệ!")
-        salt = blob
-        iv = blob
-        mac_stored = blob
+
+        salt = blob[4:20]
+        iv = blob[20:36]
+        mac_stored = blob[36:68]
         ciphertext = blob[68:]
 
         enc_key, mac_key = self.derive_keys(passphrase, salt)
         mac_calc = hmac.new(mac_key, salt + iv + ciphertext, hashlib.sha256).digest()
         if not hmac.compare_digest(mac_stored, mac_calc):
-            raise ValueError("Mật khẩu không chính xác hoặc tệp khóa đã bị thay đổi!")
+            raise ValueError("Mật khẩu không chính xác hoặc tệp khóa '.cat_source_vault.enc' đã bị thay đổi!")
 
         plain_comp = self.stream_cipher_crypt(ciphertext, enc_key, iv)
         raw_json = zlib.decompress(plain_comp).decode("utf-8")
@@ -257,31 +460,50 @@ class TwoWayCatObfuscatorV22:
         os.replace(tmp_v, vault_path)
 
     def inspect_status(self, project_root):
-        status_lines = []
+        project_root = self.auto_detect_project_root(project_root)
+        status_lines = [f"📍 Thư mục gốc dự án đã nhận diện: {project_root}"]
+
         vault_path = os.path.join(project_root, ".cat_source_vault.enc")
         has_vault = os.path.isfile(vault_path)
-        status_lines.append(f"📦 Kho lưu trữ gốc (.cat_source_vault.enc): {'ĐÃ CÓ (Sẵn sàng gỡ rối 2 chiều)' if has_vault else 'CHƯA TẠO'}")
+        status_lines.append(f"📦 Kho lưu trữ gốc (.cat_source_vault.enc): {'ĐÃ CÓ (Sẵn sàng gỡ rối 2 chiều)' if has_vault else 'CHƯA TẠO (Sẽ tự tạo khi bấm Làm Rối)'}")
 
         active_files = self.resolve_active_cat_files(project_root)
-        for rel_p in active_files:
+        status_lines.append(f"🔎 Kết quả quét toàn bộ mã nguồn: Đã tìm thấy {len(active_files)}/2 tệp Mèo Lỏng AI:")
+
+        for idx, rel_p in enumerate(active_files, start=1):
             full_p = os.path.join(project_root, rel_p)
+            size_kb = round(os.path.getsize(full_p) / 1024.0, 1) if os.path.isfile(full_p) else 0
             with open(full_p, "r", encoding="utf-8", errors="replace") as f:
-                head = f.read(320)
+                head = f.read(360)
+            role_lbl = "Tệp 1 (Frontend JS - Vật lý & Giao diện Mèo)" if rel_p.endswith(".js") else "Tệp 2 (Backend PY - Động cơ AI Mèo)"
             if SHIELD_SIGNATURE in head or "NIVIDA-CAT-SHIELD-OBFUSCATED" in head:
-                status_lines.append(f"  - {rel_p}: 🔒 ĐANG BẬT KHIÊN LÀM RỐI BẢO MẬT (app.py chạy bình thường)")
+                status_lines.append(f"  [{idx}] {rel_p} ({size_kb} KB) — {role_lbl}: 🔒 ĐANG BẬT KHIÊN LÀM RỐI BẢO MẬT")
             else:
-                status_lines.append(f"  - {rel_p}: 🔓 ĐANG Ở DẠNG MÃ GỐC SẠCH (Có thể chỉnh sửa / nạp Patch)")
+                status_lines.append(f"  [{idx}] {rel_p} ({size_kb} KB) — {role_lbl}: 🔓 ĐANG Ở DẠNG MÃ GỐC SẠCH")
         return "\n".join(status_lines)
 
     def obfuscate_cat_files(self, project_root, passphrase):
+        project_root = self.auto_detect_project_root(project_root)
         target_files = self.resolve_active_cat_files(project_root)
         if not target_files:
-            raise ValueError("Không tìm thấy tệp Mèo AI nào trong thư mục dự án!")
+            raise ValueError("Không tìm thấy tệp Mèo AI nào trong toàn bộ thư mục dự án!")
 
         vault_path = os.path.join(project_root, ".cat_source_vault.enc")
         vault_dict = {}
         if os.path.exists(vault_path):
-            vault_dict = self.load_vault_dict(vault_path, passphrase)
+            try:
+                vault_dict = self.load_vault_dict(vault_path, passphrase)
+            except Exception:
+                # Nếu các tệp trên đĩa đang là mã gốc sạch mà file vault cũ bị lỗi từ phiên bản trước -> Tạo mới vault
+                all_clean = True
+                for rel_p in target_files:
+                    with open(os.path.join(project_root, rel_p), "r", encoding="utf-8", errors="ignore") as rf:
+                        if "NIVIDA-CAT-SHIELD-OBFUSCATED" in rf.read(400):
+                            all_clean = False
+                if all_clean:
+                    vault_dict = {}
+                else:
+                    raise
 
         staged_outputs = {}
         for rel_p in target_files:
@@ -299,7 +521,7 @@ class TwoWayCatObfuscatorV22:
                 src = vault_dict[base_name]
                 vault_dict[rel_p] = src
             else:
-                raise RuntimeError(f"Tệp '{rel_p}' đang bị làm rối nhưng không tìm thấy bản gốc trong kho khóa!")
+                raise RuntimeError(f"Tệp '{rel_p}' đang ở trạng thái làm rối nhưng không có bản gốc trong kho khóa!")
 
             if rel_p.endswith(".js"):
                 obf_code = self.build_js_polymorphic_wrapper(src)
@@ -331,14 +553,20 @@ class TwoWayCatObfuscatorV22:
         return processed, vault_path
 
     def deobfuscate_cat_files(self, project_root, passphrase):
+        project_root = self.auto_detect_project_root(project_root)
         vault_path = os.path.join(project_root, ".cat_source_vault.enc")
         if not os.path.isfile(vault_path):
             raise ValueError("Không tìm thấy tệp kho lưu trữ '.cat_source_vault.enc' trong thư mục dự án!")
 
         vault_dict = self.load_vault_dict(vault_path, passphrase)
-        active_files = self.resolve_active_cat_files(project_root)
-        restored = []
+        active_files = self.resolve_active_cat_files(project_root, auto_create_missing_py=False)
 
+        # Bổ sung mọi đường dẫn đã lưu trong vault nếu tệp trên ổ đĩa từng bị di chuyển
+        for k in vault_dict.keys():
+            if ("/" in k or "\\" in k) and k not in active_files:
+                active_files.append(k)
+
+        restored = []
         for rel_p in active_files:
             base_name = os.path.basename(rel_p)
             clean_src = vault_dict.get(rel_p) or vault_dict.get(base_name)
@@ -355,6 +583,7 @@ class TwoWayCatObfuscatorV22:
         return restored
 
     def clean_unused_recycled_and_bak(self, project_root):
+        project_root = self.auto_detect_project_root(project_root)
         removed_items = []
         rec_dir = os.path.join(project_root, "recycled_cat_core")
         if os.path.isdir(rec_dir):
@@ -381,9 +610,10 @@ class TwoWayCatObfuscatorV22:
 class CatObfuscatorGUI(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.engine = TwoWayCatObfuscatorV22()
-        self.setWindowTitle("🐱 Nivida Cat Shield V2.2 - Làm Rối Đa Tầng 2 Chiều (AST Mangling PY/JS + Self-Test + Bak Cleaner)")
-        self.resize(900, 620)
+        self.engine = TwoWayCatObfuscatorV25()
+        detected_root = self.engine.auto_detect_project_root(".")
+        self.setWindowTitle("🐱 Nivida Cat Shield V2.5 - Quét Toàn Bộ Mã Nguồn & Mã Hóa Đúng 2 Tệp Mèo Lỏng AI")
+        self.resize(940, 650)
         self.setStyleSheet("""
             QMainWindow, QWidget {
                 background-color: #0f172a;
@@ -406,24 +636,24 @@ class CatObfuscatorGUI(QMainWindow):
                 color: #ffffff;
             }
         """)
-        self.init_ui()
+        self.init_ui(detected_root)
         self.refresh_status()
 
-    def init_ui(self):
+    def init_ui(self, default_root):
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
 
         dir_row = QHBoxLayout()
         dir_row.addWidget(QLabel("📁 Thư Mục Dự Án:"))
-        self.dir_inp = QLineEdit(os.path.abspath("."))
+        self.dir_inp = QLineEdit(default_root)
         dir_row.addWidget(self.dir_inp, 1)
         btn_browse = QPushButton("Chọn...")
         btn_browse.setStyleSheet("background-color: #0284c7;")
         btn_browse.clicked.connect(self.browse_dir)
         dir_row.addWidget(btn_browse)
 
-        btn_check = QPushButton("🔍 Kiểm Tra Trạng Thái")
+        btn_check = QPushButton("🔍 Quét Toàn Bộ Mã Nguồn Tìm 2 Tệp Mèo")
         btn_check.setStyleSheet("background-color: #475569;")
         btn_check.clicked.connect(self.refresh_status)
         dir_row.addWidget(btn_check)
@@ -441,11 +671,11 @@ class CatObfuscatorGUI(QMainWindow):
         layout.addLayout(key_row)
 
         btn_row = QHBoxLayout()
-        btn_lock = QPushButton("🔒 CHIỀU 1: LÀM RỐI ĐA TẦNG MÃ NGUỒN MÈO (CHỐNG AI & CHẠY APP.PY TRỰC TIẾP)")
+        btn_lock = QPushButton("🔒 CHIỀU 1: QUÉT & LÀM RỐI ĐÚNG 2 TỆP MÈO (CHỐNG AI & CHẠY APP.PY TRỰC TIẾP)")
         btn_lock.setStyleSheet("background-color: #7c3aed; font-size: 13px;")
         btn_lock.clicked.connect(self.run_lock)
 
-        btn_unlock = QPushButton("🔓 CHIỀU 2: GỠ RỐI VỀ MÃ GỐC SẠCH 100% (ĐỂ CHẠY SMART PATCHER)")
+        btn_unlock = QPushButton("🔓 CHIỀU 2: GỠ RỐI VỀ MÃ GỐC SẠCH 100% (ĐỂ CHỈNH SỬA / NẠP PATCH)")
         btn_unlock.setStyleSheet("background-color: #16a34a; font-size: 13px;")
         btn_unlock.clicked.connect(self.run_unlock)
 
@@ -453,7 +683,7 @@ class CatObfuscatorGUI(QMainWindow):
         btn_row.addWidget(btn_unlock)
         layout.addLayout(btn_row)
 
-        layout.addWidget(QLabel("📋 Trạng Thái Hiện Tại & Xem Trước Mã Nguồn:"))
+        layout.addWidget(QLabel("📋 Kết Quả Quét Cây Thư Mục & Xem Trước Mã Nguồn 2 Tệp Mèo:"))
         self.log_box = QPlainTextEdit()
         self.log_box.setReadOnly(True)
         layout.addWidget(self.log_box, 1)
@@ -461,21 +691,27 @@ class CatObfuscatorGUI(QMainWindow):
     def browse_dir(self):
         d = QFileDialog.getExistingDirectory(self, "Chọn Thư Mục Dự Án", self.dir_inp.text())
         if d:
-            self.dir_inp.setText(d)
+            detected = self.engine.auto_detect_project_root(d)
+            self.dir_inp.setText(detected)
             self.refresh_status()
 
     def refresh_status(self):
-        root = self.dir_inp.text().strip()
-        if not os.path.isdir(root):
+        raw_root = self.dir_inp.text().strip()
+        detected_root = self.engine.auto_detect_project_root(raw_root)
+        if detected_root != raw_root and os.path.isdir(detected_root):
+            self.dir_inp.setText(detected_root)
+
+        if not os.path.isdir(detected_root):
             return
-        st = self.engine.inspect_status(root)
+        st = self.engine.inspect_status(detected_root)
         self.log_box.setPlainText(
-            "=== TRẠNG THÁI BẢO MẬT MÃ NGUỒN MÈO HIỆN TẠI (V2.2) ===\n"
+            "=== TRẠNG THÁI BẢO MẬT 2 TỆP MÈO LỎNG AI (V2.5 - QUÉT TOÀN BỘ MÃ NGUỒN) ===\n"
             + st
-            + "\n\n💡 CHIẾN LƯỢC AN TOÀN ĐÃ KÍCH HOẠT:\n"
-            "- Tự động đổi tên các hàm nội bộ sang mã Hex ở cả JS và Python trước khi mã hóa đa hình.\n"
-            "- Tự động xóa các tệp .bak của Mèo ngay khi bấm Làm Rối để không lộ bản lưu cũ.\n"
-            "- Tự động nhận diện tệp Mèo dù ở thư mục gốc hay đã chuyển vào 'ai_engine/'."
+            + "\n\n💡 CƠ CHẾ MỚI ĐÃ KÍCH HOẠT:\n"
+            "- Tự động duyệt toàn bộ cây thư mục dự án (os.walk) và nhận diện chữ ký AST/Code của đúng 2 tệp Mèo:\n"
+            "  1) core/cat_widget.js (Giao diện, Vật lý Mèo Lỏng & Kịch bản săn hàng)\n"
+            "  2) ai_engine/cat_assistant_engine.py (Động cơ xử lý ngôn ngữ & Tìm kiếm sản phẩm cho Mèo)\n"
+            "- Đã sửa lỗi cắt byte (blob[4:20], blob[20:36], blob[36:68]) trong kho lưu trữ 2 chiều '.cat_source_vault.enc'."
         )
 
     def remove_recycled_folder(self):
@@ -498,22 +734,30 @@ class CatObfuscatorGUI(QMainWindow):
             QMessageBox.warning(self, "Thiếu mật khẩu", "Vui lòng nhập mật khẩu khóa 2 chiều!")
             return
         try:
-            files, vault_p = self.engine.obfuscate_cat_files(root, pw)
-            preview = ""
-            js_p = os.path.join(root, "core/cat_widget.js")
-            if os.path.isfile(js_p):
-                with open(js_p, "r", encoding="utf-8") as f:
-                    preview = f.read()[:650] + "\n..."
-            st = self.engine.inspect_status(root)
+            detected_root = self.engine.auto_detect_project_root(root)
+            self.dir_inp.setText(detected_root)
+            files, vault_p = self.engine.obfuscate_cat_files(detected_root, pw)
+
+            previews = []
+            for rel_f in files:
+                fp = os.path.join(detected_root, rel_f)
+                if os.path.isfile(fp):
+                    with open(fp, "r", encoding="utf-8", errors="ignore") as f:
+                        previews.append(f"=== [{rel_f}] ===\n" + f.read()[:420] + "\n...")
+
+            st = self.engine.inspect_status(detected_root)
             self.log_box.setPlainText(
-                f"✅ ĐÃ LÀM RỐI ĐA TẦNG & VƯỢT QUA KIỂM THỬ SELF-TEST ({len(files)} TỆP):\n"
+                f"✅ ĐÃ QUÉT & LÀM RỐI ĐA TẦNG ĐÚNG {len(files)} TỆP MÈO:\n"
                 + "\n".join(f"  - {x}" for x in files)
                 + f"\n\n{st}\n\n"
-                + f"--- XEM TRƯỚC MÃ ĐÃ LÀM RỐI ---\n{preview}"
+                + "--- XEM TRƯỚC MÃ ĐÃ LÀM RỐI ---\n"
+                + "\n\n".join(previews)
             )
             QMessageBox.information(
-                self, "Đã Làm Rối Thành Công",
-                f"Đã làm rối bảo mật {len(files)} tệp và vượt qua Self-Test!\nWeb và 'python app.py' chạy trực tiếp bình thường 100%."
+                self, "Đã Làm Rối Thành Công 2 Tệp Mèo",
+                f"Đã tìm thấy và mã hóa bảo mật thành công {len(files)} tệp làm nên con Mèo:\n- "
+                + "\n- ".join(files)
+                + "\n\nWeb và 'py app.py' chạy trực tiếp bình thường 100%!"
             )
         except Exception as e:
             QMessageBox.critical(self, "Lỗi Làm Rối", str(e))
@@ -522,14 +766,19 @@ class CatObfuscatorGUI(QMainWindow):
         root = self.dir_inp.text().strip()
         pw = self.pass_inp.text().strip()
         try:
-            restored = self.engine.deobfuscate_cat_files(root, pw)
-            st = self.engine.inspect_status(root)
+            detected_root = self.engine.auto_detect_project_root(root)
+            self.dir_inp.setText(detected_root)
+            restored = self.engine.deobfuscate_cat_files(detected_root, pw)
+            st = self.engine.inspect_status(detected_root)
             self.log_box.setPlainText(
-                f"🔓 ĐÃ XÁC THỰC HMAC & KHÔI PHỤC MÃ GỐC SẠCH 100% ({len(restored)} TỆP):\n"
+                f"🔓 ĐÃ XÁC THỰC HMAC & KHÔI PHỤC MÃ GỐC SẠCH 100% ({len(restored)} TỆP MÈO):\n"
                 + "\n".join(f"  - {x}" for x in restored)
                 + f"\n\n{st}"
             )
-            QMessageBox.information(self, "Đã Khôi Phục Mã Gốc", f"Đã gỡ rối và khôi phục {len(restored)} tệp về mã nguồn sạch nguyên bản!")
+            QMessageBox.information(
+                self, "Đã Khôi Phục Mã Gốc",
+                f"Đã gỡ rối và khôi phục {len(restored)} tệp Mèo về mã nguồn sạch nguyên bản:\n- " + "\n- ".join(restored)
+            )
         except Exception as e:
             QMessageBox.critical(self, "Lỗi Gỡ Rối", str(e))
 

