@@ -1,0 +1,9 @@
+{
+  "auto_tester_gui.py": "qa_testing/auto_tester_gui.py",
+  "cat_assistant_engine.py": "ai_engine/cat_assistant_engine.py",
+  "qa_session_manager.py": "qa_testing/qa_session_manager.py",
+  "qa_test_scenarios_40.py": "qa_testing/qa_test_scenarios_40.py",
+  "standalone_terms_builder.html": "tools/standalone_terms_builder.html",
+  "tester_suite_p1.py": "qa_testing/tester_suite_p1.py",
+  "tester_suite_p2.py": "qa_testing/tester_suite_p2.py"
+}

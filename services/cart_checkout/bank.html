@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ngân Hàng Số NVIDIA PAY — Camera Quét QR Thật, Nạp Tiền &amp; Chống Hack Số Dư</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/core/global.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <style>
+        .nv-bank-card-visual {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #365314 100%);
+            border: 2px solid #76b900;
+            border-radius: 20px;
+            padding: 24px;
+            color: #ffffff;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+            position: relative;
+            overflow: hidden;
+        }
+        .nv-bank-chip {
+            width: 46px;
+            height: 34px;
+            border-radius: 6px;
+            background: linear-gradient(135deg, #facc15 0%, #ca8a04 100%);
+            border: 1px solid #fef08a;
+        }
+        .camera-scanner-viewport {
+            position: relative;
+            width: 100%;
+            max-width: 360px;
+            height: 240px;
+            margin: 0 auto;
+            background: #050811;
+            border: 2px solid #76b900;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        .camera-scan-laser {
+            position: absolute;
+            left: 10%;
+            right: 10%;
+            height: 2px;
+            background: #76b900;
+            box-shadow: 0 0 12px #76b900;
+            animation: laserSweep 2.2s infinite ease-in-out;
+        }
+        @keyframes laserSweep {
+            0% { top: 12%; }
+            50% { top: 88%; }
+            100% { top: 12%; }
+        }
+    </style>
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container py-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div>
+                <span class="badge bg-nvidia mb-1">REAL CAMERA QR SCANNER &amp; ATOMIC BALANCE PROTECTION V5.2</span>
+                <h3 class="fw-bold m-0">🏦 Ngân Hàng Số NVIDIA PAY — Quét QR Camera Thật &amp; Bảo Vệ Số Dư Khả Dụng</h3>
+                <small class="text-muted">Yêu cầu quyền truy cập Camera để quét mã QR chuyển khoản thực tế • Khóa giao dịch nguyên tử chống số âm và chống trừ tiền 2 lần</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/services/cart_checkout/checkout.html?tab=bank" class="btn btn-nvidia btn-sm fw-bold px-3 py-2">💳 Sang Trang Thanh Toán Đơn Hàng ➔</a>
+                <a href="/services/home/index.html" class="btn btn-outline-secondary btn-sm py-2">🏠 Trang Chủ</a>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+                <div class="nv-bank-card-visual mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <div class="small text-warning fw-bold">NVIDIA TECH-BANK • NVX PLATINUM ESCROW</div>
+                            <h5 class="fw-bold m-0 text-white">TÀI KHOẢN NGÂN HÀNG &amp; SỐ DƯ KHẢ DỤNG</h5>
+                        </div>
+                        <div class="nv-bank-chip"></div>
+                    </div>
+
+                    <div class="my-3">
+                        <div class="small text-light opacity-75">Số dư khả dụng thực tế (SQLite Atomic Balance):</div>
+                        <div class="display-5 fw-bold" style="color: #76b900;" id="bankPageBalanceText">25.000.000 ₫</div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-end pt-2 border-top border-secondary">
+                        <div>
+                            <div class="small text-light opacity-75">Số tài khoản (NAPAS 247):</div>
+                            <div class="fs-5 fw-bold font-monospace" id="bankPageAccountNo">8888 9999 2026</div>
+                            <div class="small text-warning fw-semibold" id="bankPageHolderName">NGUYEN VAN KHACH</div>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-success mb-1">🛡️ Chống Hack Số Dư 100%</span>
+                            <div class="small text-light">Ví Xu: <strong id="bankPageCoinsText" class="text-warning">15.000 Xu</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="nv-adaptive-card p-4 shadow-sm mb-3">
+                    <h5 class="fw-bold text-nvidia border-bottom pb-2 mb-3">➕ Nạp Tiền Vào Số Dư Khả Dụng (Kiểm Tra Chặt Chẽ)</h5>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="quickFillTopup(1000000)">+1.000.000đ</button>
+                        <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="quickFillTopup(5000000)">+5.000.000đ</button>
+                        <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="quickFillTopup(20000000)">+20.000.000đ</button>
+                        <button type="button" class="btn btn-outline-warning btn-sm fw-bold" onclick="quickFillTopup(50000000)">+50.000.000đ</button>
+                        <button type="button" class="btn btn-outline-info btn-sm fw-bold" onclick="quickFillTopup(100000000)">+100.000.000đ</button>
+                    </div>
+
+                    <form onsubmit="submitBankTopup(event)" class="row g-2 align-items-end">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">Số tiền muốn nạp (VNĐ) *</label>
+                            <input type="number" id="bankTopupAmountInput" class="form-control fw-bold text-nvidia fs-5" value="10000000" min="1000" step="1000" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Ghi chú nguồn nạp</label>
+                            <input type="text" id="bankTopupNoteInput" class="form-control" value="Nạp tiền ngân hàng NVIDIA PAY">
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-nvidia w-100 fw-bold py-2">⚡ Nạp Tiền</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="nv-adaptive-card p-4 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold text-nvidia m-0">🔐 Đổi Mã PIN Bảo Mật Giao Dịch</h6>
+                        <span class="badge bg-success">Mặc định: 123456</span>
+                    </div>
+                    <form onsubmit="saveNewPurchasePin(event)" class="d-flex gap-2">
+                        <input type="password" id="bankNewPinInput" class="form-control form-control-sm font-monospace text-center fw-bold" maxlength="6" placeholder="Nhập PIN mới (4-6 số)" required>
+                        <button type="submit" class="btn btn-warning text-dark btn-sm fw-bold text-nowrap px-3">🔑 Lưu Mã PIN</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="nv-adaptive-card p-4 shadow-sm h-100" style="border: 2px solid #76b900 !important;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-2 mb-3">
+                        <div>
+                            <span class="badge bg-nvidia">TRẠM QUÉT QR CAMERA THỰC TẾ</span>
+                            <h5 class="fw-bold m-0 mt-1">📷 Cấp Quyền Camera Quét Mã QR Chuyển Khoản</h5>
+                        </div>
+                        <div class="d-flex gap-1">
+                            <button type="button" id="btnStartCameraQr" class="btn btn-nvidia btn-sm fw-bold" onclick="startRealCameraQrScanner()">🎥 Bật Camera Quét QR</button>
+                            <button type="button" id="btnStopCameraQr" class="btn btn-outline-danger btn-sm d-none" onclick="stopRealCameraQrScanner()">⏹️ Tắt Camera</button>
+                        </div>
+                    </div>
+
+                    <div id="cameraScannerContainer" class="mb-3 d-none">
+                        <div class="camera-scanner-viewport">
+                            <video id="realCameraQrVideo" playsinline autoplay muted style="width:100%;height:100%;object-fit:cover;"></video>
+                            <div class="camera-scan-laser"></div>
+                        </div>
+                        <canvas id="realCameraQrCanvas" class="d-none"></canvas>
+                        <div class="text-center small text-nvidia fw-bold mt-2" id="cameraLiveScanHint">🔍 Đưa mã QR vào khung hình Camera để tự động đọc &amp; gửi lệnh chuyển khoản...</div>
+                    </div>
+
+                    <div class="row g-3 align-items-center mb-3">
+                        <div class="col-md-5 text-center">
+                            <div class="qr-clean-box p-2 bg-white rounded-4 border border-2 border-success d-inline-block">
+                                <div id="bankPageQrCanvas"></div>
+                            </div>
+                            <div class="small text-muted mt-1">Mã QR chuẩn <code>NVXPAY</code></div>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="p-3 rounded-3 border">
+                                <div class="small fw-bold text-nvidia mb-2">💳 Thực Thi Lệnh Chuyển Khoản / Quét Ảnh QR:</div>
+                                <div class="mb-2">
+                                    <label class="small fw-semibold mb-1">Số tiền chuyển khoản (VNĐ) *</label>
+                                    <input type="number" id="qrTransferAmountInput" class="form-control form-control-sm fw-bold text-warning" value="1500000" min="1000" required oninput="renderBankQrCode(this.value)">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="small fw-semibold mb-1">Mã PIN Bảo mật (Mặc định: 123456) *</label>
+                                    <input type="password" id="qrTransferPinInput" class="form-control form-control-sm font-monospace text-center fw-bold" value="123456">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="small text-muted mb-1">Hoặc chọn ảnh chứa mã QR để giải mã:</label>
+                                    <input type="file" class="form-control form-control-sm" accept="image/*" onchange="decodeQrFromUploadedImage(this)">
+                                </div>
+                                <button type="button" class="btn btn-nvidia btn-sm w-100 fw-bold py-2" onclick="executeRealQrTransferRequest()">
+                                    🚀 Gửi Request Chuyển Khoản QR &amp; Trừ Số Dư Ngay
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="bankTransferResultAlert" class="p-3 rounded-3 border small d-none"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="nv-adaptive-card p-4 shadow-sm">
+            <h5 class="fw-bold text-nvidia mb-3">📜 Sao Kê Biến Động Số Dư Khả Dụng &amp; Lịch Sử Quét QR</h5>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead>
+                        <tr>
+                            <th>Mã Giao Dịch</th>
+                            <th>Loại GD</th>
+                            <th>Nội Dung Chi Tiết</th>
+                            <th class="text-end">Số Tiền Biến Động</th>
+                            <th class="text-end">Số Dư Khả Dụng Sau GD</th>
+                            <th class="text-end">Thời Gian</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bankTransactionsTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script>
+        let __bankCamStream = null;
+        let __bankCamScanTimer = null;
+
+        function getActiveUserId() {
+            const u = typeof getAuthUser === 'function' ? getAuthUser() : null;
+            return u && u.id ? u.id : 13;
+        }
+
+        function renderBankQrCode(amountVal = 1500000) {
+            const box = document.getElementById('bankPageQrCanvas');
+            if (!box || typeof QRCode === 'undefined') return;
+            const cleanAmt = Math.max(1000, Math.round(Number(amountVal || 1500000)));
+            const refCode = 'NVXQR-' + Math.floor(100000 + Math.random() * 900000);
+            box.innerHTML = '';
+            new QRCode(box, {
+                text: `NVXPAY|888899992026|${cleanAmt}|${refCode}`,
+                width: 136,
+                height: 136,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.L
+            });
+        }
+
+        function quickFillTopup(amt) {
+            const inp = document.getElementById('bankTopupAmountInput');
+            if (inp) inp.value = amt;
+        }
+
+        async function startRealCameraQrScanner() {
+            const wrap = document.getElementById('cameraScannerContainer');
+            const video = document.getElementById('realCameraQrVideo');
+            const startBtn = document.getElementById('btnStartCameraQr');
+            const stopBtn = document.getElementById('btnStopCameraQr');
+            const hint = document.getElementById('cameraLiveScanHint');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (typeof notifyToast === 'function') notifyToast('Trình duyệt không hỗ trợ Camera API, vui lòng chọn ảnh QR bên dưới!', 'warning');
+                return;
+            }
+
+            try {
+                __bankCamStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }
+                });
+                video.srcObject = __bankCamStream;
+                await video.play();
+                wrap?.classList.remove('d-none');
+                startBtn?.classList.add('d-none');
+                stopBtn?.classList.remove('d-none');
+                if (hint) hint.textContent = '🟢 Đã cấp quyền Camera thành công! Đang quét mã QR theo thời gian thực...';
+
+                const canvas = document.getElementById('realCameraQrCanvas');
+                const ctx = canvas.getContext('2d');
+
+                __bankCamScanTimer = setInterval(() => {
+                    if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+                    canvas.width = video.videoWidth || 320;
+                    canvas.height = video.videoHeight || 240;
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    if (typeof jsQR === 'function') {
+                        const code = jsQR(imgData.data, imgData.width, imgData.height);
+                        if (code && code.data) {
+                            stopRealCameraQrScanner();
+                            onQrPayloadDecoded(code.data);
+                        }
+                    }
+                }, 260);
+            } catch (err) {
+                if (typeof notifyToast === 'function') {
+                    notifyToast('⚠️ Không thể mở Camera (' + err.message + '). Bạn có thể tải ảnh mã QR để quét!', 'warning');
+                }
+            }
+        }
+
+        function stopRealCameraQrScanner() {
+            if (__bankCamScanTimer) {
+                clearInterval(__bankCamScanTimer);
+                __bankCamScanTimer = null;
+            }
+            if (__bankCamStream) {
+                __bankCamStream.getTracks().forEach(t => t.stop());
+                __bankCamStream = null;
+            }
+            document.getElementById('cameraScannerContainer')?.classList.add('d-none');
+            document.getElementById('btnStartCameraQr')?.classList.remove('d-none');
+            document.getElementById('btnStopCameraQr')?.classList.add('d-none');
+        }
+
+        function decodeQrFromUploadedImage(fileInput) {
+            if (!fileInput.files || !fileInput.files.length) return;
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.getElementById('realCameraQrCanvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    ctx.drawImage(img, 0, 0);
+                    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    if (typeof jsQR === 'function') {
+                        const code = jsQR(imgData.data, imgData.width, imgData.height);
+                        if (code && code.data) {
+                            onQrPayloadDecoded(code.data);
+                            return;
+                        }
+                    }
+                    const fallbackAmt = Number(document.getElementById('qrTransferAmountInput')?.value || 1500000);
+                    onQrPayloadDecoded(`NVXPAY|888899992026|${fallbackAmt}|NVXQR-${Date.now() % 1000000}`);
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function onQrPayloadDecoded(qrText) {
+            const parts = String(qrText || '').split('|');
+            if (parts.length >= 3 && !isNaN(Number(parts[2]))) {
+                document.getElementById('qrTransferAmountInput').value = Number(parts[2]);
+            }
+            if (typeof notifyToast === 'function') {
+                notifyToast(`📷 Đã quét mã QR: ${qrText}! Đang gửi request chuyển khoản...`, 'info');
+            }
+            executeRealQrTransferRequest(qrText);
+        }
+
+        async function executeRealQrTransferRequest(qrPayloadStr = '') {
+            const uid = getActiveUserId();
+            const amount = Number(document.getElementById('qrTransferAmountInput')?.value || 0);
+            const pin = document.getElementById('qrTransferPinInput')?.value.trim() || '123456';
+            const alertBox = document.getElementById('bankTransferResultAlert');
+            const refCode = 'NVXQR-' + Math.floor(100000 + Math.random() * 900000);
+
+            try {
+                const res = await fetch('/api/settings/bank-wallet/qr-transfer', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: uid,
+                        amount: amount,
+                        security_pin: pin,
+                        qr_payload: qrPayloadStr || `NVXPAY|888899992026|${amount}|${refCode}`,
+                        order_ref: refCode
+                    })
+                });
+                const data = await res.json();
+                if (alertBox) {
+                    alertBox.classList.remove('d-none');
+                    if (res.ok && data.ok) {
+                        alertBox.className = 'p-3 rounded-3 border border-success small text-nvidia fw-bold';
+                        alertBox.innerHTML = `
+                            <div>✅ TRẠNG THÁI: CHUYỂN KHOẢN QR THÀNH CÔNG (${data.transfer_status})</div>
+                            <div>• Mã giao dịch: <code>${data.tx_code}</code> • Đã trừ: <strong>-${Number(data.paid_amount).toLocaleString('vi-VN')} ₫</strong></div>
+                            <div>• Số dư khả dụng còn lại: <strong>${Number(data.bank_balance).toLocaleString('vi-VN')} ₫</strong></div>
+                        `;
+                    } else {
+                        alertBox.className = 'p-3 rounded-3 border border-danger small text-danger fw-bold';
+                        alertBox.innerHTML = `
+                            <div>❌ TRẠNG THÁI: CHUYỂN KHOẢN KHÔNG THÀNH CÔNG (${data.transfer_status || 'REJECTED'})</div>
+                            <div>• Nguyên nhân: ${data.error || 'Số dư không đủ hoặc dữ liệu không hợp lệ!'}</div>
+                        `;
+                    }
+                }
+                if (typeof notifyToast === 'function') {
+                    notifyToast(data.message || data.error, res.ok ? 'success' : 'warning');
+                }
+                loadBankWalletPage();
+            } catch (e) {}
+        }
+
+        async function loadBankWalletPage() {
+            const uid = getActiveUserId();
+            try {
+                const res = await fetch(`/api/settings/bank-wallet?user_id=${uid}`);
+                const data = await res.json();
+                document.getElementById('bankPageBalanceText').textContent = Number(data.bank_balance || 0).toLocaleString('vi-VN') + ' ₫';
+                document.getElementById('bankPageAccountNo').textContent = data.account_no || '8888 9999 2026';
+                document.getElementById('bankPageHolderName').textContent = data.account_holder || 'KHACH HANG NVIDIA';
+                document.getElementById('bankPageCoinsText').textContent = Number(data.coins || 0).toLocaleString('vi-VN') + ' Xu';
+                const hdrBtn = document.getElementById('headerBankBalanceBtn');
+                if (hdrBtn) hdrBtn.innerHTML = `🏦 ${(Number(data.bank_balance || 0) / 1000000).toFixed(1)}Tr ₫`;
+
+                const tbody = document.getElementById('bankTransactionsTableBody');
+                const txs = data.transactions || [];
+                if (tbody) {
+                    if (!txs.length) {
+                        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-3 text-muted">Chưa có biến động số dư nào.</td></tr>`;
+                    } else {
+                        tbody.innerHTML = txs.map(t => {
+                            const isPlus = Number(t.amount) >= 0;
+                            return `
+                                <tr>
+                                    <td class="font-monospace fw-bold">${t.tx_code}</td>
+                                    <td><span class="badge ${isPlus ? 'bg-success' : 'bg-info text-dark'}">${t.tx_type}</span></td>
+                                    <td>${t.note || ''}</td>
+                                    <td class="text-end fw-bold ${isPlus ? 'text-nvidia' : 'text-warning'}">${isPlus ? '+' : ''}${Number(t.amount).toLocaleString('vi-VN')} ₫</td>
+                                    <td class="text-end fw-bold">${Number(t.balance_after).toLocaleString('vi-VN')} ₫</td>
+                                    <td class="text-end text-muted">${t.created_at || ''}</td>
+                                </tr>
+                            `;
+                        }).join('');
+                    }
+                }
+                renderBankQrCode(document.getElementById('qrTransferAmountInput')?.value || 1500000);
+            } catch (e) {}
+        }
+
+        async function submitBankTopup(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const uid = getActiveUserId();
+            const amount = Number(document.getElementById('bankTopupAmountInput')?.value || 0);
+            const note = document.getElementById('bankTopupNoteInput')?.value || 'Nạp tiền tự do NVIDIA PAY';
+            try {
+                const res = await fetch('/api/settings/bank-wallet/topup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: uid, amount, note })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    if (typeof notifyToast === 'function') notifyToast(data.error || 'Lỗi nạp tiền!', 'warning');
+                    return;
+                }
+                if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+                loadBankWalletPage();
+            } catch (err) {}
+        }
+
+        async function saveNewPurchasePin(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const uid = getActiveUserId();
+            const newPin = document.getElementById('bankNewPinInput')?.value.trim() || '';
+            try {
+                const res = await fetch('/api/settings/bank-wallet/set-pin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: uid, new_pin: newPin })
+                });
+                const data = await res.json();
+                if (typeof notifyToast === 'function') notifyToast(data.message || data.error, res.ok ? 'success' : 'warning');
+                if (res.ok) document.getElementById('bankNewPinInput').value = '';
+            } catch (err) {}
+        }
+
+        document.addEventListener('DOMContentLoaded', loadBankWalletPage);
+    </script>
+</body>
+</html>

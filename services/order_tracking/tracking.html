@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tra Cứu Vận Đơn &amp; Tiến Trình Giao Hàng SLA - Nivida Store</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/core/global.css">
+    <link rel="stylesheet" href="/services/order_tracking/tracking.css">
+</head>
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="container py-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+            <div class="row g-3 align-items-center">
+                <div class="col-lg-7">
+                    <span class="badge bg-nvidia mb-2">TRA CỨU VẬN ĐƠN &amp; CAM KẾT GIAO HÀNG ĐÚNG HẸN SLA</span>
+                    <h3 class="fw-bold mb-1">🚚 Theo Dõi Đơn Hàng &amp; Phiếu Vận Đơn Shopee Xpress</h3>
+                    <p class="text-muted small mb-0">Nhập Mã đơn hàng (VD: 1, 2, ORD-1001) hoặc Mã vận đơn (SPXVN...) để xem trạng thái thời gian thực và mở trang Phiếu vận đơn URL riêng.</p>
+                </div>
+                <div class="col-lg-5">
+                    <form id="trackingCodeForm" onsubmit="lookupOrder(event)" class="d-flex gap-2">
+                        <input type="search" id="tcCodeInput" class="form-control" placeholder="Nhập mã đơn (VD: 1 hoặc SPXVN...)" required>
+                        <button type="submit" class="btn btn-nvidia fw-bold text-nowrap px-3">🔍 Tra Cứu</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div id="trackingResultsContainer"></div>
+    </main>
+
+    <div id="footer-placeholder"></div>
+    <script src="/core/main.js"></script>
+    <script src="/services/order_tracking/tracking.js"></script>
+</body>
+</html>
