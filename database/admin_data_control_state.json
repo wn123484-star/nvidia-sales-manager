@@ -1,0 +1,9 @@
+{
+  "manual_wipe_mode": false,
+  "events_empty_allowed": false,
+  "initial_v80_seeded": true,
+  "marketplace_scale": "3000_products_101_shops_600_types_9_events",
+  "total_stores": 101,
+  "total_products": 3000,
+  "total_events": 9
+}

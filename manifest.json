@@ -1,0 +1,49 @@
+{
+  "name": "Nexora Super-App V18 — AI Thẩm Định Đồ Cũ, Đồng Bộ Cross-Auth, Real-Time 3s & 5-Tab SPA",
+  "short_name": "Nexora V18",
+  "description": "Siêu ứng dụng Ví Nexora Pay, AI Thẩm Định Đồ Cũ Gemini Vision, Máy Quét QR Ngân Hàng Số HD, Đồng Bộ Cross-Auth & Real-Time 3s",
+  "start_url": "/services/mobile/mobile-app.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#052e16",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "/assets/icons/pwa/icon-48x48.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-72x72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-96x96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-144x144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
