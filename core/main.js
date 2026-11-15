@@ -5888,16 +5888,379 @@ function initNexoraV18QrCrossLoginModule() {
 }
 window.initNexoraV18QrCrossLoginModule = initNexoraV18QrCrossLoginModule;
 
+var __nxCurrentWaybillData = null;
+
+function ensureWaybillBarcodeAndQrScripts(callback) {
+    var needBarcode = typeof window.JsBarcode !== 'function';
+    var needQr = typeof window.QRCode !== 'function';
+    if (!needBarcode && !needQr) {
+        callback();
+        return;
+    }
+    var pending = (needBarcode ? 1 : 0) + (needQr ? 1 : 0);
+    function doneOne() {
+        pending--;
+        if (pending <= 0) callback();
+    }
+    if (needBarcode) {
+        var sb = document.getElementById('nxWaybillJsBarcodeScript');
+        if (sb) {
+            sb.addEventListener('load', doneOne);
+        } else {
+            sb = document.createElement('script');
+            sb.id = 'nxWaybillJsBarcodeScript';
+            sb.src = '/assets/vendor/JsBarcode.all.min.js';
+            sb.onload = doneOne;
+            sb.onerror = doneOne;
+            (document.head || document.documentElement).appendChild(sb);
+        }
+    }
+    if (needQr) {
+        var sq = document.getElementById('nxAuthQrVendorScript');
+        if (sq) {
+            sq.addEventListener('load', doneOne);
+        } else {
+            sq = document.createElement('script');
+            sq.id = 'nxAuthQrVendorScript';
+            sq.src = '/assets/vendor/qrcode.min.js';
+            sq.onload = doneOne;
+            sq.onerror = doneOne;
+            (document.head || document.documentElement).appendChild(sq);
+        }
+    }
+}
+
+function injectNexoraWaybillStylesOnce() {
+    if (document.getElementById('nxWaybillTicketStyles')) return;
+    var st = document.createElement('style');
+    st.id = 'nxWaybillTicketStyles';
+    st.textContent =
+        '.nx-waybill-paper {' +
+        '    background: #ffffff !important;' +
+        '    color: #0f172a !important;' +
+        '    border: 2.5px solid #0f172a !important;' +
+        '    border-radius: 6px;' +
+        '    max-width: 760px;' +
+        '    margin: 0 auto;' +
+        '    font-family: Arial, Helvetica, sans-serif;' +
+        '    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);' +
+        '    overflow: hidden;' +
+        '}' +
+        '.nx-wb-row {' +
+        '    display: flex;' +
+        '    flex-wrap: wrap;' +
+        '    border-bottom: 1.5px dashed #0f172a;' +
+        '}' +
+        '.nx-wb-col-left {' +
+        '    flex: 1 1 50%;' +
+        '    padding: 12px 14px;' +
+        '    border-right: 1.5px dashed #0f172a;' +
+        '}' +
+        '.nx-wb-col-right {' +
+        '    flex: 1 1 50%;' +
+        '    padding: 12px 14px;' +
+        '}' +
+        '.nx-wb-sort-code {' +
+        '    font-size: 30px;' +
+        '    font-weight: 900;' +
+        '    letter-spacing: 1.5px;' +
+        '    text-align: center;' +
+        '    padding: 8px 12px;' +
+        '    border-bottom: 1.5px dashed #0f172a;' +
+        '    color: #0f172a;' +
+        '    background: #f8fafc;' +
+        '}' +
+        '@media print {' +
+        '    body * { visibility: hidden !important; }' +
+        '    #nxPrintableWaybillTicketWrap, #nxPrintableWaybillTicketWrap * { visibility: visible !important; }' +
+        '    #nxPrintableWaybillTicketWrap {' +
+        '        position: absolute !important;' +
+        '        left: 0 !important;' +
+        '        top: 0 !important;' +
+        '        width: 100% !important;' +
+        '        margin: 0 !important;' +
+        '        padding: 0 !important;' +
+        '        box-shadow: none !important;' +
+        '    }' +
+        '    .nx-no-print { display: none !important; }' +
+        '}';
+    (document.head || document.documentElement).appendChild(st);
+}
+
+function renderWaybillTicketDom(wb, ordersList) {
+    injectNexoraWaybillStylesOnce();
+    __nxCurrentWaybillData = wb;
+
+    var mountBox = document.getElementById('nxWaybillInspectorSection');
+    if (!mountBox) return;
+
+    var selectorOptions = (ordersList || []).map(function(o) {
+        var sel = Number(o.id) === Number(wb.order_id) ? 'selected' : '';
+        return '<option value="' + o.id + '" ' + sel + '>' +
+            o.order_code + ' • ' + o.tracking_code + ' — ' + o.customer_name + ' (' + Number(o.total_amount || 0).toLocaleString('vi-VN') + ' ₫)' +
+        '</option>';
+    }).join('');
+
+    var itemsRowsHtml = (wb.items || []).map(function(it, idx) {
+        return '<div style="margin-bottom:6px;line-height:1.35;font-size:13.5px;color:#0f172a;">' +
+            '<strong>' + (idx + 1) + '. ' + (it.full_branded_name || ('[' + (it.brand || 'NEXORA') + '] ' + it.product_name)) + '</strong>' +
+            ' — Chính hãng (BH ' + (it.warranty_months || 36) + 'T), <strong>SL: ' + (it.quantity || 1) + '</strong>' +
+            ' <span style="color:#475569;font-size:12px;">(' + Number(it.subtotal || it.unit_price || 0).toLocaleString('vi-VN') + ' VND)</span>' +
+        '</div>';
+    }).join('');
+
+    var dtStr = String(wb.created_at || '');
+    var datePart = dtStr.slice(0, 10) || '2026-11-16';
+    var timePart = dtStr.slice(11, 16) || '14:30';
+
+    var codDisplay = wb.cod_collect_amount > 0
+        ? (Number(wb.cod_collect_amount).toLocaleString('vi-VN') + ' VND')
+        : ('0 VND (ĐÃ BẢO LÃNH ESCROW: ' + Number(wb.total_amount || 0).toLocaleString('vi-VN') + ' VND)');
+
+    mountBox.innerHTML =
+        '<div class="p-3 p-md-4 rounded-4 mb-4 border shadow" style="background:rgba(15,23,42,0.94);border:2px solid #10b981 !important;color:#f8fafc;">' +
+            '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom border-secondary border-opacity-50 nx-no-print">' +
+                '<div>' +
+                    '<span class="badge bg-warning text-dark fw-bold me-2">PHIẾU GỬI HÀNG &amp; TEM VẬN ĐƠN TMĐT</span>' +
+                    '<strong class="fs-5 text-white">Phiếu Vận Đơn Nexora Express (Mã Vạch 1D &amp; QR Quét Xem Đơn Thật)</strong>' +
+                '</div>' +
+                '<div class="d-flex flex-wrap align-items-center gap-2">' +
+                    '<select id="nxWaybillOrderSelector" class="form-select form-select-sm bg-dark text-white border-success fw-bold" style="min-width:260px;" onchange="loadAndRenderNexoraWaybill(this.value)">' +
+                        selectorOptions +
+                    '</select>' +
+                    '<button type="button" class="btn btn-warning text-dark btn-sm fw-bold px-3" onclick="printCurrentNexoraWaybill()">🖨️ In Phiếu Gửi Hàng / Xuất PDF</button>' +
+                '</div>' +
+            '</div>' +
+
+            '<div id="nxPrintableWaybillTicketWrap">' +
+                '<div class="nx-waybill-paper">' +
+                    '<div class="nx-wb-row" style="align-items:center;">' +
+                        '<div class="nx-wb-col-left" style="flex:0 0 42%;border-right:1.5px dashed #0f172a;text-align:center;">' +
+                            '<div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:4px;">' +
+                                '<img src="/assets/icons/default/brand_logo.png" alt="Nexora" style="width:36px;height:36px;border-radius:8px;object-fit:contain;">' +
+                                '<span style="font-size:24px;font-weight:900;color:#059669;letter-spacing:0.5px;">NEXORA</span>' +
+                            '</div>' +
+                            '<div style="font-size:20px;font-weight:900;font-style:italic;color:#ea580c;letter-spacing:0.5px;">NEXORA <span style="color:#047857;">XPRESS 2H</span></div>' +
+                            '<div style="font-size:11px;font-weight:700;color:#334155;margin-top:2px;">Thương hiệu chính ngạch: ' + (wb.primary_brand || 'NVIDIA') + '</div>' +
+                        '</div>' +
+                        '<div class="nx-wb-col-right" style="flex:0 0 58%;text-align:center;">' +
+                            '<svg id="nxWaybillBarcodeSvg" style="width:100%;max-width:340px;height:66px;display:block;margin:0 auto;"></svg>' +
+                            '<div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:2px;">Mã vận đơn: <span style="font-family:monospace;">' + wb.tracking_code + '</span></div>' +
+                            '<div style="font-size:12.5px;font-weight:700;color:#334155;">Mã đơn hàng: <span style="font-family:monospace;">' + wb.bar_order_code + ' (' + wb.order_code + ')</span></div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="nx-wb-row">' +
+                        '<div class="nx-wb-col-left">' +
+                            '<div style="font-size:13px;font-weight:900;text-decoration:underline;margin-bottom:4px;color:#0f172a;">Từ (Thông tin Người Bán):</div>' +
+                            '<div style="font-size:14px;font-weight:800;color:#059669;margin-bottom:2px;">' + (wb.seller && wb.seller.store_name ? wb.seller.store_name : 'Nexora Official Store') + '</div>' +
+                            '<div style="font-size:12.5px;line-height:1.35;color:#1e293b;margin-bottom:4px;">' + (wb.seller && wb.seller.address ? wb.seller.address : '') + '</div>' +
+                            '<div style="font-size:12.5px;font-weight:800;color:#0f172a;">SĐT Shop: ' + (wb.seller && wb.seller.phone ? wb.seller.phone : '1900 6885') + '</div>' +
+                        '</div>' +
+                        '<div class="nx-wb-col-right">' +
+                            '<div style="font-size:13px;font-weight:900;text-decoration:underline;margin-bottom:4px;color:#0f172a;">Đến: (Giao nhanh NVX 2H / Giờ hành chính)</div>' +
+                            '<div style="font-size:14.5px;font-weight:900;color:#0f172a;margin-bottom:2px;">' + (wb.buyer && wb.buyer.name ? wb.buyer.name : 'Khách mua hàng') + '</div>' +
+                            '<div style="font-size:12.5px;line-height:1.35;color:#1e293b;margin-bottom:4px;">' + (wb.buyer && wb.buyer.address ? wb.buyer.address : '') + '</div>' +
+                            '<div style="font-size:12.5px;font-weight:800;color:#0f172a;">SĐT Nhận: ' + (wb.buyer && wb.buyer.phone ? wb.buyer.phone : '') + '</div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="nx-wb-sort-code">' + (wb.sorting_code || 'HN-01-03-NX18') + '</div>' +
+
+                    '<div class="nx-wb-row">' +
+                        '<div class="nx-wb-col-left" style="flex:0 0 65%;display:flex;flex-direction:column;justify-content:space-between;">' +
+                            '<div>' +
+                                '<div style="font-size:13px;font-weight:900;margin-bottom:6px;color:#0f172a;">Nội dung hàng (Tổng SL sản phẩm: ' + (wb.total_quantity || 1) + ')</div>' +
+                                itemsRowsHtml +
+                            '</div>' +
+                            '<div style="font-size:11.5px;color:#334155;border-top:1px dotted #94a3b8;padding-top:6px;margin-top:12px;line-height:1.35;">' +
+                                'Kiểm tra đúng <strong>Tên Thương Hiệu [' + (wb.primary_brand || 'NVIDIA') + ']</strong> và đối chiếu Mã vận đơn / Mã đơn hàng trên ứng dụng <strong>Nexora</strong> trước khi nhận hàng.' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="nx-wb-col-right" style="flex:0 0 35%;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between;">' +
+                            '<div style="font-size:11px;font-weight:800;color:#059669;margin-bottom:4px;">QUÉT QR XEM ĐƠN HÀNG</div>' +
+                            '<div id="nxWaybillQrCodeMount" style="padding:6px;background:#ffffff;border:1.5px solid #0f172a;border-radius:6px;display:inline-block;"></div>' +
+                            '<div style="border-top:1.5px dashed #0f172a;width:100%;margin-top:8px;padding-top:6px;">' +
+                                '<div style="font-size:11.5px;color:#334155;">Ngày đặt hàng:</div>' +
+                                '<div style="font-size:15px;font-weight:900;color:#0f172a;">' + datePart + '</div>' +
+                                '<div style="font-size:14px;font-weight:800;color:#0f172a;">' + timePart + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="nx-wb-row">' +
+                        '<div class="nx-wb-col-left" style="flex:0 0 58%;">' +
+                            '<div style="font-size:12.5px;font-weight:700;color:#334155;margin-bottom:6px;">Tiền thu Người nhận (COD / Bảo lãnh Escrow):</div>' +
+                            '<div style="font-size:24px;font-weight:900;color:#0f172a;">' + codDisplay + '</div>' +
+                            '<div style="font-size:12px;font-weight:700;color:#059669;margin-top:4px;">Tổng giá trị đơn hàng: ' + Number(wb.total_amount || 0).toLocaleString('vi-VN') + ' VND</div>' +
+                        '</div>' +
+                        '<div class="nx-wb-col-right" style="flex:0 0 42%;text-align:center;">' +
+                            '<div style="font-size:12px;font-weight:800;border:1px solid #0f172a;display:inline-block;padding:2px 8px;margin-bottom:6px;color:#0f172a;">Khối lượng đóng gói: ' + Number(wb.package_weight_grams || 850).toLocaleString('vi-VN') + 'g</div>' +
+                            '<div style="font-size:13px;font-weight:900;color:#0f172a;">Chữ ký người nhận</div>' +
+                            '<div style="font-size:11.5px;color:#334155;line-height:1.3;margin-top:2px;min-height:42px;">Xác nhận hàng nguyên vẹn, không móp/méo, bể/vỡ, nguyên tem QR SOP-01</div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div style="padding:10px 14px;background:#fff7ed;color:#0f172a;">' +
+                        '<div style="font-size:12px;line-height:1.35;"><strong>Chỉ dẫn giao hàng:</strong> ' + (wb.delivery_note || '') + '</div>' +
+                        '<div style="font-size:12px;font-weight:900;color:#ea580c;text-align:center;margin-top:4px;border-top:1px dashed #fdba74;padding-top:4px;">' +
+                            'NEXORA EXPRESS 2H — Bảo lãnh 100% bởi Quỹ Escrow SOP-01 • Hotline CSKH: 1900 6885' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+
+    ensureWaybillBarcodeAndQrScripts(function() {
+        var svgEl = document.getElementById('nxWaybillBarcodeSvg');
+        if (svgEl && typeof window.JsBarcode === 'function') {
+            try {
+                window.JsBarcode(svgEl, wb.tracking_code || 'NXVN202611160101B', {
+                    format: 'CODE128',
+                    lineColor: '#0f172a',
+                    width: 2,
+                    height: 54,
+                    displayValue: false,
+                    margin: 4
+                });
+            } catch (e) {}
+        }
+        var qrMount = document.getElementById('nxWaybillQrCodeMount');
+        if (qrMount && typeof window.QRCode === 'function') {
+            qrMount.innerHTML = '';
+            var scanUrl = wb.qr_tracking_url || (window.location.origin + '/services/order_tracking/tracking.html?order_id=' + wb.order_id + '&code=NVD-' + wb.order_id);
+            try {
+                new window.QRCode(qrMount, {
+                    text: scanUrl,
+                    width: 112,
+                    height: 112,
+                    colorDark: '#0f172a',
+                    colorLight: '#ffffff',
+                    correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 1
+                });
+            } catch (e) {}
+        }
+    });
+}
+
+async function loadAndRenderNexoraWaybill(orderRef) {
+    var path = (window.location.pathname || '').toLowerCase();
+    var isTrackingPage = path.indexOf('tracking.html') !== -1 || path.indexOf('shipper.html') !== -1;
+    var isSellerOrderPage = path.indexOf('order-detail.html') !== -1 || path.indexOf('seller-dashboard.html') !== -1;
+    if (!isTrackingPage && !isSellerOrderPage) return;
+
+    var container = document.querySelector('main .container') || document.querySelector('.container-fluid') || document.querySelector('.container') || document.querySelector('main');
+    if (!container) return;
+
+    var mountBox = document.getElementById('nxWaybillInspectorSection');
+    if (!mountBox) {
+        mountBox = document.createElement('section');
+        mountBox.id = 'nxWaybillInspectorSection';
+        if (isTrackingPage && container.firstChild) {
+            container.insertBefore(mountBox, container.firstChild);
+        } else {
+            container.appendChild(mountBox);
+        }
+    }
+
+    var params = new URLSearchParams(window.location.search || '');
+    var qOrder = orderRef || params.get('order_id') || params.get('id') || params.get('code') || params.get('tracking_code') || params.get('pay_token') || '';
+    var u = typeof window.getAuthUser === 'function' ? window.getAuthUser() : null;
+    var uid = u && u.id ? u.id : 0;
+
+    try {
+        var res = await fetch('/api/order-tracking/waybill-detail?order_id=' + encodeURIComponent(qOrder) + '&user_id=' + encodeURIComponent(uid) + '&_t=' + Date.now());
+        var data = await res.json();
+        if (res.ok && data && data.ok && data.waybill) {
+            renderWaybillTicketDom(data.waybill, data.orders_list || []);
+        }
+    } catch (e) {}
+}
+window.loadAndRenderNexoraWaybill = loadAndRenderNexoraWaybill;
+
+function printCurrentNexoraWaybill() {
+    window.print();
+}
+window.printCurrentNexoraWaybill = printCurrentNexoraWaybill;
+
+function mountNexoraWarrantyPassportHeaderTab() {
+    var hdr = document.querySelector('#header-placeholder, #headerContainer, header');
+    if (!hdr) return;
+
+    if (!document.getElementById('nvxHeaderWarrantyPassportBtn')) {
+        var allLinks = hdr.querySelectorAll('a, button');
+        var payBtn = null;
+        var compareLink = null;
+        for (var i = 0; i < allLinks.length; i++) {
+            var el = allLinks[i];
+            var txt = (el.textContent || '').trim().toLowerCase();
+            var href = (el.getAttribute('href') || '').toLowerCase();
+            if (txt.indexOf('nexora pay') !== -1 || href.indexOf('bank.html') !== -1) {
+                payBtn = el;
+            }
+            if (txt.indexOf('so sánh') !== -1 || href.indexOf('compare.html') !== -1) {
+                compareLink = el;
+            }
+        }
+
+        if (payBtn && payBtn.parentNode) {
+            var wBtn = document.createElement('a');
+            wBtn.id = 'nvxHeaderWarrantyPassportBtn';
+            wBtn.href = '/services/warranty/warranty-check.html';
+            wBtn.className = 'btn btn-sm fw-bold rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1';
+            wBtn.style.cssText = 'background:linear-gradient(135deg,#065f46,#059669);color:#fde047;border:1.5px solid #10b981;font-size:12px;text-decoration:none;box-shadow:0 4px 12px rgba(16,185,129,0.28);';
+            wBtn.innerHTML = '🛡️ Hộ Chiếu Bảo Hành';
+            if (payBtn.nextSibling) {
+                payBtn.parentNode.insertBefore(wBtn, payBtn.nextSibling);
+            } else {
+                payBtn.parentNode.appendChild(wBtn);
+            }
+        }
+
+        if (compareLink && compareLink.parentNode && !document.getElementById('nvxSubbarWarrantyLink')) {
+            var subLink = document.createElement('a');
+            subLink.id = 'nvxSubbarWarrantyLink';
+            subLink.href = '/services/warranty/warranty-check.html';
+            subLink.className = compareLink.className;
+            subLink.style.cssText = 'color:#a3e635 !important;font-weight:700;text-decoration:none;margin-right:12px;';
+            subLink.innerHTML = '🛡️ Tra Cứu Bảo Hành S/N';
+            compareLink.parentNode.insertBefore(subLink, compareLink);
+        }
+    }
+
+    var dropdownMenus = hdr.querySelectorAll('.dropdown-menu');
+    dropdownMenus.forEach(function(menu) {
+        var menuHtml = (menu.innerHTML || '').toLowerCase();
+        if ((menuHtml.indexOf('pc-builder') !== -1 || menuHtml.indexOf('tracking.html') !== -1) && menuHtml.indexOf('warranty-check.html') === -1) {
+            var li = document.createElement('li');
+            li.innerHTML = '<a class="dropdown-item fw-bold text-warning" href="/services/warranty/warranty-check.html">🛡️ Hộ Chiếu Bảo Hành 4-Block SHA-256</a>';
+            menu.appendChild(li);
+        }
+    });
+}
+window.mountNexoraWarrantyPassportHeaderTab = mountNexoraWarrantyPassportHeaderTab;
+
 async function initNexoraV18CrossAuthAndQrBridge() {
     initNexoraStickyHeaderLock();
     rescueAllVoucherAndEventLinks();
     mountNexoraWarrantyPassportHeaderTab();
-    initNexoraV18QrCrossLoginModule();
+    if (typeof window.initNexoraV18QrCrossLoginModule === 'function') {
+        window.initNexoraV18QrCrossLoginModule();
+    }
+    loadAndRenderNexoraWaybill();
 
     setTimeout(mountNexoraWarrantyPassportHeaderTab, 350);
     setTimeout(mountNexoraWarrantyPassportHeaderTab, 1100);
-    setTimeout(initNexoraV18QrCrossLoginModule, 300);
-    setTimeout(initNexoraV18QrCrossLoginModule, 900);
+    setTimeout(function() {
+        if (typeof window.initNexoraV18QrCrossLoginModule === 'function') {
+            window.initNexoraV18QrCrossLoginModule();
+        }
+    }, 350);
+    setTimeout(function() {
+        if (typeof window.initNexoraV18QrCrossLoginModule === 'function') {
+            window.initNexoraV18QrCrossLoginModule();
+        }
+    }, 950);
     setTimeout(rescueAllVoucherAndEventLinks, 700);
 
     window.addEventListener('message', function(ev) {
@@ -5961,6 +6324,17 @@ async function initNexoraV18CrossAuthAndQrBridge() {
                 }
             } catch (e) {}
         }
+    }
+}
+window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
+window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            initNexoraV18CrossAuthAndQrBridge();
+        });
+    } else {
+        initNexoraV18CrossAuthAndQrBridge();
     }
 }
 window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
