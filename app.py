@@ -10474,6 +10474,7 @@ def nexora_v18_init_qr_login_token_api():
 @app.route("/api/auth/check-qr-login-status", methods=["GET"])
 def nexora_v18_check_qr_login_status_api():
     token = str(request.args.get("token") or request.args.get("qr_login_token") or "").strip()
+    portal_mode = str(request.args.get("portal") or "").strip().lower()
     if not token:
         return jsonify({"ok": False, "approved": False, "error": "Thiếu tham số token QR!"}), 400
 
@@ -10521,7 +10522,22 @@ def nexora_v18_check_qr_login_status_api():
         }), 404
 
     u = dict(u_row)
-    raw_password = str(u.get("password") or "123456").strip() or "123456"
+    raw_role = str(u.get("role") or "buyer").strip().lower()
+    uname_val = str(u.get("username") or "").strip()
+    is_adm = (raw_role == "admin") or (uname_val.lower() in ("admin", "superadmin", "nexora_admin"))
+
+    if is_adm:
+        web_role = "admin"
+    elif portal_mode == "seller" or raw_role == "seller":
+        web_role = "seller"
+        if raw_role not in ("admin", "seller"):
+            try:
+                cur.execute("UPDATE users SET role = 'seller' WHERE id = ?", (uid,))
+                conn.commit()
+            except Exception:
+                pass
+    else:
+        web_role = "buyer"
 
     try:
         if int(sess_dict.get("web_claimed") or 0) == 0:
@@ -10532,17 +10548,12 @@ def nexora_v18_check_qr_login_status_api():
                 INSERT INTO security_audit_logs (user_id, username, event_type, detail, ip_addr, created_at)
                 VALUES (?, ?, 'QR_CROSS_LOGIN_WEB', ?, ?, ?)
                 """,
-                (uid, str(u.get("username") or ""), f"Đăng nhập Web máy tính bằng mã QR ({token})", str(request.remote_addr or "127.0.0.1"), now_str)
+                (uid, uname_val, f"Đăng nhập Web ({portal_mode or 'buyer'}) bằng mã QR ({token})", str(request.remote_addr or "127.0.0.1"), now_str)
             )
             conn.commit()
     except Exception:
         pass
     conn.close()
-
-    raw_role = str(u.get("role") or "buyer").strip().lower()
-    uname_val = str(u.get("username") or "").strip()
-    is_adm = (raw_role == "admin") or (uname_val.lower() in ("admin", "superadmin", "nexora_admin"))
-    web_role = "admin" if is_adm else ("seller" if raw_role == "seller" else "buyer")
 
     bal = float(u.get("bank_balance") if u.get("bank_balance") is not None else (u.get("wallet_balance") or 0.0))
     coins_val = int(u.get("coins") or 0)
@@ -10552,6 +10563,8 @@ def nexora_v18_check_qr_login_status_api():
         int(u.get("login_streak") or 0),
         int(u.get("streak_days") or 0)
     )
+    avatar_val = str(u.get("avatar_url") or u.get("avatar") or u.get("picture") or "").strip()
+
     vcard_meta = None
     try:
         if "_build_virtual_card_metadata" in globals():
@@ -10559,25 +10572,23 @@ def nexora_v18_check_qr_login_status_api():
     except Exception:
         vcard_meta = None
 
-    auth_tok = f"nx_qr_tok_{uid}_{int(time.time())}"
     full_name_val = str(u.get("full_name") or uname_val)
+    store_name_val = str(u.get("store_name") or u.get("company_name") or f"Gian Hàng {full_name_val}").strip()
 
-    user_profile = dict(u)
-    user_profile.pop("password", None)
-    user_profile.pop("password_hash", None)
-    user_profile.update({
+    user_profile = {
         "id": uid,
         "user_id": uid,
         "authenticated": True,
-        "isLoggedIn": True,
         "username": uname_val,
         "full_name": full_name_val,
         "name": full_name_val,
+        "store_name": store_name_val,
         "role": web_role,
         "is_admin": is_adm,
         "email": str(u.get("email") or ""),
         "phone": str(u.get("phone") or ""),
         "shipping_address": str(u.get("shipping_address") or u.get("address") or ""),
+        "address": str(u.get("address") or u.get("shipping_address") or ""),
         "account_no": str(u.get("bank_account_no") or f"88889999{uid:04d}"),
         "wallet_balance": bal,
         "bank_balance": bal,
@@ -10587,20 +10598,16 @@ def nexora_v18_check_qr_login_status_api():
         "streak_days": streak_val,
         "email_verified": int(u.get("email_verified") or 0),
         "cvd_mode": str(u.get("cvd_mode") or "standard"),
-        "token": auth_tok,
-        "auth_token": auth_tok,
+        "avatar_url": avatar_val,
+        "avatar": avatar_val,
+        "picture": avatar_val,
         "virtual_card": vcard_meta
-    })
+    }
 
     try:
         flask.session["user_id"] = uid
-        flask.session["id"] = uid
         flask.session["username"] = uname_val
-        flask.session["full_name"] = full_name_val
         flask.session["role"] = web_role
-        flask.session["logged_in"] = True
-        flask.session["authenticated"] = True
-        flask.session["user"] = user_profile
         flask.session.modified = True
     except Exception:
         pass
@@ -10609,11 +10616,8 @@ def nexora_v18_check_qr_login_status_api():
         "ok": True,
         "approved": True,
         "authenticated": True,
-        "token": auth_tok,
-        "auth_token": auth_tok,
-        "qr_login_token": token,
-        "login_identifier": uname_val or str(u.get("email") or ""),
-        "login_password": raw_password,
+        "token": token,
+        "portal": portal_mode or "buyer",
         "user": user_profile,
         "user_profile": user_profile,
         "message": f"Đã xác thực đăng nhập QR thành công cho tài khoản [{full_name_val}]!"
@@ -11334,42 +11338,90 @@ def nexora_v18_web_bridge_js_bundle():
         if (uid <= 0) return false;
         profileObj.id = uid;
         profileObj.user_id = uid;
+        profileObj.authenticated = true;
+        if (!profileObj.role || profileObj.role === 'user') {
+            profileObj.role = profileObj.is_admin ? 'admin' : 'buyer';
+        }
+        var emailKey = String(profileObj.email || '').trim().toLowerCase();
+        if (!profileObj.avatar_url && !profileObj.avatar && !profileObj.picture && emailKey) {
+            try {
+                var cachedAv = localStorage.getItem('nvx_google_avatar_' + emailKey) || '';
+                if (cachedAv) {
+                    profileObj.avatar_url = cachedAv;
+                    profileObj.avatar = cachedAv;
+                    profileObj.picture = cachedAv;
+                }
+            } catch (e) {}
+        } else if (emailKey && (profileObj.avatar_url || profileObj.avatar || profileObj.picture)) {
+            try {
+                localStorage.setItem('nvx_google_avatar_' + emailKey, profileObj.avatar_url || profileObj.avatar || profileObj.picture);
+            } catch (e) {}
+        }
+
         var rawJson = JSON.stringify(profileObj);
         try {
+            sessionStorage.removeItem('nx_explicit_logged_out');
             localStorage.setItem('auth_user', rawJson);
             localStorage.setItem('nvx_current_user', rawJson);
             localStorage.setItem('user_info', rawJson);
             localStorage.setItem('nexora_mobile_auth_user', rawJson);
         } catch (e) {}
+
+        if (typeof window.setAuthUser === 'function') {
+            try { window.setAuthUser(profileObj); } catch (e) {}
+        }
         return true;
     }
     window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
 
-    function getActiveWebUser() {
-        if (typeof window.getAuthUser === 'function') {
-            var u = window.getAuthUser();
-            if (u && u.id) return u;
-        }
-        var keys = ['auth_user', 'nvx_current_user', 'user_info', 'nexora_mobile_auth_user'];
-        for (var i = 0; i < keys.length; i++) {
-            try {
-                var raw = localStorage.getItem(keys[i]);
-                if (raw) {
-                    var parsed = JSON.parse(raw);
-                    if (parsed && (parsed.id || parsed.user_id)) return parsed;
+    function refreshNativeHeaderAuthState() {
+        var nativeFns = ['renderHeader', 'initHeader', 'renderNavbarUserState', 'updateHeaderAuthUI', 'updateHeaderCoinsAndStreakDisplay'];
+        nativeFns.forEach(function(fn) {
+            if (typeof window[fn] === 'function') {
+                try { window[fn](); } catch (e) {}
+            }
+        });
+    }
+
+    function bindCleanLogoutInterceptor() {
+        document.addEventListener('click', function(ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('button, a') : null;
+            if (!btn) return;
+            var txt = (btn.textContent || '').trim().toLowerCase();
+            var oc = (btn.getAttribute('onclick') || '').toLowerCase();
+            if (txt === 'thoát' || txt === 'đăng xuất' || oc.indexOf('logout') !== -1) {
+                try {
+                    sessionStorage.setItem('nx_explicit_logged_out', '1');
+                    ['auth_user', 'nvx_current_user', 'user_info', 'nexora_mobile_auth_user', 'user', 'currentUser', 'token', 'auth_token'].forEach(function(k) {
+                        localStorage.removeItem(k);
+                        sessionStorage.removeItem(k);
+                    });
+                } catch (e) {}
+                fetch('/api/mobile/auth-logout', { method: 'POST', credentials: 'same-origin' }).catch(function() {});
+                fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(function() {});
+                if (window.location.search && (window.location.search.indexOf('auth_uid=') !== -1 || window.location.search.indexOf('_nx_inapp=') !== -1)) {
+                    try {
+                        var uObj = new URL(window.location.href);
+                        uObj.searchParams.delete('auth_uid');
+                        uObj.searchParams.delete('auth_user');
+                        uObj.searchParams.delete('_nx_inapp');
+                        window.history.replaceState({}, document.title, uObj.pathname + (uObj.search || ''));
+                    } catch (e) {}
                 }
-            } catch (e) {}
-        }
-        return null;
+            }
+        }, true);
     }
 
     function initCrossAuthIframeSync() {
+        bindCleanLogoutInterceptor();
+
         window.addEventListener('message', function(ev) {
             var msg = ev && ev.data;
             if (!msg || typeof msg !== 'object') return;
             if (msg.type === 'NEXORA_CROSS_AUTH_SYNC') {
+                if (sessionStorage.getItem('nx_explicit_logged_out') === '1') return;
                 if (msg.user_profile && persistNexoraCrossAuthProfile(msg.user_profile)) {
-                    if (typeof window.renderNavbarUserState === 'function') window.renderNavbarUserState();
+                    refreshNativeHeaderAuthState();
                     if (typeof window.fetchAndSyncDailyCheckinStatus === 'function') window.fetchAndSyncDailyCheckinStatus();
                 }
                 if (msg.active_theme) {
@@ -11390,25 +11442,257 @@ def nexora_v18_web_bridge_js_bundle():
         var params = new URLSearchParams(window.location.search || '');
         var urlAuthUid = params.get('auth_uid');
         var urlAuthUser = params.get('auth_user') || '';
-        if (urlAuthUid && Number(urlAuthUid) > 0) {
+        if (urlAuthUid && Number(urlAuthUid) > 0 && sessionStorage.getItem('nx_explicit_logged_out') !== '1') {
             var targetUid = Number(urlAuthUid);
-            var cur = getActiveWebUser();
-            if (!cur || Number(cur.id || cur.user_id || 0) !== targetUid) {
-                fetch('/api/mobile/bridge-sync?user_id=' + encodeURIComponent(targetUid) + '&username=' + encodeURIComponent(urlAuthUser), {
-                    headers: {
-                        'X-Nexora-User-Id': String(targetUid),
-                        'X-Nexora-Username': String(urlAuthUser)
-                    }
-                }).then(function(r) { return r.json(); }).then(function(data) {
-                    if (data && data.user_profile && Number(data.user_profile.id || 0) > 0) {
-                        persistNexoraCrossAuthProfile(data.user_profile);
-                        if (typeof window.renderNavbarUserState === 'function') window.renderNavbarUserState();
-                        if (typeof window.fetchAndSyncDailyCheckinStatus === 'function') window.fetchAndSyncDailyCheckinStatus();
-                    }
-                }).catch(function() {});
-            }
+            try {
+                var cleanUrlObj = new URL(window.location.href);
+                cleanUrlObj.searchParams.delete('auth_uid');
+                cleanUrlObj.searchParams.delete('auth_user');
+                cleanUrlObj.searchParams.delete('_nx_inapp');
+                window.history.replaceState({}, document.title, cleanUrlObj.pathname + (cleanUrlObj.search || ''));
+            } catch (e) {}
+
+            fetch('/api/mobile/bridge-sync?user_id=' + encodeURIComponent(targetUid) + '&username=' + encodeURIComponent(urlAuthUser) + '&_t=' + Date.now(), {
+                credentials: 'same-origin',
+                headers: {
+                    'X-Nexora-User-Id': String(targetUid),
+                    'X-Nexora-Username': String(urlAuthUser)
+                }
+            }).then(function(r) { return r.json(); }).then(function(data) {
+                if (data && data.user_profile && Number(data.user_profile.id || 0) > 0) {
+                    persistNexoraCrossAuthProfile(data.user_profile);
+                    refreshNativeHeaderAuthState();
+                    if (typeof window.fetchAndSyncDailyCheckinStatus === 'function') window.fetchAndSyncDailyCheckinStatus();
+                }
+            }).catch(function() {});
         }
     }
+
+    function initUniversalQrCrossLoginWidget() {
+        var path = (window.location.pathname || '').toLowerCase();
+        var isSellerPortal = path.indexOf('seller-auth.html') !== -1;
+        var isBuyerPortal = !isSellerPortal && (path.indexOf('auth.html') !== -1 || Boolean(document.getElementById('auth_modal')));
+        if (!isSellerPortal && !isBuyerPortal) return;
+
+        document.querySelectorAll('header #nxWebQrCrossLoginCard, nav #nxWebQrCrossLoginCard, #header-placeholder #nxWebQrCrossLoginCard, #headerContainer #nxWebQrCrossLoginCard').forEach(function(badNode) {
+            badNode.remove();
+        });
+
+        var existingCard = document.getElementById('nxWebQrCrossLoginCard');
+        if (existingCard && !existingCard.closest('header, nav, #header-placeholder, #headerContainer')) {
+            return;
+        }
+
+        function locateAuthFormTarget() {
+            var candidates = document.querySelectorAll('main button, main a, main div, .auth-card button, .card button, .seller-auth-card button');
+            for (var i = 0; i < candidates.length; i++) {
+                var el = candidates[i];
+                if (el.closest('header, nav, #header-placeholder, #headerContainer, footer')) continue;
+                var meta = ((el.id || '') + ' ' + (el.className || '') + ' ' + (el.getAttribute('onclick') || '')).toLowerCase();
+                var txt = (el.textContent || '').trim().toLowerCase();
+                if (
+                    (el.tagName === 'BUTTON' || el.tagName === 'A' || meta.indexOf('google') !== -1 || meta.indexOf('g_id_signin') !== -1) &&
+                    (meta.indexOf('google') !== -1 || txt.indexOf('google') !== -1)
+                ) {
+                    return { mode: 'after_node', node: el };
+                }
+            }
+
+            var forms = document.querySelectorAll('main form, .card form, form');
+            for (var j = 0; j < forms.length; j++) {
+                var f = forms[j];
+                if (f.closest('header, nav, #header-placeholder, #headerContainer, footer')) continue;
+                var fid = (f.id || '').toLowerCase();
+                if (fid.indexOf('register') !== -1 || fid.indexOf('signup') !== -1) continue;
+                if (f.querySelector('input[type="password"]')) {
+                    return { mode: 'after_node', node: f };
+                }
+            }
+
+            for (var k = 0; k < forms.length; k++) {
+                var f2 = forms[k];
+                if (!f2.closest('header, nav, #header-placeholder, #headerContainer, footer')) {
+                    return { mode: 'after_node', node: f2 };
+                }
+            }
+            return null;
+        }
+
+        var target = locateAuthFormTarget();
+        if (!target || !target.node) return;
+
+        if (window.__nxAuthQrPollTimer) clearInterval(window.__nxAuthQrPollTimer);
+        if (window.__nxAuthQrCountdownTimer) clearInterval(window.__nxAuthQrCountdownTimer);
+
+        var activeToken = '';
+        var remainSec = 180;
+        var isRedirecting = false;
+
+        function ensureQrLib(cb) {
+            if (typeof window.QRCode === 'function') {
+                cb();
+                return;
+            }
+            var existing = document.getElementById('nxAuthQrVendorScript');
+            if (existing) {
+                existing.addEventListener('load', cb);
+                return;
+            }
+            var sc = document.createElement('script');
+            sc.id = 'nxAuthQrVendorScript';
+            sc.src = '/assets/vendor/qrcode.min.js';
+            sc.onload = cb;
+            (document.head || document.documentElement).appendChild(sc);
+        }
+
+        function renderCompactQr(tokenStr) {
+            var mountEl = document.getElementById('nxWebQrLoginCanvasMount');
+            var tokEl = document.getElementById('nxWebQrLoginTokenText');
+            if (tokEl) tokEl.textContent = tokenStr;
+            if (!mountEl) return;
+            mountEl.innerHTML = '';
+            ensureQrLib(function() {
+                if (typeof window.QRCode === 'function') {
+                    new window.QRCode(mountEl, {
+                        text: tokenStr,
+                        width: 92,
+                        height: 92,
+                        colorDark: '#052e16',
+                        colorLight: '#ffffff',
+                        correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 1
+                    });
+                }
+            });
+        }
+
+        async function refreshQrSession() {
+            if (window.__nxAuthQrPollTimer) clearInterval(window.__nxAuthQrPollTimer);
+            if (window.__nxAuthQrCountdownTimer) clearInterval(window.__nxAuthQrCountdownTimer);
+            isRedirecting = false;
+
+            var statusEl = document.getElementById('nxWebQrLoginStatusBanner');
+            if (statusEl) {
+                statusEl.style.color = '#0284c7';
+                statusEl.textContent = 'Đang tạo mã QR bảo mật...';
+            }
+
+            try {
+                var res = await fetch('/api/auth/qr-login/init', { method: 'POST', credentials: 'same-origin' });
+                var data = await res.json();
+                activeToken = (data && data.qr_login_token) ? data.qr_login_token : ('QRWEB-LOGIN-' + Date.now() + '-' + Math.floor(Math.random() * 899 + 100));
+                remainSec = Number((data && data.ttl_seconds) || 180);
+            } catch (e) {
+                activeToken = 'QRWEB-LOGIN-' + Date.now() + '-' + Math.floor(Math.random() * 899 + 100);
+                remainSec = 180;
+            }
+
+            renderCompactQr(activeToken);
+            if (statusEl) {
+                statusEl.style.color = '#d97706';
+                statusEl.textContent = 'Quét bằng App Nexora & bấm [Duyệt] (' + remainSec + 's)';
+            }
+
+            window.__nxAuthQrCountdownTimer = setInterval(function() {
+                remainSec = Math.max(0, remainSec - 1);
+                var stEl = document.getElementById('nxWebQrLoginStatusBanner');
+                if (remainSec <= 0) {
+                    clearInterval(window.__nxAuthQrCountdownTimer);
+                    if (window.__nxAuthQrPollTimer) clearInterval(window.__nxAuthQrPollTimer);
+                    if (stEl) {
+                        stEl.style.color = '#dc2626';
+                        stEl.textContent = 'Mã QR hết hạn! Bấm [Làm mới] để tạo lại.';
+                    }
+                    return;
+                }
+                if (stEl && stEl.textContent.indexOf('Quét bằng App Nexora') !== -1) {
+                    stEl.textContent = 'Quét bằng App Nexora & bấm [Duyệt] (' + remainSec + 's)';
+                }
+            }, 1000);
+
+            var portalParam = isSellerPortal ? 'seller' : 'buyer';
+            window.__nxAuthQrPollTimer = setInterval(async function() {
+                if (!activeToken || isRedirecting) return;
+                try {
+                    var r = await fetch('/api/auth/check-qr-login-status?token=' + encodeURIComponent(activeToken) + '&portal=' + portalParam + '&_t=' + Date.now(), {
+                        cache: 'no-store',
+                        credentials: 'same-origin'
+                    });
+                    if (!r.ok) return;
+                    var d = await r.json();
+                    if (d && d.ok && d.approved && d.user_profile) {
+                        isRedirecting = true;
+                        clearInterval(window.__nxAuthQrPollTimer);
+                        clearInterval(window.__nxAuthQrCountdownTimer);
+
+                        if (isSellerPortal && d.user_profile.role !== 'admin') {
+                            d.user_profile.role = 'seller';
+                        }
+                        persistNexoraCrossAuthProfile(d.user_profile);
+
+                        var stEl2 = document.getElementById('nxWebQrLoginStatusBanner');
+                        if (stEl2) {
+                            stEl2.style.color = '#059669';
+                            stEl2.textContent = 'Đã duyệt [' + (d.user_profile.full_name || d.user_profile.username) + ']! Đang chuyển hướng...';
+                        }
+                        if (typeof window.notifyToast === 'function') {
+                            window.notifyToast(d.message || 'Đăng nhập bằng mã QR thành công!', 'success');
+                        }
+                        setTimeout(function() {
+                            persistNexoraCrossAuthProfile(d.user_profile);
+                            var params = new URLSearchParams(window.location.search || '');
+                            var defaultDest = isSellerPortal ? '/services/seller/seller-dashboard.html' : '/services/home/index.html';
+                            var targetUrl = params.get('redirect') || params.get('next') || defaultDest;
+                            window.location.href = targetUrl;
+                        }, 350);
+                    }
+                } catch (e) {}
+            }, 1800);
+        }
+        window.startNewWebQrLoginSession = refreshQrSession;
+
+        var badgeTitle = isSellerPortal ? 'QR KÊNH NGƯỜI BÁN' : 'QUÉT QR ĐĂNG NHẬP';
+        var headingTitle = isSellerPortal ? 'Đăng nhập Kênh Người Bán bằng App Nexora' : 'Đăng nhập nhanh bằng App Nexora';
+
+        var card = document.createElement('div');
+        card.id = 'nxWebQrCrossLoginCard';
+        card.style.cssText =
+            'margin-top:12px;' +
+            'padding:10px 12px;' +
+            'border-radius:14px;' +
+            'border:2px solid #10b981 !important;' +
+            'box-shadow:0 0 0 3px rgba(16,185,129,0.20), 0 8px 22px rgba(5,150,105,0.16);' +
+            'background:linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(5,150,105,0.04) 100%);' +
+            'display:flex;' +
+            'align-items:center;' +
+            'gap:12px;' +
+            'text-align:left;';
+
+        card.innerHTML =
+            '<div id="nxWebQrLoginCanvasMount" style="width:104px;height:104px;min-width:104px;padding:6px;border-radius:10px;background:#ffffff;border:2px solid #10b981;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(5,150,105,0.15);"></div>' +
+            '<div style="flex:1;min-width:0;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">' +
+                    '<span class="badge bg-success fw-bold" style="font-size:10px;padding:3px 7px;">' + badgeTitle + '</span>' +
+                    '<button type="button" class="btn btn-outline-success btn-sm py-0 px-2 fw-bold" style="font-size:10.5px;border-radius:999px;" onclick="startNewWebQrLoginSession()">Làm mới</button>' +
+                '</div>' +
+                '<div style="font-size:12.5px;font-weight:800;color:#059669;line-height:1.25;margin-bottom:2px;">' + headingTitle + '</div>' +
+                '<div style="font-size:11px;opacity:0.86;line-height:1.3;margin-bottom:3px;">Mở Camera trên <strong>Nexora Mobile</strong> quét mã bên cạnh và bấm <strong>Duyệt</strong>.</div>' +
+                '<div style="font-size:10px;font-family:monospace;opacity:0.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="nxWebQrLoginTokenText">QRWEB-LOGIN-...</div>' +
+                '<div id="nxWebQrLoginStatusBanner" style="font-size:11px;font-weight:800;color:#d97706;margin-top:2px;">Đang chờ quét mã QR...</div>' +
+            '</div>';
+
+        if (target.mode === 'after_node' && target.node.parentNode) {
+            if (target.node.nextSibling) {
+                target.node.parentNode.insertBefore(card, target.node.nextSibling);
+            } else {
+                target.node.parentNode.appendChild(card);
+            }
+        } else {
+            target.node.appendChild(card);
+        }
+
+        refreshQrSession();
+    }
+    window.initNexoraV18QrCrossLoginModule = initUniversalQrCrossLoginWidget;
 
     function initNexoraStickyHeaderLock() {
         var path = (window.location.pathname || '').toLowerCase();
@@ -11623,68 +11907,12 @@ def nexora_v18_web_bridge_js_bundle():
         });
     }
 
-    async function enhanceVoucherAndEventPageIfActive() {
-        var path = (window.location.pathname || '').toLowerCase();
-        if (path.indexOf('vouchers.html') === -1 && path.indexOf('/vouchers') === -1 && path.indexOf('/events') === -1) return;
-        if (document.getElementById('nxEventVoucherSpotlightBanner')) return;
-
-        var params = new URLSearchParams(window.location.search || '');
-        var evId = params.get('event_id') || params.get('event') || params.get('id') || '';
-        var vCode = params.get('code') || params.get('voucher') || '';
-
-        try {
-            var res = await fetch('/api/home/init?_t=' + Date.now());
-            if (!res.ok) return;
-            var data = await res.json();
-            var events = (data && data.events) || [];
-            if (!events.length) return;
-
-            var chosenEv = events[0];
-            if (evId) {
-                var found = events.find(function(e) { return String(e.id || e.event_id) === String(evId); });
-                if (found) chosenEv = found;
-            }
-
-            var container = document.querySelector('main .container') || document.querySelector('.container') || document.querySelector('main');
-            if (!container) return;
-
-            var banner = document.createElement('div');
-            banner.id = 'nxEventVoucherSpotlightBanner';
-            banner.className = 'p-3 mb-4 rounded-4 border shadow-sm';
-            banner.style.cssText = 'background:linear-gradient(135deg,rgba(6,78,59,0.45),rgba(15,23,42,0.95));border:1.5px solid #10b981 !important;color:#f8fafc;';
-            banner.innerHTML =
-                '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">' +
-                    '<div>' +
-                        '<span class="badge bg-warning text-dark fw-bold me-2">SỰ KIỆN &amp; SIÊU VOUCHER ĐANG DIỄN RA</span>' +
-                        '<strong class="text-white">' + (chosenEv.title || chosenEv.name || 'Chiến Dịch Săn Siêu Voucher Công Nghệ') + '</strong>' +
-                        (vCode ? (' <span class="badge bg-success ms-2">Mã ưu tiên: ' + vCode + '</span>') : '') +
-                        '<div class="small text-secondary mt-1">' + (chosenEv.description || chosenEv.subtitle || 'Lưu mã giảm giá trực tiếp vào Ví Voucher SQLite và áp dụng ngay tại bước Thanh toán Escrow.') + '</div>' +
-                    '</div>' +
-                    '<div class="d-flex flex-wrap gap-1">' +
-                        events.slice(0, 4).map(function(evItem) {
-                            var eid = evItem.id || evItem.event_id || 1;
-                            var activeCls = String(eid) === String(chosenEv.id || chosenEv.event_id) ? 'btn-success' : 'btn-outline-info';
-                            return '<a href="/services/vouchers_deals/vouchers.html?event_id=' + encodeURIComponent(eid) + '" class="btn ' + activeCls + ' btn-sm py-1 px-2 fw-bold">' + (evItem.title || evItem.name || ('Sự kiện #' + eid)).slice(0, 26) + '</a>';
-                        }).join('') +
-                    '</div>' +
-                '</div>';
-
-            if (container.firstChild) {
-                container.insertBefore(banner, container.firstChild);
-            } else {
-                container.appendChild(banner);
-            }
-        } catch (e) {}
-    }
-
     function bootV18GlobalEnhancements() {
         initCrossAuthIframeSync();
         initNexoraStickyHeaderLock();
+        initUniversalQrCrossLoginWidget();
         rescueAllVoucherAndEventLinksInDom();
-        enhanceVoucherAndEventPageIfActive();
-        if (typeof window.initNexoraV18QrCrossLoginModule === 'function') {
-            window.initNexoraV18QrCrossLoginModule();
-        }
+        setTimeout(initUniversalQrCrossLoginWidget, 350);
         setTimeout(rescueAllVoucherAndEventLinksInDom, 800);
         setTimeout(rescueAllVoucherAndEventLinksInDom, 2200);
     }

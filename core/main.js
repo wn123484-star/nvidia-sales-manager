@@ -5574,20 +5574,341 @@ function forceSyncHeaderLoggedInButtons() {
 }
 window.forceSyncHeaderLoggedInButtons = forceSyncHeaderLoggedInButtons;
 
+function mountNexoraWarrantyPassportHeaderTab() {
+    var hdr = document.querySelector('#header-placeholder, #headerContainer, header');
+    if (!hdr) return;
+
+    if (!document.getElementById('nvxHeaderWarrantyPassportBtn')) {
+        var allLinks = hdr.querySelectorAll('a, button');
+        var payBtn = null;
+        var compareLink = null;
+        for (var i = 0; i < allLinks.length; i++) {
+            var el = allLinks[i];
+            var txt = (el.textContent || '').trim().toLowerCase();
+            var href = (el.getAttribute('href') || '').toLowerCase();
+            if (txt.indexOf('nexora pay') !== -1 || href.indexOf('bank.html') !== -1) {
+                payBtn = el;
+            }
+            if (txt.indexOf('so sánh') !== -1 || href.indexOf('compare.html') !== -1) {
+                compareLink = el;
+            }
+        }
+
+        if (payBtn && payBtn.parentNode) {
+            var wBtn = document.createElement('a');
+            wBtn.id = 'nvxHeaderWarrantyPassportBtn';
+            wBtn.href = '/services/warranty/warranty-check.html';
+            wBtn.className = 'btn btn-sm fw-bold rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1';
+            wBtn.style.cssText = 'background:linear-gradient(135deg,#065f46,#059669);color:#fde047;border:1.5px solid #10b981;font-size:12px;text-decoration:none;box-shadow:0 4px 12px rgba(16,185,129,0.28);';
+            wBtn.innerHTML = '🛡️ Hộ Chiếu Bảo Hành';
+            if (payBtn.nextSibling) {
+                payBtn.parentNode.insertBefore(wBtn, payBtn.nextSibling);
+            } else {
+                payBtn.parentNode.appendChild(wBtn);
+            }
+        }
+
+        if (compareLink && compareLink.parentNode && !document.getElementById('nvxSubbarWarrantyLink')) {
+            var subLink = document.createElement('a');
+            subLink.id = 'nvxSubbarWarrantyLink';
+            subLink.href = '/services/warranty/warranty-check.html';
+            subLink.className = compareLink.className;
+            subLink.style.cssText = 'color:#a3e635 !important;font-weight:700;text-decoration:none;margin-right:12px;';
+            subLink.innerHTML = '🛡️ Tra Cứu Bảo Hành S/N';
+            compareLink.parentNode.insertBefore(subLink, compareLink);
+        }
+    }
+
+    var dropdownMenus = hdr.querySelectorAll('.dropdown-menu');
+    dropdownMenus.forEach(function(menu) {
+        var menuHtml = (menu.innerHTML || '').toLowerCase();
+        if ((menuHtml.indexOf('pc-builder') !== -1 || menuHtml.indexOf('tracking.html') !== -1) && menuHtml.indexOf('warranty-check.html') === -1) {
+            var li = document.createElement('li');
+            li.innerHTML = '<a class="dropdown-item fw-bold text-warning" href="/services/warranty/warranty-check.html">🛡️ Hộ Chiếu Bảo Hành 4-Block SHA-256</a>';
+            menu.appendChild(li);
+        }
+    });
+}
+window.mountNexoraWarrantyPassportHeaderTab = mountNexoraWarrantyPassportHeaderTab;
+
+function initNexoraV18QrCrossLoginModule() {
+    var path = (window.location.pathname || '').toLowerCase();
+    var isSellerPortal = path.indexOf('seller-auth.html') !== -1 || path.indexOf('seller-register.html') !== -1;
+    var isBuyerPortal = !isSellerPortal && (path.indexOf('auth.html') !== -1 || Boolean(document.getElementById('auth_modal')));
+    if (!isSellerPortal && !isBuyerPortal) return;
+
+    document.querySelectorAll('header #nxWebQrCrossLoginCard, nav #nxWebQrCrossLoginCard, #header-placeholder #nxWebQrCrossLoginCard, #headerContainer #nxWebQrCrossLoginCard').forEach(function(badNode) {
+        badNode.remove();
+    });
+
+    function locateAuthFormTarget() {
+        var mainScope = document.querySelector('main') || document.body;
+        var buttonsAndLinks = mainScope.querySelectorAll('button, a, div');
+        var googleBtn = null;
+        var submitLoginBtn = null;
+
+        for (var i = 0; i < buttonsAndLinks.length; i++) {
+            var el = buttonsAndLinks[i];
+            if (el.closest('header, nav, #header-placeholder, #headerContainer, footer')) continue;
+            var meta = ((el.id || '') + ' ' + (el.className || '') + ' ' + (el.getAttribute('onclick') || '')).toLowerCase();
+            var txt = (el.textContent || '').trim().toLowerCase();
+
+            if (
+                (el.tagName === 'BUTTON' || el.tagName === 'A' || meta.indexOf('google') !== -1 || meta.indexOf('g_id_signin') !== -1) &&
+                (txt.indexOf('đăng nhập kênh người bán bằng google') !== -1 || txt.indexOf('đăng nhập bằng google') !== -1 || txt.indexOf('tiếp tục với google') !== -1 || meta.indexOf('google') !== -1)
+            ) {
+                googleBtn = el;
+                break;
+            }
+            if (el.tagName === 'BUTTON' && (txt.indexOf('vào bảng điều khiển gian hàng') !== -1 || txt.indexOf('đăng nhập tài khoản') !== -1 || el.type === 'submit')) {
+                if (!submitLoginBtn) submitLoginBtn = el;
+            }
+        }
+
+        if (googleBtn) {
+            return { mode: 'after_node', node: googleBtn };
+        }
+        if (submitLoginBtn) {
+            return { mode: 'after_node', node: submitLoginBtn };
+        }
+
+        var forms = mainScope.querySelectorAll('form');
+        for (var j = 0; j < forms.length; j++) {
+            var f = forms[j];
+            if (f.closest('header, nav, #header-placeholder, #headerContainer, footer')) continue;
+            var fid = (f.id || '').toLowerCase();
+            if (fid.indexOf('register') !== -1 || fid.indexOf('signup') !== -1) continue;
+            if (f.querySelector('input[type="password"]')) {
+                return { mode: 'after_node', node: f };
+            }
+        }
+
+        var pwInput = mainScope.querySelector('input[type="password"]');
+        if (pwInput) {
+            var cardWrap = pwInput.closest('.card, .auth-card, .seller-auth-card, form, div');
+            if (cardWrap && !cardWrap.closest('header, nav')) {
+                return { mode: 'append_container', node: cardWrap };
+            }
+        }
+        return null;
+    }
+
+    var existingCard = document.getElementById('nxWebQrCrossLoginCard');
+    if (existingCard && !existingCard.closest('header, nav, #header-placeholder, #headerContainer')) {
+        return;
+    }
+
+    var target = locateAuthFormTarget();
+    if (!target || !target.node) return;
+
+    if (window.__nxAuthQrPollTimer) clearInterval(window.__nxAuthQrPollTimer);
+    if (window.__nxAuthQrCountdownTimer) clearInterval(window.__nxAuthQrCountdownTimer);
+
+    var activeToken = '';
+    var remainSec = 180;
+    var isRedirecting = false;
+
+    function ensureQrLib(cb) {
+        if (typeof window.QRCode === 'function') {
+            cb();
+            return;
+        }
+        var existing = document.getElementById('nxAuthQrVendorScript');
+        if (existing) {
+            existing.addEventListener('load', cb);
+            return;
+        }
+        var sc = document.createElement('script');
+        sc.id = 'nxAuthQrVendorScript';
+        sc.src = '/assets/vendor/qrcode.min.js';
+        sc.onload = cb;
+        (document.head || document.documentElement).appendChild(sc);
+    }
+
+    function renderCompactQr(tokenStr) {
+        var mountEl = document.getElementById('nxWebQrLoginCanvasMount');
+        var tokEl = document.getElementById('nxWebQrLoginTokenText');
+        if (tokEl) tokEl.textContent = tokenStr;
+        if (!mountEl) return;
+        mountEl.innerHTML = '';
+        ensureQrLib(function() {
+            if (typeof window.QRCode === 'function') {
+                new window.QRCode(mountEl, {
+                    text: tokenStr,
+                    width: 92,
+                    height: 92,
+                    colorDark: '#052e16',
+                    colorLight: '#ffffff',
+                    correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 1
+                });
+            }
+        });
+    }
+
+    async function refreshQrSession() {
+        if (window.__nxAuthQrPollTimer) clearInterval(window.__nxAuthQrPollTimer);
+        if (window.__nxAuthQrCountdownTimer) clearInterval(window.__nxAuthQrCountdownTimer);
+        isRedirecting = false;
+
+        var statusEl = document.getElementById('nxWebQrLoginStatusBanner');
+        if (statusEl) {
+            statusEl.style.color = '#0284c7';
+            statusEl.textContent = 'Đang tạo mã QR bảo mật...';
+        }
+
+        try {
+            var res = await fetch('/api/auth/qr-login/init', { method: 'POST', credentials: 'same-origin' });
+            var data = await res.json();
+            activeToken = (data && data.qr_login_token) ? data.qr_login_token : ('QRWEB-LOGIN-' + Date.now() + '-' + Math.floor(Math.random() * 899 + 100));
+            remainSec = Number((data && data.ttl_seconds) || 180);
+        } catch (e) {
+            activeToken = 'QRWEB-LOGIN-' + Date.now() + '-' + Math.floor(Math.random() * 899 + 100);
+            remainSec = 180;
+        }
+
+        renderCompactQr(activeToken);
+        if (statusEl) {
+            statusEl.style.color = '#d97706';
+            statusEl.textContent = 'Quét bằng App Nexora & bấm [Duyệt] (' + remainSec + 's)';
+        }
+
+        window.__nxAuthQrCountdownTimer = setInterval(function() {
+            remainSec = Math.max(0, remainSec - 1);
+            var stEl = document.getElementById('nxWebQrLoginStatusBanner');
+            if (remainSec <= 0) {
+                clearInterval(window.__nxAuthQrCountdownTimer);
+                if (window.__nxAuthQrPollTimer) clearInterval(window.__nxAuthQrPollTimer);
+                if (stEl) {
+                    stEl.style.color = '#dc2626';
+                    stEl.textContent = 'Mã QR hết hạn! Bấm [Làm mới] để tạo lại.';
+                }
+                return;
+            }
+            if (stEl && stEl.textContent.indexOf('Quét bằng App Nexora') !== -1) {
+                stEl.textContent = 'Quét bằng App Nexora & bấm [Duyệt] (' + remainSec + 's)';
+            }
+        }, 1000);
+
+        var portalParam = isSellerPortal ? 'seller' : 'buyer';
+        window.__nxAuthQrPollTimer = setInterval(async function() {
+            if (!activeToken || isRedirecting) return;
+            try {
+                var r = await fetch('/api/auth/check-qr-login-status?token=' + encodeURIComponent(activeToken) + '&portal=' + portalParam + '&_t=' + Date.now(), {
+                    cache: 'no-store',
+                    credentials: 'same-origin'
+                });
+                if (!r.ok) return;
+                var d = await r.json();
+                if (d && d.ok && d.approved && d.user_profile) {
+                    isRedirecting = true;
+                    clearInterval(window.__nxAuthQrPollTimer);
+                    clearInterval(window.__nxAuthQrCountdownTimer);
+
+                    if (isSellerPortal && d.user_profile.role !== 'admin') {
+                        d.user_profile.role = 'seller';
+                    }
+                    persistNexoraCrossAuthProfile(d.user_profile);
+
+                    var stEl2 = document.getElementById('nxWebQrLoginStatusBanner');
+                    if (stEl2) {
+                        stEl2.style.color = '#059669';
+                        stEl2.textContent = 'Đã duyệt [' + (d.user_profile.full_name || d.user_profile.username) + ']! Đang vào sàn...';
+                    }
+                    if (typeof window.notifyToast === 'function') {
+                        window.notifyToast(d.message || 'Đăng nhập bằng mã QR thành công!', 'success');
+                    }
+                    setTimeout(function() {
+                        persistNexoraCrossAuthProfile(d.user_profile);
+                        var params = new URLSearchParams(window.location.search || '');
+                        var defaultDest = isSellerPortal ? '/services/seller/seller-dashboard.html' : '/services/home/index.html';
+                        var targetUrl = params.get('redirect') || params.get('next') || defaultDest;
+                        window.location.href = targetUrl;
+                    }, 350);
+                }
+            } catch (e) {}
+        }, 1800);
+    }
+    window.startNewWebQrLoginSession = refreshQrSession;
+
+    var badgeTitle = isSellerPortal ? 'QR KÊNH NGƯỜI BÁN' : 'QUÉT QR ĐĂNG NHẬP';
+    var headingTitle = isSellerPortal ? 'Đăng nhập Gian Hàng bằng App Nexora' : 'Đăng nhập nhanh bằng App Nexora';
+
+    var card = document.createElement('div');
+    card.id = 'nxWebQrCrossLoginCard';
+    card.style.cssText =
+        'margin-top:12px;' +
+        'margin-bottom:10px;' +
+        'padding:10px 12px;' +
+        'border-radius:14px;' +
+        'border:2px solid #10b981 !important;' +
+        'box-shadow:0 0 0 3px rgba(16,185,129,0.22), 0 8px 22px rgba(5,150,105,0.16);' +
+        'background:linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(5,150,105,0.04) 100%);' +
+        'display:flex;' +
+        'align-items:center;' +
+        'gap:12px;' +
+        'text-align:left;';
+
+    card.innerHTML =
+        '<div id="nxWebQrLoginCanvasMount" style="width:104px;height:104px;min-width:104px;padding:6px;border-radius:10px;background:#ffffff;border:2px solid #10b981;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(5,150,105,0.15);"></div>' +
+        '<div style="flex:1;min-width:0;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">' +
+                '<span class="badge bg-success fw-bold" style="font-size:10px;padding:3px 7px;">' + badgeTitle + '</span>' +
+                '<button type="button" class="btn btn-outline-success btn-sm py-0 px-2 fw-bold" style="font-size:10.5px;border-radius:999px;" onclick="startNewWebQrLoginSession()">Làm mới</button>' +
+            '</div>' +
+            '<div style="font-size:12.5px;font-weight:800;color:#059669;line-height:1.25;margin-bottom:2px;">' + headingTitle + '</div>' +
+            '<div style="font-size:11px;opacity:0.86;line-height:1.3;margin-bottom:3px;">Mở Camera trên <strong>Nexora Mobile</strong> quét mã bên cạnh và bấm <strong>Duyệt</strong>.</div>' +
+            '<div style="font-size:10px;font-family:monospace;opacity:0.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="nxWebQrLoginTokenText">QRWEB-LOGIN-...</div>' +
+            '<div id="nxWebQrLoginStatusBanner" style="font-size:11px;font-weight:800;color:#d97706;margin-top:2px;">Đang chờ quét mã QR...</div>' +
+        '</div>';
+
+    if (target.mode === 'after_node' && target.node.parentNode) {
+        if (target.node.nextSibling) {
+            target.node.parentNode.insertBefore(card, target.node.nextSibling);
+        } else {
+            target.node.parentNode.appendChild(card);
+        }
+    } else {
+        target.node.appendChild(card);
+    }
+
+    document.addEventListener('click', function(ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('button, a') : null;
+        if (!btn) return;
+        var t = (btn.textContent || '').trim().toLowerCase();
+        var qrBox = document.getElementById('nxWebQrCrossLoginCard');
+        if (!qrBox) return;
+        if (t === 'mở shop' || t === 'đăng ký') {
+            qrBox.style.display = 'none';
+        } else if (t === 'đăng nhập') {
+            qrBox.style.display = 'flex';
+        }
+    });
+
+    refreshQrSession();
+}
+window.initNexoraV18QrCrossLoginModule = initNexoraV18QrCrossLoginModule;
+
 async function initNexoraV18CrossAuthAndQrBridge() {
     initNexoraStickyHeaderLock();
     rescueAllVoucherAndEventLinks();
-    forceSyncHeaderLoggedInButtons();
+    mountNexoraWarrantyPassportHeaderTab();
+    initNexoraV18QrCrossLoginModule();
+
+    setTimeout(mountNexoraWarrantyPassportHeaderTab, 350);
+    setTimeout(mountNexoraWarrantyPassportHeaderTab, 1100);
+    setTimeout(initNexoraV18QrCrossLoginModule, 300);
+    setTimeout(initNexoraV18QrCrossLoginModule, 900);
     setTimeout(rescueAllVoucherAndEventLinks, 700);
-    setTimeout(forceSyncHeaderLoggedInButtons, 450);
-    setTimeout(forceSyncHeaderLoggedInButtons, 1200);
 
     window.addEventListener('message', function(ev) {
         var msg = ev && ev.data;
         if (!msg || typeof msg !== 'object') return;
         if (msg.type === 'NEXORA_CROSS_AUTH_SYNC') {
+            if (sessionStorage.getItem('nx_explicit_logged_out') === '1') return;
             if (msg.user_profile && persistNexoraCrossAuthProfile(msg.user_profile)) {
-                forceSyncHeaderLoggedInButtons();
+                if (typeof window.renderHeader === 'function') window.renderHeader();
+                if (typeof window.renderNavbarUserState === 'function') window.renderNavbarUserState();
+                mountNexoraWarrantyPassportHeaderTab();
                 if (typeof fetchAndSyncDailyCheckinStatus === 'function') fetchAndSyncDailyCheckinStatus();
             }
             if (msg.active_theme) {
@@ -5608,25 +5929,60 @@ async function initNexoraV18CrossAuthAndQrBridge() {
     var params = new URLSearchParams(window.location.search || '');
     var urlAuthUid = params.get('auth_uid');
     var urlAuthUser = params.get('auth_user') || '';
-    if (urlAuthUid && /^\d+$/.test(urlAuthUid) && Number(urlAuthUid) > 0) {
+    if (urlAuthUid && /^\d+$/.test(urlAuthUid) && Number(urlAuthUid) > 0 && sessionStorage.getItem('nx_explicit_logged_out') !== '1') {
         var targetUid = Number(urlAuthUid);
         try {
-            var res = await fetch('/api/mobile/bridge-sync?user_id=' + encodeURIComponent(targetUid) + '&username=' + encodeURIComponent(urlAuthUser) + '&_t=' + Date.now(), {
-                credentials: 'same-origin',
-                headers: {
-                    'X-Nexora-User-Id': String(targetUid),
-                    'X-Nexora-Username': String(urlAuthUser)
-                }
-            });
-            if (res.ok) {
-                var data = await res.json();
-                if (data && data.user_profile && Number(data.user_profile.id || 0) > 0) {
-                    persistNexoraCrossAuthProfile(data.user_profile);
-                    forceSyncHeaderLoggedInButtons();
-                    if (typeof fetchAndSyncDailyCheckinStatus === 'function') fetchAndSyncDailyCheckinStatus();
-                }
-            }
+            var cleanUrlObj = new URL(window.location.href);
+            cleanUrlObj.searchParams.delete('auth_uid');
+            cleanUrlObj.searchParams.delete('auth_user');
+            cleanUrlObj.searchParams.delete('_nx_inapp');
+            window.history.replaceState({}, document.title, cleanUrlObj.pathname + (cleanUrlObj.search || ''));
         } catch (e) {}
+
+        var currentLocal = typeof getAuthUser === 'function' ? getAuthUser() : null;
+        if (!currentLocal || Number(currentLocal.id || 0) !== targetUid) {
+            try {
+                var res = await fetch('/api/mobile/bridge-sync?user_id=' + encodeURIComponent(targetUid) + '&username=' + encodeURIComponent(urlAuthUser) + '&_t=' + Date.now(), {
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-Nexora-User-Id': String(targetUid),
+                        'X-Nexora-Username': String(urlAuthUser)
+                    }
+                });
+                if (res.ok) {
+                    var data = await res.json();
+                    if (data && data.user_profile && Number(data.user_profile.id || 0) > 0) {
+                        persistNexoraCrossAuthProfile(data.user_profile);
+                        if (typeof window.renderHeader === 'function') window.renderHeader();
+                        if (typeof window.renderNavbarUserState === 'function') window.renderNavbarUserState();
+                        mountNexoraWarrantyPassportHeaderTab();
+                        if (typeof fetchAndSyncDailyCheckinStatus === 'function') fetchAndSyncDailyCheckinStatus();
+                    }
+                }
+            } catch (e) {}
+        }
+    }
+}
+window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
+window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            initNexoraV18CrossAuthAndQrBridge();
+        });
+    } else {
+        initNexoraV18CrossAuthAndQrBridge();
+    }
+}
+window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
+window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            initNexoraV18CrossAuthAndQrBridge();
+        });
+    } else {
+        initNexoraV18CrossAuthAndQrBridge();
     }
 }
 window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
