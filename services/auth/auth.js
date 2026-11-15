@@ -1400,14 +1400,90 @@ function findAuthCardInsertionTarget() {
 }
 
 function initNexoraV18QrCrossLoginModule() {
-    var pollTimer = window.__nxAuthQrPollTimer || null;
-    var countdownTimer = window.__nxAuthQrCountdownTimer || null;
+    if (window.__nxAuthQrPollTimer) {
+        clearInterval(window.__nxAuthQrPollTimer);
+        window.__nxAuthQrPollTimer = null;
+    }
+    if (window.__nxAuthQrCountdownTimer) {
+        clearInterval(window.__nxAuthQrCountdownTimer);
+        window.__nxAuthQrCountdownTimer = null;
+    }
+
     var activeToken = '';
     var remainSec = 180;
+    var isRedirecting = false;
 
     document.querySelectorAll('header #nxWebQrCrossLoginCard, nav #nxWebQrCrossLoginCard, #header-placeholder #nxWebQrCrossLoginCard, #headerContainer #nxWebQrCrossLoginCard').forEach(function(badNode) {
         badNode.remove();
     });
+
+    function saveCompleteWebAuthSession(profileObj, tokenStr) {
+        if (!profileObj || typeof profileObj !== 'object') return;
+        var uid = Number(profileObj.id || profileObj.user_id || 0);
+        if (uid <= 0) return;
+        profileObj.id = uid;
+        profileObj.user_id = uid;
+        profileObj.authenticated = true;
+        profileObj.isLoggedIn = true;
+        if (!profileObj.role || profileObj.role === 'user') {
+            profileObj.role = profileObj.is_admin ? 'admin' : 'buyer';
+        }
+        var tok = tokenStr || profileObj.token || profileObj.auth_token || ('nx_tok_' + uid + '_' + Date.now());
+        profileObj.token = tok;
+        profileObj.auth_token = tok;
+
+        var keys = [
+            'auth_user',
+            'nvx_current_user',
+            'user_info',
+            'nexora_mobile_auth_user',
+            'user',
+            'currentUser',
+            'current_user',
+            'nvx_user',
+            'nvx_auth_user',
+            'nvidia_user',
+            'nexora_user',
+            'logged_in_user'
+        ];
+        try {
+            var fnSources = [];
+            if (typeof window.getAuthUser === 'function') fnSources.push(window.getAuthUser.toString());
+            if (typeof window.setAuthUser === 'function') fnSources.push(window.setAuthUser.toString());
+            var joined = fnSources.join(' ');
+            var rx = /(?:localStorage|sessionStorage)\.(?:getItem|setItem)\(\s*['"]([^'"]+)['"]/g;
+            var m;
+            while ((m = rx.exec(joined)) !== null) {
+                var k = m[1];
+                if (k && keys.indexOf(k) === -1 && k.indexOf('theme') === -1 && k.indexOf('cvd') === -1 && k.indexOf('cart') === -1 && k.indexOf('hide') === -1) {
+                    keys.push(k);
+                }
+            }
+        } catch (e) {}
+
+        var rawJson = JSON.stringify(profileObj);
+        keys.forEach(function(kName) {
+            try { localStorage.setItem(kName, rawJson); } catch (e) {}
+            try { sessionStorage.setItem(kName, rawJson); } catch (e) {}
+        });
+
+        ['token', 'auth_token', 'nvx_token', 'access_token'].forEach(function(tk) {
+            try { localStorage.setItem(tk, String(tok)); } catch (e) {}
+            try { sessionStorage.setItem(tk, String(tok)); } catch (e) {}
+        });
+
+        try {
+            localStorage.setItem('isLoggedIn', 'true');
+            localStorage.setItem('is_logged_in', '1');
+        } catch (e) {}
+
+        if (typeof window.setAuthUser === 'function') {
+            try { window.setAuthUser(profileObj); } catch (e) {}
+        }
+        if (typeof window.persistNexoraCrossAuthProfile === 'function') {
+            try { window.persistNexoraCrossAuthProfile(profileObj); } catch (e) {}
+        }
+    }
 
     function ensureQrLib(cb) {
         if (typeof window.QRCode === 'function') {
@@ -1449,6 +1525,7 @@ function initNexoraV18QrCrossLoginModule() {
     async function refreshQrSession() {
         if (window.__nxAuthQrPollTimer) clearInterval(window.__nxAuthQrPollTimer);
         if (window.__nxAuthQrCountdownTimer) clearInterval(window.__nxAuthQrCountdownTimer);
+        isRedirecting = false;
 
         var statusEl = document.getElementById('nxWebQrLoginStatusBanner');
         if (statusEl) {
@@ -1457,7 +1534,7 @@ function initNexoraV18QrCrossLoginModule() {
         }
 
         try {
-            var res = await fetch('/api/auth/qr-login/init', { method: 'POST' });
+            var res = await fetch('/api/auth/qr-login/init', { method: 'POST', credentials: 'same-origin' });
             var data = await res.json();
             activeToken = (data && data.qr_login_token) ? data.qr_login_token : ('QRWEB-LOGIN-' + Date.now() + '-' + Math.floor(Math.random() * 899 + 100));
             remainSec = Number((data && data.ttl_seconds) || 180);
@@ -1490,34 +1567,74 @@ function initNexoraV18QrCrossLoginModule() {
         }, 1000);
 
         window.__nxAuthQrPollTimer = setInterval(async function() {
-            if (!activeToken) return;
+            if (!activeToken || isRedirecting) return;
             try {
-                var r = await fetch('/api/auth/check-qr-login-status?token=' + encodeURIComponent(activeToken) + '&_t=' + Date.now(), { cache: 'no-store' });
+                var r = await fetch('/api/auth/check-qr-login-status?token=' + encodeURIComponent(activeToken) + '&_t=' + Date.now(), {
+                    cache: 'no-store',
+                    credentials: 'same-origin'
+                });
                 if (!r.ok) return;
                 var d = await r.json();
                 if (d && d.ok && d.approved && d.user_profile) {
+                    isRedirecting = true;
                     clearInterval(window.__nxAuthQrPollTimer);
                     clearInterval(window.__nxAuthQrCountdownTimer);
-                    var rawUser = JSON.stringify(d.user_profile);
-                    localStorage.setItem('auth_user', rawUser);
-                    localStorage.setItem('nvx_current_user', rawUser);
-                    localStorage.setItem('user_info', rawUser);
-                    localStorage.setItem('nexora_mobile_auth_user', rawUser);
+
+                    var finalProfile = d.user_profile;
+                    var finalToken = d.token || d.auth_token || '';
+
+                    if (d.login_identifier && d.login_password) {
+                        var authEndpoints = ['/api/auth/login', '/api/mobile/auth-login'];
+                        for (var epIdx = 0; epIdx < authEndpoints.length; epIdx++) {
+                            try {
+                                var lr = await fetch(authEndpoints[epIdx], {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        action: 'login',
+                                        identifier: d.login_identifier,
+                                        username: d.login_identifier,
+                                        email: d.login_identifier,
+                                        email_or_username: d.login_identifier,
+                                        password: d.login_password
+                                    })
+                                });
+                                if (lr.ok) {
+                                    var ld = await lr.json();
+                                    if (ld && (ld.user || ld.user_profile || ld.data)) {
+                                        finalProfile = Object.assign({}, finalProfile, ld.user || ld.user_profile || ld.data);
+                                    }
+                                    if (ld && (ld.token || ld.auth_token || ld.access_token)) {
+                                        finalToken = ld.token || ld.auth_token || ld.access_token;
+                                    }
+                                }
+                            } catch (e) {}
+                        }
+                    }
+
+                    saveCompleteWebAuthSession(finalProfile, finalToken);
+
                     var stEl2 = document.getElementById('nxWebQrLoginStatusBanner');
                     if (stEl2) {
                         stEl2.style.color = '#059669';
-                        stEl2.textContent = 'Đã duyệt [' + (d.user_profile.full_name || d.user_profile.username) + ']! Đang vào sàn...';
+                        stEl2.textContent = 'Đã duyệt [' + (finalProfile.full_name || finalProfile.username) + ']! Đang vào sàn...';
                     }
                     if (typeof window.notifyToast === 'function') {
                         window.notifyToast(d.message || 'Đăng nhập bằng mã QR thành công!', 'success');
                     }
                     setTimeout(function() {
+                        saveCompleteWebAuthSession(finalProfile, finalToken);
                         var params = new URLSearchParams(window.location.search || '');
-                        window.location.href = params.get('redirect') || params.get('next') || '/services/home/index.html';
-                    }, 500);
+                        var targetUrl = params.get('redirect') || params.get('next') || '/services/home/index.html';
+                        var sep = targetUrl.indexOf('?') === -1 ? '?' : '&';
+                        var uidParam = encodeURIComponent(finalProfile.id || finalProfile.user_id || 1);
+                        var unameParam = encodeURIComponent(finalProfile.username || '');
+                        window.location.replace(targetUrl + sep + '_nx_inapp=1&auth_uid=' + uidParam + '&auth_user=' + unameParam);
+                    }, 300);
                 }
             } catch (e) {}
-        }, 2000);
+        }, 1800);
     }
     window.startNewWebQrLoginSession = refreshQrSession;
 
@@ -1543,15 +1660,15 @@ function initNexoraV18QrCrossLoginModule() {
             var fid = (f.id || '').toLowerCase();
             if (fid.indexOf('register') !== -1 || fid.indexOf('signup') !== -1) continue;
             if (f.querySelector('input[type="password"]')) {
-                return { mode: 'append_form', node: f };
+                return { mode: 'after_node', node: f };
             }
         }
         return null;
     }
 
     var existingCard = document.getElementById('nxWebQrCrossLoginCard');
-    if (existingCard && !existingCard.closest('header, nav, #header-placeholder, #headerContainer')) {
-        return;
+    if (existingCard) {
+        existingCard.remove();
     }
 
     var target = locateLoginPanelAnchor();
@@ -1596,6 +1713,8 @@ function initNexoraV18QrCrossLoginModule() {
 
     refreshQrSession();
 }
+window.initNexoraV18QrCrossLoginModule = initNexoraV18QrCrossLoginModule;
+initNexoraV18QrCrossLoginModule();
 window.initNexoraV18QrCrossLoginModule = initNexoraV18QrCrossLoginModule;
 window.initNexoraV18QrCrossLoginModule = initNexoraV18QrCrossLoginModule;
 

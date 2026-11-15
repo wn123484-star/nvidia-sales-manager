@@ -5030,13 +5030,57 @@ function persistNexoraCrossAuthProfile(profileObj) {
     if (uid <= 0) return false;
     profileObj.id = uid;
     profileObj.user_id = uid;
-    var rawJson = JSON.stringify(profileObj);
+    profileObj.authenticated = true;
+    profileObj.isLoggedIn = true;
+    if (!profileObj.role || profileObj.role === 'user') {
+        profileObj.role = profileObj.is_admin ? 'admin' : 'buyer';
+    }
+    var tok = profileObj.token || profileObj.auth_token || ('nx_tok_' + uid + '_' + Date.now());
+    profileObj.token = tok;
+    profileObj.auth_token = tok;
+
+    var keys = [
+        'auth_user',
+        'nvx_current_user',
+        'user_info',
+        'nexora_mobile_auth_user',
+        'user',
+        'currentUser',
+        'current_user',
+        'nvx_user',
+        'nvx_auth_user',
+        'nvidia_user',
+        'nexora_user'
+    ];
     try {
-        localStorage.setItem('auth_user', rawJson);
-        localStorage.setItem('nvx_current_user', rawJson);
-        localStorage.setItem('user_info', rawJson);
-        localStorage.setItem('nexora_mobile_auth_user', rawJson);
+        var fnSources = [];
+        if (typeof window.getAuthUser === 'function') fnSources.push(window.getAuthUser.toString());
+        if (typeof window.setAuthUser === 'function') fnSources.push(window.setAuthUser.toString());
+        var joined = fnSources.join(' ');
+        var rx = /(?:localStorage|sessionStorage)\.(?:getItem|setItem)\(\s*['"]([^'"]+)['"]/g;
+        var m;
+        while ((m = rx.exec(joined)) !== null) {
+            var k = m[1];
+            if (k && keys.indexOf(k) === -1 && k.indexOf('theme') === -1 && k.indexOf('cvd') === -1 && k.indexOf('cart') === -1 && k.indexOf('hide') === -1) {
+                keys.push(k);
+            }
+        }
     } catch (e) {}
+
+    var rawJson = JSON.stringify(profileObj);
+    keys.forEach(function(kName) {
+        try { localStorage.setItem(kName, rawJson); } catch (e) {}
+        try { sessionStorage.setItem(kName, rawJson); } catch (e) {}
+    });
+
+    ['token', 'auth_token', 'nvx_token', 'access_token'].forEach(function(tk) {
+        try { localStorage.setItem(tk, String(tok)); } catch (e) {}
+        try { sessionStorage.setItem(tk, String(tok)); } catch (e) {}
+    });
+
+    if (typeof window.setAuthUser === 'function') {
+        try { window.setAuthUser(profileObj); } catch (e) {}
+    }
     return true;
 }
 
@@ -5458,18 +5502,92 @@ function rescueAllVoucherAndEventLinks() {
 }
 window.rescueAllVoucherAndEventLinks = rescueAllVoucherAndEventLinks;
 
+function forceSyncHeaderLoggedInButtons() {
+    var u = null;
+    if (typeof window.getAuthUser === 'function') {
+        try { u = window.getAuthUser(); } catch (e) {}
+    }
+    if (!u || !u.id) {
+        var fallbackKeys = ['auth_user', 'nvx_current_user', 'user_info', 'nexora_mobile_auth_user'];
+        for (var i = 0; i < fallbackKeys.length; i++) {
+            try {
+                var raw = localStorage.getItem(fallbackKeys[i]);
+                if (raw) {
+                    var parsed = JSON.parse(raw);
+                    if (parsed && (parsed.id || parsed.user_id)) {
+                        u = parsed;
+                        break;
+                    }
+                }
+            } catch (e) {}
+        }
+    }
+    if (!u || !(u.id || u.user_id)) return;
+
+    persistNexoraCrossAuthProfile(u);
+
+    var hookNames = [
+        'renderNavbarUserState',
+        'updateHeaderAuthUI',
+        'renderHeaderAuth',
+        'initHeaderAuth',
+        'updateAuthUI',
+        'checkAuthStatus',
+        'renderUserHeader'
+    ];
+    hookNames.forEach(function(fnName) {
+        if (typeof window[fnName] === 'function') {
+            try { window[fnName](); } catch (e) {}
+        }
+    });
+
+    var hdr = document.querySelector('#header-placeholder, #headerContainer, header');
+    if (!hdr) return;
+    var linksAndBtns = hdr.querySelectorAll('a, button');
+    var loginBtn = null;
+    var registerBtn = null;
+    linksAndBtns.forEach(function(el) {
+        var txt = (el.textContent || '').trim().toLowerCase();
+        var href = (el.getAttribute('href') || '').toLowerCase();
+        if (txt === 'đăng nhập' || (href.indexOf('auth.html') !== -1 && txt.indexOf('đăng ký') === -1)) {
+            loginBtn = el;
+        } else if (txt === 'đăng ký' || (href.indexOf('auth.html') !== -1 && txt.indexOf('đăng ký') !== -1)) {
+            registerBtn = el;
+        }
+    });
+
+    if (loginBtn && !document.getElementById('nxSyncedUserHeaderPill')) {
+        var displayName = u.full_name || u.username || ('Thành viên #' + (u.id || u.user_id));
+        var coinsNum = Number(u.coins || 0).toLocaleString('vi-VN');
+        if (registerBtn) {
+            registerBtn.outerHTML =
+                '<span class="badge bg-dark border border-warning text-warning px-2 py-1 d-inline-flex align-items-center gap-1" style="font-size:12px;border-radius:8px;">' +
+                    '🪙 ' + coinsNum + ' Xu' +
+                '</span>';
+        }
+        loginBtn.outerHTML =
+            '<span id="nxSyncedUserHeaderPill" class="d-inline-flex align-items-center gap-1">' +
+                '<a href="/services/settings/settings.html" class="btn btn-outline-light btn-sm fw-bold px-2 py-1" style="font-size:12px;border-radius:8px;">👤 ' + displayName + '</a>' +
+                '<button type="button" class="btn btn-outline-danger btn-sm fw-bold px-2 py-1" style="font-size:12px;border-radius:8px;" onclick="if(typeof logoutUser===\'function\'){logoutUser();}else if(typeof handleLogout===\'function\'){handleLogout();}else{localStorage.clear();sessionStorage.clear();window.location.reload();}">Thoát</button>' +
+            '</span>';
+    }
+}
+window.forceSyncHeaderLoggedInButtons = forceSyncHeaderLoggedInButtons;
+
 async function initNexoraV18CrossAuthAndQrBridge() {
     initNexoraStickyHeaderLock();
     rescueAllVoucherAndEventLinks();
+    forceSyncHeaderLoggedInButtons();
     setTimeout(rescueAllVoucherAndEventLinks, 700);
-    setTimeout(rescueAllVoucherAndEventLinks, 1800);
+    setTimeout(forceSyncHeaderLoggedInButtons, 450);
+    setTimeout(forceSyncHeaderLoggedInButtons, 1200);
 
     window.addEventListener('message', function(ev) {
         var msg = ev && ev.data;
         if (!msg || typeof msg !== 'object') return;
         if (msg.type === 'NEXORA_CROSS_AUTH_SYNC') {
             if (msg.user_profile && persistNexoraCrossAuthProfile(msg.user_profile)) {
-                if (typeof renderNavbarUserState === 'function') renderNavbarUserState();
+                forceSyncHeaderLoggedInButtons();
                 if (typeof fetchAndSyncDailyCheckinStatus === 'function') fetchAndSyncDailyCheckinStatus();
             }
             if (msg.active_theme) {
@@ -5492,25 +5610,34 @@ async function initNexoraV18CrossAuthAndQrBridge() {
     var urlAuthUser = params.get('auth_user') || '';
     if (urlAuthUid && /^\d+$/.test(urlAuthUid) && Number(urlAuthUid) > 0) {
         var targetUid = Number(urlAuthUid);
-        var currentLocal = typeof getAuthUser === 'function' ? getAuthUser() : null;
-        if (!currentLocal || Number(currentLocal.id || 0) !== targetUid) {
-            try {
-                var res = await fetch('/api/mobile/bridge-sync?user_id=' + encodeURIComponent(targetUid) + '&username=' + encodeURIComponent(urlAuthUser), {
-                    headers: {
-                        'X-Nexora-User-Id': String(targetUid),
-                        'X-Nexora-Username': String(urlAuthUser)
-                    }
-                });
-                if (res.ok) {
-                    var data = await res.json();
-                    if (data && data.user_profile && Number(data.user_profile.id || 0) > 0) {
-                        persistNexoraCrossAuthProfile(data.user_profile);
-                        if (typeof renderNavbarUserState === 'function') renderNavbarUserState();
-                        if (typeof fetchAndSyncDailyCheckinStatus === 'function') fetchAndSyncDailyCheckinStatus();
-                    }
+        try {
+            var res = await fetch('/api/mobile/bridge-sync?user_id=' + encodeURIComponent(targetUid) + '&username=' + encodeURIComponent(urlAuthUser) + '&_t=' + Date.now(), {
+                credentials: 'same-origin',
+                headers: {
+                    'X-Nexora-User-Id': String(targetUid),
+                    'X-Nexora-Username': String(urlAuthUser)
                 }
-            } catch (e) {}
-        }
+            });
+            if (res.ok) {
+                var data = await res.json();
+                if (data && data.user_profile && Number(data.user_profile.id || 0) > 0) {
+                    persistNexoraCrossAuthProfile(data.user_profile);
+                    forceSyncHeaderLoggedInButtons();
+                    if (typeof fetchAndSyncDailyCheckinStatus === 'function') fetchAndSyncDailyCheckinStatus();
+                }
+            }
+        } catch (e) {}
+    }
+}
+window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
+window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            initNexoraV18CrossAuthAndQrBridge();
+        });
+    } else {
+        initNexoraV18CrossAuthAndQrBridge();
     }
 }
 window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;

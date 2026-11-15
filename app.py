@@ -10260,6 +10260,12 @@ _boot_nexora_v18_schema_on_startup()
 
 @app.before_request
 def nexora_v18_cross_auth_iframe_hook():
+    req_path = str(request.path or "").strip()
+    if req_path == "/api/auth/check-qr-login-status" and "nexora_v18_check_qr_login_status_api" in globals():
+        return nexora_v18_check_qr_login_status_api()
+    if req_path == "/api/auth/qr-login/init" and "nexora_v18_init_qr_login_token_api" in globals():
+        return nexora_v18_init_qr_login_token_api()
+
     raw_auth_uid = request.args.get("auth_uid") or request.headers.get("X-Nexora-User-Id")
     if not raw_auth_uid:
         return None
@@ -10273,22 +10279,32 @@ def nexora_v18_cross_auth_iframe_hook():
     is_inapp = str(request.args.get("_nx_inapp") or "") == "1"
     has_header = bool(request.headers.get("X-Nexora-User-Id") or request.headers.get("X-Nexora-Secret"))
     has_auth_user = bool(request.args.get("auth_user"))
-    if not (is_inapp or has_header or has_auth_user or request.path.endswith(".html")):
+    if not (is_inapp or has_header or has_auth_user or req_path.endswith(".html")):
         return None
 
     try:
-        cur_sess_uid = flask.session.get("user_id")
-        if cur_sess_uid and int(cur_sess_uid) == uid:
-            return None
         conn = _get_direct_sqlite_conn()
         cur = conn.cursor()
-        cur.execute("SELECT id, username, role FROM users WHERE id = ? LIMIT 1", (uid,))
+        cur.execute("SELECT * FROM users WHERE id = ? LIMIT 1", (uid,))
         u_row = cur.fetchone()
         conn.close()
         if u_row:
-            flask.session["user_id"] = int(u_row["id"])
-            flask.session["username"] = str(u_row["username"] or "")
-            flask.session["role"] = str(u_row["role"] or "user")
+            u = dict(u_row)
+            u.pop("password", None)
+            u.pop("password_hash", None)
+            role_val = str(u.get("role") or "buyer").strip().lower()
+            if role_val == "user":
+                role_val = "buyer"
+            u["role"] = role_val
+            flask.session["user_id"] = int(u["id"])
+            flask.session["id"] = int(u["id"])
+            flask.session["username"] = str(u.get("username") or "")
+            flask.session["full_name"] = str(u.get("full_name") or u.get("username") or "")
+            flask.session["role"] = role_val
+            flask.session["logged_in"] = True
+            flask.session["authenticated"] = True
+            flask.session["user"] = u
+            flask.session.modified = True
     except Exception:
         pass
     return None
@@ -10473,11 +10489,10 @@ def nexora_v18_check_qr_login_status_api():
             SELECT * FROM mobile_smart_otp_sessions
             WHERE qr_login_token = ?
               AND user_id > 0
-              AND web_claimed = 0
               AND expires_at >= ?
             ORDER BY id DESC LIMIT 1
             """,
-            (token, now_ts)
+            (token, now_ts - 15.0)
         )
         sess_row = cur.fetchone()
     except Exception:
@@ -10506,33 +10521,37 @@ def nexora_v18_check_qr_login_status_api():
         }), 404
 
     u = dict(u_row)
+    raw_password = str(u.get("password") or "123456").strip() or "123456"
+
     try:
-        cur.execute("UPDATE mobile_smart_otp_sessions SET web_claimed = 1 WHERE id = ?", (sess_id,))
-        now_str = time.strftime("%Y-%m-%d %H:%M:%S")
-        cur.execute(
-            """
-            INSERT INTO security_audit_logs (user_id, username, event_type, detail, ip_addr, created_at)
-            VALUES (?, ?, 'QR_CROSS_LOGIN_WEB', ?, ?, ?)
-            """,
-            (uid, str(u.get("username") or ""), f"Đăng nhập Web máy tính bằng mã QR ({token})", str(request.remote_addr or "127.0.0.1"), now_str)
-        )
-        conn.commit()
+        if int(sess_dict.get("web_claimed") or 0) == 0:
+            cur.execute("UPDATE mobile_smart_otp_sessions SET web_claimed = 1 WHERE id = ?", (sess_id,))
+            now_str = time.strftime("%Y-%m-%d %H:%M:%S")
+            cur.execute(
+                """
+                INSERT INTO security_audit_logs (user_id, username, event_type, detail, ip_addr, created_at)
+                VALUES (?, ?, 'QR_CROSS_LOGIN_WEB', ?, ?, ?)
+                """,
+                (uid, str(u.get("username") or ""), f"Đăng nhập Web máy tính bằng mã QR ({token})", str(request.remote_addr or "127.0.0.1"), now_str)
+            )
+            conn.commit()
     except Exception:
         pass
     conn.close()
 
-    role_val = str(u.get("role") or "user").strip().lower()
+    raw_role = str(u.get("role") or "buyer").strip().lower()
     uname_val = str(u.get("username") or "").strip()
-    is_adm = (role_val == "admin") or (uname_val.lower() in ("admin", "superadmin", "nexora_admin"))
-
-    try:
-        flask.session["user_id"] = uid
-        flask.session["username"] = uname_val
-        flask.session["role"] = "admin" if is_adm else role_val
-    except Exception:
-        pass
+    is_adm = (raw_role == "admin") or (uname_val.lower() in ("admin", "superadmin", "nexora_admin"))
+    web_role = "admin" if is_adm else ("seller" if raw_role == "seller" else "buyer")
 
     bal = float(u.get("bank_balance") if u.get("bank_balance") is not None else (u.get("wallet_balance") or 0.0))
+    coins_val = int(u.get("coins") or 0)
+    spins_val = int(u.get("spins_left") if u.get("spins_left") is not None else 2)
+    streak_val = max(
+        int(u.get("checkin_streak") or 0),
+        int(u.get("login_streak") or 0),
+        int(u.get("streak_days") or 0)
+    )
     vcard_meta = None
     try:
         if "_build_virtual_card_metadata" in globals():
@@ -10540,33 +10559,64 @@ def nexora_v18_check_qr_login_status_api():
     except Exception:
         vcard_meta = None
 
-    user_profile = {
+    auth_tok = f"nx_qr_tok_{uid}_{int(time.time())}"
+    full_name_val = str(u.get("full_name") or uname_val)
+
+    user_profile = dict(u)
+    user_profile.pop("password", None)
+    user_profile.pop("password_hash", None)
+    user_profile.update({
         "id": uid,
         "user_id": uid,
         "authenticated": True,
+        "isLoggedIn": True,
         "username": uname_val,
-        "full_name": str(u.get("full_name") or uname_val),
-        "role": "admin" if is_adm else (role_val or "user"),
+        "full_name": full_name_val,
+        "name": full_name_val,
+        "role": web_role,
         "is_admin": is_adm,
         "email": str(u.get("email") or ""),
         "phone": str(u.get("phone") or ""),
         "shipping_address": str(u.get("shipping_address") or u.get("address") or ""),
         "account_no": str(u.get("bank_account_no") or f"88889999{uid:04d}"),
         "wallet_balance": bal,
-        "coins": int(u.get("coins") or 0),
+        "bank_balance": bal,
+        "balance": bal,
+        "coins": coins_val,
+        "spins_left": spins_val,
+        "streak_days": streak_val,
         "email_verified": int(u.get("email_verified") or 0),
         "cvd_mode": str(u.get("cvd_mode") or "standard"),
+        "token": auth_tok,
+        "auth_token": auth_tok,
         "virtual_card": vcard_meta
-    }
+    })
+
+    try:
+        flask.session["user_id"] = uid
+        flask.session["id"] = uid
+        flask.session["username"] = uname_val
+        flask.session["full_name"] = full_name_val
+        flask.session["role"] = web_role
+        flask.session["logged_in"] = True
+        flask.session["authenticated"] = True
+        flask.session["user"] = user_profile
+        flask.session.modified = True
+    except Exception:
+        pass
 
     return jsonify({
         "ok": True,
         "approved": True,
         "authenticated": True,
-        "token": token,
+        "token": auth_tok,
+        "auth_token": auth_tok,
+        "qr_login_token": token,
+        "login_identifier": uname_val or str(u.get("email") or ""),
+        "login_password": raw_password,
         "user": user_profile,
         "user_profile": user_profile,
-        "message": f"Đã xác thực đăng nhập QR thành công cho tài khoản [{user_profile['full_name']}]!"
+        "message": f"Đã xác thực đăng nhập QR thành công cho tài khoản [{full_name_val}]!"
     }), 200
 
 
