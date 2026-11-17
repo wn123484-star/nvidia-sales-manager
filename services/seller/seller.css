@@ -1,0 +1,183 @@
+.dashboard-layout {
+    display: flex;
+    min-height: calc(100vh - 140px);
+}
+
+.dashboard-sidebar {
+    width: 260px;
+    background-color: #111317;
+    color: #fff;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border-color);
+}
+
+.dashboard-sidebar .nav-pills {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+}
+
+.dashboard-sidebar .nav-link {
+    color: #d1d5db;
+    font-weight: 600;
+    width: 100% !important;
+    text-align: left;
+    padding: 10px 14px !important;
+    border-radius: 10px !important;
+}
+
+.dashboard-sidebar .nav-link.active {
+    background-color: #76b900 !important;
+    color: #0f172a !important;
+}
+
+.dashboard-content {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.stat-label {
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.custom-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.65);
+    z-index: 1060;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#productQrContainer img,
+#orderQrContainer img {
+    padding: 8px;
+    background: #ffffff;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* =====================================================================
+   [SPRINT 6 - NHIỆM VỤ 1] SELLER WORKSPACE MODE & REAL-TIME KPI HEADER
+   ===================================================================== */
+.seller-hidden-consumer-item {
+    display: none !important;
+}
+
+.seller-workspace-kpi-bar {
+    background: linear-gradient(90deg, #0b111e 0%, #131c2e 50%, #0f1a14 100%);
+    border-top: 1px solid rgba(118, 185, 0, 0.35);
+    border-bottom: 1.5px solid #76b900;
+    padding: 7px 0;
+    color: #f8fafc;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.seller-workspace-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(118, 185, 0, 0.16);
+    border: 1px solid #76b900;
+    color: #a3e635;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.seller-kpi-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    color: #e2e8f0;
+    border-radius: 10px;
+    padding: 4px 11px;
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.seller-kpi-pill:hover {
+    border-color: #76b900;
+    background: rgba(118, 185, 0, 0.16);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.seller-kpi-pill.kpi-alert-danger {
+    border-color: rgba(248, 113, 113, 0.65);
+    background: rgba(127, 29, 29, 0.38);
+    color: #fecaca;
+}
+
+.seller-kpi-pill.kpi-alert-danger:hover {
+    border-color: #ef4444;
+    background: rgba(185, 28, 28, 0.55);
+}
+
+.seller-storefront-quick-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: linear-gradient(135deg, #76b900, #5a8f00);
+    color: #0b0f19 !important;
+    font-weight: 800;
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    text-decoration: none;
+    border: 1px solid #a3e635;
+    white-space: nowrap;
+    transition: filter 0.15s ease;
+}
+
+.seller-storefront-quick-btn:hover {
+    filter: brightness(1.08);
+    color: #000000 !important;
+}
+
+.seller-smart-search-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    min-width: 340px;
+    background: var(--nv-bg-surface, #111827);
+    color: var(--nv-text-main, #f8fafc);
+    border: 1.5px solid #76b900;
+    border-radius: 12px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    z-index: 1090;
+    padding: 8px;
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.seller-smart-search-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12.5px;
+    text-decoration: none;
+    color: inherit;
+    transition: background 0.14s ease;
+}
+
+.seller-smart-search-item:hover {
+    background: rgba(118, 185, 0, 0.16);
+}

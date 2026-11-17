@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Trị Thẩm Định Đồ Cũ AI (Gemini Vision) | NEXORA ADMIN</title>
+    <link rel="stylesheet" href="/assets/vendor/bootstrap.min.css">
+    <link rel="stylesheet" href="/core/global.css">
+    <style>
+        body {
+            background: #090d16;
+            color: #f8fafc;
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .nx-tradein-card {
+            background: rgba(15, 23, 42, 0.94);
+            border: 1.5px solid rgba(16, 185, 129, 0.4);
+            border-radius: 18px;
+            padding: 18px;
+        }
+        .nx-thumb-img {
+            width: 84px;
+            height: 68px;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 1px solid #10b981;
+            background: #030712;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid py-4 px-lg-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom border-secondary border-opacity-50">
+            <div>
+                <span class="badge bg-warning text-dark fw-bold">GEMINI VISION AI TRADE-IN</span>
+                <h4 class="fw-bold m-0 text-white">Trung Tâm Quản Trị Hồ Sơ Thẩm Định Đồ Cũ &amp; Thu Cũ Đổi Mới</h4>
+                <small class="text-secondary">Đồng bộ trực tiếp với bảng <code>trade_in_evaluations</code> trong SQLite và API <code>/api/mobile/ai-trade-in-valuation</code></small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/services/admin_dispute/admin-center.html" class="btn btn-outline-info btn-sm fw-bold">Về Admin Center</a>
+                <a href="/services/warranty/warranty-check.html" class="btn btn-outline-warning btn-sm fw-bold">Hộ Chiếu Bảo Hành 3D</a>
+                <a href="/services/mobile/mobile-app.html" class="btn btn-success btn-sm fw-bold">Mở App Mobile</a>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-lg-4">
+                <div class="nx-tradein-card h-100">
+                    <h6 class="fw-bold text-warning mb-2">Thử Nghiệm Thẩm Định Ảnh Đồ Cũ AI (Gemini Vision)</h6>
+                    <p class="small text-secondary mb-3">Tải ảnh linh kiện/thiết bị công nghệ thực tế từ máy để kiểm tra trực tiếp API <code>POST /api/mobile/ai-trade-in-valuation</code>.</p>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Gợi ý loại thiết bị (Device Hint)</label>
+                        <input type="text" id="adminTestDeviceHint" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="VD: Card đồ họa RTX 4070 Super / Bàn phím cơ...">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Chọn ảnh thiết bị cần định giá</label>
+                        <input type="file" id="adminTestImageFile" accept="image/*" class="form-control form-control-sm bg-dark text-white border-secondary">
+                    </div>
+                    <button type="button" id="btnRunAiValuationNow" class="btn btn-success w-100 fw-bold" onclick="runAdminTestAiValuation()">
+                        Phân Tích &amp; Định Giá Bằng Gemini Vision
+                    </button>
+                    <div id="adminTestValuationResult" class="mt-3 small"></div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="nx-tradein-card h-100">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h6 class="fw-bold text-white m-0">Danh Sách Hồ Sơ Khách Hàng Đã Thẩm Định Đồ Cũ (<span id="evalCountLabel">0</span>)</h6>
+                        <div class="d-flex gap-2">
+                            <select id="evalStatusFilter" class="form-select form-select-sm bg-dark text-white border-secondary" onchange="loadTradeInEvaluations()">
+                                <option value="ALL">Tất cả trạng thái</option>
+                                <option value="EVALUATED">EVALUATED (Đã định giá AI)</option>
+                                <option value="ACCEPTED_ESCROW">ACCEPTED_ESCROW (Đã khóa tiền Escrow)</option>
+                                <option value="APPROVED">APPROVED (Admin đã duyệt)</option>
+                                <option value="REJECTED">REJECTED (Từ chối)</option>
+                            </select>
+                            <button type="button" class="btn btn-outline-info btn-sm fw-bold" onclick="loadTradeInEvaluations()">Làm Mới</button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover table-bordered align-middle small mb-0">
+                            <thead>
+                                <tr>
+                                    <th>#ID</th>
+                                    <th>Ảnh Thiết Bị</th>
+                                    <th>Khách Hàng</th>
+                                    <th>Hãng &amp; Model (AI)</th>
+                                    <th>Hạng &amp; Ghi Chú Ngoại Hình</th>
+                                    <th>Định Giá &amp; Trợ Giá Escrow</th>
+                                    <th>Trạng Thái / Vận Đơn</th>
+                                    <th>Thao Tác Admin</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tradeInEvaluationsTbody">
+                                <tr><td colspan="8" class="text-center text-secondary py-4">Đang tải lịch sử thẩm định từ SQLite...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/core/main.js" defer></script>
+    <script>
+        function formatVnd(n) {
+            return Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+        }
+
+        async function loadTradeInEvaluations() {
+            var tbody = document.getElementById('tradeInEvaluationsTbody');
+            var cntEl = document.getElementById('evalCountLabel');
+            var stFilter = document.getElementById('evalStatusFilter') ? document.getElementById('evalStatusFilter').value : 'ALL';
+            if (!tbody) return;
+
+            try {
+                var res = await fetch('/api/admin/trade-in-evaluations?status=' + encodeURIComponent(stFilter) + '&_t=' + Date.now());
+                var data = await res.json();
+                var list = (data && data.evaluations) ? data.evaluations : [];
+                if (cntEl) cntEl.textContent = String(list.length);
+
+                if (!list.length) {
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-secondary py-4">Chưa có hồ sơ thẩm định đồ cũ nào trong bảng trade_in_evaluations. Bạn có thể chụp ảnh từ App Mobile hoặc dùng khung bên trái để thẩm định ngay.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = list.map(function(item) {
+                    var imgSrc = item.image_base64 && item.image_base64.length > 30
+                        ? (item.image_base64.indexOf('data:') === 0 ? item.image_base64 : ('data:image/jpeg;base64,' + item.image_base64))
+                        : '/assets/icons/default/brand_logo.png';
+                    var badgeCol = item.status === 'ACCEPTED_ESCROW' ? 'bg-success' : (item.status === 'APPROVED' ? 'bg-info text-dark' : (item.status === 'REJECTED' ? 'bg-danger' : 'bg-warning text-dark'));
+
+                    return '<tr>' +
+                        '<td class="fw-bold text-info">#' + item.id + '</td>' +
+                        '<td><img src="' + imgSrc + '" class="nx-thumb-img" alt="Device"></td>' +
+                        '<td><div class="fw-bold">' + (item.username || 'member') + '</div><small class="text-secondary">UID: ' + (item.user_id || 0) + '</small></td>' +
+                        '<td><span class="badge bg-secondary mb-1">' + (item.brand || 'TECH') + '</span><div class="fw-bold text-white">' + (item.model || '') + '</div></td>' +
+                        '<td><span class="badge bg-success mb-1">' + (item.condition_grade || 'Grade A') + '</span><div class="text-light">' + (item.condition_label || '') + '</div><small class="text-secondary">' + (item.defect_notes || '') + '</small></td>' +
+                        '<td>' +
+                            '<div>Giá mới: <span class="text-secondary">' + formatVnd(item.market_new_price) + '</span></div>' +
+                            '<div>Thu mua: <strong class="text-info">' + formatVnd(item.suggested_trade_in_price) + '</strong></div>' +
+                            '<div>Trợ giá: <span class="text-warning">+' + formatVnd(item.escrow_bonus_subsidies) + '</span></div>' +
+                            '<div class="mt-1">Tổng nhận: <strong class="text-success fs-6">' + formatVnd(item.final_payout_price) + '</strong></div>' +
+                        '</td>' +
+                        '<td>' +
+                            '<span class="badge ' + badgeCol + '">' + (item.status || 'EVALUATED') + '</span>' +
+                            (item.pickup_tracking_code ? ('<div class="mt-1"><code class="text-warning">' + item.pickup_tracking_code + '</code></div>') : '') +
+                            '<div class="small text-secondary mt-1">' + (item.created_at || '') + '</div>' +
+                        '</td>' +
+                        '<td>' +
+                            '<div class="d-flex flex-column gap-1">' +
+                                '<button type="button" class="btn btn-success btn-sm py-0 fw-bold" onclick="updateTradeInStatus(' + item.id + ', \'APPROVED\')">Duyệt Giá</button>' +
+                                '<button type="button" class="btn btn-outline-warning btn-sm py-0 fw-bold" onclick="promptAdjustTradeInPrice(' + item.id + ', ' + Number(item.final_payout_price || 0) + ')">Sửa Giá</button>' +
+                                '<button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="updateTradeInStatus(' + item.id + ', \'REJECTED\')">Từ Chối</button>' +
+                            '</div>' +
+                        '</td>' +
+                    '</tr>';
+                }).join('');
+            } catch (e) {}
+        }
+
+        async function updateTradeInStatus(evalId, newStatus, customPayout) {
+            try {
+                var payload = { evaluation_id: evalId, status: newStatus };
+                if (customPayout !== undefined && customPayout !== null) {
+                    payload.final_payout_price = customPayout;
+                }
+                var res = await fetch('/api/admin/trade-in-evaluations', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                var data = await res.json();
+                if (typeof window.notifyToast === 'function') {
+                    window.notifyToast((data && data.message) || 'Đã cập nhật!', 'success');
+                }
+                loadTradeInEvaluations();
+            } catch (e) {}
+        }
+
+        function promptAdjustTradeInPrice(evalId, curPrice) {
+            var raw = window.prompt('Nhập mức giá thu mua cuối cùng (VNĐ) cho hồ sơ #' + evalId + ':', String(curPrice || 15000000));
+            if (!raw) return;
+            var val = Number(String(raw).replace(/[^0-9]/g, ''));
+            if (val > 0) {
+                updateTradeInStatus(evalId, 'APPROVED', val);
+            }
+        }
+
+        function runAdminTestAiValuation() {
+            var hintInp = document.getElementById('adminTestDeviceHint');
+            var fileInp = document.getElementById('adminTestImageFile');
+            var resBox = document.getElementById('adminTestValuationResult');
+            var btn = document.getElementById('btnRunAiValuationNow');
+
+            var hint = (hintInp ? hintInp.value : '').trim();
+            var sendValuationRequest = async function(b64Str) {
+                if (btn) btn.disabled = true;
+                if (resBox) resBox.innerHTML = '<div class="text-info fw-bold">Đang gửi ảnh tới Gemini Vision AI để phân tích ngoại hình &amp; định giá...</div>';
+                try {
+                    var res = await fetch('/api/mobile/ai-trade-in-valuation', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            user_id: 1,
+                            username: 'admin',
+                            device_hint: hint || 'Card đồ họa RTX 4070 Super',
+                            image_base64: b64Str
+                        })
+                    });
+                    var data = await res.json();
+                    if (res.ok && data.ok) {
+                        if (resBox) {
+                            resBox.innerHTML =
+                                '<div class="p-3 rounded-3 border border-success" style="background:rgba(6,78,59,0.3);">' +
+                                    '<div class="fw-bold text-warning mb-1">[' + data.brand + '] ' + data.model + ' (' + data.condition_grade + ')</div>' +
+                                    '<div class="mb-1">' + data.condition_label + '</div>' +
+                                    '<div class="text-secondary mb-2">' + data.defect_notes + '</div>' +
+                                    '<div>Giá thu mua đề xuất: <strong class="text-info">' + formatVnd(data.suggested_trade_in_price) + '</strong></div>' +
+                                    '<div>Trợ giá Escrow: <strong class="text-warning">+' + formatVnd(data.escrow_bonus_subsidies) + '</strong></div>' +
+                                    '<div>Tổng tiền nhận: <strong class="text-success fs-6">' + formatVnd(data.final_payout_price) + '</strong></div>' +
+                                '</div>';
+                        }
+                        loadTradeInEvaluations();
+                    } else {
+                        if (resBox) resBox.innerHTML = '<div class="text-danger">' + ((data && data.error) || 'Không thể định giá!') + '</div>';
+                    }
+                } catch (e) {
+                    if (resBox) resBox.innerHTML = '<div class="text-danger">Lỗi kết nối API thẩm định AI!</div>';
+                } finally {
+                    if (btn) btn.disabled = false;
+                }
+            };
+
+            if (fileInp && fileInp.files && fileInp.files[0]) {
+                var reader = new FileReader();
+                reader.onload = function(ev) {
+                    sendValuationRequest(ev.target.result);
+                };
+                reader.readAsDataURL(fileInp.files[0]);
+            } else {
+                sendValuationRequest('');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadTradeInEvaluations();
+        });
+    </script>
+</body>
+</html>

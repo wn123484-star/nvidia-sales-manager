@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="vi" data-nx-theme="emerald_fintech_light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#059669">
+    <title>Nexora Super-App V17 — Quét QR Ngân Hàng Số, Mã QR ISO Thật, Google OAuth .env &amp; 5-Tab SPA</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" href="/assets/icons/default/brand_logo.png">
+    <link rel="apple-touch-icon" href="/assets/icons/pwa/icon-192x192.png">
+    <link rel="stylesheet" href="mobile-app.css">
+    <script src="qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="nx-mobile-body" data-nx-theme="emerald_fintech_light">
+    <div id="nxPrivacyTiltShieldBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:2100;background:#052e16;color:#fde047;padding:8px 14px;align-items:center;justify-content:center;gap:8px;font-size:0.76rem;font-weight:800;border-bottom:2px solid #10b981;">
+        <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="privacy_shield" width="96" height="96"></canvas>
+        <span>KHIÊN CHỐNG NHÌN TRỘM ĐANG BẬT (Đã ẩn số dư &amp; số thẻ khi nghiêng máy)</span>
+    </div>
+
+    <div id="nxAdminRestoreFloatingBar" class="nx-admin-restore-bar" onclick="toggleAdminPreviewAsNormalUser(false)">
+        <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="admin_crown_shield" width="96" height="96"></canvas>
+        <span>Khôi Phục Quyền Admin</span>
+    </div>
+
+    <div class="nx-app-shell">
+        <header class="nx-top-hero nx-compact-topbar">
+            <div class="nx-top-hero-inner">
+                <div class="nx-status-bar">
+                    <div class="nx-live-ticker-pill" onclick="openNotificationInboxModal('deal')">
+                        <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="check_verified" width="96" height="96"></canvas>
+                        <span id="nxServerStatusText">Nexora V17 • Bảo lãnh Escrow 100%</span>
+                    </div>
+                    <div class="nx-header-quick-btns">
+                        <button type="button" class="nx-theme-trigger-btn" onclick="openSmartOtpKeyModal()" title="Khóa Smart OTP">
+                            <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="smart_otp_key" width="96" height="96"></canvas>
+                            <span>Smart OTP</span>
+                        </button>
+                        <button type="button" class="nx-theme-trigger-btn" onclick="openNotificationInboxModal('deal')" title="Trung tâm Thông báo">
+                            <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="notif_bell" width="96" height="96"></canvas>
+                            <span class="nx-notif-badge-dot" id="nxUnreadNotifBadge">0</span>
+                        </button>
+                        <button type="button" class="nx-theme-trigger-btn" onclick="openNxModal('nxThemeModal')" title="Giao diện &amp; Cài đặt">
+                            <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="nav_settings" width="96" height="96"></canvas>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="nx-brand-strip">
+                    <div class="nx-brand-left" style="cursor:pointer;" onclick="openHeaderAccountOrProfileCenter()">
+                        <img src="brand_logo.png" onerror="this.onerror=null;this.src='/assets/icons/icon.png';" alt="N" id="brandLogoImg" class="nx-crest-avatar">
+                        <div>
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <span style="font-size:0.7rem;opacity:0.92;font-weight:700;">NEXORA SUPER-APP &amp; WEB GATEWAY V17</span>
+                                <span id="nxAdminCommanderBadgeWrap" style="display:none;align-items:center;gap:4px;background:#fde047;color:#052e16;padding:2px 7px;border-radius:999px;font-size:0.62rem;font-weight:900;">
+                                    <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="admin_crown_shield" width="96" height="96"></canvas>
+                                    <span>ADMIN COMMANDER</span>
+                                </span>
+                            </div>
+                            <div style="font-size:0.9rem;font-weight:800;" id="nxHeaderUserName">Khách vãng lai • Bấm để Đăng nhập</div>
+                        </div>
+                    </div>
+                    <span style="background:rgba(255,255,255,0.22);padding:5px 11px;border-radius:999px;font-size:0.75rem;font-weight:800;cursor:pointer;" id="nxHeaderCoinsBadge" onclick="openHeaderAccountOrProfileCenter()">Đăng Nhập</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="nx-main-container">
+            <main id="nxSpaView_home" class="nx-spa-view active">
+                <div class="nx-home-actions-hero-banner">
+                    <div class="nx-top-4-actions">
+                        <div class="nx-top-action-item" onclick="openProtectedWalletModal()">
+                            <div class="nx-top-action-icon">
+                                <canvas class="nx-canvas-icon" data-nx-icon="topup_withdraw" width="96" height="96"></canvas>
+                            </div>
+                            <div class="nx-top-action-label">Nạp / Rút</div>
+                        </div>
+                        <div class="nx-top-action-item" onclick="openNxModal('nxReceiveQrModal')">
+                            <div class="nx-top-action-icon">
+                                <canvas class="nx-canvas-icon" data-nx-icon="receive_qr" width="96" height="96"></canvas>
+                            </div>
+                            <div class="nx-top-action-label">Nhận Tiền QR</div>
+                        </div>
+                        <div class="nx-top-action-item" onclick="openMobileQrScannerCenter()">
+                            <div class="nx-top-action-icon">
+                                <canvas class="nx-canvas-icon" data-nx-icon="qr_scanner" width="96" height="96"></canvas>
+                            </div>
+                            <div class="nx-top-action-label">QR Tự Bật Cam</div>
+                        </div>
+                        <div class="nx-top-action-item" onclick="openHardwareGarageModal()">
+                            <div class="nx-top-action-icon">
+                                <canvas class="nx-canvas-icon" data-nx-icon="hardware_garage" width="96" height="96"></canvas>
+                            </div>
+                            <div class="nx-top-action-label">Tủ Bảo Hành</div>
+                        </div>
+                    </div>
+                </div>
+
+                <section class="nx-multi-pocket-card">
+                    <div class="nx-pocket-header">
+                        <span style="font-size:0.75rem;font-weight:800;color:var(--nx-muted);display:inline-flex;align-items:center;gap:5px;">
+                            <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="utility_wallet" width="96" height="96"></canvas>
+                            <span>TÀI SẢN ĐA TÚI TIỀN (100% SQLITE THẬT)</span>
+                        </span>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button type="button" class="nx-eye-btn" id="nxHeaderAuthBtn" onclick="openNxModal('nxMobileAuthModal')">Đăng Nhập / Google</button>
+                            <button type="button" class="nx-eye-btn" id="nxEyeToggleBtn" onclick="toggleBalanceVisibility()">
+                                <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="eye_open" width="96" height="96"></canvas>
+                                <span id="nxEyeToggleLabel">Ẩn số dư</span>
+                            </button>
+                            <button type="button" class="nx-eye-btn" onclick="speakBalanceChangeByAiSoundbox('Loa Thần Tài AI Nexora Pay đã sẵn sàng thông báo biến động số dư!')">
+                                <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="soundbox_speaker" width="96" height="96"></canvas>
+                                <span>Loa AI</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="nx-pocket-grid">
+                        <div class="nx-pocket-col" onclick="openProtectedWalletModal()">
+                            <div class="nx-pocket-title">Ví Nexora Pay</div>
+                            <div class="nx-pocket-val" id="nxPocketWalletVal">Đăng nhập để xem</div>
+                        </div>
+                        <div class="nx-pocket-col" onclick="switchMobileSpaView('wallet')">
+                            <div class="nx-pocket-title">Túi Bảo Lãnh Escrow</div>
+                            <div class="nx-pocket-val" id="nxPocketEscrowVal">Đăng nhập để xem</div>
+                        </div>
+                        <div class="nx-pocket-col" onclick="openInAppWebGateway('/services/auction/auction.html', 'Sàn Đấu Giá Kép Nexora')">
+                            <div class="nx-pocket-title">Ký Quỹ Đấu Giá 10%</div>
+                            <div class="nx-pocket-val" id="nxPocketAuctionVal">Đăng nhập để xem</div>
+                        </div>
+                    </div>
+                    <div class="nx-pocket-footer" onclick="switchMobileSpaView('wallet')">
+                        <span>Mở Thẻ Kim Loại 3D, Hóa Đơn QR &amp; Sổ Cái Phân Trang</span>
+                        <span>&gt;</span>
+                    </div>
+                </section>
+
+                <div class="nx-search-pill-bar">
+                    <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="search_lens" width="96" height="96"></canvas>
+                    <input type="text" id="nxQuickSearchInput" placeholder="Nhập mã đơn hàng (#NVD-...), mã pay_token hoặc QRWEB để kiểm tra / trả hộ" onkeydown="handleQuickSearchInput(event)">
+                    <span style="cursor:pointer;font-weight:800;color:var(--nx-primary);" onclick="handleDecodedQrString(document.getElementById('nxQuickSearchInput').value)">QR</span>
+                </div>
+
+                <div class="nx-bento-grid">
+                    <section class="nx-section-card nx-bento-full nx-admin-command-card" id="nxAdminDefenseCommandCenter" data-admin-only="true" style="display:none;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <canvas class="nx-canvas-icon" data-nx-icon="admin_crown_shield" width="96" height="96"></canvas>
+                                <div>
+                                    <div style="font-weight:900;font-size:0.9rem;color:var(--nx-primary);">TRUNG TÂM CHỈ HUY ADMIN &amp; TRÌNH DIỄN HỘI ĐỒNG 1-CHẠM</div>
+                                    <div style="font-size:0.72rem;color:var(--nx-muted);">Độc quyền Quản trị viên (role === 'admin') • Tự động ẩn 100% đối với User thường</div>
+                                </div>
+                            </div>
+                            <button type="button" class="nx-eye-btn" style="background:#052e16;color:#fde047;border:1px solid #f59e0b;" onclick="toggleAdminPreviewAsNormalUser(true)">
+                                Xem Thử Giao Diện Khách Hàng Thường
+                            </button>
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:10px;">
+                            <button type="button" style="padding:11px;border:none;border-radius:14px;background:var(--nx-primary-grad);color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;" onclick="start3SecAdminLockscreenShow()">
+                                Kích Hoạt Kịch Bản Demo Màn Hình Khóa (Đếm Ngược 3s)
+                            </button>
+                            <button type="button" style="padding:11px;border:none;border-radius:14px;background:#0ea5e9;color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;" onclick="runAdminDefenseCommand('trigger_flash_price_drop')">
+                                Kích Hoạt Giảm Giá Chạm Mốc Mục Tiêu Toàn Sàn
+                            </button>
+                            <button type="button" style="padding:11px;border:none;border-radius:14px;background:#047857;color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;" onclick="runAdminDefenseCommand('broadcast_sop01_terms')">
+                                Phát Hành Bản Tin Cập Nhật Điều Khoản SOP-01 Mới
+                            </button>
+                            <button type="button" style="padding:11px;border:none;border-radius:14px;background:#f59e0b;color:#052e16;font-weight:800;font-size:0.78rem;cursor:pointer;" onclick="runAdminDefenseCommand('grant_test_funds_10m')">
+                                Cấp Nhanh +10.000.000 ₫ Vào Ví Kiểm Thử
+                            </button>
+                        </div>
+
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <button type="button" class="nx-eye-btn" onclick="window.onNexoraDeviceShake()">
+                                <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="shake_phone" width="96" height="96"></canvas>
+                                <span>Giả Lập Lắc Điện Thoại Nhận Lì Xì</span>
+                            </button>
+                            <button type="button" class="nx-eye-btn" onclick="window.onNexoraPrivacyTilt(!__nxState.privacyTiltLocked)">
+                                <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="privacy_shield" width="96" height="96"></canvas>
+                                <span>Giả Lập Nghiêng Máy Chống Nhìn Trộm</span>
+                            </button>
+                            <button type="button" class="nx-eye-btn" style="color:#ef4444;" onclick="runAdminDefenseCommand('reset_demo_ledger')">
+                                Làm Sạch Sổ Cái Giao Dịch Thử Nghiệm
+                            </button>
+                        </div>
+
+                        <div id="nxAdmin3SecCountdownBox" style="display:none;text-align:center;margin-top:10px;padding:10px;border-radius:16px;background:var(--nx-surface);">
+                            <canvas id="nxAdmin3SecCanvas" width="104" height="104" style="margin:0 auto;display:block;"></canvas>
+                            <div style="font-size:0.76rem;font-weight:800;color:#dc2626;margin-top:4px;">Hãy bấm nút Nguồn tắt màn hình điện thoại ngay để xem 3 thông báo bật sáng trên Màn Hình Khóa!</div>
+                        </div>
+                    </section>
+
+                    <section class="nx-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="daily_fire" width="96" height="96"></canvas>
+                                <strong style="font-size:0.88rem;">Tóm Tắt Hằng Ngày (Daily Snapshot)</strong>
+                            </div>
+                            <button type="button" class="nx-eye-btn" onclick="syncMobileBridge()">
+                                <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="sync_arrows" width="96" height="96"></canvas>
+                                <span>Làm mới</span>
+                            </button>
+                        </div>
+                        <div id="nxDailySnapshotBody"></div>
+                    </section>
+
+                    <section class="nx-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                            <strong style="font-size:0.88rem;">8 Dịch Vụ Cốt Lõi &amp; Cổng Web Trực Tiếp</strong>
+                            <span style="font-size:0.72rem;font-weight:700;color:var(--nx-primary);cursor:pointer;" onclick="switchMobileSpaView('portal')">10 Cổng Web &gt;</span>
+                        </div>
+                        <div class="nx-service-grid-4x2">
+                            <div class="nx-service-cell" onclick="openProtectedWalletModal()">
+                                <div class="nx-service-icon-box">
+                                    <canvas class="nx-canvas-icon" data-nx-icon="fast_transfer" width="96" height="96"></canvas>
+                                </div>
+                                <div class="nx-service-name">Chuyển tiền nhanh</div>
+                            </div>
+                            <div class="nx-service-cell" onclick="setMobilePayerMode('behalf');openMobileQrScannerCenter();">
+                                <span class="nx-hot-tag">QR</span>
+                                <div class="nx-service-icon-box">
+                                    <canvas class="nx-canvas-icon" data-nx-icon="pay_behalf" width="96" height="96"></canvas>
+                                </div>
+                                <div class="nx-service-name">Thanh toán hộ QR</div>
+                            </div>
+                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/auction/auction.html', 'Sàn Đấu Giá Kép Nexora')">
+                                <span class="nx-hot-tag">Web</span>
+                                <div class="nx-service-icon-box">
+                                    <canvas class="nx-canvas-icon" data-nx-icon="dual_auction" width="96" height="96"></canvas>
+                                </div>
+                                <div class="nx-service-name">Sàn Đấu Giá Kép</div>
+                            </div>
+                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/market_tracker/price-tracker.html', 'Biểu Đồ Nến Giá Linh Kiện VN-Tech')">
+                                <div class="nx-service-icon-box">
+                                    <canvas class="nx-canvas-icon" data-nx-icon="market_chart" width="96" height="96"></canvas>
+                                </div>
+                                <div class="nx-service-name">Biểu Đồ Giá VN</div>
+                            </div>
+                            <div class="nx-service-cell" onclick="openHardwareGarageModal()">
+                                <span class="nx-hot-tag">SHA256</span>
+                                <div class="nx-service-icon-box">
+                                    <canvas class="nx-canvas-icon" data-nx-icon="hardware_garage" width="96" height="96"></canvas>
+                                </div>
+                                <div class="nx-service-name">Tủ Thiết Bị Số</div>
+                            </div>
+                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/minigame/lucky-wheel.html', 'Vòng Quay &amp; Mini-Game Săn Xu (Web Thật)')">
+                                <span class="nx-hot-tag">Game</span>
+                                <div class="nx-service-icon-box">
+                                    <canvas class="nx-canvas-icon" data-nx-icon="nav_minigame" width="96" height="96"></canvas>
+                                </div>
+                                <div class="nx-service-name">Vòng Quay &amp; Aim</div>
+                            </div>
+                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/farm/farm.html', 'Nông Trại Cây Tiền Nexora Farm (Web Thật)')">
+                                <span class="nx-hot-tag">Farm</span>
+                                <div class="nx-service-icon-box">
+                                    <canvas class="nx-canvas-icon" data-nx-icon="daily_fire" width="96" height="96"></canvas>
+                                </div>
+                                <div class="nx-service-name">Nông Trại Cây Tiền</div>
+                            </div>
+                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/order_tracking/tracking.html', 'Tra Cứu Vận Đơn Radar GPS &amp; Đồng Kiểm 24H')">
+                                <div class="nx-service-icon-box">
+                                    <canvas class="nx-canvas-icon" data-nx-icon="radar_truck" width="96" height="96"></canvas>
+                                </div>
+                                <div class="nx-service-name">Vận Đơn Radar</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="nx-section-card nx-bento-full">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="web_portal_globe" width="96" height="96"></canvas>
+                                <div>
+                                    <strong style="font-size:0.88rem;">10 Cánh Cửa Mở Web Đồng Bộ Ngay Trong App (In-App Web Gateway)</strong>
+                                    <div style="font-size:0.72rem;color:var(--nx-muted);">Tự động đồng bộ Tài khoản, Ví, 6 Theme &amp; Chế độ mù màu CVD • Tự ẩn Header 3 tầng PC</div>
+                                </div>
+                            </div>
+                            <button type="button" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;" onclick="openInAppWebGateway('/services/home/index.html', 'Toàn Sàn Nexora Mall')">
+                                Mở Toàn Sàn Nexora Mall &gt;
+                            </button>
+                        </div>
+                        <div class="nx-portal-grid nx-portal-catalog-mount"></div>
+                    </section>
+
+                    <section class="nx-section-card nx-bento-full" id="nxAuctionSection">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                            <div style="font-weight:800;font-size:0.88rem;">Sàn Đấu Giá Kép Thời Gian Thực (SQLite Live)</div>
+                            <button type="button" class="nx-eye-btn" style="color:var(--nx-primary);font-weight:800;" onclick="openInAppWebGateway('/services/auction/auction.html', 'Sàn Đấu Giá Kép Nexora')">
+                                Mở Cổng Đấu Giá &gt;
+                            </button>
+                        </div>
+                        <div id="nxMobileAuctionsList"></div>
+                    </section>
+                </div>
+            </main>
+
+            <main id="nxSpaView_wallet" class="nx-spa-view">
+                <div class="nx-bento-grid">
+                    <section class="nx-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:0.86rem;">
+                                <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="metal_card_3d" width="96" height="96"></canvas>
+                                <span>Thẻ Kim Loại 3D Nexora Emerald (Chạm Để Lật 180°)</span>
+                            </div>
+                            <button type="button" class="nx-eye-btn" onclick="requestUnlockCardCvvWithBiometric()">
+                                <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="fingerprint_scan" width="96" height="96"></canvas>
+                                <span>Mở Khóa CVV</span>
+                            </button>
+                        </div>
+                        <div class="nx-3d-card-scene" onclick="toggleFlip3DMetalCard()" onmousemove="handle3DCardTouchMove(event)" ontouchmove="handle3DCardTouchMove(event)" onmouseleave="reset3DCardTilt()" ontouchend="reset3DCardTilt()">
+                            <div class="nx-3d-card-inner" id="nxMetalCard3DInner">
+                                <div class="nx-3d-card-face">
+                                    <canvas id="nxMetalCardFrontCanvas" width="400" height="226" style="width:100%;height:100%;display:block;"></canvas>
+                                </div>
+                                <div class="nx-3d-card-face nx-3d-card-face-back">
+                                    <canvas id="nxMetalCardBackCanvas" width="400" height="226" style="width:100%;height:100%;display:block;"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.73rem;color:var(--nx-muted);">
+                            <span>Chạm vào thẻ để lật Mặt Trước / Mặt Sau</span>
+                            <span style="font-weight:700;color:var(--nx-primary);cursor:pointer;" onclick="openProtectedWalletModal()">Nạp / Rút / Chuyển Khoản &gt;</span>
+                        </div>
+                    </section>
+
+                    <section class="nx-section-card">
+                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+                            <div style="width:46px;height:46px;border-radius:14px;background:var(--nx-surface-2);display:flex;align-items:center;justify-content:center;border:1px solid var(--nx-border);">
+                                <canvas class="nx-canvas-icon" data-nx-icon="ai_cat_mascot" width="96" height="96"></canvas>
+                            </div>
+                            <div>
+                                <div style="font-weight:800;font-size:0.88rem;">Trợ Thủ AI - Mèo Nexora &amp; Biểu Đồ Chi Tiêu Thật</div>
+                                <div style="font-size:0.73rem;color:var(--nx-muted);">Tổng hợp 100% từ bảng orders &amp; bank_transactions của bạn</div>
+                            </div>
+                        </div>
+                        <div class="nx-ai-donut-row">
+                            <div class="nx-donut-wrap">
+                                <svg id="nxSpendingDonutSvg" viewBox="0 0 108 108" width="108" height="108"></svg>
+                                <div class="nx-donut-center">
+                                    <span style="color:var(--nx-muted);">Tháng này</span>
+                                    <strong id="nxDonutCenterTotal" style="font-size:0.82rem;color:var(--nx-primary);">0 ₫</strong>
+                                </div>
+                            </div>
+                            <div id="nxSpendingLegendBox"></div>
+                        </div>
+                    </section>
+
+                    <section class="nx-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <div style="font-weight:800;font-size:0.86rem;">Danh Sách Hóa Đơn QR Hệ Thống (4 Mục / Trang)</div>
+                            <button class="nx-eye-btn" onclick="syncMobileBridge()">
+                                <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="sync_arrows" width="96" height="96"></canvas>
+                                <span>Đồng bộ</span>
+                            </button>
+                        </div>
+                        <div class="nx-filter-pills">
+                            <button type="button" id="nxQrFilterBtn_ALL" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;" onclick="setQrFilterStatus('ALL')">Tất cả</button>
+                            <button type="button" id="nxQrFilterBtn_AWAITING_PAYMENT" class="nx-eye-btn" onclick="setQrFilterStatus('AWAITING_PAYMENT')">Chờ thanh toán</button>
+                            <button type="button" id="nxQrFilterBtn_APPROVED" class="nx-eye-btn" onclick="setQrFilterStatus('APPROVED')">Đã khóa Escrow</button>
+                        </div>
+                        <div id="nxAwaitingQrQuickList"></div>
+                    </section>
+
+                    <section class="nx-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <div style="font-weight:800;font-size:0.86rem;">Sổ Cái Lịch Sử Chuyển Khoản (4 Mục / Trang)</div>
+                            <button class="nx-eye-btn" data-admin-only="true" style="display:none;color:#ef4444;" onclick="clearRealTransactionsHistory()">Làm Sạch Lịch Sử Về 0</button>
+                        </div>
+                        <div id="nxRealTransactionsList"></div>
+                    </section>
+                </div>
+            </main>
+
+            <main id="nxSpaView_qr" class="nx-spa-view">
+                <div class="nx-bento-grid">
+                    <section class="nx-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="qr_scanner" width="96" height="96"></canvas>
+                                <strong style="font-size:0.9rem;">Trạm Quét Mã QR Ngân Hàng Số &amp; Thanh Toán Hộ</strong>
+                            </div>
+                            <button type="button" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;" onclick="openMobileQrScannerCenter()">Bật Camera Quét QR</button>
+                        </div>
+                        <div style="font-size:0.76rem;color:var(--nx-muted);margin-bottom:10px;">
+                            Hỗ trợ Camera HD không méo hình, Zoom 1x–3x quét màn hình PC, Đèn Flash, tải ảnh QR từ máy hoặc nhập mã <code>pay_token</code> / <code>#NVD-...</code>.
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+                            <button type="button" style="padding:12px;border:none;border-radius:14px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="openMobileQrScannerCenter()">
+                                Mở Camera Quét QR Ngay
+                            </button>
+                            <label for="nxQrGalleryFileInput" style="padding:12px;border-radius:14px;background:var(--nx-surface-2);border:1.5px solid var(--nx-primary);color:var(--nx-primary);font-weight:800;text-align:center;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+                                Chọn Ảnh QR Từ Máy
+                            </label>
+                        </div>
+                        <button type="button" class="nx-eye-btn" style="width:100%;justify-content:center;padding:10px;" onclick="openNxModal('nxReceiveQrModal')">
+                            Hiển Thị Mã VietQR / Nexora QR Ma Trận Chuẩn ISO Để Nhận Tiền
+                        </button>
+                    </section>
+
+                    <section class="nx-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="smart_otp_key" width="96" height="96"></canvas>
+                                <strong style="font-size:0.9rem;">Khóa Bảo Mật Động Smart OTP (Chu Kỳ 30s)</strong>
+                            </div>
+                            <button type="button" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;" onclick="openSmartOtpKeyModal()">Mở Khóa Smart OTP</button>
+                        </div>
+                        <div style="font-size:0.76rem;color:var(--nx-muted);margin-bottom:10px;">
+                            Bảo vệ bằng Khiên Sinh Trắc Học Hệ Điều Hành hoặc Mã PIN Ví 6 Số SQLite. Cấp mã PIN động 4 / 6 / 8 số tự đổi mỗi 30 giây và đẩy thẳng ra Màn Hình Khóa.
+                        </div>
+                        <button type="button" style="width:100%;padding:12px;border:none;border-radius:14px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="openSmartOtpKeyModal()">
+                            Xác Thực Bảo Mật Thiết Bị &amp; Lấy Mã Smart OTP 30s
+                        </button>
+                    </section>
+                </div>
+            </main>
+
+            <main id="nxSpaView_daily" class="nx-spa-view">
+                <div class="nx-bento-grid">
+                    <section class="nx-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="daily_fire" width="96" height="96"></canvas>
+                                <strong style="font-size:0.88rem;">Điểm Danh Chuỗi Lửa 7 Ngày Liên Tiếp</strong>
+                            </div>
+                            <button type="button" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;" onclick="openCheckin7DaysModal()">Mở Lộ Trình 7 Ngày</button>
+                        </div>
+                        <div style="font-size:0.75rem;color:var(--nx-muted);margin-bottom:10px;">
+                            Điểm danh mỗi ngày nhận từ +5.000 Xu đến +50.000 Xu cộng trực tiếp vào Ví Lục Bảo SQLite.
+                        </div>
+                        <button type="button" style="width:100%;padding:11px;border:none;border-radius:12px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="triggerMobileDailyCheckin()">
+                            Điểm Danh Hôm Nay (1-Chạm Nhận Xu)
+                        </button>
+                    </section>
+
+                    <section class="nx-section-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="nav_minigame" width="96" height="96"></canvas>
+                                <strong style="font-size:0.88rem;">Cổng Săn Xu, Nông Trại &amp; Kho Voucher (Web Thật)</strong>
+                            </div>
+                            <button type="button" class="nx-eye-btn" onclick="window.onNexoraDeviceShake()">Lắc Máy Nhận Lì Xì</button>
+                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                            <button type="button" style="padding:11px 6px;border:none;border-radius:12px;background:var(--nx-primary);color:#fff;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="openInAppWebGateway('/services/minigame/lucky-wheel.html', 'Vòng Quay &amp; Mini-Game Săn Xu (Web Thật)')">
+                                Vòng Quay &amp; Aim
+                            </button>
+                            <button type="button" style="padding:11px 6px;border:none;border-radius:12px;background:#0ea5e9;color:#fff;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="openInAppWebGateway('/services/farm/farm.html', 'Nông Trại Cây Tiền Nexora Farm (Web Thật)')">
+                                Nông Trại Cây Tiền
+                            </button>
+                            <button type="button" style="padding:11px 6px;border:none;border-radius:12px;background:#f59e0b;color:#052e16;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="openInAppWebGateway('/services/voucher/voucher.html', 'Kho Siêu Voucher &amp; Săn Mã Giảm Giá')">
+                                Kho Siêu Voucher
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="nx-section-card nx-bento-full">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <canvas class="nx-canvas-icon" data-nx-icon="blockchain_cube" width="96" height="96"></canvas>
+                                <div>
+                                    <div style="font-weight:800;font-size:0.88rem;">Tủ Thiết Bị &amp; Hộ Chiếu Bảo Hành Số 4-Block SHA-256</div>
+                                    <div style="font-size:0.73rem;color:var(--nx-muted);" id="nxGarageCountSummary">Chỉ kích hoạt cho sản phẩm thực tế đã mua trong SQLite</div>
+                                </div>
+                            </div>
+                            <button type="button" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;" onclick="openHardwareGarageModal()">Mở Tủ Thiết Bị &amp; Đặt Lịch 2H</button>
+                        </div>
+                    </section>
+                </div>
+            </main>
+
+            <main id="nxSpaView_portal" class="nx-spa-view">
+                <div class="nx-bento-grid">
+                    <section class="nx-section-card nx-bento-full">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="web_portal_globe" width="96" height="96"></canvas>
+                                <div>
+                                    <strong style="font-size:0.9rem;">10 Cánh Cửa Mở Nhanh Các Phân Khu Chuyên Sâu Của Website (In-App Web Portal)</strong>
+                                    <div style="font-size:0.72rem;color:var(--nx-muted);">Mở trực tiếp bên trong App • Không văng trình duyệt • Tự động đồng bộ tài khoản, Theme &amp; CVD</div>
+                                </div>
+                            </div>
+                            <button type="button" class="nx-eye-btn" onclick="promptSwitchServerEndpoint()">Đổi IP LAN / Cloud</button>
+                        </div>
+                        <div id="nxPortalGridContainer" class="nx-portal-grid"></div>
+                    </section>
+
+                    <section class="nx-section-card nx-bento-full">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+                            <div>
+                                <strong style="font-size:0.9rem;">Trung Tâm Quản Lý Hồ Sơ, 6 Theme, Bảo Mật OTP (+20.000 Xu) &amp; Mù Màu CVD</strong>
+                                <div style="font-size:0.72rem;color:var(--nx-muted);">Quản lý toàn diện giao diện đồng bộ Web-App, xác thực Google OAuth 2.0 thật và nhật ký bảo mật</div>
+                            </div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                <button type="button" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;" onclick="openNxModal('nxThemeModal')">6 Theme &amp; OTP / CVD</button>
+                                <button type="button" class="nx-eye-btn" onclick="openHeaderAccountOrProfileCenter()">Hồ Sơ &amp; Nhật Ký Bảo Mật</button>
+                                <button type="button" class="nx-eye-btn" onclick="openGoogleAccountChooserModal()">
+                                    <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="google_g_logo" width="96" height="96"></canvas>
+                                    <span>Google OAuth 2.0</span>
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <nav class="nx-bottom-nav">
+        <button type="button" id="nxBottomNavBtn_home" class="nx-nav-btn active" onclick="switchMobileSpaView('home')">
+            <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="nav_home" width="96" height="96"></canvas>
+            <span>Trang Chủ</span>
+        </button>
+        <button type="button" id="nxBottomNavBtn_wallet" class="nx-nav-btn" onclick="switchMobileSpaView('wallet')">
+            <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="metal_card_3d" width="96" height="96"></canvas>
+            <span>Ví &amp; Sổ Cái</span>
+        </button>
+        <div class="nx-nav-qr-center-wrap" id="nxBottomNavBtn_qr" onclick="switchMobileSpaView('qr');openMobileQrScannerCenter();">
+            <div class="nx-nav-qr-orb">
+                <canvas class="nx-canvas-icon" data-nx-icon="qr_scanner" width="96" height="96"></canvas>
+            </div>
+            <span style="font-size:0.66rem;font-weight:800;color:var(--nx-primary);margin-top:3px;">QUÉT QR / OTP</span>
+        </div>
+        <button type="button" id="nxBottomNavBtn_daily" class="nx-nav-btn" onclick="switchMobileSpaView('daily')">
+            <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="nav_minigame" width="96" height="96"></canvas>
+            <span>Điểm Danh &amp; BH</span>
+        </button>
+        <button type="button" id="nxBottomNavBtn_portal" class="nx-nav-btn" onclick="switchMobileSpaView('portal')">
+            <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="web_portal_globe" width="96" height="96"></canvas>
+            <span>Cổng Web &amp; Tôi</span>
+        </button>
+    </nav>
+
+    <div class="nx-modal-backdrop" id="nxWebGatewayViewportModal">
+        <div class="nx-modal-sheet nx-web-gateway-sheet" id="nxWebGatewaySheet">
+            <div class="nx-web-gateway-topbar">
+                <button type="button" class="nx-web-gateway-btn" onclick="closeInAppWebGateway()">⬅ Quay Về Daily App</button>
+                <div style="flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    <strong style="font-size:0.78rem;" id="nxWebGatewayTitleText">Toàn Sàn Nexora Mall</strong>
+                    <span style="display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(16,185,129,0.28);font-size:0.64rem;font-weight:800;" id="nxWebGatewaySyncBadge">Đã Đồng Bộ Tài Khoản &amp; Ví</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:5px;">
+                    <button type="button" class="nx-web-gateway-btn" id="nxWebGatewayExpandBtn" onclick="toggleInAppWebGatewayFullscreen()">⛶ Kéo Dãn 100%</button>
+                    <button type="button" class="nx-web-gateway-btn" onclick="openWebGatewayExternalBrowser()">↗ Mở Trình Duyệt Ngoài</button>
+                </div>
+            </div>
+            <iframe id="nxWebGatewayIframe" class="nx-web-gateway-iframe" src="about:blank" title="Nexora In-App Web Gateway"></iframe>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxHardwareGarageModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:0.96rem;">Tủ Thiết Bị &amp; Thẻ Bảo Hành Số 4-Block SHA-256</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxHardwareGarageModal')">Đóng</button>
+            </div>
+            <div id="nxGarageDeviceSelectorTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+            <div style="display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;padding:10px;border-radius:16px;background:var(--nx-surface-2);border:1px solid var(--nx-border);margin-bottom:10px;">
+                <canvas id="nxGarageWarrantyRingCanvas" width="104" height="104" style="margin:0 auto;display:block;"></canvas>
+                <div id="nxGarageSelectedMetaBox"></div>
+            </div>
+            <div style="font-size:0.76rem;font-weight:800;margin-bottom:6px;">Chuỗi 4 Khối Bảo Chứng Bất Biến (SHA-256 Merkle Chain):</div>
+            <canvas id="nxGarageBlockchainCanvas" width="380" height="104" style="width:100%;border-radius:14px;margin-bottom:12px;display:block;"></canvas>
+            <div style="padding:12px;border-radius:16px;background:var(--nx-surface-2);border:1px solid var(--nx-border);">
+                <div style="font-size:0.78rem;font-weight:800;margin-bottom:6px;">Đặt Lịch Vệ Sinh / Bảo Hành Tận Nơi 2H:</div>
+                <select id="nxGarageServiceTypeSelect" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface);color:var(--nx-text);font-weight:700;">
+                    <option value="Vệ sinh tản nhiệt & Tra keo kim loại lỏng tận nơi 2H">Vệ sinh tản nhiệt &amp; Tra keo kim loại lỏng tận nơi 2H</option>
+                    <option value="Kiểm tra xung nhịp, điện áp & Cân chỉnh màu màn hình tại nhà">Kiểm tra xung nhịp, điện áp &amp; Cân chỉnh màu màn hình tại nhà</option>
+                    <option value="Bảo hành 1 Đổi 1 Siêu Tốc theo Hợp đồng Escrow SOP-01">Bảo hành 1 Đổi 1 Siêu Tốc theo Hợp đồng Escrow SOP-01</option>
+                </select>
+                <input type="text" id="nxGarageServiceAddressInput" placeholder="Nhập địa chỉ nhận kỹ thuật viên tới tận nơi..." style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface);color:var(--nx-text);">
+                <button type="button" style="width:100%;padding:11px;border:none;border-radius:12px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="bookHardwareWarrantyService2H()">
+                    Đặt Lịch Kỹ Thuật Viên Tận Nơi 2H (Lưu SQLite)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxBiometricShieldModal">
+        <div class="nx-modal-sheet" data-v16-bio="1" style="text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong style="font-size:0.96rem;">Khiên Bảo Mật Thiết Bị &amp; Mã PIN Ví SQLite</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxBiometricShieldModal')">Đóng</button>
+            </div>
+            <div id="nxBiometricReasonText" style="font-size:0.78rem;color:var(--nx-muted);margin-bottom:8px;">Yêu cầu xác thực bảo mật trước khi thực hiện giao dịch</div>
+            <div id="nxBioHardwareCapBadge" style="font-size:0.72rem;font-weight:800;padding:6px 10px;border-radius:10px;background:var(--nx-surface-2);color:var(--nx-primary);margin-bottom:10px;">
+                Đang kiểm tra cảm biến sinh trắc học phần cứng của máy...
+            </div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px;">
+                <button type="button" id="nxBioTabFingerprint" class="nx-eye-btn" style="display:none;padding:8px 14px;" onclick="switchBiometricMode('fingerprint')">
+                    <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="fingerprint_scan" width="96" height="96"></canvas>
+                    <span>Sinh Trắc Học Hệ Điều Hành</span>
+                </button>
+                <button type="button" id="nxBioTabWalletPin" class="nx-eye-btn" style="padding:8px 14px;" onclick="switchBiometricMode('pin')">
+                    <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="user_lock" width="96" height="96"></canvas>
+                    <span>Mã PIN Ví 6 Số (SQLite)</span>
+                </button>
+            </div>
+            <div id="nxBioScannerViewportWrap" style="display:none;position:relative;width:200px;height:180px;margin:0 auto 12px auto;border-radius:20px;overflow:hidden;border:2px solid var(--nx-primary);background:#052e16;">
+                <canvas id="nxBiometricScannerCanvas" width="200" height="180" style="width:100%;height:100%;display:block;"></canvas>
+            </div>
+            <div id="nxBioWalletPinWrap" style="display:block;padding:12px;border-radius:16px;background:var(--nx-surface-2);border:1px solid var(--nx-border);margin-bottom:12px;">
+                <div style="font-size:0.75rem;font-weight:700;margin-bottom:8px;">Nhập Mã PIN Ví 6 Số đã lưu trong SQLite (Mặc định: 123456):</div>
+                <input type="password" id="nxBioWalletPinInput" class="nx-pin-shield-input" maxlength="6" inputmode="numeric" placeholder="••••••">
+            </div>
+            <button type="button" id="nxBioHoldActionBtn" style="width:100%;padding:13px;border:none;border-radius:14px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="executeActiveShieldVerification()">
+                XÁC THỰC MÃ PIN VÍ NGAY
+            </button>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxShakeRewardModal">
+        <div class="nx-modal-sheet" style="text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:0.96rem;">Rương Lì Xì Lục Bảo (Shake-to-Win)</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxShakeRewardModal')">Đóng</button>
+            </div>
+            <canvas id="nxShakeChestCanvas" width="340" height="190" style="width:100%;max-width:340px;border-radius:18px;margin-bottom:12px;"></canvas>
+            <button type="button" style="width:100%;padding:11px;border:none;border-radius:12px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="closeNxModal('nxShakeRewardModal')">
+                Tuyệt Vời • Đã Nhận Vào Ví Nexora Pay
+            </button>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxMobileAuthModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <strong style="font-size:0.98rem;">Đăng Nhập / Đăng Ký Tài Khoản Nexora (SQLite &amp; Google OAuth 2.0)</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxMobileAuthModal')">Đóng</button>
+            </div>
+            <input type="text" id="nxAuthIdentifierInput" placeholder="Nhập Username hoặc Email (Khách hàng hoặc Admin)..." style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface-2);color:var(--nx-text);">
+            <input type="password" id="nxAuthPasswordInput" placeholder="Nhập mật khẩu tài khoản..." style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface-2);color:var(--nx-text);">
+            <input type="text" id="nxAuthFullNameInput" placeholder="Họ và tên (Nếu đăng ký tài khoản mới)..." style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:12px;background:var(--nx-surface-2);color:var(--nx-text);">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button type="button" style="padding:11px;border:none;border-radius:12px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="submitMobileAuthForm('login')">Đăng Nhập Ngay</button>
+                <button type="button" style="padding:11px;border:1px solid var(--nx-primary);border-radius:12px;background:var(--nx-surface-2);color:var(--nx-primary);font-weight:800;cursor:pointer;" onclick="submitMobileAuthForm('register')">Đăng Ký Mới</button>
+            </div>
+            <button type="button" class="nx-google-oauth-btn" onclick="openGoogleAccountChooserModal()">
+                <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="google_g_logo" width="96" height="96"></canvas>
+                <span>Tiếp Tục Với Tài Khoản Google (OAuth 2.0 Chính Chủ)</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxGoogleAccountChooserModal">
+        <div class="nx-modal-sheet" style="text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="google_g_logo" width="96" height="96"></canvas>
+                    <strong style="font-size:0.96rem;">Đăng Nhập Google OAuth 2.0 Chính Chủ</strong>
+                </div>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxGoogleAccountChooserModal')">Đóng</button>
+            </div>
+            <div id="nxGoogleOAuthStatusBox" style="font-size:0.76rem;color:var(--nx-muted);margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--nx-surface-2);">
+                Đang đồng bộ cấu hình GOOGLE_CLIENT_ID từ tệp .env của máy chủ...
+            </div>
+            <div id="nxAndroidDeviceGoogleBtnWrap" style="display:none;margin-bottom:12px;">
+                <button type="button" class="nx-google-oauth-btn" style="background:var(--nx-primary-grad);color:#fff;border:none;" onclick="triggerAndroidNativeGoogleAccountPicker()">
+                    <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="google_g_logo" width="96" height="96"></canvas>
+                    <span>Chọn Tài Khoản Google Trong Máy Android</span>
+                </button>
+            </div>
+            <div id="nxRealGoogleSignInBtnMount" style="display:flex;justify-content:center;align-items:center;margin:10px auto 14px auto;min-height:48px;"></div>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxAccountProfileCenterModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <strong style="font-size:0.96rem;">Quản Lý Tài Khoản, Hồ Sơ &amp; Nhật Ký Bảo Mật</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxAccountProfileCenterModal')">Đóng</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <button type="button" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;padding:8px 14px;" onclick="closeNxModal('nxAccountProfileCenterModal');openNxModal('nxMobileAuthModal');">
+                    Đổi Tài Khoản Khác / Đăng Nhập Mới
+                </button>
+                <button type="button" class="nx-eye-btn" style="padding:8px 14px;" onclick="closeNxModal('nxAccountProfileCenterModal');openGoogleAccountChooserModal();">
+                    <canvas class="nx-canvas-icon-xs nx-canvas-icon" data-nx-icon="google_g_logo" width="96" height="96"></canvas>
+                    <span>Đăng Nhập Google OAuth 2.0</span>
+                </button>
+                <button type="button" class="nx-eye-btn" style="color:#ef4444;padding:8px 14px;" onclick="closeNxModal('nxAccountProfileCenterModal');logoutMobileAccount();">
+                    Đăng Xuất
+                </button>
+            </div>
+            <div style="padding:12px;border-radius:16px;background:var(--nx-surface-2);border:1px solid var(--nx-border);margin-bottom:12px;">
+                <div style="font-size:0.78rem;font-weight:800;margin-bottom:8px;">Cập nhật Hồ sơ cá nhân &amp; Địa chỉ nhận hàng (SQLite):</div>
+                <input type="text" id="nxProfileFullNameInput" placeholder="Họ và tên..." style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--nx-border);margin-bottom:6px;background:var(--nx-surface);color:var(--nx-text);">
+                <input type="text" id="nxProfilePhoneInput" placeholder="Số điện thoại..." style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--nx-border);margin-bottom:6px;background:var(--nx-surface);color:var(--nx-text);">
+                <input type="text" id="nxProfileAddressInput" placeholder="Địa chỉ nhận hàng mặc định..." style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface);color:var(--nx-text);">
+                <button type="button" style="width:100%;padding:10px;border:none;border-radius:10px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="saveMobileUserProfileSettings()">
+                    Lưu Hồ Sơ Vào SQLite
+                </button>
+            </div>
+            <div data-admin-only="true" style="display:none;padding:12px;border-radius:16px;background:var(--nx-surface-2);border:1.5px solid #f59e0b;margin-bottom:12px;">
+                <div style="font-size:0.78rem;font-weight:800;color:var(--nx-primary);margin-bottom:6px;">[ADMIN] Đổi Logo Thương Hiệu Đồng Bộ Web &amp; App:</div>
+                <div style="display:flex;gap:6px;margin-bottom:6px;">
+                    <input type="text" id="nxAdminBrandLogoUrlInput" placeholder="/assets/icons/default/brand_logo.png" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--nx-border);background:var(--nx-surface);color:var(--nx-text);">
+                    <button type="button" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;" onclick="saveCustomBrandLogoFromApp()">Áp Dụng Logo</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="nx-eye-btn" onclick="document.getElementById('nxAdminBrandLogoUrlInput').value='/assets/icons/default/brand_logo.png';saveCustomBrandLogoFromApp();">Logo Thương Hiệu Mặc Định</button>
+                    <button type="button" class="nx-eye-btn" onclick="document.getElementById('nxAdminBrandLogoUrlInput').value='/assets/icons/icon.png';saveCustomBrandLogoFromApp();">Logo Biểu Tượng</button>
+                </div>
+            </div>
+            <div style="font-size:0.78rem;font-weight:800;margin-bottom:6px;">Nhật Ký Bảo Mật Thực Tế (SQLite security_audit_logs):</div>
+            <div id="nxProfileSecurityAuditList" style="max-height:160px;overflow-y:auto;font-size:0.74rem;"></div>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxQrScannerModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:0.96rem;">Máy Quét QR Ngân Hàng Số (HD • Zoom 1x–3x • Flash)</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxQrScannerModal')">Đóng</button>
+            </div>
+            <div class="nx-qr-camera-box" id="nxMobileCameraBox">
+                <video id="nxMobileQrVideo" playsinline autoplay muted></video>
+                <div class="nx-qr-viewfinder-overlay">
+                    <div class="nx-qr-status-pill" id="nxCamStatusText">🟢 Đưa mã VietQR / Nexora QR vào giữa khung ngắm</div>
+                    <div class="nx-qr-reticle-box">
+                        <span class="nx-qr-corner tl"></span>
+                        <span class="nx-qr-corner tr"></span>
+                        <span class="nx-qr-corner bl"></span>
+                        <span class="nx-qr-corner br"></span>
+                        <div class="nx-laser-line"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="nx-cam-controls-bar" id="nxBankingCamControlsBar">
+                <div class="nx-cam-zoom-group">
+                    <button type="button" id="nxCamZoomBtn_1" class="nx-cam-ctrl-btn active" onclick="setMobileCameraZoom(1)">1x</button>
+                    <button type="button" id="nxCamZoomBtn_1_5" class="nx-cam-ctrl-btn" onclick="setMobileCameraZoom(1.5)">1.5x</button>
+                    <button type="button" id="nxCamZoomBtn_2" class="nx-cam-ctrl-btn" onclick="setMobileCameraZoom(2)">2x</button>
+                    <button type="button" id="nxCamZoomBtn_3" class="nx-cam-ctrl-btn" onclick="setMobileCameraZoom(3)">3x</button>
+                </div>
+                <div class="nx-cam-zoom-group">
+                    <button type="button" id="nxCamTorchBtn" class="nx-cam-ctrl-btn" onclick="toggleMobileCameraTorch()">🔦 Flash</button>
+                    <button type="button" id="nxCamSwitchFacingBtn" class="nx-cam-ctrl-btn" onclick="switchMobileCameraFacing()">🔄 Đổi Cam</button>
+                </div>
+            </div>
+            <canvas id="nxMobileQrCanvas" style="display:none;"></canvas>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+                <label for="nxQrGalleryFileInput" style="flex:1;text-align:center;background:var(--nx-primary-grad);color:#fff;border-radius:12px;padding:10px;font-weight:800;font-size:0.8rem;cursor:pointer;">
+                    Chọn Ảnh Mã QR Từ Thư Viện Máy
+                </label>
+                <input type="file" id="nxQrGalleryFileInput" accept="image/*" style="display:none;" onchange="handleQrGalleryImageSelected(event)">
+                <button type="button" style="background:var(--nx-surface-2);color:var(--nx-text);border:1px solid var(--nx-border);border-radius:12px;padding:10px 12px;font-weight:700;cursor:pointer;" onclick="startMobileCameraQr()">Quét Lại</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:14px;">
+                <input type="text" id="nxManualPayTokenInput" placeholder="Hoặc nhập mã pay_token / #NVD-... / QRWEB..." style="flex:1;padding:9px 12px;border-radius:12px;border:1px solid var(--nx-border);background:var(--nx-surface-2);color:var(--nx-text);">
+                <button type="button" style="background:var(--nx-primary);color:#fff;border:none;border-radius:12px;padding:9px 14px;font-weight:800;cursor:pointer;" onclick="handleDecodedQrString(document.getElementById('nxManualPayTokenInput').value)">Kiểm Tra</button>
+            </div>
+            <div style="font-size:0.8rem;font-weight:800;margin-bottom:6px;">Đơn Hàng QR Trên Hệ Thống (1-Chạm Xem Giá &amp; Thanh Toán):</div>
+            <div id="nxModalPendingQrList"></div>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxSmartOtpModal">
+        <div class="nx-modal-sheet" style="text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <strong style="font-size:0.96rem;">Khóa Bảo Mật Động Nexora Smart OTP (30s)</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxSmartOtpModal')">Đóng</button>
+            </div>
+            <div style="font-size:0.76rem;color:var(--nx-muted);margin-bottom:10px;">Dùng mã PIN động này để đăng nhập nhanh trên trình duyệt máy tính hoặc xác thực giao dịch lớn</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;">
+                <button type="button" id="nxSmartOtpLenBtn4" class="nx-eye-btn" style="padding:8px;justify-content:center;" onclick="generateNewSmartOtpCode(4, false)">4 Số</button>
+                <button type="button" id="nxSmartOtpLenBtn6" class="nx-eye-btn" style="padding:8px;background:var(--nx-primary);color:#fff;justify-content:center;" onclick="generateNewSmartOtpCode(6, false)">6 Số (Chuẩn)</button>
+                <button type="button" id="nxSmartOtpLenBtn8" class="nx-eye-btn" style="padding:8px;justify-content:center;" onclick="generateNewSmartOtpCode(8, false)">8 Số (Siêu Bảo Mật)</button>
+            </div>
+            <div style="padding:16px;border-radius:20px;background:var(--nx-surface-2);border:2px solid var(--nx-primary);margin-bottom:12px;">
+                <div style="font-size:1.75rem;font-weight:900;letter-spacing:6px;color:var(--nx-primary);margin-bottom:10px;" id="nxSmartOtpDigitsDisplay">------</div>
+                <canvas id="nxSmartOtpRingCanvas" width="112" height="112" style="margin:0 auto;display:block;"></canvas>
+            </div>
+            <button type="button" style="width:100%;padding:12px;border:none;border-radius:14px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="generateNewSmartOtpCode(__nxState.smartOtpLen, true)">
+                Đổi Mã Mới &amp; Bắn Mã Này Ra Màn Hình Khóa Điện Thoại
+            </button>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxNotificationCenterModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:0.96rem;">Trung Tâm Thông Báo Đa Luồng &amp; Màn Hình Khóa</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxNotificationCenterModal')">Đóng</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+                <button type="button" id="nxNotifTabBtn_deal" class="nx-eye-btn" style="padding:8px;background:var(--nx-primary);color:#fff;justify-content:center;" onclick="loadNotificationsByTab('deal')">Giảm Giá &amp; Deal</button>
+                <button type="button" id="nxNotifTabBtn_terms" class="nx-eye-btn" style="padding:8px;justify-content:center;" onclick="loadNotificationsByTab('terms')">Điều Khoản</button>
+                <button type="button" id="nxNotifTabBtn_balance" class="nx-eye-btn" style="padding:8px;justify-content:center;" onclick="loadNotificationsByTab('balance')">Số Dư &amp; Đơn</button>
+            </div>
+
+            <div data-admin-only="true" style="display:none;padding:10px;border-radius:14px;background:var(--nx-surface-2);border:1px solid #f59e0b;margin-bottom:10px;">
+                <div style="font-size:0.74rem;font-weight:800;color:var(--nx-primary);margin-bottom:6px;">[ADMIN ONLY] Công Cụ Bắn Thông Báo Kịch Bản Ra Màn Hình Khóa:</div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:0.75rem;font-weight:700;margin-bottom:8px;cursor:pointer;">
+                    <input type="checkbox" id="nxDelayLockscreenToggle" checked>
+                    <span>Hẹn 3 giây sau khi bấm (Để kịp bấm nút Nguồn khóa màn hình điện thoại)</span>
+                </label>
+                <div style="display:grid;grid-template-columns:1fr;gap:6px;">
+                    <button type="button" style="padding:9px;border:none;border-radius:10px;background:var(--nx-primary-grad);color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;" onclick="triggerPushLockscreenDemo('deal')">
+                        Bắn Thông Báo "Món Hàng Giảm Giá" Ra Màn Hình Khóa
+                    </button>
+                    <button type="button" style="padding:9px;border:none;border-radius:10px;background:#0ea5e9;color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;" onclick="triggerPushLockscreenDemo('terms')">
+                        Bắn Thông Báo "Cập Nhật Điều Khoản" Ra Màn Hình Khóa
+                    </button>
+                    <button type="button" style="padding:9px;border:none;border-radius:10px;background:#f59e0b;color:#000;font-weight:800;font-size:0.76rem;cursor:pointer;" onclick="triggerPushLockscreenDemo('balance')">
+                        Bắn Thông Báo "Nhận Tiền Ví" Ra Màn Hình Khóa
+                    </button>
+                </div>
+            </div>
+
+            <div id="nxTermsAgreementBox" style="display:none;margin-bottom:10px;">
+                <button type="button" style="width:100%;padding:11px;border:none;border-radius:12px;background:#10b981;color:#fff;font-weight:800;cursor:pointer;" onclick="submitAgreeTermsV12()">
+                    Tôi Đã Đọc &amp; Đồng Ý Điều Khoản Bảo Lãnh Nexora V17 (Lưu SQLite)
+                </button>
+            </div>
+
+            <div id="nxNotificationsInboxList"></div>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxDigitalReceiptModal">
+        <div class="nx-modal-sheet" style="text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:0.96rem;">Biên Lai Giao Dịch Điện Tử Nexora Pay</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxDigitalReceiptModal')">Đóng</button>
+            </div>
+            <canvas id="nxReceiptCanvas" width="440" height="460" style="width:100%;max-width:380px;border-radius:18px;box-shadow:var(--nx-card-shadow);margin-bottom:12px;"></canvas>
+            <button type="button" style="width:100%;padding:12px;border:none;border-radius:14px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="renderAndDownloadCanvasReceipt()">
+                Tải Ảnh Biên Lai (.PNG) Về Máy
+            </button>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxCheckin7DaysModal">
+        <div class="nx-modal-sheet" style="text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:0.96rem;">Điểm Danh Chuỗi Lửa 7 Ngày Liên Tiếp</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxCheckin7DaysModal')">Đóng</button>
+            </div>
+            <canvas id="nxCheckin7DaysCanvas" width="396" height="120" style="width:100%;border-radius:16px;background:var(--nx-surface-2);margin-bottom:12px;"></canvas>
+            <button type="button" style="width:100%;padding:12px;border:none;border-radius:14px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="triggerMobileDailyCheckin()">
+                Điểm Danh Hôm Nay &amp; Cộng Xu Thật Vào SQLite
+            </button>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxInvoiceInspectModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:0.96rem;">Màn Hình Xem Giá Hóa Đơn Chi Tiết</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxInvoiceInspectModal')">Đóng</button>
+            </div>
+            <div id="nxInvoiceDetailBody"></div>
+            <div style="margin-top:12px;margin-bottom:12px;">
+                <div style="font-size:0.78rem;font-weight:800;margin-bottom:6px;">Chọn phương thức thanh toán trên điện thoại:</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <button type="button" id="nxBtnModeSelf" style="padding:10px;border-radius:12px;border:1px solid var(--nx-border);background:var(--nx-primary);color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;" onclick="setMobilePayerMode('self')">
+                        Tự Thanh Toán Bằng Ví Của Tôi
+                    </button>
+                    <button type="button" id="nxBtnModeBehalf" style="padding:10px;border-radius:12px;border:1px solid var(--nx-border);background:var(--nx-surface-2);color:var(--nx-text);font-weight:800;font-size:0.76rem;cursor:pointer;" onclick="setMobilePayerMode('behalf')">
+                        Chuyển Khoản Hộ Bạn Bè
+                    </button>
+                </div>
+                <div id="nxBehalfInputsWrap" style="display:none;margin-top:10px;padding:10px;border-radius:14px;background:var(--nx-surface-2);border:1px solid var(--nx-border);">
+                    <input type="text" id="nxBehalfPayerName" placeholder="Nhập tên người chuyển khoản hộ..." style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--nx-border);margin-bottom:6px;background:var(--nx-surface);color:var(--nx-text);">
+                    <input type="text" id="nxBehalfPayerMsg" placeholder="Lời nhắn gửi bạn bè..." style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--nx-border);background:var(--nx-surface);color:var(--nx-text);">
+                </div>
+            </div>
+            <button type="button" id="nxConfirmQrPayBtn" style="width:100%;padding:13px;border-radius:16px;border:none;background:var(--nx-primary-grad);color:#fff;font-size:0.92rem;font-weight:800;cursor:pointer;box-shadow:0 8px 22px rgba(5,150,105,0.32);" onclick="confirmMobileQrPaymentNow()">
+                Xác Nhận Chuyển Khoản Ngay
+            </button>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxMarketTrackerModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:0.96rem;">Biểu Đồ Nến Giá Linh Kiện VN &amp; Báo Động Giá</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxMarketTrackerModal')">Đóng</button>
+            </div>
+            <div id="nxMarketCandleContent" style="margin-bottom:12px;"></div>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+                <input type="number" id="nxWatchlistTargetPrice" placeholder="Nhập mức giá muốn báo động (VNĐ)" style="flex:1;padding:9px 12px;border-radius:12px;border:1px solid var(--nx-border);background:var(--nx-surface-2);color:var(--nx-text);font-weight:700;">
+                <button type="button" style="background:var(--nx-primary);color:#fff;border:none;border-radius:12px;padding:9px 14px;font-weight:800;cursor:pointer;" onclick="submitMobileWatchlistAlert()">Đặt Báo Động</button>
+            </div>
+            <button type="button" class="nx-eye-btn" style="width:100%;justify-content:center;color:var(--nx-primary);font-weight:800;" onclick="closeNxModal('nxMarketTrackerModal');openInAppWebGateway('/services/market_tracker/price-tracker.html', 'Biểu Đồ Nến Giá Linh Kiện VN-Tech')">
+                Mở trang phân tích biểu đồ nến đầy đủ ngay trong App &gt;
+            </button>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxThemeModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <strong style="font-size:0.98rem;">Cài Đặt &amp; Tôi (6 Theme • OTP +20.000 Xu • 5 Chế Độ Mù Màu)</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxThemeModal')">Đóng</button>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <span style="font-size:0.8rem;font-weight:800;color:var(--nx-primary);">KHU VỰC 1: BỘ ĐỔI 6 GIAO DIỆN TRỰC TIẾP</span>
+                <button type="button" class="nx-eye-btn" onclick="promptSwitchServerEndpoint()">Đổi Máy Chủ / IP LAN</button>
+            </div>
+            <div id="nxThemeSelectorList" style="margin-bottom:14px;"></div>
+
+            <div style="font-size:0.8rem;font-weight:800;color:var(--nx-primary);margin-bottom:6px;">KHU VỰC 2: XÁC MINH OTP BẢO MẬT (+20.000 XU LẦN ĐẦU) &amp; ĐỔI MẬT KHẨU / MÃ PIN</div>
+            <div style="padding:12px;border-radius:16px;background:var(--nx-surface-2);border:1px solid var(--nx-border);margin-bottom:14px;">
+                <input type="email" id="nxOtpEmailInput" placeholder="Nhập Email nhận mã OTP 6 số..." style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface);color:var(--nx-text);">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+                    <button type="button" id="nxBtnSendSecurityOtp" style="flex:1;padding:9px 12px;border:none;border-radius:10px;background:var(--nx-primary);color:#fff;font-weight:800;font-size:0.76rem;cursor:pointer;" onclick="sendMobileSecurityOtp()">
+                        Gửi Mã OTP Xác Thực (6 Số)
+                    </button>
+                    <button type="button" id="nxBtnUnlockReverifyOtp" style="display:none;padding:9px 10px;border:1px solid var(--nx-primary);border-radius:10px;background:var(--nx-surface);color:var(--nx-primary);font-weight:700;font-size:0.72rem;cursor:pointer;" onclick="unlockOtpForPasswordChange()">
+                        Yêu cầu xác minh lại (Khi muốn đổi Mật khẩu / Mã PIN mới)
+                    </button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                    <input type="text" id="nxOtpCodeInput" maxlength="6" placeholder="Mã OTP 6 số..." style="padding:9px 10px;border-radius:10px;border:1px solid var(--nx-border);background:var(--nx-surface);color:var(--nx-text);font-weight:800;text-align:center;">
+                    <input type="password" id="nxOtpNewPinInput" maxlength="6" placeholder="Mã PIN ví mới (6 số)" style="padding:9px 10px;border-radius:10px;border:1px solid var(--nx-border);background:var(--nx-surface);color:var(--nx-text);">
+                </div>
+                <input type="password" id="nxOtpNewPasswordInput" placeholder="Mật khẩu mới (Bỏ trống nếu chỉ xác minh OTP)" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface);color:var(--nx-text);">
+                <button type="button" style="width:100%;padding:10px;border:none;border-radius:10px;background:var(--nx-primary-grad);color:#fff;font-weight:800;font-size:0.8rem;cursor:pointer;" onclick="verifyMobileOtpAndSaveSecurity()">
+                    Xác Minh OTP Bảo Mật &amp; Lưu Cài Đặt
+                </button>
+            </div>
+
+            <div style="font-size:0.8rem;font-weight:800;color:var(--nx-primary);margin-bottom:6px;">KHU VỰC 3: 5 CHẾ ĐỘ TRỢ NĂNG HỖ TRỢ MÙ MÀU (CVD ACCESSIBILITY)</div>
+            <div id="nxCvdLivePreviewBox" style="padding:10px;border-radius:14px;background:var(--nx-surface-2);border:1px solid var(--nx-border);margin-bottom:8px;"></div>
+            <div id="nxCvdModeSelectorList"></div>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxTopupWithdrawModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <strong style="font-size:0.98rem;">Nạp Tiền 1-Chạm, Rút Tiền &amp; Chuyển Khoản Ví Nexora Pay</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxTopupWithdrawModal')">Đóng</button>
+            </div>
+            <div style="font-size:0.73rem;color:var(--nx-muted);margin-bottom:8px;">Bấm chọn nhanh mệnh giá hoặc nhập số tiền bất kỳ rồi bấm <strong>Nạp Tiền</strong> để cộng thẳng vào SQLite ngay lập tức (Rút / Chuyển từ 5.000.000 ₫ sẽ bật Khiên bảo mật).</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+                <button type="button" class="nx-eye-btn" onclick="document.getElementById('nxWalletActionAmount').value=500000">+500.000đ</button>
+                <button type="button" class="nx-eye-btn" onclick="document.getElementById('nxWalletActionAmount').value=2000000">+2.000.000đ</button>
+                <button type="button" class="nx-eye-btn" onclick="document.getElementById('nxWalletActionAmount').value=5000000">+5.000.000đ</button>
+                <button type="button" class="nx-eye-btn" style="background:var(--nx-primary);color:#fff;" onclick="document.getElementById('nxWalletActionAmount').value=20000000">+20.000.000đ</button>
+            </div>
+            <input type="number" id="nxWalletActionAmount" placeholder="Nhập số tiền giao dịch (VNĐ)..." style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:8px;font-weight:800;font-size:1rem;background:var(--nx-surface-2);color:var(--nx-text);">
+            <input type="text" id="nxWalletActionRecipient" placeholder="Nhập tên hoặc số tài khoản người nhận..." style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface-2);color:var(--nx-text);">
+            <input type="text" id="nxWalletActionNote" placeholder="Nhập nội dung chuyển khoản..." style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:12px;background:var(--nx-surface-2);color:var(--nx-text);">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+                <button type="button" style="padding:11px;border:none;border-radius:12px;background:#10b981;color:#fff;font-weight:800;cursor:pointer;" onclick="submitMobileWalletAction('topup')">Nạp Tiền</button>
+                <button type="button" style="padding:11px;border:none;border-radius:12px;background:#f59e0b;color:#000;font-weight:800;cursor:pointer;" onclick="submitMobileWalletAction('withdraw')">Rút Tiền</button>
+                <button type="button" style="padding:11px;border:none;border-radius:12px;background:var(--nx-primary);color:#fff;font-weight:800;cursor:pointer;" onclick="submitMobileWalletAction('transfer')">Chuyển Tiền</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxReceiveQrModal">
+        <div class="nx-modal-sheet" style="text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <strong style="font-size:0.98rem;">Mã VietQR / Nexora QR Nhận Tiền Cá Nhân</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxReceiveQrModal')">Đóng</button>
+            </div>
+            <div style="background:#ffffff;padding:14px;border-radius:20px;display:inline-block;border:3px solid var(--nx-primary);margin-bottom:10px;box-shadow:0 8px 24px rgba(5,150,105,0.16);">
+                <canvas id="nxPersonalReceiveQrCanvas" width="220" height="220" style="width:220px;height:220px;display:block;"></canvas>
+            </div>
+            <div style="font-weight:900;font-size:0.96rem;color:var(--nx-primary);margin-bottom:2px;" id="nxReceiveQrHolderName">CHƯA ĐĂNG NHẬP</div>
+            <div style="font-size:0.8rem;font-weight:700;color:var(--nx-text);margin-bottom:4px;">Số TK Ví: <code id="nxReceiveQrAccountNo">888899990000</code></div>
+            <div style="font-size:0.74rem;color:var(--nx-muted);margin-bottom:12px;">Mã QR chuẩn ISO/IEC 18004 thật 100% • Quét bằng Camera hoặc chọn ảnh từ thư viện để chuyển tiền ngay</div>
+            <button type="button" style="width:100%;padding:11px;border:none;border-radius:14px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="downloadPersonalReceiveQrPng()">
+                Tải Ảnh Mã QR Nhận Tiền (.PNG)
+            </button>
+        </div>
+    </div>
+
+    <div class="nx-modal-backdrop" id="nxServerConfigModal">
+        <div class="nx-modal-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <strong style="font-size:0.96rem;">Cấu Hình Máy Chủ Kết Nối (Cloud / IP LAN)</strong>
+                <button class="nx-eye-btn" onclick="closeNxModal('nxServerConfigModal')">Đóng</button>
+            </div>
+            <input type="text" id="nxServerUrlInput" placeholder="VD: http://192.168.1.10:8000 hoặc https://nexora.castle-tech.cloud" style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:10px;background:var(--nx-surface-2);color:var(--nx-text);">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <button class="nx-eye-btn" onclick="saveServerEndpointConfig(window.location.origin)">Máy Chủ Hiện Tại</button>
+                <button class="nx-eye-btn" onclick="saveServerEndpointConfig('https://nexora.castle-tech.cloud')">nexora.castle-tech.cloud</button>
+                <button class="nx-eye-btn" onclick="saveServerEndpointConfig('http://127.0.0.1:8000')">Localhost:8000</button>
+            </div>
+            <button type="button" style="width:100%;padding:11px;border:none;border-radius:12px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="saveServerEndpointConfig()">Lưu &amp; Đồng Bộ Ngay</button>
+        </div>
+    </div>
+
+    <div id="nxFallbacksHiddenRegistry" style="display:none;"></div>
+    <script src="mobile-app.js"></script>
+</body>
+</html>
