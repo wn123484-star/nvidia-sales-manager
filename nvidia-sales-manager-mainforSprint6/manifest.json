@@ -1,0 +1,49 @@
+{
+  "name": "Nexora Super-App V17 — Quét QR Ngân Hàng Số, Mã QR ISO Thật, Google OAuth .env & 5-Tab SPA",
+  "short_name": "Nexora V17",
+  "description": "Siêu ứng dụng Ví Nexora Pay, Máy Quét QR Ngân Hàng Số HD Zoom 1x-3x, Mã QR ISO Thật, 5 Phân Trang SPA & 10 Cổng Web Đồng Bộ",
+  "start_url": "/services/mobile/mobile-app.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#052e16",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "/assets/icons/pwa/icon-48x48.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-72x72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-96x96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-144x144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/pwa/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
