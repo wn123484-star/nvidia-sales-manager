@@ -1305,7 +1305,11 @@
                 return;
             }
 
-            if (act === 'HUNT_AND_ADD_TO_CART' || act === 'ADD_TO_CART' || act === 'SEARCH_PRODUCTS' || act === 'SEARCH_ONLY_AUTO_CLICK') {
+            if (act === 'SEARCH_PRODUCTS' || act === 'SEARCH_ONLY_AUTO_CLICK') {
+                await this.performVoiceSearchAutoClick(data.search_query || 'RTX 4070');
+                return;
+            }
+            if (act === 'HUNT_AND_ADD_TO_CART' || act === 'ADD_TO_CART') {
                 const prods = Array.isArray(data.products)
                     ? data.products
                     : (data.product ? [data.product] : []);

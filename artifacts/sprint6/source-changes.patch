@@ -1,0 +1,838 @@
+--- a/ai_engine/cat_assistant_engine.py
++++ b/ai_engine/cat_assistant_engine.py
+@@ -471,13 +471,20 @@
+             "ram", "cpu", "main", "binh giu nhiet", "do", "mon", "san pham"
+         ]
+         if any(k in msg_norm for k in hunt_triggers):
+-            want_add_cart = any(k in msg_norm for k in ["bo gio", "bo vao gio", "them vao gio", "them gio", "de xuat", "mua", "san"])
+-            want_many = any(k in msg_norm for k in ["nhieu", "cac", "may", "2", "3", "4", "danh sach", "de xuat", "goi y"])
+-            limit_cnt = 2 if want_many else 1
+-            matched_prods, tokens = find_matching_products_for_cat(user_msg, limit=limit_cnt)
++            want_add_cart = bool(re.search(r"\b(?:mua|dat|lay|chon|bo(?: vao)? gio|them(?: vao)? gio|san deal)\b", msg_norm))
++            quantity_match = re.search(r"\b(?:mua|lay|chon|dat|them vao gio|them|bo vao gio)\s+(\d{1,3})\b", msg_norm)
++            quantity = max(1, int(quantity_match.group(1))) if quantity_match else 1
++            query_text = msg_norm
++            if quantity_match:
++                start, end = quantity_match.span(1)
++                query_text = query_text[:start] + query_text[end:]
++            want_many = not want_add_cart and bool(re.search(r"\b(?:nhieu|cac|danh sach|de xuat|goi y)\b", msg_norm))
++            matched_prods, tokens = find_matching_products_for_cat(query_text, limit=2 if want_many else 1)
++            if want_add_cart:
++                matched_prods = [dict(p, quantity=quantity, qty=quantity) for p in matched_prods]
+             kw_display = " ".join(tokens) if tokens else user_msg[:26]
+ 
+-            if not want_add_cart and any(k in msg_norm for k in ["tim", "kiem"]):
++            if not want_add_cart:
+                 return {
+                     "action_type": "SEARCH_ONLY_AUTO_CLICK",
+                     "search_query": kw_display,
+--- a/core/cat_widget.js
++++ b/core/cat_widget.js
+@@ -1305,7 +1305,11 @@
+                 return;
+             }
+ 
+-            if (act === 'HUNT_AND_ADD_TO_CART' || act === 'ADD_TO_CART' || act === 'SEARCH_PRODUCTS' || act === 'SEARCH_ONLY_AUTO_CLICK') {
++            if (act === 'SEARCH_PRODUCTS' || act === 'SEARCH_ONLY_AUTO_CLICK') {
++                await this.performVoiceSearchAutoClick(data.search_query || 'RTX 4070');
++                return;
++            }
++            if (act === 'HUNT_AND_ADD_TO_CART' || act === 'ADD_TO_CART') {
+                 const prods = Array.isArray(data.products)
+                     ? data.products
+                     : (data.product ? [data.product] : []);
+--- a/core/global.css
++++ b/core/global.css
+@@ -6488,7 +6488,7 @@
+     gap: 4px;
+ }
+ .nv-settings-quick-card:hover,
+-.nv-settings-quick-card.active {
++.nv-settings-quick-card.active-card {
+     border-color: #10b981 !important;
+     box-shadow: 0 8px 22px rgba(16, 185, 129, 0.18) !important;
+     transform: translateY(-2px);
+@@ -6496,7 +6496,7 @@
+ 
+ .nv-settings-master-detail-grid {
+     display: grid;
+-    grid-template-columns: 290px 1fr;
++    grid-template-columns: 290px minmax(0, 1fr);
+     gap: 24px;
+     align-items: start;
+ }
+@@ -6508,7 +6508,7 @@
+ 
+ .nv-settings-left-sidebar {
+     position: sticky;
+-    top: 136px;
++    top: calc(var(--nv-header-height, 128px) + 16px);
+     z-index: 5;
+ }
+ 
+@@ -6533,7 +6533,7 @@
+     background: rgba(16, 185, 129, 0.1);
+     border-color: rgba(16, 185, 129, 0.35);
+ }
+-.nv-settings-nav-item.active {
++.nv-settings-nav-item.active-nav {
+     background: linear-gradient(135deg, #064e3b 0%, #059669 100%) !important;
+     color: #ffffff !important;
+     border-color: #10b981 !important;
+@@ -6558,3 +6558,89 @@
+ 
+ 
+ 
++
++/* Sprint 6: shared header spacing, scalable controls and responsive settings. */
++#mainHeader .nv-header-main-row {
++    display: grid !important;
++    grid-template-columns: auto minmax(16rem, 1fr) auto !important;
++    gap: 16px !important;
++}
++#mainHeader .nv-header-search-col {
++    width: 100% !important;
++    min-width: 0 !important;
++    max-width: none !important;
++}
++#mainHeader .nv-header-search-form {
++    display: grid;
++    grid-template-columns: minmax(0, 1fr) auto auto;
++    align-items: stretch;
++    gap: 8px;
++}
++#mainHeader .nv-header-search-form > * {
++    min-width: 0;
++    border-radius: 8px !important;
++    height: auto !important;
++    min-height: 2rem;
++}
++html[data-header-height] #header-placeholder #globalSearchInput {
++    font-size: var(--nv-search-font-size, .8125rem) !important;
++    height: auto !important;
++    min-height: 2rem;
++    padding: .375rem .625rem !important;
++}
++html[data-header-height="ultra_compact"] { --nv-search-font-size: .75rem; }
++html[data-header-height="compact"] { --nv-search-font-size: .775rem; }
++html[data-header-height="comfortable_tall"] { --nv-search-font-size: .875rem; }
++#mainHeader #nvSmartQuickSuggestRow {
++    flex-wrap: wrap !important;
++    overflow: visible !important;
++    margin-top: 8px !important;
++    gap: 6px !important;
++    padding: 2px 0 !important;
++    line-height: 1.5 !important;
++    height: auto !important;
++    max-height: none !important;
++}
++#mainHeader #nvSmartQuickSuggestRow > * {
++    flex-shrink: 0;
++    font-size: .6875rem !important;
++    line-height: 1.5;
++    max-width: 100%;
++    white-space: normal;
++    overflow-wrap: anywhere;
++}
++#mainHeader .nv-header-user-controls {
++    display: flex;
++    align-items: center;
++    justify-content: flex-end;
++    flex-wrap: wrap;
++    gap: 8px;
++    max-width: 28rem;
++    min-width: 0;
++}
++#mainHeader .nv-header-user-controls .btn {
++    font-size: .75rem !important;
++    line-height: 1.5;
++}
++#mainHeader .nv-header-user-controls a[href*="settings.html"] {
++    max-width: 12rem;
++    white-space: normal !important;
++    overflow-wrap: anywhere;
++}
++.nv-settings-quick-jump-grid { margin-bottom: 20px; }
++.nv-settings-quick-card { font: inherit; }
++.nv-settings-quick-card:focus-visible,
++.nv-settings-nav-item:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
++[data-settings-panel] { scroll-margin-top: calc(var(--nv-header-height, 128px) + 16px); }
++@media (max-width: 1199.98px) {
++    #mainHeader .nv-header-main-row { grid-template-columns: minmax(0, 1fr) auto !important; }
++    #mainHeader .nv-header-search-col { grid-column: 1 / -1; grid-row: 2; }
++}
++@media (max-width: 991.98px) {
++    .nv-settings-left-sidebar { position: static; }
++}
++@media (max-width: 575.98px) {
++    #mainHeader .nv-header-main-row { grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; }
++    #mainHeader .nv-header-search-col { grid-row: 3; }
++    #mainHeader .nv-header-user-controls { grid-row: 2; justify-content: flex-start; max-width: none; }
++}
+--- a/core/main.js
++++ b/core/main.js
+@@ -1028,7 +1028,7 @@
+     var path = (window.location.pathname || '').toLowerCase();
+     if (!path.includes('settings.html')) return;
+ 
+-    var mainContainer = document.querySelector('main .container') || document.querySelector('main') || document.body;
++    var mainContainer = document.getElementById('securityAndOtpSection') || document.querySelector('main');
+     if (!mainContainer) return;
+ 
+     var uRaw = localStorage.getItem('nvidia_user') || localStorage.getItem('auth_user');
+@@ -2873,7 +2873,7 @@
+                         </a>
+ 
+                         <div class="nv-header-search-col">
+-                            <form onsubmit="handleGlobalHeaderSearch(event)" class="d-flex">
++                            <form onsubmit="handleGlobalHeaderSearch(event)" class="nv-header-search-form">
+                                 <input type="search" id="globalSearchInput" class="form-control form-control-sm rounded-start-3" placeholder="${sellerModeActive ? '⚡ Tìm nhanh đơn hàng SOP-01, mã vận đơn NVX, sản phẩm tồn kho hoặc yêu cầu báo giá B2B RFQ của Shop...' : '✨ Tìm kiếm sản phẩm, thương hiệu, linh kiện PC trên Nexora Mall...'}">
+                                 <button type="button" id="headerVoiceSearchBtn" class="btn btn-dark border-top border-bottom border-secondary btn-sm px-2 text-info" title="Tìm kiếm bằng Giọng nói AI (Mèo AI tự động bấm tìm)" onclick="startGlobalVoiceSearch()">🎙️</button>
+                                 <button type="submit" id="globalSearchBtn" class="btn btn-nvidia btn-sm px-3 rounded-end-3 fw-bold">🔍</button>
+@@ -2881,7 +2881,7 @@
+                             <div id="nvSmartQuickSuggestRow"></div>
+                         </div>
+ 
+-                        <div class="d-flex align-items-center justify-content-end gap-1">
++                        <div class="nv-header-user-controls">
+                             ${userControlsHtml}
+                             ${cartOrSellerActionBtnHtml}
+                         </div>
+@@ -2903,7 +2903,7 @@
+         mainEl.style.setProperty('z-index', '1', 'important');
+     }
+ 
+-    bindFixedHeaderSpacerResizeObserver();
++    initNexoraStickyHeaderLock();
+ 
+     if (sellerModeActive) {
+         renderSellerSmartInsightsStrip();
+@@ -4077,35 +4077,33 @@
+ 
+ /* [FEAT-HDR-001.1] Tự động tính chiều cao Spacer dưới Header cố định khi cuộn / đổi kích thước màn hình */
+ function bindFixedHeaderSpacerResizeObserver() {
+-    const headerEl = document.getElementById('mainHeader') || document.querySelector('header.nvidia-header-bar, .nv-global-header, .nvx-header-wrapper, header.sticky-top');
+-    if (!headerEl) return;
++    const header = document.getElementById('mainHeader');
++    if (!header) return;
+     let spacer = document.getElementById('nvxHeaderStickySpacer');
+     if (!spacer) {
+         spacer = document.createElement('div');
+         spacer.id = 'nvxHeaderStickySpacer';
+-        if (headerEl.parentNode) {
+-            headerEl.parentNode.insertBefore(spacer, headerEl.nextSibling);
+-        }
++        header.insertAdjacentElement('afterend', spacer);
+     }
+     const syncHeight = () => {
+-        const rectH = headerEl.getBoundingClientRect ? Math.round(headerEl.getBoundingClientRect().height) : 0;
+-        const h = rectH || headerEl.offsetHeight || 124;
+-        if (spacer) {
+-            spacer.style.height = h + 'px';
+-            spacer.style.minHeight = h + 'px';
+-        }
++        const currentHeader = document.getElementById('mainHeader');
++        const currentSpacer = document.getElementById('nvxHeaderStickySpacer');
++        if (!currentHeader || !currentSpacer) return;
++        const height = Math.ceil(currentHeader.getBoundingClientRect().height);
++        currentSpacer.style.height = height + 'px';
++        currentSpacer.style.minHeight = height + 'px';
++        document.documentElement.style.setProperty('--nv-header-height', height + 'px');
+     };
+-    syncHeight();
+-    if (typeof ResizeObserver !== 'undefined' && !headerEl.dataset.nvResizeObserved) {
+-        headerEl.dataset.nvResizeObserved = '1';
+-        const ro = new ResizeObserver(() => syncHeight());
+-        ro.observe(headerEl);
++    if (typeof ResizeObserver !== 'undefined') {
++        if (!window.__nvHeaderResizeObserver) window.__nvHeaderResizeObserver = new ResizeObserver(syncHeight);
++        window.__nvHeaderResizeObserver.disconnect();
++        window.__nvHeaderResizeObserver.observe(header);
+     }
+     if (!window.__nvHeaderScrollResizeBound) {
+         window.__nvHeaderScrollResizeBound = true;
+         window.addEventListener('resize', syncHeight, { passive: true });
+-        window.addEventListener('scroll', syncHeight, { passive: true });
+-    }
++    }
++    syncHeight();
+ }
+ window.bindFixedHeaderSpacerResizeObserver = bindFixedHeaderSpacerResizeObserver;
+ 
+@@ -4781,25 +4779,27 @@
+     if (window.__nvHover2sColorInspectorBound) return;
+     window.__nvHover2sColorInspectorBound = true;
+     let hoverTimer = null;
+-    let lastInspectedEl = null;
+-
+-    document.addEventListener('mouseover', (e) => {
++    let hoverTarget = null;
++    const resetHover = () => {
++        clearTimeout(hoverTimer);
++        hoverTimer = null;
++        hoverTarget = null;
++    };
++    document.addEventListener('mouseover', e => {
+         if (localStorage.getItem('nvx_color_hover_assist_enabled') !== '1') return;
++        if (hoverTarget?.contains(e.target)) return;
+         const target = e.target.closest('button, a.btn, .btn, .badge, .nv-hub-seg-btn, .cat-action-chip, .product-card, .nv-product-card, img, [data-nv-slot]');
+-        if (!target || target === lastInspectedEl) return;
+-        if (hoverTimer) clearTimeout(hoverTimer);
++        resetHover();
++        if (!target) return;
++        hoverTarget = target;
+         hoverTimer = setTimeout(() => {
+-            if (localStorage.getItem('nvx_color_hover_assist_enabled') !== '1') return;
+-            lastInspectedEl = target;
+-            inspectElementColorAndAnnounce(target);
++            if (localStorage.getItem('nvx_color_hover_assist_enabled') === '1' && target.isConnected) {
++                inspectElementColorAndAnnounce(target);
++            }
+         }, 2000);
+     }, { passive: true });
+-
+-    document.addEventListener('mouseout', () => {
+-        if (hoverTimer) {
+-            clearTimeout(hoverTimer);
+-            hoverTimer = null;
+-        }
++    document.addEventListener('mouseout', e => {
++        if (hoverTarget && (!e.relatedTarget || !hoverTarget.contains(e.relatedTarget))) resetHover();
+     }, { passive: true });
+ }
+ window.initHover2sColorInspectorEngine = initHover2sColorInspectorEngine;
+@@ -5100,181 +5100,6 @@
+     return true;
+ }
+ 
+-function initNexoraStickyHeaderLock() {
+-    var path = (window.location.pathname || '').toLowerCase();
+-    if (path.indexOf('mobile-app.html') !== -1) return;
+-
+-    var oldBrokenStyle = document.getElementById('nxStickyHeaderGlobalStyle');
+-    if (oldBrokenStyle) oldBrokenStyle.remove();
+-
+-    if (!document.getElementById('nxBulletproofHeaderStyle')) {
+-        var st = document.createElement('style');
+-        st.id = 'nxBulletproofHeaderStyle';
+-        st.textContent =
+-            'html, body {' +
+-            '    transform: none !important;' +
+-            '    perspective: none !important;' +
+-            '    filter: none !important;' +
+-            '    backdrop-filter: none !important;' +
+-            '    -webkit-backdrop-filter: none !important;' +
+-            '    contain: none !important;' +
+-            '    overflow-x: clip !important;' +
+-            '}' +
+-            'html body header.nx-locked-main-header,' +
+-            'html body #header-placeholder.nx-locked-main-header,' +
+-            'html body #headerContainer.nx-locked-main-header {' +
+-            '    position: fixed !important;' +
+-            '    top: 0px !important;' +
+-            '    left: 0px !important;' +
+-            '    right: 0px !important;' +
+-            '    width: 100% !important;' +
+-            '    max-width: 100vw !important;' +
+-            '    z-index: 1045 !important;' +
+-            '    margin-top: 0px !important;' +
+-            '    transform: translate3d(0, 0, 0) !important;' +
+-            '    translate: none !important;' +
+-            '    transition: none !important;' +
+-            '    visibility: visible !important;' +
+-            '    opacity: 1 !important;' +
+-            '    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48) !important;' +
+-            '}';
+-        (document.head || document.documentElement).appendChild(st);
+-    }
+-
+-    function findTopMainHeaderElement() {
+-        var inPlaceholder = document.querySelector('#header-placeholder > header, #headerContainer > header, #navbar-placeholder > header');
+-        if (inPlaceholder) return inPlaceholder;
+-        var directHeader = document.querySelector('body > header');
+-        if (directHeader) return directHeader;
+-        var allHeaders = document.querySelectorAll('header');
+-        for (var i = 0; i < allHeaders.length; i++) {
+-            var h = allHeaders[i];
+-            if (!h.closest('main, section, article, .card, .modal')) {
+-                return h;
+-            }
+-        }
+-        return null;
+-    }
+-
+-    function clearAncestorTraps(hdrEl) {
+-        var p = hdrEl ? hdrEl.parentElement : null;
+-        while (p && p !== document.documentElement) {
+-            p.style.setProperty('transform', 'none', 'important');
+-            p.style.setProperty('filter', 'none', 'important');
+-            p.style.setProperty('perspective', 'none', 'important');
+-            p.style.setProperty('backdrop-filter', 'none', 'important');
+-            p.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+-            p.style.setProperty('contain', 'none', 'important');
+-            p.style.setProperty('will-change', 'auto', 'important');
+-            if (p.id === 'header-placeholder' || p.id === 'headerContainer' || p.id === 'navbar-placeholder') {
+-                p.style.setProperty('position', 'static', 'important');
+-                p.style.setProperty('overflow', 'visible', 'important');
+-            }
+-            p = p.parentElement;
+-        }
+-        if (document.documentElement) {
+-            document.documentElement.style.setProperty('transform', 'none', 'important');
+-            document.documentElement.style.setProperty('filter', 'none', 'important');
+-        }
+-        if (document.body) {
+-            document.body.style.setProperty('transform', 'none', 'important');
+-            document.body.style.setProperty('filter', 'none', 'important');
+-        }
+-    }
+-
+-    function lockHeaderElement(hdr) {
+-        if (!hdr) return;
+-        var badQr = hdr.querySelector('#nxWebQrCrossLoginCard');
+-        if (badQr) badQr.remove();
+-
+-        clearAncestorTraps(hdr);
+-
+-        hdr.classList.remove('sticky-top', 'header-hidden', 'nav-up', 'hide-header', 'headroom--unpinned');
+-        hdr.classList.add('nx-locked-main-header');
+-        hdr.style.setProperty('position', 'fixed', 'important');
+-        hdr.style.setProperty('top', '0px', 'important');
+-        hdr.style.setProperty('left', '0px', 'important');
+-        hdr.style.setProperty('right', '0px', 'important');
+-        hdr.style.setProperty('width', '100%', 'important');
+-        hdr.style.setProperty('z-index', '1045', 'important');
+-        hdr.style.setProperty('transform', 'translate3d(0, 0, 0)', 'important');
+-        hdr.style.setProperty('translate', 'none', 'important');
+-        hdr.style.setProperty('margin-top', '0px', 'important');
+-        hdr.style.setProperty('visibility', 'visible', 'important');
+-        hdr.style.setProperty('opacity', '1', 'important');
+-
+-        var spacer = document.getElementById('nxHeaderFixedSpacer');
+-        var anchorNode = (hdr.parentElement && (hdr.parentElement.id === 'header-placeholder' || hdr.parentElement.id === 'headerContainer' || hdr.parentElement.id === 'navbar-placeholder'))
+-            ? hdr.parentElement
+-            : hdr;
+-
+-        if (!spacer) {
+-            spacer = document.createElement('div');
+-            spacer.id = 'nxHeaderFixedSpacer';
+-            spacer.style.cssText = 'display:block !important;width:100% !important;pointer-events:none !important;flex-shrink:0 !important;';
+-            if (anchorNode.parentNode) {
+-                anchorNode.parentNode.insertBefore(spacer, anchorNode);
+-            }
+-        }
+-
+-        var hHeight = hdr.offsetHeight || 0;
+-        if (hHeight > 24 && spacer) {
+-            spacer.style.height = hHeight + 'px';
+-            spacer.style.display = 'block';
+-        }
+-
+-        if (typeof ResizeObserver !== 'undefined' && !hdr.__nxResizeObsAttached) {
+-            hdr.__nxResizeObsAttached = true;
+-            var ro = new ResizeObserver(function() {
+-                var curH = hdr.offsetHeight || 0;
+-                var sp = document.getElementById('nxHeaderFixedSpacer');
+-                if (curH > 24 && sp) {
+-                    sp.style.height = curH + 'px';
+-                }
+-            });
+-            ro.observe(hdr);
+-        }
+-
+-        if (typeof MutationObserver !== 'undefined' && !hdr.__nxMutObsAttached) {
+-            hdr.__nxMutObsAttached = true;
+-            var mo = new MutationObserver(function() {
+-                if (hdr.style.position !== 'fixed' || hdr.style.top !== '0px') {
+-                    hdr.style.setProperty('position', 'fixed', 'important');
+-                    hdr.style.setProperty('top', '0px', 'important');
+-                    hdr.style.setProperty('transform', 'translate3d(0, 0, 0)', 'important');
+-                }
+-            });
+-            mo.observe(hdr, { attributes: true, attributeFilter: ['style', 'class'] });
+-        }
+-    }
+-
+-    function enforcePermanentHeaderLock() {
+-        var hdr = findTopMainHeaderElement();
+-        if (hdr) lockHeaderElement(hdr);
+-    }
+-
+-    window.addEventListener('scroll', function() {
+-        var hdr = findTopMainHeaderElement();
+-        if (!hdr) return;
+-        if (hdr.style.position !== 'fixed' || hdr.style.top !== '0px') {
+-            lockHeaderElement(hdr);
+-        }
+-        var rect = hdr.getBoundingClientRect();
+-        if (rect.top < -1 && document.body && hdr.parentElement !== document.body) {
+-            document.body.insertBefore(hdr, document.body.firstChild);
+-            lockHeaderElement(hdr);
+-        }
+-    }, { passive: true });
+-
+-    window.addEventListener('resize', enforcePermanentHeaderLock);
+-    enforcePermanentHeaderLock();
+-    setTimeout(enforcePermanentHeaderLock, 180);
+-    setTimeout(enforcePermanentHeaderLock, 550);
+-    setTimeout(enforcePermanentHeaderLock, 1400);
+-}
+-window.initNexoraStickyHeaderLock = initNexoraStickyHeaderLock;
+-window.initNexoraStickyHeaderLock = initNexoraStickyHeaderLock;
+-
+ function rescueAllVoucherAndEventLinks() {
+     var links = document.querySelectorAll('a[href]');
+     links.forEach(function(a) {
+@@ -5321,155 +5146,21 @@
+ }
+ 
+ function initNexoraStickyHeaderLock() {
+-    var path = (window.location.pathname || '').toLowerCase();
+-    if (path.indexOf('mobile-app.html') !== -1) return;
+-
+-    var oldBrokenStyle = document.getElementById('nxStickyHeaderGlobalStyle');
+-    if (oldBrokenStyle) oldBrokenStyle.remove();
+-
+-    if (!document.getElementById('nxBulletproofHeaderStyle')) {
+-        var st = document.createElement('style');
+-        st.id = 'nxBulletproofHeaderStyle';
+-        st.textContent =
+-            'html, body {' +
+-            '    transform: none !important;' +
+-            '    perspective: none !important;' +
+-            '    filter: none !important;' +
+-            '    backdrop-filter: none !important;' +
+-            '    -webkit-backdrop-filter: none !important;' +
+-            '    contain: none !important;' +
+-            '    overflow-x: clip !important;' +
+-            '}' +
+-            'html body .nx-locked-main-header {' +
+-            '    position: fixed !important;' +
+-            '    top: 0px !important;' +
+-            '    left: 0px !important;' +
+-            '    right: 0px !important;' +
+-            '    width: 100% !important;' +
+-            '    max-width: 100vw !important;' +
+-            '    z-index: 1045 !important;' +
+-            '    margin-top: 0px !important;' +
+-            '    transform: none !important;' +
+-            '    translate: none !important;' +
+-            '    visibility: visible !important;' +
+-            '    opacity: 1 !important;' +
+-            '    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48) !important;' +
+-            '}';
+-        (document.head || document.documentElement).appendChild(st);
+-    }
+-
+-    function findTopMainHeaderElement() {
+-        var inPlaceholder = document.querySelector('#header-placeholder > header, #headerContainer > header, #navbar-placeholder > header');
+-        if (inPlaceholder) return inPlaceholder;
+-        var directHeader = document.querySelector('body > header');
+-        if (directHeader) return directHeader;
+-        var allHeaders = document.querySelectorAll('header');
+-        for (var i = 0; i < allHeaders.length; i++) {
+-            var h = allHeaders[i];
+-            if (!h.closest('main, section, article, .card, .modal')) {
+-                return h;
+-            }
+-        }
+-        return null;
+-    }
+-
+-    function clearAncestorContainingBlockTraps(hdrEl) {
+-        var p = hdrEl ? hdrEl.parentElement : null;
+-        while (p && p !== document.documentElement) {
+-            p.style.setProperty('transform', 'none', 'important');
+-            p.style.setProperty('filter', 'none', 'important');
+-            p.style.setProperty('perspective', 'none', 'important');
+-            p.style.setProperty('backdrop-filter', 'none', 'important');
+-            p.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+-            p.style.setProperty('contain', 'none', 'important');
+-            if (p.id === 'header-placeholder' || p.id === 'headerContainer' || p.id === 'navbar-placeholder') {
+-                p.style.setProperty('position', 'static', 'important');
+-                p.style.setProperty('overflow', 'visible', 'important');
+-            }
+-            p = p.parentElement;
+-        }
+-        if (document.documentElement) {
+-            document.documentElement.style.setProperty('transform', 'none', 'important');
+-            document.documentElement.style.setProperty('filter', 'none', 'important');
+-        }
+-        if (document.body) {
+-            document.body.style.setProperty('transform', 'none', 'important');
+-            document.body.style.setProperty('filter', 'none', 'important');
+-        }
+-    }
+-
+-    function enforcePermanentHeaderLock() {
+-        var hdr = findTopMainHeaderElement();
+-        if (!hdr) return;
+-
+-        var strayQrInHeader = hdr.querySelector('#nxWebQrCrossLoginCard');
+-        if (strayQrInHeader) strayQrInHeader.remove();
+-
+-        clearAncestorContainingBlockTraps(hdr);
+-
+-        hdr.classList.remove('sticky-top');
+-        hdr.classList.add('nx-locked-main-header');
+-        hdr.style.setProperty('position', 'fixed', 'important');
+-        hdr.style.setProperty('top', '0px', 'important');
+-        hdr.style.setProperty('left', '0px', 'important');
+-        hdr.style.setProperty('right', '0px', 'important');
+-        hdr.style.setProperty('width', '100%', 'important');
+-        hdr.style.setProperty('z-index', '1045', 'important');
+-        hdr.style.setProperty('transform', 'none', 'important');
+-        hdr.style.setProperty('translate', 'none', 'important');
+-        hdr.style.setProperty('margin-top', '0px', 'important');
+-
+-        var spacer = document.getElementById('nxHeaderFixedSpacer');
+-        var anchorNode = (hdr.parentElement && (hdr.parentElement.id === 'header-placeholder' || hdr.parentElement.id === 'headerContainer' || hdr.parentElement.id === 'navbar-placeholder'))
+-            ? hdr.parentElement
+-            : hdr;
+-
+-        if (!spacer) {
+-            spacer = document.createElement('div');
+-            spacer.id = 'nxHeaderFixedSpacer';
+-            spacer.style.cssText = 'display:block !important;width:100% !important;pointer-events:none !important;flex-shrink:0 !important;';
+-            if (anchorNode.parentNode) {
+-                anchorNode.parentNode.insertBefore(spacer, anchorNode);
+-            }
+-        }
+-
+-        var hHeight = hdr.offsetHeight || 0;
+-        if (hHeight > 24 && spacer) {
+-            spacer.style.height = hHeight + 'px';
+-            spacer.style.display = 'block';
+-        }
+-
+-        if (typeof ResizeObserver !== 'undefined' && !hdr.__nxResizeObsAttached) {
+-            hdr.__nxResizeObsAttached = true;
+-            var ro = new ResizeObserver(function() {
+-                var curH = hdr.offsetHeight || 0;
+-                var sp = document.getElementById('nxHeaderFixedSpacer');
+-                if (curH > 24 && sp) {
+-                    sp.style.height = curH + 'px';
+-                }
+-            });
+-            ro.observe(hdr);
+-        }
+-    }
+-
+-    window.addEventListener('scroll', function() {
+-        var hdr = findTopMainHeaderElement();
+-        if (!hdr) return;
+-        if (hdr.style.position !== 'fixed' || hdr.style.top !== '0px' || hdr.style.transform !== 'none') {
+-            enforcePermanentHeaderLock();
+-        }
+-        var rect = hdr.getBoundingClientRect();
+-        if (rect.top < -1 && document.body && hdr.parentElement !== document.body) {
+-            document.body.insertBefore(hdr, document.body.firstChild);
+-            enforcePermanentHeaderLock();
+-        }
+-    }, { passive: true });
+-
+-    window.addEventListener('resize', enforcePermanentHeaderLock);
+-    enforcePermanentHeaderLock();
+-    setTimeout(enforcePermanentHeaderLock, 200);
+-    setTimeout(enforcePermanentHeaderLock, 600);
+-    setTimeout(enforcePermanentHeaderLock, 1500);
++    if (window.location.pathname.includes('mobile-app.html')) return;
++    const header = document.getElementById('mainHeader');
++    if (!header) return;
++
++    // The shared stylesheet owns the three header layers; reserve their height once.
++    document.getElementById('nxHeaderFixedSpacer')?.remove();
++    document.getElementById('nxBulletproofHeaderStyle')?.remove();
++    document.getElementById('nxStickyHeaderGlobalStyle')?.remove();
++    for (let ancestor = header.parentElement; ancestor; ancestor = ancestor.parentElement) {
++        for (const property of ['filter', 'transform', 'perspective', 'backdrop-filter', 'contain']) {
++            ancestor.style.setProperty(property, 'none', 'important');
++        }
++    }
++    header.classList.remove('sticky-top');
++    bindFixedHeaderSpacerResizeObserver();
+ }
+ window.initNexoraStickyHeaderLock = initNexoraStickyHeaderLock;
+ 
+@@ -6402,4 +6093,4 @@
+     } else {
+         initNexoraV18CrossAuthAndQrBridge();
+     }
+-}+}
+--- a/services/settings/settings.html
++++ b/services/settings/settings.html
+@@ -41,64 +41,64 @@
+         <!-- 1. THANH PHÍM TẮT NHANH TÓM TẮT Ở TRÊN CÙNG (6 THẺ QUICK-ACTION CARDS) [FEAT-ACC-009.5] -->
+         <section aria-label="6 Thẻ Tóm Tắt Cài Đặt Nhanh" class="nv-settings-quick-jump-grid" id="settingsQuickJumpCardsGrid">
+             <!-- Thẻ 1: Giao Diện & Màu Sắc -->
+-            <div class="nv-settings-quick-card active-card" id="quickCard_cat1" onclick="switchSettingsMasterCategory('cat1_theme')">
++            <button type="button" class="nv-settings-quick-card active-card" id="quickCard_cat1" onclick="switchSettingsMasterCategory('cat1_theme')">
+                 <div class="d-flex justify-content-between align-items-center">
+                     <span class="qc-icon">🎨</span>
+                     <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:10px;">Mục 1</span>
+                 </div>
+                 <div class="qc-title">🎨 Giao Diện &amp; Màu Sắc</div>
+                 <div class="qc-status" id="quickStatus_theme">Executive Pearl Light</div>
+-            </div>
++            </button>
+ 
+             <!-- Thẻ 2: Cỡ Chữ & Độ Cao Header -->
+-            <div class="nv-settings-quick-card" id="quickCard_cat2" onclick="switchSettingsMasterCategory('cat2_typography_header')">
++            <button type="button" class="nv-settings-quick-card" id="quickCard_cat2" onclick="switchSettingsMasterCategory('cat2_typography_header')">
+                 <div class="d-flex justify-content-between align-items-center">
+                     <span class="qc-icon">🔤</span>
+                     <span class="badge bg-info-subtle text-info border border-info-subtle" style="font-size:10px;">Mục 2</span>
+                 </div>
+                 <div class="qc-title">🔤 Cỡ Chữ &amp; Độ Cao Header</div>
+                 <div class="qc-status" id="quickStatus_fontHeader">Cỡ chữ 100% • Header Tiêu chuẩn</div>
+-            </div>
++            </button>
+ 
+             <!-- Thẻ 3: Trợ Năng & Mù Màu CVD -->
+-            <div class="nv-settings-quick-card" id="quickCard_cat3" onclick="switchSettingsMasterCategory('cat3_accessibility')">
++            <button type="button" class="nv-settings-quick-card" id="quickCard_cat3" onclick="switchSettingsMasterCategory('cat3_accessibility')">
+                 <div class="d-flex justify-content-between align-items-center">
+                     <span class="qc-icon">♿</span>
+                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:10px;">Mục 3</span>
+                 </div>
+                 <div class="qc-title">♿ Trợ Năng &amp; Mù Màu CVD</div>
+                 <div class="qc-status" id="quickStatus_cvd">Chuẩn • Báo màu 2s: Bật</div>
+-            </div>
++            </button>
+ 
+             <!-- Thẻ 4: Bảo Mật OTP & Mật Khẩu -->
+-            <div class="nv-settings-quick-card" id="quickCard_cat4" onclick="switchSettingsMasterCategory('cat4_security_otp')">
++            <button type="button" class="nv-settings-quick-card" id="quickCard_cat4" onclick="switchSettingsMasterCategory('cat4_security_otp')">
+                 <div class="d-flex justify-content-between align-items-center">
+                     <span class="qc-icon">🔐</span>
+                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:10px;">Mục 4</span>
+                 </div>
+                 <div class="qc-title">🔐 Bảo Mật OTP &amp; Mật Khẩu</div>
+                 <div class="qc-status" id="quickStatus_otp">Đã xác minh OTP (+20.000 Xu)</div>
+-            </div>
++            </button>
+ 
+             <!-- Thẻ 5: Ví Nexora Pay & Mã PIN -->
+-            <div class="nv-settings-quick-card" id="quickCard_cat4_pin" onclick="switchSettingsMasterCategory('cat4_security_otp', 'walletPinAnchorBox')">
++            <button type="button" class="nv-settings-quick-card" id="quickCard_cat4_pin" onclick="switchSettingsMasterCategory('cat4_security_otp', 'walletPinAnchorBox')">
+                 <div class="d-flex justify-content-between align-items-center">
+                     <span class="qc-icon">🏦</span>
+                     <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:10px;">Escrow</span>
+                 </div>
+                 <div class="qc-title">🏦 Ví Nexora Pay &amp; Mã PIN</div>
+                 <div class="qc-status" id="quickStatus_walletPin">Bảo vệ PIN 6 số &amp; 2FA</div>
+-            </div>
++            </button>
+ 
+             <!-- Thẻ 6: Studio 14 Vị Trí Icon -->
+-            <div class="nv-settings-quick-card" id="quickCard_cat5" onclick="switchSettingsMasterCategory('cat5_icons_audio')">
++            <button type="button" class="nv-settings-quick-card" id="quickCard_cat5" onclick="switchSettingsMasterCategory('cat5_icons_audio')">
+                 <div class="d-flex justify-content-between align-items-center">
+                     <span class="qc-icon">🖼️</span>
+                     <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size:10px;">Mục 5</span>
+                 </div>
+                 <div class="qc-title">🖼️ Studio 14 Vị Trí Icon</div>
+                 <div class="qc-status" id="quickStatus_iconSet">Bộ Icon Mặc định (14 Vị trí)</div>
+-            </div>
++            </button>
+         </section>
+ 
+         <!-- 2. BỐ CỤC 2 CỘT KHOA HỌC (LEFT SIDEBAR STICKY 290PX + RIGHT DETAIL PANEL) [FEAT-ACC-009.5] -->
+@@ -240,7 +240,7 @@
+                             <span class="badge bg-info text-dark fw-bold mb-1">📏 MỤC 2 • BỘ ĐIỀU KHIỂN CỠ CHỮ TOÀN SÀN, ĐỘ CAO HEADER &amp; MẬT ĐỘ KỆ HÀNG</span>
+                             <h4 class="fw-bold m-0">Tuỳ Chỉnh Cỡ Chữ (4 Mức), Độ Cao Thanh Header (4 Chế Độ) &amp; Số Cột Sản Phẩm</h4>
+                             <p class="small text-muted mb-0 mt-1">
+-                                Mọi thay đổi được áp dụng tức thì trên toàn sàn (thẻ sản phẩm, giá bán, menu, khung chat) và tự động tính toán lại chiều cao đệm <code>#header-placeholder</code> để không bao giờ che khuất nội dung.
++                                Chọn cỡ chữ và độ cao phù hợp với bạn. Thay đổi được lưu và áp dụng khi chuyển trang; nội dung luôn nằm dưới thanh điều hướng.
+                             </p>
+                         </div>
+                         <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" onclick="resetTypographyAndHeaderDefaults()">
+@@ -285,13 +285,13 @@
+                         <div id="settingsFontScaleLivePreviewBox" class="p-3 rounded-3 border bg-body-tertiary">
+                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                 <span class="badge bg-success">👁️ XEM TRƯỚC CỠ CHỮ TRỰC TIẾP (LIVE FONT PREVIEW)</span>
+-                                <span class="small text-muted font-monospace" id="settingsFontPreviewMetaLabel">root font-size: 16px | scale: 1.00</span>
+-                            </div>
+-                            <div class="fw-bold mt-1" id="settingsFontPreviewTitle" style="font-size: calc(1.05rem * var(--nv-font-scale, 1));">
++                                <span class="small text-muted font-monospace" id="settingsFontPreviewMetaLabel">Cỡ chữ tiêu chuẩn • 16px</span>
++                            </div>
++                            <div class="fw-bold mt-1" id="settingsFontPreviewTitle" style="font-size: 1.05rem;">
+                                 Card Đồ Họa NVIDIA GeForce RTX 4090 Founders Edition 24GB GDDR6X
+                             </div>
+                             <div class="d-flex flex-wrap align-items-center gap-3 mt-1">
+-                                <span class="fw-bold text-danger" style="font-size: calc(1.15rem * var(--nv-font-scale, 1));">51.990.000 ₫</span>
++                                <span class="fw-bold text-danger" style="font-size: 1.15rem;">51.990.000 ₫</span>
+                                 <span class="text-muted text-decoration-line-through small">56.900.000 ₫</span>
+                                 <span class="badge bg-nvidia">🛡️ Bảo Lãnh Escrow 100% • Giao Nhanh NX 2H</span>
+                             </div>
+--- a/services/settings/settings.js
++++ b/services/settings/settings.js
+@@ -27,7 +27,10 @@
+         const navBtn = document.getElementById('settingsNavBtn_' + c);
+         const subAcc = document.getElementById('subAcc_' + c);
+         const isActive = (!showAll && c === __activeSettingsMasterCategory);
+-        if (navBtn) navBtn.classList.toggle('active-nav', isActive);
++        if (navBtn) {
++            navBtn.classList.toggle('active-nav', isActive);
++            navBtn.setAttribute('aria-expanded', String(isActive || showAll));
++        }
+         if (subAcc) subAcc.classList.toggle('d-none', !(showAll || isActive));
+     });
+ 
+@@ -62,19 +65,9 @@
+ 
+ /* [FEAT-HDR-001.6] Chọn Cỡ chữ toàn sàn (small, normal, large, xlarge) & cập nhật Live Preview */
+ function selectSettingsFontScale(scaleKey, silentInit) {
+-    const map = window.NV_FONT_SCALE_MODES || {
+-        small: { label: 'A- Nhỏ gọn (14px - 92%)', rootPx: '14px', scale: '0.92' },
+-        normal: { label: 'A Tiêu chuẩn (16px - 100%)', rootPx: '16px', scale: '1.00' },
+-        large: { label: 'A+ Chữ lớn dễ đọc (17.5px - 110%)', rootPx: '17.5px', scale: '1.10' },
+-        xlarge: { label: 'A++ Rất lớn cho người lớn tuổi (19px - 120%)', rootPx: '19px', scale: '1.20' }
+-    };
++    const map = window.NV_FONT_SCALE_MODES;
+     const key = map[scaleKey] ? scaleKey : 'normal';
+-    if (!silentInit && typeof window.applyGlobalFontScale === 'function') {
+-        window.applyGlobalFontScale(key, true);
+-    } else {
+-        document.documentElement.setAttribute('data-font-scale', key);
+-        document.documentElement.style.setProperty('--nv-font-scale', map[key].scale);
+-    }
++    window.applyGlobalFontScale(key, !silentInit);
+ 
+     document.querySelectorAll('.nv-font-scale-btn').forEach(btn => {
+         const bKey = btn.getAttribute('data-scale-key');
+@@ -88,7 +81,7 @@
+     if (badge) badge.textContent = `Đang dùng: ${map[key].label}`;
+ 
+     const meta = document.getElementById('settingsFontPreviewMetaLabel');
+-    if (meta) meta.textContent = `root font-size: ${map[key].rootPx} | scale: ${map[key].scale}`;
++    if (meta) meta.textContent = `${map[key].shortLabel} • ${map[key].px}`;
+ 
+     refreshSettingsQuickSummaryCards();
+ }
+@@ -167,7 +160,7 @@
+     if (stFont) stFont.textContent = `Chữ ${fontShort[curFont] || '100%'} • Header ${hdrShort[curHdr] || 'Tiêu chuẩn'}`;
+ 
+     const curCvd = localStorage.getItem('nvx_cvd_mode') || 'normal';
+-    const hoverOn = localStorage.getItem('nvx_color_hover_assist_enabled') !== '0';
++    const hoverOn = localStorage.getItem('nvx_color_hover_assist_enabled') === '1';
+     const cvdShort = {
+         normal: 'Chuẩn (Normal)',
+         deuteranopia: 'Đỏ-Lục (Deuteranopia)',
+@@ -486,7 +479,7 @@
+     if (motorSw) motorSw.checked = localStorage.getItem('nvx_acc_large_buttons') === '1' || localStorage.getItem('nvx_motor_large_buttons') === '1';
+     if (flashSw) flashSw.checked = localStorage.getItem('nvx_acc_visual_flash') === '1' || localStorage.getItem('nvx_deaf_visual_flash') === '1';
+     if (rulerSw) rulerSw.checked = localStorage.getItem('nvx_acc_reading_ruler') === '1' || localStorage.getItem('nvx_reading_ruler') === '1';
+-    if (hoverColorSw) hoverColorSw.checked = localStorage.getItem('nvx_color_hover_assist_enabled') !== '0';
++    if (hoverColorSw) hoverColorSw.checked = localStorage.getItem('nvx_color_hover_assist_enabled') === '1';
+ 
+     const curFontScale = localStorage.getItem('nvx_font_scale') || 'normal';
+     const curHdrHeight = localStorage.getItem('nvx_header_height_mode') || 'standard';
+@@ -503,6 +496,5 @@
+     initSettings12ThemesStudio();
+     initSettingsAccessibilityControls();
+     loadUserSecurityProfileInSettings();
+-    /* Mặc định hiển thị tất cả 5 nhóm để mọi phần tử DOM luôn sẵn sàng đồng thời hỗ trợ lọc 1 chạm theo từng mục */
+-    switchSettingsMasterCategory('all');
+-});+    switchSettingsMasterCategory('cat1_theme');
++});

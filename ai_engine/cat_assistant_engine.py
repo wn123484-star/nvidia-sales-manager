@@ -471,13 +471,20 @@ def process_cat_assistant_command(data):
             "ram", "cpu", "main", "binh giu nhiet", "do", "mon", "san pham"
         ]
         if any(k in msg_norm for k in hunt_triggers):
-            want_add_cart = any(k in msg_norm for k in ["bo gio", "bo vao gio", "them vao gio", "them gio", "de xuat", "mua", "san"])
-            want_many = any(k in msg_norm for k in ["nhieu", "cac", "may", "2", "3", "4", "danh sach", "de xuat", "goi y"])
-            limit_cnt = 2 if want_many else 1
-            matched_prods, tokens = find_matching_products_for_cat(user_msg, limit=limit_cnt)
+            want_add_cart = bool(re.search(r"\b(?:mua|dat|lay|chon|bo(?: vao)? gio|them(?: vao)? gio|san deal)\b", msg_norm))
+            quantity_match = re.search(r"\b(?:mua|lay|chon|dat|them vao gio|them|bo vao gio)\s+(\d{1,3})\b", msg_norm)
+            quantity = max(1, int(quantity_match.group(1))) if quantity_match else 1
+            query_text = msg_norm
+            if quantity_match:
+                start, end = quantity_match.span(1)
+                query_text = query_text[:start] + query_text[end:]
+            want_many = not want_add_cart and bool(re.search(r"\b(?:nhieu|cac|danh sach|de xuat|goi y)\b", msg_norm))
+            matched_prods, tokens = find_matching_products_for_cat(query_text, limit=2 if want_many else 1)
+            if want_add_cart:
+                matched_prods = [dict(p, quantity=quantity, qty=quantity) for p in matched_prods]
             kw_display = " ".join(tokens) if tokens else user_msg[:26]
 
-            if not want_add_cart and any(k in msg_norm for k in ["tim", "kiem"]):
+            if not want_add_cart:
                 return {
                     "action_type": "SEARCH_ONLY_AUTO_CLICK",
                     "search_query": kw_display,

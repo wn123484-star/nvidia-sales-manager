@@ -6488,7 +6488,7 @@ html[data-header-height="comfortable_tall"] .nv-header-cat-row {
     gap: 4px;
 }
 .nv-settings-quick-card:hover,
-.nv-settings-quick-card.active {
+.nv-settings-quick-card.active-card {
     border-color: #10b981 !important;
     box-shadow: 0 8px 22px rgba(16, 185, 129, 0.18) !important;
     transform: translateY(-2px);
@@ -6496,7 +6496,7 @@ html[data-header-height="comfortable_tall"] .nv-header-cat-row {
 
 .nv-settings-master-detail-grid {
     display: grid;
-    grid-template-columns: 290px 1fr;
+    grid-template-columns: 290px minmax(0, 1fr);
     gap: 24px;
     align-items: start;
 }
@@ -6508,7 +6508,7 @@ html[data-header-height="comfortable_tall"] .nv-header-cat-row {
 
 .nv-settings-left-sidebar {
     position: sticky;
-    top: 136px;
+    top: calc(var(--nv-header-height, 128px) + 16px);
     z-index: 5;
 }
 
@@ -6533,7 +6533,7 @@ html[data-header-height="comfortable_tall"] .nv-header-cat-row {
     background: rgba(16, 185, 129, 0.1);
     border-color: rgba(16, 185, 129, 0.35);
 }
-.nv-settings-nav-item.active {
+.nv-settings-nav-item.active-nav {
     background: linear-gradient(135deg, #064e3b 0%, #059669 100%) !important;
     color: #ffffff !important;
     border-color: #10b981 !important;
@@ -6558,3 +6558,89 @@ html[data-header-height="comfortable_tall"] .nv-header-cat-row {
 
 
 
+
+/* Sprint 6: shared header spacing, scalable controls and responsive settings. */
+#mainHeader .nv-header-main-row {
+    display: grid !important;
+    grid-template-columns: auto minmax(16rem, 1fr) auto !important;
+    gap: 16px !important;
+}
+#mainHeader .nv-header-search-col {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+}
+#mainHeader .nv-header-search-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: stretch;
+    gap: 8px;
+}
+#mainHeader .nv-header-search-form > * {
+    min-width: 0;
+    border-radius: 8px !important;
+    height: auto !important;
+    min-height: 2rem;
+}
+html[data-header-height] #header-placeholder #globalSearchInput {
+    font-size: var(--nv-search-font-size, .8125rem) !important;
+    height: auto !important;
+    min-height: 2rem;
+    padding: .375rem .625rem !important;
+}
+html[data-header-height="ultra_compact"] { --nv-search-font-size: .75rem; }
+html[data-header-height="compact"] { --nv-search-font-size: .775rem; }
+html[data-header-height="comfortable_tall"] { --nv-search-font-size: .875rem; }
+#mainHeader #nvSmartQuickSuggestRow {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+    margin-top: 8px !important;
+    gap: 6px !important;
+    padding: 2px 0 !important;
+    line-height: 1.5 !important;
+    height: auto !important;
+    max-height: none !important;
+}
+#mainHeader #nvSmartQuickSuggestRow > * {
+    flex-shrink: 0;
+    font-size: .6875rem !important;
+    line-height: 1.5;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#mainHeader .nv-header-user-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 28rem;
+    min-width: 0;
+}
+#mainHeader .nv-header-user-controls .btn {
+    font-size: .75rem !important;
+    line-height: 1.5;
+}
+#mainHeader .nv-header-user-controls a[href*="settings.html"] {
+    max-width: 12rem;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+}
+.nv-settings-quick-jump-grid { margin-bottom: 20px; }
+.nv-settings-quick-card { font: inherit; }
+.nv-settings-quick-card:focus-visible,
+.nv-settings-nav-item:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+[data-settings-panel] { scroll-margin-top: calc(var(--nv-header-height, 128px) + 16px); }
+@media (max-width: 1199.98px) {
+    #mainHeader .nv-header-main-row { grid-template-columns: minmax(0, 1fr) auto !important; }
+    #mainHeader .nv-header-search-col { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 991.98px) {
+    .nv-settings-left-sidebar { position: static; }
+}
+@media (max-width: 575.98px) {
+    #mainHeader .nv-header-main-row { grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; }
+    #mainHeader .nv-header-search-col { grid-row: 3; }
+    #mainHeader .nv-header-user-controls { grid-row: 2; justify-content: flex-start; max-width: none; }
+}
