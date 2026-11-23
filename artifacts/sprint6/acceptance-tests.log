@@ -1,0 +1,18 @@
+test_cat_can_double_click_hide_and_summon_without_changing_cart (test_sprint6.Sprint6Acceptance.test_cat_can_double_click_hide_and_summon_without_changing_cart) ... ok
+test_cat_purchase_finishes_carry_animation_and_adds_requested_count (test_sprint6.Sprint6Acceptance.test_cat_purchase_finishes_carry_animation_and_adds_requested_count) ... ok
+test_cat_purchase_uses_explicit_quantity_not_model_digits (test_sprint6.Sprint6Acceptance.test_cat_purchase_uses_explicit_quantity_not_model_digits) ... ok
+test_dropdowns_receive_pointer_over_product_filter (test_sprint6.Sprint6Acceptance.test_dropdowns_receive_pointer_over_product_filter) ... ok
+test_font_controls_have_valid_preview_and_scale_header (test_sprint6.Sprint6Acceptance.test_font_controls_have_valid_preview_and_scale_header) ... ok
+test_header_height_modes_update_spacer_and_survive_reload (test_sprint6.Sprint6Acceptance.test_header_height_modes_update_spacer_and_survive_reload) ... ok
+test_header_stays_fixed_with_one_spacer_across_themes (test_sprint6.Sprint6Acceptance.test_header_stays_fixed_with_one_spacer_across_themes) ... ok
+test_hover_reports_again_after_leaving_same_element (test_sprint6.Sprint6Acceptance.test_hover_reports_again_after_leaving_same_element) ... ok
+test_search_and_recommendation_intent_never_becomes_purchase (test_sprint6.Sprint6Acceptance.test_search_and_recommendation_intent_never_becomes_purchase) ... ok
+test_search_microphone_and_suggestions_have_space (test_sprint6.Sprint6Acceptance.test_search_microphone_and_suggestions_have_space) ... ok
+test_search_only_cat_command_preserves_cart (test_sprint6.Sprint6Acceptance.test_search_only_cat_command_preserves_cart) ... ok
+test_settings_six_shortcuts_and_five_detail_panels (test_sprint6.Sprint6Acceptance.test_settings_six_shortcuts_and_five_detail_panels) ... ok
+test_settings_widgets_keep_shortcuts_at_top_of_page (test_sprint6.Sprint6Acceptance.test_settings_widgets_keep_shortcuts_at_top_of_page) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 97.420s
+
+OK

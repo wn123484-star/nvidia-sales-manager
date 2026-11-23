@@ -41,64 +41,64 @@
         <!-- 1. THANH PHÍM TẮT NHANH TÓM TẮT Ở TRÊN CÙNG (6 THẺ QUICK-ACTION CARDS) [FEAT-ACC-009.5] -->
         <section aria-label="6 Thẻ Tóm Tắt Cài Đặt Nhanh" class="nv-settings-quick-jump-grid" id="settingsQuickJumpCardsGrid">
             <!-- Thẻ 1: Giao Diện & Màu Sắc -->
-            <div class="nv-settings-quick-card active-card" id="quickCard_cat1" onclick="switchSettingsMasterCategory('cat1_theme')">
+            <button type="button" class="nv-settings-quick-card active-card" id="quickCard_cat1" onclick="switchSettingsMasterCategory('cat1_theme')">
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="qc-icon">🎨</span>
                     <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:10px;">Mục 1</span>
                 </div>
                 <div class="qc-title">🎨 Giao Diện &amp; Màu Sắc</div>
                 <div class="qc-status" id="quickStatus_theme">Executive Pearl Light</div>
-            </div>
+            </button>
 
             <!-- Thẻ 2: Cỡ Chữ & Độ Cao Header -->
-            <div class="nv-settings-quick-card" id="quickCard_cat2" onclick="switchSettingsMasterCategory('cat2_typography_header')">
+            <button type="button" class="nv-settings-quick-card" id="quickCard_cat2" onclick="switchSettingsMasterCategory('cat2_typography_header')">
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="qc-icon">🔤</span>
                     <span class="badge bg-info-subtle text-info border border-info-subtle" style="font-size:10px;">Mục 2</span>
                 </div>
                 <div class="qc-title">🔤 Cỡ Chữ &amp; Độ Cao Header</div>
                 <div class="qc-status" id="quickStatus_fontHeader">Cỡ chữ 100% • Header Tiêu chuẩn</div>
-            </div>
+            </button>
 
             <!-- Thẻ 3: Trợ Năng & Mù Màu CVD -->
-            <div class="nv-settings-quick-card" id="quickCard_cat3" onclick="switchSettingsMasterCategory('cat3_accessibility')">
+            <button type="button" class="nv-settings-quick-card" id="quickCard_cat3" onclick="switchSettingsMasterCategory('cat3_accessibility')">
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="qc-icon">♿</span>
                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:10px;">Mục 3</span>
                 </div>
                 <div class="qc-title">♿ Trợ Năng &amp; Mù Màu CVD</div>
                 <div class="qc-status" id="quickStatus_cvd">Chuẩn • Báo màu 2s: Bật</div>
-            </div>
+            </button>
 
             <!-- Thẻ 4: Bảo Mật OTP & Mật Khẩu -->
-            <div class="nv-settings-quick-card" id="quickCard_cat4" onclick="switchSettingsMasterCategory('cat4_security_otp')">
+            <button type="button" class="nv-settings-quick-card" id="quickCard_cat4" onclick="switchSettingsMasterCategory('cat4_security_otp')">
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="qc-icon">🔐</span>
                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:10px;">Mục 4</span>
                 </div>
                 <div class="qc-title">🔐 Bảo Mật OTP &amp; Mật Khẩu</div>
                 <div class="qc-status" id="quickStatus_otp">Đã xác minh OTP (+20.000 Xu)</div>
-            </div>
+            </button>
 
             <!-- Thẻ 5: Ví Nexora Pay & Mã PIN -->
-            <div class="nv-settings-quick-card" id="quickCard_cat4_pin" onclick="switchSettingsMasterCategory('cat4_security_otp', 'walletPinAnchorBox')">
+            <button type="button" class="nv-settings-quick-card" id="quickCard_cat4_pin" onclick="switchSettingsMasterCategory('cat4_security_otp', 'walletPinAnchorBox')">
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="qc-icon">🏦</span>
                     <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:10px;">Escrow</span>
                 </div>
                 <div class="qc-title">🏦 Ví Nexora Pay &amp; Mã PIN</div>
                 <div class="qc-status" id="quickStatus_walletPin">Bảo vệ PIN 6 số &amp; 2FA</div>
-            </div>
+            </button>
 
             <!-- Thẻ 6: Studio 14 Vị Trí Icon -->
-            <div class="nv-settings-quick-card" id="quickCard_cat5" onclick="switchSettingsMasterCategory('cat5_icons_audio')">
+            <button type="button" class="nv-settings-quick-card" id="quickCard_cat5" onclick="switchSettingsMasterCategory('cat5_icons_audio')">
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="qc-icon">🖼️</span>
                     <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size:10px;">Mục 5</span>
                 </div>
                 <div class="qc-title">🖼️ Studio 14 Vị Trí Icon</div>
                 <div class="qc-status" id="quickStatus_iconSet">Bộ Icon Mặc định (14 Vị trí)</div>
-            </div>
+            </button>
         </section>
 
         <!-- 2. BỐ CỤC 2 CỘT KHOA HỌC (LEFT SIDEBAR STICKY 290PX + RIGHT DETAIL PANEL) [FEAT-ACC-009.5] -->
@@ -240,7 +240,7 @@
                             <span class="badge bg-info text-dark fw-bold mb-1">📏 MỤC 2 • BỘ ĐIỀU KHIỂN CỠ CHỮ TOÀN SÀN, ĐỘ CAO HEADER &amp; MẬT ĐỘ KỆ HÀNG</span>
                             <h4 class="fw-bold m-0">Tuỳ Chỉnh Cỡ Chữ (4 Mức), Độ Cao Thanh Header (4 Chế Độ) &amp; Số Cột Sản Phẩm</h4>
                             <p class="small text-muted mb-0 mt-1">
-                                Mọi thay đổi được áp dụng tức thì trên toàn sàn (thẻ sản phẩm, giá bán, menu, khung chat) và tự động tính toán lại chiều cao đệm <code>#header-placeholder</code> để không bao giờ che khuất nội dung.
+                                Chọn cỡ chữ và độ cao phù hợp với bạn. Thay đổi được lưu và áp dụng khi chuyển trang; nội dung luôn nằm dưới thanh điều hướng.
                             </p>
                         </div>
                         <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" onclick="resetTypographyAndHeaderDefaults()">
@@ -285,13 +285,13 @@
                         <div id="settingsFontScaleLivePreviewBox" class="p-3 rounded-3 border bg-body-tertiary">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
                                 <span class="badge bg-success">👁️ XEM TRƯỚC CỠ CHỮ TRỰC TIẾP (LIVE FONT PREVIEW)</span>
-                                <span class="small text-muted font-monospace" id="settingsFontPreviewMetaLabel">root font-size: 16px | scale: 1.00</span>
+                                <span class="small text-muted font-monospace" id="settingsFontPreviewMetaLabel">Cỡ chữ tiêu chuẩn • 16px</span>
                             </div>
-                            <div class="fw-bold mt-1" id="settingsFontPreviewTitle" style="font-size: calc(1.05rem * var(--nv-font-scale, 1));">
+                            <div class="fw-bold mt-1" id="settingsFontPreviewTitle" style="font-size: 1.05rem;">
                                 Card Đồ Họa NVIDIA GeForce RTX 4090 Founders Edition 24GB GDDR6X
                             </div>
                             <div class="d-flex flex-wrap align-items-center gap-3 mt-1">
-                                <span class="fw-bold text-danger" style="font-size: calc(1.15rem * var(--nv-font-scale, 1));">51.990.000 ₫</span>
+                                <span class="fw-bold text-danger" style="font-size: 1.15rem;">51.990.000 ₫</span>
                                 <span class="text-muted text-decoration-line-through small">56.900.000 ₫</span>
                                 <span class="badge bg-nvidia">🛡️ Bảo Lãnh Escrow 100% • Giao Nhanh NX 2H</span>
                             </div>

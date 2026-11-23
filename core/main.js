@@ -1028,7 +1028,7 @@ function mountSettingsEmailOtpRewardWidget() {
     var path = (window.location.pathname || '').toLowerCase();
     if (!path.includes('settings.html')) return;
 
-    var mainContainer = document.querySelector('main .container') || document.querySelector('main') || document.body;
+    var mainContainer = document.getElementById('securityAndOtpSection') || document.querySelector('main');
     if (!mainContainer) return;
 
     var uRaw = localStorage.getItem('nvidia_user') || localStorage.getItem('auth_user');
@@ -2873,7 +2873,7 @@ function renderGlobalHeaderAndFooter() {
                         </a>
 
                         <div class="nv-header-search-col">
-                            <form onsubmit="handleGlobalHeaderSearch(event)" class="d-flex">
+                            <form onsubmit="handleGlobalHeaderSearch(event)" class="nv-header-search-form">
                                 <input type="search" id="globalSearchInput" class="form-control form-control-sm rounded-start-3" placeholder="${sellerModeActive ? '⚡ Tìm nhanh đơn hàng SOP-01, mã vận đơn NVX, sản phẩm tồn kho hoặc yêu cầu báo giá B2B RFQ của Shop...' : '✨ Tìm kiếm sản phẩm, thương hiệu, linh kiện PC trên Nexora Mall...'}">
                                 <button type="button" id="headerVoiceSearchBtn" class="btn btn-dark border-top border-bottom border-secondary btn-sm px-2 text-info" title="Tìm kiếm bằng Giọng nói AI (Mèo AI tự động bấm tìm)" onclick="startGlobalVoiceSearch()">🎙️</button>
                                 <button type="submit" id="globalSearchBtn" class="btn btn-nvidia btn-sm px-3 rounded-end-3 fw-bold">🔍</button>
@@ -2881,7 +2881,7 @@ function renderGlobalHeaderAndFooter() {
                             <div id="nvSmartQuickSuggestRow"></div>
                         </div>
 
-                        <div class="d-flex align-items-center justify-content-end gap-1">
+                        <div class="nv-header-user-controls">
                             ${userControlsHtml}
                             ${cartOrSellerActionBtnHtml}
                         </div>
@@ -2903,7 +2903,7 @@ function renderGlobalHeaderAndFooter() {
         mainEl.style.setProperty('z-index', '1', 'important');
     }
 
-    bindFixedHeaderSpacerResizeObserver();
+    initNexoraStickyHeaderLock();
 
     if (sellerModeActive) {
         renderSellerSmartInsightsStrip();
@@ -4077,35 +4077,33 @@ function ensureCatWidgetScriptLoaded() {
 
 /* [FEAT-HDR-001.1] Tự động tính chiều cao Spacer dưới Header cố định khi cuộn / đổi kích thước màn hình */
 function bindFixedHeaderSpacerResizeObserver() {
-    const headerEl = document.getElementById('mainHeader') || document.querySelector('header.nvidia-header-bar, .nv-global-header, .nvx-header-wrapper, header.sticky-top');
-    if (!headerEl) return;
+    const header = document.getElementById('mainHeader');
+    if (!header) return;
     let spacer = document.getElementById('nvxHeaderStickySpacer');
     if (!spacer) {
         spacer = document.createElement('div');
         spacer.id = 'nvxHeaderStickySpacer';
-        if (headerEl.parentNode) {
-            headerEl.parentNode.insertBefore(spacer, headerEl.nextSibling);
-        }
+        header.insertAdjacentElement('afterend', spacer);
     }
     const syncHeight = () => {
-        const rectH = headerEl.getBoundingClientRect ? Math.round(headerEl.getBoundingClientRect().height) : 0;
-        const h = rectH || headerEl.offsetHeight || 124;
-        if (spacer) {
-            spacer.style.height = h + 'px';
-            spacer.style.minHeight = h + 'px';
-        }
+        const currentHeader = document.getElementById('mainHeader');
+        const currentSpacer = document.getElementById('nvxHeaderStickySpacer');
+        if (!currentHeader || !currentSpacer) return;
+        const height = Math.ceil(currentHeader.getBoundingClientRect().height);
+        currentSpacer.style.height = height + 'px';
+        currentSpacer.style.minHeight = height + 'px';
+        document.documentElement.style.setProperty('--nv-header-height', height + 'px');
     };
-    syncHeight();
-    if (typeof ResizeObserver !== 'undefined' && !headerEl.dataset.nvResizeObserved) {
-        headerEl.dataset.nvResizeObserved = '1';
-        const ro = new ResizeObserver(() => syncHeight());
-        ro.observe(headerEl);
+    if (typeof ResizeObserver !== 'undefined') {
+        if (!window.__nvHeaderResizeObserver) window.__nvHeaderResizeObserver = new ResizeObserver(syncHeight);
+        window.__nvHeaderResizeObserver.disconnect();
+        window.__nvHeaderResizeObserver.observe(header);
     }
     if (!window.__nvHeaderScrollResizeBound) {
         window.__nvHeaderScrollResizeBound = true;
         window.addEventListener('resize', syncHeight, { passive: true });
-        window.addEventListener('scroll', syncHeight, { passive: true });
     }
+    syncHeight();
 }
 window.bindFixedHeaderSpacerResizeObserver = bindFixedHeaderSpacerResizeObserver;
 
@@ -4781,25 +4779,27 @@ function initHover2sColorInspectorEngine() {
     if (window.__nvHover2sColorInspectorBound) return;
     window.__nvHover2sColorInspectorBound = true;
     let hoverTimer = null;
-    let lastInspectedEl = null;
-
-    document.addEventListener('mouseover', (e) => {
+    let hoverTarget = null;
+    const resetHover = () => {
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+        hoverTarget = null;
+    };
+    document.addEventListener('mouseover', e => {
         if (localStorage.getItem('nvx_color_hover_assist_enabled') !== '1') return;
+        if (hoverTarget?.contains(e.target)) return;
         const target = e.target.closest('button, a.btn, .btn, .badge, .nv-hub-seg-btn, .cat-action-chip, .product-card, .nv-product-card, img, [data-nv-slot]');
-        if (!target || target === lastInspectedEl) return;
-        if (hoverTimer) clearTimeout(hoverTimer);
+        resetHover();
+        if (!target) return;
+        hoverTarget = target;
         hoverTimer = setTimeout(() => {
-            if (localStorage.getItem('nvx_color_hover_assist_enabled') !== '1') return;
-            lastInspectedEl = target;
-            inspectElementColorAndAnnounce(target);
+            if (localStorage.getItem('nvx_color_hover_assist_enabled') === '1' && target.isConnected) {
+                inspectElementColorAndAnnounce(target);
+            }
         }, 2000);
     }, { passive: true });
-
-    document.addEventListener('mouseout', () => {
-        if (hoverTimer) {
-            clearTimeout(hoverTimer);
-            hoverTimer = null;
-        }
+    document.addEventListener('mouseout', e => {
+        if (hoverTarget && (!e.relatedTarget || !hoverTarget.contains(e.relatedTarget))) resetHover();
     }, { passive: true });
 }
 window.initHover2sColorInspectorEngine = initHover2sColorInspectorEngine;
@@ -5100,181 +5100,6 @@ function persistNexoraCrossAuthProfile(profileObj) {
     return true;
 }
 
-function initNexoraStickyHeaderLock() {
-    var path = (window.location.pathname || '').toLowerCase();
-    if (path.indexOf('mobile-app.html') !== -1) return;
-
-    var oldBrokenStyle = document.getElementById('nxStickyHeaderGlobalStyle');
-    if (oldBrokenStyle) oldBrokenStyle.remove();
-
-    if (!document.getElementById('nxBulletproofHeaderStyle')) {
-        var st = document.createElement('style');
-        st.id = 'nxBulletproofHeaderStyle';
-        st.textContent =
-            'html, body {' +
-            '    transform: none !important;' +
-            '    perspective: none !important;' +
-            '    filter: none !important;' +
-            '    backdrop-filter: none !important;' +
-            '    -webkit-backdrop-filter: none !important;' +
-            '    contain: none !important;' +
-            '    overflow-x: clip !important;' +
-            '}' +
-            'html body header.nx-locked-main-header,' +
-            'html body #header-placeholder.nx-locked-main-header,' +
-            'html body #headerContainer.nx-locked-main-header {' +
-            '    position: fixed !important;' +
-            '    top: 0px !important;' +
-            '    left: 0px !important;' +
-            '    right: 0px !important;' +
-            '    width: 100% !important;' +
-            '    max-width: 100vw !important;' +
-            '    z-index: 1045 !important;' +
-            '    margin-top: 0px !important;' +
-            '    transform: translate3d(0, 0, 0) !important;' +
-            '    translate: none !important;' +
-            '    transition: none !important;' +
-            '    visibility: visible !important;' +
-            '    opacity: 1 !important;' +
-            '    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48) !important;' +
-            '}';
-        (document.head || document.documentElement).appendChild(st);
-    }
-
-    function findTopMainHeaderElement() {
-        var inPlaceholder = document.querySelector('#header-placeholder > header, #headerContainer > header, #navbar-placeholder > header');
-        if (inPlaceholder) return inPlaceholder;
-        var directHeader = document.querySelector('body > header');
-        if (directHeader) return directHeader;
-        var allHeaders = document.querySelectorAll('header');
-        for (var i = 0; i < allHeaders.length; i++) {
-            var h = allHeaders[i];
-            if (!h.closest('main, section, article, .card, .modal')) {
-                return h;
-            }
-        }
-        return null;
-    }
-
-    function clearAncestorTraps(hdrEl) {
-        var p = hdrEl ? hdrEl.parentElement : null;
-        while (p && p !== document.documentElement) {
-            p.style.setProperty('transform', 'none', 'important');
-            p.style.setProperty('filter', 'none', 'important');
-            p.style.setProperty('perspective', 'none', 'important');
-            p.style.setProperty('backdrop-filter', 'none', 'important');
-            p.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
-            p.style.setProperty('contain', 'none', 'important');
-            p.style.setProperty('will-change', 'auto', 'important');
-            if (p.id === 'header-placeholder' || p.id === 'headerContainer' || p.id === 'navbar-placeholder') {
-                p.style.setProperty('position', 'static', 'important');
-                p.style.setProperty('overflow', 'visible', 'important');
-            }
-            p = p.parentElement;
-        }
-        if (document.documentElement) {
-            document.documentElement.style.setProperty('transform', 'none', 'important');
-            document.documentElement.style.setProperty('filter', 'none', 'important');
-        }
-        if (document.body) {
-            document.body.style.setProperty('transform', 'none', 'important');
-            document.body.style.setProperty('filter', 'none', 'important');
-        }
-    }
-
-    function lockHeaderElement(hdr) {
-        if (!hdr) return;
-        var badQr = hdr.querySelector('#nxWebQrCrossLoginCard');
-        if (badQr) badQr.remove();
-
-        clearAncestorTraps(hdr);
-
-        hdr.classList.remove('sticky-top', 'header-hidden', 'nav-up', 'hide-header', 'headroom--unpinned');
-        hdr.classList.add('nx-locked-main-header');
-        hdr.style.setProperty('position', 'fixed', 'important');
-        hdr.style.setProperty('top', '0px', 'important');
-        hdr.style.setProperty('left', '0px', 'important');
-        hdr.style.setProperty('right', '0px', 'important');
-        hdr.style.setProperty('width', '100%', 'important');
-        hdr.style.setProperty('z-index', '1045', 'important');
-        hdr.style.setProperty('transform', 'translate3d(0, 0, 0)', 'important');
-        hdr.style.setProperty('translate', 'none', 'important');
-        hdr.style.setProperty('margin-top', '0px', 'important');
-        hdr.style.setProperty('visibility', 'visible', 'important');
-        hdr.style.setProperty('opacity', '1', 'important');
-
-        var spacer = document.getElementById('nxHeaderFixedSpacer');
-        var anchorNode = (hdr.parentElement && (hdr.parentElement.id === 'header-placeholder' || hdr.parentElement.id === 'headerContainer' || hdr.parentElement.id === 'navbar-placeholder'))
-            ? hdr.parentElement
-            : hdr;
-
-        if (!spacer) {
-            spacer = document.createElement('div');
-            spacer.id = 'nxHeaderFixedSpacer';
-            spacer.style.cssText = 'display:block !important;width:100% !important;pointer-events:none !important;flex-shrink:0 !important;';
-            if (anchorNode.parentNode) {
-                anchorNode.parentNode.insertBefore(spacer, anchorNode);
-            }
-        }
-
-        var hHeight = hdr.offsetHeight || 0;
-        if (hHeight > 24 && spacer) {
-            spacer.style.height = hHeight + 'px';
-            spacer.style.display = 'block';
-        }
-
-        if (typeof ResizeObserver !== 'undefined' && !hdr.__nxResizeObsAttached) {
-            hdr.__nxResizeObsAttached = true;
-            var ro = new ResizeObserver(function() {
-                var curH = hdr.offsetHeight || 0;
-                var sp = document.getElementById('nxHeaderFixedSpacer');
-                if (curH > 24 && sp) {
-                    sp.style.height = curH + 'px';
-                }
-            });
-            ro.observe(hdr);
-        }
-
-        if (typeof MutationObserver !== 'undefined' && !hdr.__nxMutObsAttached) {
-            hdr.__nxMutObsAttached = true;
-            var mo = new MutationObserver(function() {
-                if (hdr.style.position !== 'fixed' || hdr.style.top !== '0px') {
-                    hdr.style.setProperty('position', 'fixed', 'important');
-                    hdr.style.setProperty('top', '0px', 'important');
-                    hdr.style.setProperty('transform', 'translate3d(0, 0, 0)', 'important');
-                }
-            });
-            mo.observe(hdr, { attributes: true, attributeFilter: ['style', 'class'] });
-        }
-    }
-
-    function enforcePermanentHeaderLock() {
-        var hdr = findTopMainHeaderElement();
-        if (hdr) lockHeaderElement(hdr);
-    }
-
-    window.addEventListener('scroll', function() {
-        var hdr = findTopMainHeaderElement();
-        if (!hdr) return;
-        if (hdr.style.position !== 'fixed' || hdr.style.top !== '0px') {
-            lockHeaderElement(hdr);
-        }
-        var rect = hdr.getBoundingClientRect();
-        if (rect.top < -1 && document.body && hdr.parentElement !== document.body) {
-            document.body.insertBefore(hdr, document.body.firstChild);
-            lockHeaderElement(hdr);
-        }
-    }, { passive: true });
-
-    window.addEventListener('resize', enforcePermanentHeaderLock);
-    enforcePermanentHeaderLock();
-    setTimeout(enforcePermanentHeaderLock, 180);
-    setTimeout(enforcePermanentHeaderLock, 550);
-    setTimeout(enforcePermanentHeaderLock, 1400);
-}
-window.initNexoraStickyHeaderLock = initNexoraStickyHeaderLock;
-window.initNexoraStickyHeaderLock = initNexoraStickyHeaderLock;
-
 function rescueAllVoucherAndEventLinks() {
     var links = document.querySelectorAll('a[href]');
     links.forEach(function(a) {
@@ -5321,155 +5146,21 @@ function persistNexoraCrossAuthProfile(profileObj) {
 }
 
 function initNexoraStickyHeaderLock() {
-    var path = (window.location.pathname || '').toLowerCase();
-    if (path.indexOf('mobile-app.html') !== -1) return;
+    if (window.location.pathname.includes('mobile-app.html')) return;
+    const header = document.getElementById('mainHeader');
+    if (!header) return;
 
-    var oldBrokenStyle = document.getElementById('nxStickyHeaderGlobalStyle');
-    if (oldBrokenStyle) oldBrokenStyle.remove();
-
-    if (!document.getElementById('nxBulletproofHeaderStyle')) {
-        var st = document.createElement('style');
-        st.id = 'nxBulletproofHeaderStyle';
-        st.textContent =
-            'html, body {' +
-            '    transform: none !important;' +
-            '    perspective: none !important;' +
-            '    filter: none !important;' +
-            '    backdrop-filter: none !important;' +
-            '    -webkit-backdrop-filter: none !important;' +
-            '    contain: none !important;' +
-            '    overflow-x: clip !important;' +
-            '}' +
-            'html body .nx-locked-main-header {' +
-            '    position: fixed !important;' +
-            '    top: 0px !important;' +
-            '    left: 0px !important;' +
-            '    right: 0px !important;' +
-            '    width: 100% !important;' +
-            '    max-width: 100vw !important;' +
-            '    z-index: 1045 !important;' +
-            '    margin-top: 0px !important;' +
-            '    transform: none !important;' +
-            '    translate: none !important;' +
-            '    visibility: visible !important;' +
-            '    opacity: 1 !important;' +
-            '    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48) !important;' +
-            '}';
-        (document.head || document.documentElement).appendChild(st);
-    }
-
-    function findTopMainHeaderElement() {
-        var inPlaceholder = document.querySelector('#header-placeholder > header, #headerContainer > header, #navbar-placeholder > header');
-        if (inPlaceholder) return inPlaceholder;
-        var directHeader = document.querySelector('body > header');
-        if (directHeader) return directHeader;
-        var allHeaders = document.querySelectorAll('header');
-        for (var i = 0; i < allHeaders.length; i++) {
-            var h = allHeaders[i];
-            if (!h.closest('main, section, article, .card, .modal')) {
-                return h;
-            }
-        }
-        return null;
-    }
-
-    function clearAncestorContainingBlockTraps(hdrEl) {
-        var p = hdrEl ? hdrEl.parentElement : null;
-        while (p && p !== document.documentElement) {
-            p.style.setProperty('transform', 'none', 'important');
-            p.style.setProperty('filter', 'none', 'important');
-            p.style.setProperty('perspective', 'none', 'important');
-            p.style.setProperty('backdrop-filter', 'none', 'important');
-            p.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
-            p.style.setProperty('contain', 'none', 'important');
-            if (p.id === 'header-placeholder' || p.id === 'headerContainer' || p.id === 'navbar-placeholder') {
-                p.style.setProperty('position', 'static', 'important');
-                p.style.setProperty('overflow', 'visible', 'important');
-            }
-            p = p.parentElement;
-        }
-        if (document.documentElement) {
-            document.documentElement.style.setProperty('transform', 'none', 'important');
-            document.documentElement.style.setProperty('filter', 'none', 'important');
-        }
-        if (document.body) {
-            document.body.style.setProperty('transform', 'none', 'important');
-            document.body.style.setProperty('filter', 'none', 'important');
+    // The shared stylesheet owns the three header layers; reserve their height once.
+    document.getElementById('nxHeaderFixedSpacer')?.remove();
+    document.getElementById('nxBulletproofHeaderStyle')?.remove();
+    document.getElementById('nxStickyHeaderGlobalStyle')?.remove();
+    for (let ancestor = header.parentElement; ancestor; ancestor = ancestor.parentElement) {
+        for (const property of ['filter', 'transform', 'perspective', 'backdrop-filter', 'contain']) {
+            ancestor.style.setProperty(property, 'none', 'important');
         }
     }
-
-    function enforcePermanentHeaderLock() {
-        var hdr = findTopMainHeaderElement();
-        if (!hdr) return;
-
-        var strayQrInHeader = hdr.querySelector('#nxWebQrCrossLoginCard');
-        if (strayQrInHeader) strayQrInHeader.remove();
-
-        clearAncestorContainingBlockTraps(hdr);
-
-        hdr.classList.remove('sticky-top');
-        hdr.classList.add('nx-locked-main-header');
-        hdr.style.setProperty('position', 'fixed', 'important');
-        hdr.style.setProperty('top', '0px', 'important');
-        hdr.style.setProperty('left', '0px', 'important');
-        hdr.style.setProperty('right', '0px', 'important');
-        hdr.style.setProperty('width', '100%', 'important');
-        hdr.style.setProperty('z-index', '1045', 'important');
-        hdr.style.setProperty('transform', 'none', 'important');
-        hdr.style.setProperty('translate', 'none', 'important');
-        hdr.style.setProperty('margin-top', '0px', 'important');
-
-        var spacer = document.getElementById('nxHeaderFixedSpacer');
-        var anchorNode = (hdr.parentElement && (hdr.parentElement.id === 'header-placeholder' || hdr.parentElement.id === 'headerContainer' || hdr.parentElement.id === 'navbar-placeholder'))
-            ? hdr.parentElement
-            : hdr;
-
-        if (!spacer) {
-            spacer = document.createElement('div');
-            spacer.id = 'nxHeaderFixedSpacer';
-            spacer.style.cssText = 'display:block !important;width:100% !important;pointer-events:none !important;flex-shrink:0 !important;';
-            if (anchorNode.parentNode) {
-                anchorNode.parentNode.insertBefore(spacer, anchorNode);
-            }
-        }
-
-        var hHeight = hdr.offsetHeight || 0;
-        if (hHeight > 24 && spacer) {
-            spacer.style.height = hHeight + 'px';
-            spacer.style.display = 'block';
-        }
-
-        if (typeof ResizeObserver !== 'undefined' && !hdr.__nxResizeObsAttached) {
-            hdr.__nxResizeObsAttached = true;
-            var ro = new ResizeObserver(function() {
-                var curH = hdr.offsetHeight || 0;
-                var sp = document.getElementById('nxHeaderFixedSpacer');
-                if (curH > 24 && sp) {
-                    sp.style.height = curH + 'px';
-                }
-            });
-            ro.observe(hdr);
-        }
-    }
-
-    window.addEventListener('scroll', function() {
-        var hdr = findTopMainHeaderElement();
-        if (!hdr) return;
-        if (hdr.style.position !== 'fixed' || hdr.style.top !== '0px' || hdr.style.transform !== 'none') {
-            enforcePermanentHeaderLock();
-        }
-        var rect = hdr.getBoundingClientRect();
-        if (rect.top < -1 && document.body && hdr.parentElement !== document.body) {
-            document.body.insertBefore(hdr, document.body.firstChild);
-            enforcePermanentHeaderLock();
-        }
-    }, { passive: true });
-
-    window.addEventListener('resize', enforcePermanentHeaderLock);
-    enforcePermanentHeaderLock();
-    setTimeout(enforcePermanentHeaderLock, 200);
-    setTimeout(enforcePermanentHeaderLock, 600);
-    setTimeout(enforcePermanentHeaderLock, 1500);
+    header.classList.remove('sticky-top');
+    bindFixedHeaderSpacerResizeObserver();
 }
 window.initNexoraStickyHeaderLock = initNexoraStickyHeaderLock;
 

@@ -27,7 +27,10 @@ function switchSettingsMasterCategory(catKey, optionalScrollAnchorId) {
         const navBtn = document.getElementById('settingsNavBtn_' + c);
         const subAcc = document.getElementById('subAcc_' + c);
         const isActive = (!showAll && c === __activeSettingsMasterCategory);
-        if (navBtn) navBtn.classList.toggle('active-nav', isActive);
+        if (navBtn) {
+            navBtn.classList.toggle('active-nav', isActive);
+            navBtn.setAttribute('aria-expanded', String(isActive || showAll));
+        }
         if (subAcc) subAcc.classList.toggle('d-none', !(showAll || isActive));
     });
 
@@ -62,19 +65,9 @@ window.switchSettingsMasterCategory = switchSettingsMasterCategory;
 
 /* [FEAT-HDR-001.6] Chọn Cỡ chữ toàn sàn (small, normal, large, xlarge) & cập nhật Live Preview */
 function selectSettingsFontScale(scaleKey, silentInit) {
-    const map = window.NV_FONT_SCALE_MODES || {
-        small: { label: 'A- Nhỏ gọn (14px - 92%)', rootPx: '14px', scale: '0.92' },
-        normal: { label: 'A Tiêu chuẩn (16px - 100%)', rootPx: '16px', scale: '1.00' },
-        large: { label: 'A+ Chữ lớn dễ đọc (17.5px - 110%)', rootPx: '17.5px', scale: '1.10' },
-        xlarge: { label: 'A++ Rất lớn cho người lớn tuổi (19px - 120%)', rootPx: '19px', scale: '1.20' }
-    };
+    const map = window.NV_FONT_SCALE_MODES;
     const key = map[scaleKey] ? scaleKey : 'normal';
-    if (!silentInit && typeof window.applyGlobalFontScale === 'function') {
-        window.applyGlobalFontScale(key, true);
-    } else {
-        document.documentElement.setAttribute('data-font-scale', key);
-        document.documentElement.style.setProperty('--nv-font-scale', map[key].scale);
-    }
+    window.applyGlobalFontScale(key, !silentInit);
 
     document.querySelectorAll('.nv-font-scale-btn').forEach(btn => {
         const bKey = btn.getAttribute('data-scale-key');
@@ -88,7 +81,7 @@ function selectSettingsFontScale(scaleKey, silentInit) {
     if (badge) badge.textContent = `Đang dùng: ${map[key].label}`;
 
     const meta = document.getElementById('settingsFontPreviewMetaLabel');
-    if (meta) meta.textContent = `root font-size: ${map[key].rootPx} | scale: ${map[key].scale}`;
+    if (meta) meta.textContent = `${map[key].shortLabel} • ${map[key].px}`;
 
     refreshSettingsQuickSummaryCards();
 }
@@ -167,7 +160,7 @@ function refreshSettingsQuickSummaryCards() {
     if (stFont) stFont.textContent = `Chữ ${fontShort[curFont] || '100%'} • Header ${hdrShort[curHdr] || 'Tiêu chuẩn'}`;
 
     const curCvd = localStorage.getItem('nvx_cvd_mode') || 'normal';
-    const hoverOn = localStorage.getItem('nvx_color_hover_assist_enabled') !== '0';
+    const hoverOn = localStorage.getItem('nvx_color_hover_assist_enabled') === '1';
     const cvdShort = {
         normal: 'Chuẩn (Normal)',
         deuteranopia: 'Đỏ-Lục (Deuteranopia)',
@@ -486,7 +479,7 @@ function initSettingsAccessibilityControls() {
     if (motorSw) motorSw.checked = localStorage.getItem('nvx_acc_large_buttons') === '1' || localStorage.getItem('nvx_motor_large_buttons') === '1';
     if (flashSw) flashSw.checked = localStorage.getItem('nvx_acc_visual_flash') === '1' || localStorage.getItem('nvx_deaf_visual_flash') === '1';
     if (rulerSw) rulerSw.checked = localStorage.getItem('nvx_acc_reading_ruler') === '1' || localStorage.getItem('nvx_reading_ruler') === '1';
-    if (hoverColorSw) hoverColorSw.checked = localStorage.getItem('nvx_color_hover_assist_enabled') !== '0';
+    if (hoverColorSw) hoverColorSw.checked = localStorage.getItem('nvx_color_hover_assist_enabled') === '1';
 
     const curFontScale = localStorage.getItem('nvx_font_scale') || 'normal';
     const curHdrHeight = localStorage.getItem('nvx_header_height_mode') || 'standard';
@@ -503,6 +496,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initSettings12ThemesStudio();
     initSettingsAccessibilityControls();
     loadUserSecurityProfileInSettings();
-    /* Mặc định hiển thị tất cả 5 nhóm để mọi phần tử DOM luôn sẵn sàng đồng thời hỗ trợ lọc 1 chạm theo từng mục */
-    switchSettingsMasterCategory('all');
+    switchSettingsMasterCategory('cat1_theme');
 });

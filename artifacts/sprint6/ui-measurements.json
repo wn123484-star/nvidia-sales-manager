@@ -1,0 +1,26 @@
+{
+  "header": {
+    "position": "fixed",
+    "zIndex": "2147483000",
+    "headerHeight": 168,
+    "spacerHeight": 168,
+    "searchMicrophoneGap": 8,
+    "suggestionsGap": 8,
+    "filterZ": "1"
+  },
+  "settings": {
+    "shortcuts": 6,
+    "categories": 5,
+    "visiblePanels": [
+      "cat2_typography_header"
+    ],
+    "fontPreview": "A Tiêu chuẩn (100%) • 16px"
+  },
+  "mobile": {
+    "viewport": 390,
+    "scrollWidth": 390,
+    "searchWidth": 247.53125,
+    "headerHeight": 428
+  },
+  "catHiddenState": "TUCKED_BEHIND_CHAT"
+}
