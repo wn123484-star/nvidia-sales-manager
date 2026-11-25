@@ -317,7 +317,7 @@
     async function runVisualImageSearchRequest(payload) {
         var resBox = document.getElementById('nvxVisualSearchResultsGrid');
         var statusEl = document.getElementById('nvxVisualSearchStatus');
-        if (statusEl) statusEl.innerHTML = '<span class="text-info fw-bold">⏳ Đang phân tích màu sắc, đặc trưng hình ảnh và đối chiếu 3.000+ sản phẩm SQLite...</span>';
+        if (statusEl) statusEl.innerHTML = '<span class="text-info fw-bold">⏳ Đang phân tích màu sắc, đặc trưng hình ảnh và tìm kiếm sản phẩm tương đồng...</span>';
         if (resBox) resBox.innerHTML = '';
 
         try {
@@ -404,53 +404,226 @@
     }
     window.runVisualSearchSamplePreset = runVisualSearchSamplePreset;
 
+    var __nvxVisualCamStream = null;
+    var __nvxVisualCamFacing = 'environment';
+    var __nvxVisualModalPasteHandler = null;
+    var __nvxVisualModalKeyHandler = null;
+
+    function stopVisualSearchCameraStream() {
+        if (__nvxVisualCamStream) {
+            try {
+                __nvxVisualCamStream.getTracks().forEach(function (t) { t.stop(); });
+            } catch (e) {}
+            __nvxVisualCamStream = null;
+        }
+        var vid = document.getElementById('nvxVisualCamVideo');
+        if (vid) {
+            try { vid.srcObject = null; } catch (e) {}
+        }
+    }
+    window.stopVisualSearchCameraStream = stopVisualSearchCameraStream;
+
+    function closeVisualImageSearchModal() {
+        stopVisualSearchCameraStream();
+        if (__nvxVisualModalPasteHandler) {
+            document.removeEventListener('paste', __nvxVisualModalPasteHandler);
+            __nvxVisualModalPasteHandler = null;
+        }
+        if (__nvxVisualModalKeyHandler) {
+            document.removeEventListener('keydown', __nvxVisualModalKeyHandler);
+            __nvxVisualModalKeyHandler = null;
+        }
+        var m = document.getElementById('nvxImageSearchModal');
+        if (m) m.remove();
+    }
+    window.closeVisualImageSearchModal = closeVisualImageSearchModal;
+
+    async function startVisualSearchCameraStream() {
+        stopVisualSearchCameraStream();
+        var vid = document.getElementById('nvxVisualCamVideo');
+        var errBox = document.getElementById('nvxVisualCamError');
+        var capBtn = document.getElementById('nvxVisualCamCaptureBtn');
+        if (errBox) {
+            errBox.classList.add('d-none');
+            errBox.innerHTML = '';
+        }
+        if (capBtn) capBtn.disabled = true;
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            if (errBox) {
+                errBox.classList.remove('d-none');
+                errBox.innerHTML = '⚠️ Trình duyệt hoặc thiết bị hiện tại chưa hỗ trợ bật camera trực tiếp. Bạn có thể chuyển sang tab <strong>Kéo Thả / Chọn Ảnh</strong> hoặc chụp bằng ứng dụng máy ảnh.';
+            }
+            return;
+        }
+
+        try {
+            var stream = null;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: __nvxVisualCamFacing }, width: { ideal: 960 }, height: { ideal: 720 } },
+                    audio: false
+                });
+            } catch (e1) {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            }
+            __nvxVisualCamStream = stream;
+            if (vid) {
+                vid.srcObject = stream;
+                await vid.play().catch(function () {});
+            }
+            if (capBtn) capBtn.disabled = false;
+        } catch (err) {
+            if (errBox) {
+                errBox.classList.remove('d-none');
+                errBox.innerHTML =
+                    '⚠️ Không thể mở camera (chưa cấp quyền hoặc máy tính không có webcam). ' +
+                    '<button type="button" class="btn btn-outline-warning btn-sm py-0 px-2 ms-1" onclick="switchVisualSearchMode(\'drop\')">↩ Quay lại Kéo Thả Ảnh</button>';
+            }
+        }
+    }
+    window.startVisualSearchCameraStream = startVisualSearchCameraStream;
+
+    function flipVisualSearchCamera() {
+        __nvxVisualCamFacing = (__nvxVisualCamFacing === 'environment') ? 'user' : 'environment';
+        startVisualSearchCameraStream();
+    }
+    window.flipVisualSearchCamera = flipVisualSearchCamera;
+
+    function captureVisualSearchCameraFrame() {
+        var vid = document.getElementById('nvxVisualCamVideo');
+        var canvas = document.getElementById('nvxVisualCamCanvas');
+        var previewWrap = document.getElementById('nvxVisualSearchPreviewWrap');
+        var previewImg = document.getElementById('nvxVisualSearchPreviewImg');
+        if (!vid || !canvas || !vid.videoWidth) {
+            if (typeof window.notifyToast === 'function') {
+                window.notifyToast('⚠️ Camera đang khởi động, vui lòng đợi 1 giây rồi chụp lại!', 'warning');
+            }
+            return;
+        }
+        canvas.width = vid.videoWidth;
+        canvas.height = vid.videoHeight;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+        var dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+        if (previewImg) {
+            previewImg.onload = function () {
+                var domRgb = extractDominantRgbFromImageEl(previewImg);
+                runVisualImageSearchRequest({
+                    filename: 'camera_capture_' + Date.now() + '.jpg',
+                    dominant_rgb: domRgb,
+                    category_hint: (document.getElementById('nvxVisualSearchHintInput') || {}).value || ''
+                });
+            };
+            previewImg.src = dataUrl;
+        }
+        if (previewWrap) previewWrap.classList.remove('d-none');
+        stopVisualSearchCameraStream();
+        switchVisualSearchMode('drop', true);
+    }
+    window.captureVisualSearchCameraFrame = captureVisualSearchCameraFrame;
+
+    function switchVisualSearchMode(mode, skipStopReset) {
+        var dropPane = document.getElementById('nvxVisualDropPane');
+        var camPane = document.getElementById('nvxVisualCamPane');
+        var dropBtn = document.getElementById('nvxVisualDropTabBtn');
+        var camBtn = document.getElementById('nvxVisualCamTabBtn');
+        var isCam = (mode === 'camera');
+
+        if (dropPane) dropPane.classList.toggle('d-none', isCam);
+        if (camPane) camPane.classList.toggle('d-none', !isCam);
+        if (dropBtn) {
+            dropBtn.className = isCam ? 'btn btn-outline-light btn-sm fw-bold flex-fill' : 'btn btn-nvidia btn-sm fw-bold flex-fill';
+        }
+        if (camBtn) {
+            camBtn.className = isCam ? 'btn btn-nvidia btn-sm fw-bold flex-fill' : 'btn btn-outline-info btn-sm fw-bold flex-fill';
+        }
+        if (isCam) {
+            startVisualSearchCameraStream();
+        } else if (!skipStopReset) {
+            stopVisualSearchCameraStream();
+        }
+    }
+    window.switchVisualSearchMode = switchVisualSearchMode;
+
     function openVisualImageSearchModal() {
-        var existing = document.getElementById('nvxImageSearchModal');
-        if (existing) existing.remove();
+        closeVisualImageSearchModal();
 
         var modal = document.createElement('div');
         modal.id = 'nvxImageSearchModal';
         modal.style.cssText =
-            'position:fixed;inset:0;z-index:2147483610;background:rgba(9,13,22,0.82);backdrop-filter:blur(10px);' +
+            'position:fixed;inset:0;z-index:2147483645;background:rgba(9,13,22,0.82);backdrop-filter:blur(10px);' +
             'display:flex;align-items:center;justify-content:center;padding:14px;';
         modal.innerHTML =
-            '<div class="p-3 p-md-4 rounded-4 border border-success shadow-lg" style="max-width:780px;width:100%;background:#0f172a;color:#f8fafc;max-height:90vh;overflow-y:auto;">' +
+            '<div class="p-3 p-md-4 rounded-4 border border-success shadow-lg" style="max-width:790px;width:100%;background:#0f172a;color:#f8fafc;max-height:90vh;overflow-y:auto;">' +
                 '<div class="d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-25 pb-2 mb-3">' +
                     '<div>' +
-                        '<span class="badge bg-nvidia fw-bold mb-1">📷 AI VISUAL SEARCH • TÌM KIẾM BẰNG HÌNH ẢNH</span>' +
-                        '<h5 class="fw-bold m-0 text-white">Tải Ảnh / Chụp Camera / Dán Ảnh (Ctrl+V) Để Tìm Sản Phẩm</h5>' +
+                        '<span class="badge bg-nvidia fw-bold mb-1">📷 TÌM KIẾM SẢN PHẨM BẰNG HÌNH ẢNH</span>' +
+                        '<h5 class="fw-bold m-0 text-white">Kéo Thả Ảnh Hoặc Bật Camera Chụp Để Tìm Sản Phẩm</h5>' +
                     '</div>' +
-                    '<button type="button" class="btn btn-sm btn-outline-light rounded-circle fw-bold" style="width:32px;height:32px;" onclick="document.getElementById(\'nvxImageSearchModal\')?.remove()">✕</button>' +
+                    '<button type="button" class="btn btn-sm btn-outline-light rounded-circle fw-bold" style="width:32px;height:32px;" onclick="closeVisualImageSearchModal()">✕</button>' +
                 '</div>' +
-                '<div class="row g-3 mb-3 align-items-center">' +
+
+                '<div class="d-flex gap-2 mb-3">' +
+                    '<button type="button" id="nvxVisualDropTabBtn" class="btn btn-nvidia btn-sm fw-bold flex-fill" onclick="switchVisualSearchMode(\'drop\')">📂 Kéo Thả / Chọn Ảnh (Mặc định)</button>' +
+                    '<button type="button" id="nvxVisualCamTabBtn" class="btn btn-outline-info btn-sm fw-bold flex-fill" onclick="switchVisualSearchMode(\'camera\')">📸 Bật Camera Chụp Ảnh</button>' +
+                '</div>' +
+
+                '<div class="row g-3 mb-3 align-items-stretch">' +
                     '<div class="col-md-7">' +
-                        '<label for="nvxVisualSearchFileInput" class="d-block p-3 rounded-3 text-center border border-2 border-success" style="border-style:dashed !important;cursor:pointer;background:rgba(16,185,129,0.08);">' +
-                            '<div class="fs-2">📸</div>' +
-                            '<div class="fw-bold small text-nvidia">Bấm Chọn Ảnh Từ Máy / Camera Hoặc Kéo Thả Vào Đây</div>' +
-                            '<div class="small text-secondary" style="font-size:11px;">Hỗ trợ JPG, PNG, WEBP, SVG • Tự trích xuất tông màu &amp; nhận diện linh kiện</div>' +
-                            '<input type="file" id="nvxVisualSearchFileInput" accept="image/*" class="d-none">' +
-                        '</label>' +
+                        '<!-- TAB 1 (MẶC ĐỊNH): KÉO THẢ ẢNH / CHỌN TỆP / DÁN CTRL+V -->' +
+                        '<div id="nvxVisualDropPane" class="h-100">' +
+                            '<label id="nvxVisualDropZone" for="nvxVisualSearchFileInput" class="nvx-visual-dropzone d-flex flex-column align-items-center justify-content-center h-100 p-4 rounded-3 text-center border border-2 border-success" style="border-style:dashed !important;cursor:pointer;background:rgba(16,185,129,0.08);min-height:178px;">' +
+                                '<div class="fs-1 mb-1">🖼️</div>' +
+                                '<div class="fw-bold small text-nvidia mb-1">Kéo thả ảnh sản phẩm vào đây hoặc bấm để chọn từ máy</div>' +
+                                '<div class="small text-secondary" style="font-size:11.5px;">Hỗ trợ JPG, PNG, WEBP • Có thể nhấn <strong>Ctrl+V</strong> để dán ảnh chụp màn hình</div>' +
+                                '<input type="file" id="nvxVisualSearchFileInput" accept="image/*" class="d-none">' +
+                            '</label>' +
+                        '</div>' +
+
+                        '<!-- TAB 2: BẬT CAMERA CHỤP ẢNH TRỰC TIẾP -->' +
+                        '<div id="nvxVisualCamPane" class="d-none">' +
+                            '<div class="rounded-3 border border-info overflow-hidden text-center p-2" style="background:#020617;">' +
+                                '<video id="nvxVisualCamVideo" autoplay playsinline muted style="width:100%;max-height:210px;border-radius:8px;background:#090d16;object-fit:cover;"></video>' +
+                                '<canvas id="nvxVisualCamCanvas" class="d-none"></canvas>' +
+                                '<div id="nvxVisualCamError" class="alert alert-warning small py-2 mt-2 mb-1 d-none"></div>' +
+                                '<div class="d-flex flex-wrap gap-2 mt-2">' +
+                                    '<button type="button" id="nvxVisualCamCaptureBtn" class="btn btn-nvidia btn-sm fw-bold flex-fill" onclick="captureVisualSearchCameraFrame()" disabled>📸 Chụp Ảnh &amp; Tìm Ngay</button>' +
+                                    '<button type="button" id="nvxVisualCamFlipBtn" class="btn btn-outline-light btn-sm fw-bold" onclick="flipVisualSearchCamera()">🔄 Đổi Camera</button>' +
+                                    '<label class="btn btn-outline-warning btn-sm fw-bold m-0" style="cursor:pointer;">📱 Máy Ảnh Thiết Bị<input type="file" id="nvxVisualNativeCamInput" accept="image/*" capture="environment" class="d-none"></label>' +
+                                '</div>' +
+                            '</div>' +
+                        '</div>' +
                     '</div>' +
+
                     '<div class="col-md-5">' +
-                        '<label class="form-label small fw-bold text-info mb-1">Gợi ý thêm (tùy chọn):</label>' +
-                        '<input type="text" id="nvxVisualSearchHintInput" class="form-control form-control-sm bg-dark text-white border-secondary mb-2" placeholder="VD: RTX 4090, bàn phím trắng...">' +
-                        '<div class="small text-secondary mb-1 fw-bold">Hoặc thử nhanh ảnh mẫu 1 chạm:</div>' +
-                        '<div class="d-flex flex-wrap gap-1">' +
-                            '<button type="button" class="btn btn-outline-success btn-sm py-0 px-2" style="font-size:11px;" onclick="runVisualSearchSamplePreset(\'gpu\', \'Card RTX 4090 xanh đen\', [20,160,50])">🎮 GPU RTX</button>' +
-                            '<button type="button" class="btn btn-outline-info btn-sm py-0 px-2" style="font-size:11px;" onclick="runVisualSearchSamplePreset(\'keyboard\', \'Bàn phím cơ trắng\', [240,244,248])">⌨️ Phím Cơ</button>' +
-                            '<button type="button" class="btn btn-outline-warning btn-sm py-0 px-2" style="font-size:11px;" onclick="runVisualSearchSamplePreset(\'headphones\', \'Tai nghe chống ồn hồng tím\', [236,72,153])">🎧 Tai Nghe</button>' +
-                            '<button type="button" class="btn btn-outline-light btn-sm py-0 px-2" style="font-size:11px;" onclick="runVisualSearchSamplePreset(\'cpu\', \'Vi xử lý Core Ryzen\', [37,99,235])">⚡ CPU Chip</button>' +
+                        '<div class="p-3 rounded-3 border border-secondary border-opacity-25 h-100 d-flex flex-column justify-content-between" style="background:rgba(15,23,42,0.75);">' +
+                            '<div>' +
+                                '<label class="form-label small fw-bold text-info mb-1">Gợi ý thêm từ khóa (tùy chọn):</label>' +
+                                '<input type="text" id="nvxVisualSearchHintInput" class="form-control form-control-sm bg-dark text-white border-secondary mb-3" placeholder="VD: RTX 4090, bàn phím trắng...">' +
+                            '</div>' +
+                            '<div>' +
+                                '<div class="small text-secondary mb-2 fw-bold">Hoặc thử nhanh gợi ý 1 chạm:</div>' +
+                                '<div class="d-flex flex-wrap gap-1">' +
+                                    '<button type="button" class="btn btn-outline-success btn-sm py-1 px-2" style="font-size:11px;" onclick="runVisualSearchSamplePreset(\'gpu\', \'Card RTX 4090 xanh đen\', [20,160,50])">🎮 Card RTX</button>' +
+                                    '<button type="button" class="btn btn-outline-info btn-sm py-1 px-2" style="font-size:11px;" onclick="runVisualSearchSamplePreset(\'keyboard\', \'Bàn phím cơ trắng\', [240,244,248])">⌨️ Phím Cơ</button>' +
+                                    '<button type="button" class="btn btn-outline-warning btn-sm py-1 px-2" style="font-size:11px;" onclick="runVisualSearchSamplePreset(\'headphones\', \'Tai nghe chống ồn hồng tím\', [236,72,153])">🎧 Tai Nghe</button>' +
+                                    '<button type="button" class="btn btn-outline-light btn-sm py-1 px-2" style="font-size:11px;" onclick="runVisualSearchSamplePreset(\'cpu\', \'Vi xử lý Core Ryzen\', [37,99,235])">⚡ Vi Xử Lý</button>' +
+                                '</div>' +
+                            '</div>' +
                         '</div>' +
                     '</div>' +
                 '</div>' +
+
                 '<div id="nvxVisualSearchPreviewWrap" class="d-none mb-3 text-center p-2 rounded-3" style="background:rgba(2,6,23,0.7);">' +
-                    '<img id="nvxVisualSearchPreviewImg" alt="Preview" style="max-height:110px;max-width:100%;object-fit:contain;border-radius:8px;">' +
+                    '<img id="nvxVisualSearchPreviewImg" alt="Ảnh đã chọn" style="max-height:115px;max-width:100%;object-fit:contain;border-radius:8px;">' +
                 '</div>' +
-                '<div id="nvxVisualSearchStatus" class="small mb-2">Chọn ảnh sản phẩm hoặc bấm 1 mẫu bên trên để bắt đầu tìm kiếm tức thì.</div>' +
+                '<div id="nvxVisualSearchStatus" class="small mb-2 text-light opacity-75">Kéo thả ảnh vào khung trên hoặc chuyển sang tab Bật Camera để tìm sản phẩm tương đồng ngay.</div>' +
                 '<div id="nvxVisualSearchResultsGrid" class="row g-2"></div>' +
             '</div>';
 
         document.body.appendChild(modal);
+
         var fInp = document.getElementById('nvxVisualSearchFileInput');
         if (fInp) {
             fInp.addEventListener('change', function (ev) {
@@ -459,8 +632,67 @@
                 }
             });
         }
+        var natCam = document.getElementById('nvxVisualNativeCamInput');
+        if (natCam) {
+            natCam.addEventListener('change', function (ev) {
+                if (ev.target.files && ev.target.files[0]) {
+                    stopVisualSearchCameraStream();
+                    switchVisualSearchMode('drop', true);
+                    handleVisualSearchFileObject(ev.target.files[0]);
+                }
+            });
+        }
+
+        // Gắn sự kiện Kéo & Thả (Drag & Drop) thật cho vùng mặc định
+        var dropZone = document.getElementById('nvxVisualDropZone');
+        if (dropZone) {
+            ['dragenter', 'dragover'].forEach(function (evtName) {
+                dropZone.addEventListener(evtName, function (ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    dropZone.classList.add('is-dragover');
+                });
+            });
+            ['dragleave', 'drop'].forEach(function (evtName) {
+                dropZone.addEventListener(evtName, function (ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    dropZone.classList.remove('is-dragover');
+                });
+            });
+            dropZone.addEventListener('drop', function (ev) {
+                var files = ev.dataTransfer && ev.dataTransfer.files;
+                if (files && files[0]) {
+                    handleVisualSearchFileObject(files[0]);
+                }
+            });
+        }
+
+        // Hỗ trợ dán ảnh trực tiếp bằng Ctrl+V khi hộp thoại đang mở
+        __nvxVisualModalPasteHandler = function (ev) {
+            if (!document.getElementById('nvxImageSearchModal')) return;
+            var items = (ev.clipboardData || {}).items;
+            if (!items) return;
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].type && items[i].type.indexOf('image') === 0) {
+                    var blob = items[i].getAsFile();
+                    if (blob) {
+                        ev.preventDefault();
+                        handleVisualSearchFileObject(blob);
+                        break;
+                    }
+                }
+            }
+        };
+        document.addEventListener('paste', __nvxVisualModalPasteHandler);
+
+        __nvxVisualModalKeyHandler = function (ev) {
+            if (ev.key === 'Escape') closeVisualImageSearchModal();
+        };
+        document.addEventListener('keydown', __nvxVisualModalKeyHandler);
+
         modal.addEventListener('click', function (ev) {
-            if (ev.target === modal) modal.remove();
+            if (ev.target === modal) closeVisualImageSearchModal();
         });
     }
     window.openVisualImageSearchModal = openVisualImageSearchModal;

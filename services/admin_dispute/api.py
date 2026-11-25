@@ -233,8 +233,9 @@ def ensure_admin_dispute_tables():
     for d_col in [
         "case_code TEXT DEFAULT ''",
         "buyer_id INTEGER DEFAULT 1",
+        "buyer_name TEXT DEFAULT 'Khách hàng'",
         "seller_id INTEGER DEFAULT 1",
-        "seller_name TEXT DEFAULT 'ASUS ROG Official Mall'",
+        "seller_name TEXT DEFAULT 'Gian hàng đối tác'",
         "description TEXT DEFAULT ''",
         "seller_response TEXT DEFAULT 'Shop đã bàn giao kiện hàng nguyên niêm phong đúng hạn.'",
         "buyer_evidence TEXT DEFAULT 'Video mở hộp kiện hàng NVX & ảnh chụp tem Serial thực tế.'",

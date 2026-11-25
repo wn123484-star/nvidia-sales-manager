@@ -144,7 +144,13 @@ async function loadHomeVouchersStrip() {
 
 async function claimHomeStarterVoucher(code) {
     const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
-    const uid = user && user.id ? user.id : 13;
+    if (!user || !user.id) {
+        if (typeof openQuickAuthModal === 'function') {
+            openQuickAuthModal('lưu mã giảm giá vào ví tài khoản');
+        }
+        return;
+    }
+    const uid = user.id;
     try {
         const res = await fetch('/api/vouchers/claim', {
             method: 'POST',
@@ -386,7 +392,7 @@ async function loadProducts() {
     const flashOnly = document.getElementById('homeFilterFlashSale')?.checked ? '1' : '';
 
     const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
-    const uid = user && user.id ? user.id : 13;
+    const uid = user && user.id ? user.id : 0;
     const viewed = typeof getViewedProductIds === 'function' ? getViewedProductIds().join(',') : '';
 
     const qs = new URLSearchParams();
@@ -395,7 +401,7 @@ async function loadProducts() {
     if (tier) qs.set('shop_tier', tier);
     if (sortBy) qs.set('sort_by', sortBy);
     if (flashOnly) qs.set('flash_sale', '1');
-    qs.set('user_id', String(uid));
+    if (uid > 0) qs.set('user_id', String(uid));
     if (viewed) qs.set('viewed_ids', viewed);
 
     try {

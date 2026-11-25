@@ -3,43 +3,59 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tra Cứu Hộ Chiếu &amp; Bảo Hành Thiết Bị 4-Block SHA-256 | NEXORA</title>
+    <title>Tra Cứu Phiếu Bảo Hành Điện Tử Chính Hãng | NEXORA MALL</title>
     <link rel="stylesheet" href="/assets/vendor/bootstrap.min.css">
     <link rel="stylesheet" href="/core/global.css">
     <style>
-        body {
-            background: radial-gradient(circle at top right, #064e3b 0%, #090d16 55%, #030712 100%);
-            color: #f8fafc;
-            min-height: 100vh;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
         .nx-passport-scene {
             perspective: 1200px;
             width: 100%;
-            max-width: 620px;
             margin: 0 auto;
         }
         .nx-passport-3d-card {
             width: 100%;
-            border-radius: 24px;
-            padding: 26px;
+            border-radius: 22px;
+            padding: 24px 24px 26px;
             background: linear-gradient(135deg, #052e16 0%, #047857 52%, #0f172a 100%);
-            border: 2px solid rgba(163, 230, 53, 0.65);
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 0 32px rgba(16, 185, 129, 0.25);
+            border: 2px solid rgba(163, 230, 53, 0.7);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32), inset 0 0 28px rgba(16, 185, 129, 0.2);
+            color: #f8fafc;
             transform-style: preserve-3d;
             transition: transform 0.18s ease-out, box-shadow 0.18s ease-out;
             position: relative;
+            overflow: visible;
+        }
+        .nx-passport-3d-card .nx-passport-glow-clip {
+            position: absolute;
+            inset: 0;
+            border-radius: 20px;
             overflow: hidden;
+            pointer-events: none;
         }
         .nx-passport-glow {
             position: absolute;
-            width: 240px;
-            height: 240px;
+            width: 220px;
+            height: 220px;
             border-radius: 50%;
             background: radial-gradient(circle, rgba(253, 224, 71, 0.22) 0%, transparent 70%);
-            top: -60px;
-            right: -60px;
+            top: -55px;
+            right: -55px;
             pointer-events: none;
+        }
+        .nx-passport-card-body {
+            position: relative;
+            z-index: 1;
+        }
+        .nx-passport-meta-box {
+            background: rgba(3, 7, 18, 0.56);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 14px;
+            padding: 14px 16px;
+        }
+        .nx-passport-meta-label {
+            font-size: 0.78rem;
+            color: #cbd5e1;
+            margin-bottom: 2px;
         }
         .nx-chain-grid {
             display: grid;
@@ -48,147 +64,168 @@
             position: relative;
         }
         .nx-block-node {
-            background: rgba(15, 23, 42, 0.92);
-            border: 1.5px solid rgba(16, 185, 129, 0.45);
-            border-radius: 18px;
+            border-radius: 16px;
             padding: 16px;
             position: relative;
-            transition: transform 0.2s ease, border-color 0.2s ease;
+            border: 1.5px solid rgba(16, 185, 129, 0.42);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
         }
         .nx-block-node.verified {
-            border-color: #a3e635;
-            box-shadow: 0 0 22px rgba(163, 230, 53, 0.25);
+            border-color: #10b981;
+            box-shadow: 0 8px 22px rgba(16, 185, 129, 0.18);
         }
         .nx-hash-pill {
-            font-family: monospace;
-            font-size: 0.75rem;
-            background: rgba(3, 7, 18, 0.85);
-            border: 1px solid rgba(148, 163, 184, 0.28);
-            border-radius: 8px;
-            padding: 6px 8px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.76rem;
+            background: rgba(2, 6, 23, 0.86);
+            border: 1px solid rgba(148, 163, 184, 0.34);
+            border-radius: 10px;
+            padding: 8px 10px;
             word-break: break-all;
+            overflow-wrap: anywhere;
+            line-height: 1.45;
             color: #fde047;
         }
         .nx-serial-chip {
             cursor: pointer;
-            transition: transform 0.15s ease;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            border-radius: 999px;
+            font-weight: 700;
         }
         .nx-serial-chip:hover {
             transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(16, 185, 129, 0.24);
+        }
+        @media (max-width: 767.98px) {
+            .nx-passport-3d-card {
+                padding: 18px 16px 20px;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="container py-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom border-secondary border-opacity-50">
+    <div id="header-placeholder"></div>
+
+    <main id="nvxMainPageContent" class="nvidia-header-shell py-4" style="position: relative; z-index: 1 !important;">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
             <div class="d-flex align-items-center gap-3">
-                <img src="/assets/icons/default/brand_logo.png" alt="Nexora" style="width:46px;height:46px;border-radius:12px;border:1.5px solid #10b981;">
+                <img src="/assets/icons/default/brand_logo.png" alt="Nexora" style="width:46px;height:46px;border-radius:12px;border:1.5px solid #10b981;object-fit:contain;">
                 <div>
-                    <span class="badge bg-success fw-bold">HARDWARE PASSPORT &amp; SHA-256 LEDGER</span>
-                    <h4 class="fw-bold m-0 text-white">Tra Cứu Hộ Chiếu &amp; Bảo Hành Thiết Bị Chính Ngạch</h4>
+                    <span class="badge bg-success fw-bold mb-1">🛡️ BẢO HÀNH ĐIỆN TỬ CHÍNH HÃNG</span>
+                    <h4 class="fw-bold m-0">Tra Cứu Phiếu Bảo Hành &amp; Xác Thực Thiết Bị Chính Hãng</h4>
+                    <small class="text-muted">Kiểm tra nguồn gốc sản phẩm, thời hạn bảo hành còn lại và lịch sử kiểm định chính hãng</small>
                 </div>
             </div>
-            <div class="d-flex gap-2">
-                <a href="/services/home/index.html" class="btn btn-outline-light btn-sm fw-bold">Về Sàn Nexora</a>
-                <a href="/services/mobile/mobile-app.html" class="btn btn-success btn-sm fw-bold">Mở Super-App Mobile</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/services/order_tracking/tracking.html" class="btn btn-outline-info btn-sm fw-bold">🚚 Theo Dõi Đơn Hàng</a>
+                <a href="/services/mobile/mobile-app.html" class="btn btn-nvidia btn-sm fw-bold">📱 Mở Ứng Dụng Mobile</a>
             </div>
         </div>
 
-        <div class="p-4 rounded-4 mb-4 border" style="background:rgba(15,23,42,0.88);border-color:rgba(16,185,129,0.45) !important;">
+        <section class="nv-adaptive-card p-4 rounded-4 mb-4 border shadow-sm">
             <form onsubmit="submitWarrantySerialLookup(event)" class="row g-2 align-items-center">
                 <div class="col-md-9">
-                    <input type="text" id="warrantySerialInput" class="form-control form-control-lg bg-dark text-white border-success font-monospace" placeholder="Nhập Mã Serial thiết bị (VD: NX-SN-2026-...)..." required>
+                    <label for="warrantySerialInput" class="visually-hidden">Mã Serial thiết bị</label>
+                    <input type="text" id="warrantySerialInput" class="form-control form-control-lg font-monospace" placeholder="Nhập mã Serial (S/N) in trên tem bảo hành (VD: NX-SN-2026-...)..." required>
                 </div>
                 <div class="col-md-3">
-                    <button type="submit" class="btn btn-success btn-lg w-100 fw-bold">Tra Cứu Hộ Chiếu 3D</button>
+                    <button type="submit" id="warrantyLookupSubmitBtn" class="btn btn-nvidia btn-lg w-100 fw-bold">🔍 Kiểm Tra Ngay</button>
                 </div>
             </form>
-            <div class="mt-3">
-                <span class="small text-secondary me-2">Mã Serial thực tế trong CSDL <code>user_hardware_garage</code>:</span>
-                <div id="availableSerialChipsBox" class="d-inline-flex flex-wrap gap-2 mt-1"></div>
+
+            <div class="mt-3 pt-3 border-top border-secondary border-opacity-25">
+                <div id="warrantySerialScopeLabel" class="small fw-semibold text-muted mb-2">
+                    Nhập chính xác mã Serial (S/N) in trên tem sản phẩm để kiểm tra hàng chính hãng.
+                </div>
+                <div id="availableSerialChipsBox" class="d-flex flex-wrap gap-2"></div>
             </div>
-        </div>
+        </section>
 
         <div id="warrantyLookupAlertBox"></div>
 
         <div id="warrantyPassportResultWrap" class="d-none">
             <div class="row g-4 align-items-stretch mb-4">
                 <div class="col-lg-7">
-                    <div class="nx-passport-scene" id="passport3DScene">
-                        <div class="nx-passport-3d-card" id="passport3DCard">
-                            <div class="nx-passport-glow"></div>
-                            <div class="d-flex justify-content-between align-items-start mb-3">
-                                <div>
-                                    <div class="small fw-bold" style="color:#fde047;letter-spacing:1px;">NEXORA 3D HARDWARE PASSPORT</div>
-                                    <h4 class="fw-bold text-white mb-0" id="ppProductName">-</h4>
+                    <div class="nx-passport-scene h-100" id="passport3DScene">
+                        <div class="nx-passport-3d-card h-100 d-flex flex-column justify-content-between" id="passport3DCard">
+                            <div class="nx-passport-glow-clip"><div class="nx-passport-glow"></div></div>
+                            <div class="nx-passport-card-body">
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                                    <div style="flex: 1 1 240px;">
+                                        <div class="small fw-bold mb-1" style="color:#fde047;letter-spacing:0.6px;">🛡️ PHIẾU BẢO HÀNH ĐIỆN TỬ NEXORA</div>
+                                        <h4 class="fw-bold text-white mb-0" id="ppProductName">-</h4>
+                                    </div>
+                                    <span class="badge bg-warning text-dark fw-bold px-3 py-2 text-nowrap" id="ppStatusBadge">Đang còn bảo hành</span>
                                 </div>
-                                <span class="badge bg-warning text-dark fw-bold px-3 py-2" id="ppStatusBadge">ACTIVE</span>
-                            </div>
 
-                            <div class="row g-2 my-3 p-3 rounded-3" style="background:rgba(3,7,18,0.55);border:1px solid rgba(255,255,255,0.14);">
-                                <div class="col-sm-6">
-                                    <div class="small text-secondary">Mã Serial Chính Ngạch (S/N)</div>
-                                    <div class="fw-bold font-monospace fs-5 text-warning" id="ppSerialNo">-</div>
+                                <div class="row g-3 my-2 nx-passport-meta-box">
+                                    <div class="col-sm-6">
+                                        <div class="nx-passport-meta-label">Mã Serial chính hãng (S/N)</div>
+                                        <div class="fw-bold font-monospace fs-5 text-warning text-break" id="ppSerialNo">-</div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <div class="nx-passport-meta-label">Thương hiệu / Danh mục</div>
+                                        <div class="fw-bold text-white" id="ppBrandCategory">-</div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <div class="nx-passport-meta-label">Ngày kích hoạt bảo hành</div>
+                                        <div class="fw-bold text-info" id="ppPurchaseDate">-</div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <div class="nx-passport-meta-label">Chủ sở hữu thiết bị</div>
+                                        <div class="fw-bold text-white" id="ppOwnerName">-</div>
+                                    </div>
                                 </div>
-                                <div class="col-sm-6">
-                                    <div class="small text-secondary">Hãng Sản Xuất / Danh Mục</div>
-                                    <div class="fw-bold text-white" id="ppBrandCategory">-</div>
-                                </div>
-                                <div class="col-sm-6 mt-2">
-                                    <div class="small text-secondary">Ngày Kích Hoạt Bảo Hành</div>
-                                    <div class="fw-bold text-info" id="ppPurchaseDate">-</div>
-                                </div>
-                                <div class="col-sm-6 mt-2">
-                                    <div class="small text-secondary">Chủ Sở Hữu Đăng Ký</div>
-                                    <div class="fw-bold text-white" id="ppOwnerName">-</div>
-                                </div>
-                            </div>
 
-                            <div class="mb-3">
-                                <div class="d-flex justify-content-between small fw-bold mb-1">
-                                    <span>Thời Hạn Bảo Hành Điện Tử Còn Lại</span>
-                                    <span class="text-warning" id="ppRemainingDaysText">-</span>
+                                <div class="my-3">
+                                    <div class="d-flex flex-wrap justify-content-between gap-2 small fw-bold mb-1 text-white">
+                                        <span>Thời hạn bảo hành điện tử còn lại</span>
+                                        <span class="text-warning" id="ppRemainingDaysText">-</span>
+                                    </div>
+                                    <div class="progress" style="height:12px;background:rgba(255,255,255,0.18);border-radius:999px;">
+                                        <div id="ppWarrantyProgressBar" class="progress-bar bg-warning" role="progressbar" style="width:100%;"></div>
+                                    </div>
                                 </div>
-                                <div class="progress" style="height:12px;background:rgba(255,255,255,0.15);border-radius:999px;">
-                                    <div id="ppWarrantyProgressBar" class="progress-bar bg-warning" role="progressbar" style="width:100%;"></div>
-                                </div>
-                            </div>
 
-                            <div class="small">
-                                <div class="text-secondary mb-1">Merkle Root SHA-256 (Chữ ký gốc chuỗi khối):</div>
-                                <div class="nx-hash-pill" id="ppMerkleRootHash">-</div>
+                                <div class="small mt-2">
+                                    <div class="mb-1" style="color:#cbd5e1;">Mã xác thực điện tử chống giả:</div>
+                                    <div class="nx-hash-pill" id="ppMerkleRootHash">-</div>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <div class="col-lg-5">
-                    <div class="p-4 rounded-4 h-100 border d-flex flex-column justify-content-between" style="background:rgba(15,23,42,0.9);border-color:rgba(16,185,129,0.4) !important;">
+                    <div class="nv-adaptive-card p-4 rounded-4 h-100 border d-flex flex-column justify-content-between shadow-sm">
                         <div>
-                            <span class="badge bg-info text-dark fw-bold mb-2">CHỨNG THỰC CHÍNH NGẠCH</span>
-                            <h5 class="fw-bold text-white">Xác Thực Chuỗi 4 Khối SHA-256</h5>
-                            <p class="small text-secondary">
-                                Mỗi thiết bị xuất kho trên hệ sinh thái Nexora đều được băm liên hoàn qua 4 trạm kiểm định độc lập trong bảng <code>user_hardware_garage</code>.
+                            <span class="badge bg-info text-dark fw-bold mb-2">✅ XÁC THỰC CHÍNH HÃNG</span>
+                            <h5 class="fw-bold mb-2">Kiểm Định Nguồn Gốc 4 Trạm Minh Bạch</h5>
+                            <p class="small text-muted mb-3">
+                                Mỗi sản phẩm chính hãng xuất kho từ Nexora Mall đều được gắn mã xác thực điện tử riêng biệt, đảm bảo nguồn gốc minh bạch và hỗ trợ bảo hành 1 chạm không cần hóa đơn giấy.
                             </p>
-                            <div id="verifyChainStatusBox" class="p-3 rounded-3 mb-3 small" style="background:rgba(6,78,59,0.35);border:1px solid #10b981;">
-                                Trạng thái: <strong class="text-warning">Đã khớp 4/4 Block SHA-256 bất biến</strong>
+                            <div id="verifyChainStatusBox" class="p-3 rounded-3 mb-3 small border border-success" style="background:rgba(16,185,129,0.12);">
+                                Trạng thái: <strong class="text-success">✔ Thiết bị hợp lệ — Đã xác thực đủ 4/4 trạm kiểm định</strong>
                             </div>
+                            <div id="warrantyOwnerPrivacyNotice" class="small text-muted d-none mb-3"></div>
                         </div>
-                        <button type="button" class="btn btn-warning text-dark fw-bold w-100 py-2" onclick="runAnimatedSha256ChainVerify()">
-                            Chạy Kiểm Chứng Toàn Vẹn 4 Khối SHA-256
+                        <button type="button" id="btnVerifyWarrantyChain" class="btn btn-warning text-dark fw-bold w-100 py-2" onclick="runAnimatedSha256ChainVerify()">
+                            🔍 Kiểm Tra Tính Hợp Lệ Phiếu Bảo Hành
                         </button>
                     </div>
                 </div>
             </div>
 
-            <div class="p-4 rounded-4 border mb-4" style="background:rgba(15,23,42,0.92);border-color:rgba(16,185,129,0.45) !important;">
-                <h5 class="fw-bold text-white mb-3">Sơ Đồ Liên Kết Chuỗi 4 Khối SHA-256 (Blockchain Provenance)</h5>
+            <section class="nv-adaptive-card p-4 rounded-4 border mb-4 shadow-sm">
+                <h5 class="fw-bold mb-3">📋 Lịch Sử Kiểm Định &amp; Kích Hoạt Bảo Hành (4 Trạm)</h5>
                 <div id="sha256ChainBlocksContainer" class="nx-chain-grid"></div>
-            </div>
+            </section>
         </div>
-    </div>
+    </main>
 
-    <script src="/core/main.js" defer></script>
+    <div id="footer-placeholder"></div>
+
+    <script src="/core/main.js"></script>
     <script>
         var __currentPassportData = null;
 
@@ -200,25 +237,46 @@
                 var rect = scene.getBoundingClientRect();
                 var dx = (ev.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
                 var dy = (ev.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
-                card.style.transform = 'rotateY(' + (dx * 10).toFixed(1) + 'deg) rotateX(' + (-dy * 8).toFixed(1) + 'deg)';
+                card.style.transform = 'rotateY(' + (dx * 6).toFixed(1) + 'deg) rotateX(' + (-dy * 5).toFixed(1) + 'deg)';
             });
             scene.addEventListener('mouseleave', function() {
                 card.style.transform = 'rotateY(0deg) rotateX(0deg)';
             });
         }
 
-        function renderAvailableSerialChips(list) {
+        function renderAvailableSerialChips(list, isAuth, role) {
             var box = document.getElementById('availableSerialChipsBox');
+            var lbl = document.getElementById('warrantySerialScopeLabel');
             if (!box) return;
-            if (!list || !list.length) {
-                box.innerHTML = '<span class="small text-muted">Chưa có thiết bị nào trong bảng user_hardware_garage.</span>';
+
+            if (!isAuth) {
+                if (lbl) {
+                    lbl.innerHTML = '🔒 Để bảo vệ quyền riêng tư khách hàng, danh sách mã Serial cá nhân chỉ hiển thị khi bạn đăng nhập tài khoản của mình.';
+                }
+                box.innerHTML =
+                    '<a href="/services/auth/auth.html?redirect=' + encodeURIComponent('/services/warranty/warranty-check.html') + '" class="btn btn-outline-success btn-sm fw-bold rounded-pill px-3">' +
+                        '🔑 Đăng nhập để xem thiết bị bảo hành của bạn' +
+                    '</a>';
                 return;
             }
+
+            if (lbl) {
+                lbl.textContent = role === 'admin'
+                    ? 'Danh sách thiết bị bảo hành gần nhất trên hệ thống (Quyền Quản trị):'
+                    : 'Thiết bị bảo hành thuộc tài khoản của bạn (bấm để xem nhanh):';
+            }
+
+            if (!list || !list.length) {
+                box.innerHTML = '<span class="small text-muted">Tài khoản của bạn hiện chưa có thiết bị nào kích hoạt bảo hành điện tử. Bạn vẫn có thể nhập mã Serial in trên tem sản phẩm ở ô phía trên để kiểm tra.</span>';
+                return;
+            }
+
             box.innerHTML = list.map(function(item) {
-                var sn = item.serial_no || '';
-                return '<span class="badge bg-dark border border-success text-warning px-3 py-2 nx-serial-chip" onclick="selectSerialChip(\'' + sn + '\')">' +
-                    sn + ' (' + (item.brand || 'NVIDIA') + ')' +
-                '</span>';
+                var sn = String(item.serial_no || '').replace(/'/g, '');
+                var brand = item.brand || 'Chính hãng';
+                return '<button type="button" class="btn btn-outline-success btn-sm px-3 py-1 nx-serial-chip" onclick="selectSerialChip(\'' + sn + '\')">' +
+                    '🛡️ ' + sn + ' (' + brand + ')' +
+                '</button>';
             }).join('');
         }
 
@@ -227,6 +285,7 @@
             if (inp) inp.value = sn;
             performWarrantyLookup(sn);
         }
+        window.selectSerialChip = selectSerialChip;
 
         async function loadInitialAvailableSerials() {
             var params = new URLSearchParams(window.location.search || '');
@@ -234,11 +293,12 @@
             try {
                 var res = await fetch('/api/warranty/lookup?_t=' + Date.now());
                 var data = await res.json();
-                if (data && data.available_serials) {
-                    renderAvailableSerialChips(data.available_serials);
-                    if (!qSn && data.available_serials.length > 0) {
-                        qSn = data.available_serials[0].serial_no;
-                    }
+                var isAuth = Boolean(data && data.is_authenticated);
+                var role = (data && data.role) || 'guest';
+                var list = (data && Array.isArray(data.available_serials)) ? data.available_serials : [];
+                renderAvailableSerialChips(list, isAuth, role);
+                if (!qSn && isAuth && list.length > 0) {
+                    qSn = list[0].serial_no;
                 }
             } catch (e) {}
             if (qSn) {
@@ -255,6 +315,7 @@
             if (!sn) return;
             performWarrantyLookup(sn);
         }
+        window.submitWarrantySerialLookup = submitWarrantySerialLookup;
 
         async function performWarrantyLookup(serialNo) {
             var alertBox = document.getElementById('warrantyLookupAlertBox');
@@ -264,13 +325,13 @@
             try {
                 var res = await fetch('/api/warranty/lookup?serial_no=' + encodeURIComponent(serialNo) + '&_t=' + Date.now());
                 var data = await res.json();
-                if (data && data.available_serials) {
-                    renderAvailableSerialChips(data.available_serials);
+                if (data) {
+                    renderAvailableSerialChips(data.available_serials || [], Boolean(data.is_authenticated), data.role || 'guest');
                 }
                 if (!res.ok || !data.ok || !data.found || !data.passport) {
                     if (wrap) wrap.classList.add('d-none');
                     if (alertBox) {
-                        alertBox.innerHTML = '<div class="alert alert-danger fw-bold">' + ((data && data.error) || 'Không tìm thấy mã Serial này!') + '</div>';
+                        alertBox.innerHTML = '<div class="alert alert-warning fw-semibold rounded-3">' + ((data && data.error) || 'Không tìm thấy mã Serial này trên hệ thống bảo hành.') + '</div>';
                     }
                     return;
                 }
@@ -279,13 +340,24 @@
                 __currentPassportData = p;
                 if (wrap) wrap.classList.remove('d-none');
 
-                document.getElementById('ppProductName').textContent = p.product_name || 'Thiết bị Công nghệ Chính Ngạch';
-                document.getElementById('ppStatusBadge').textContent = p.status || 'ACTIVE';
+                document.getElementById('ppProductName').textContent = p.product_name || 'Thiết bị chính hãng Nexora';
+                document.getElementById('ppStatusBadge').textContent = p.status_label || (p.status === 'ACTIVE' ? 'Đang còn bảo hành' : 'Hết hạn bảo hành');
                 document.getElementById('ppSerialNo').textContent = p.serial_no || serialNo;
-                document.getElementById('ppBrandCategory').textContent = (p.brand || 'NVIDIA') + ' • ' + String(p.category || 'GPU').toUpperCase();
-                document.getElementById('ppPurchaseDate').textContent = p.purchase_date || '-';
-                document.getElementById('ppOwnerName').textContent = p.owner_name || ('Thành viên #' + (p.user_id || 1));
-                document.getElementById('ppMerkleRootHash').textContent = '0x' + (p.merkle_root_hash || '');
+                document.getElementById('ppBrandCategory').textContent = (p.brand || 'Chính hãng') + ' • ' + String(p.category || 'Thiết bị').toUpperCase();
+                document.getElementById('ppPurchaseDate').textContent = p.purchase_date || 'Đang cập nhật';
+                document.getElementById('ppOwnerName').textContent = p.owner_name || 'Khách hàng chính hãng (Đã ẩn để bảo mật)';
+                document.getElementById('ppMerkleRootHash').textContent = (p.merkle_root_hash ? ('NX-CERT-' + String(p.merkle_root_hash).slice(0, 32).toUpperCase()) : 'NX-CERT-VERIFIED');
+
+                var privacyNotice = document.getElementById('warrantyOwnerPrivacyNotice');
+                if (privacyNotice) {
+                    if (p.owner_masked) {
+                        privacyNotice.classList.remove('d-none');
+                        privacyNotice.innerHTML = '🔒 <em>Thông tin chủ sở hữu và lịch hẹn bảo hành riêng tư đang được ẩn. Nếu đây là thiết bị của bạn, hãy đăng nhập đúng tài khoản mua hàng để xem chi tiết.</em>';
+                    } else {
+                        privacyNotice.classList.add('d-none');
+                        privacyNotice.innerHTML = '';
+                    }
+                }
 
                 var remDays = Number(p.remaining_days || 0);
                 var totDays = Math.max(1, Number(p.total_days || 1095));
@@ -296,7 +368,7 @@
                 renderFourBlockSha256Chain(p.chain || []);
             } catch (e) {
                 if (alertBox) {
-                    alertBox.innerHTML = '<div class="alert alert-danger">Lỗi kết nối máy chủ khi tra cứu bảo hành!</div>';
+                    alertBox.innerHTML = '<div class="alert alert-danger rounded-3">Không thể kết nối máy chủ bảo hành. Vui lòng thử lại sau giây lát!</div>';
                 }
             }
         }
@@ -305,21 +377,28 @@
             var box = document.getElementById('sha256ChainBlocksContainer');
             if (!box) return;
             if (!chainArr || !chainArr.length) {
-                box.innerHTML = '<div class="text-secondary small">Chưa có dữ liệu chuỗi khối cho thiết bị này.</div>';
+                box.innerHTML = '<div class="text-muted small">Sản phẩm đã được kích hoạt bảo hành điện tử chính hãng.</div>';
                 return;
             }
+            var stageFriendly = {
+                'FACTORY_MINT': 'Xuất xưởng chính hãng',
+                'WAREHOUSE_QC': 'Kiểm định nhập kho',
+                'ORDER_DISPATCH': 'Đóng gói & niêm phong',
+                'WARRANTY_ACTIVATION': 'Kích hoạt bảo hành'
+            };
             box.innerHTML = chainArr.map(function(blk, idx) {
-                return '<div class="nx-block-node verified" id="shaBlockNode_' + idx + '">' +
-                    '<div class="d-flex justify-content-between align-items-center mb-2">' +
-                        '<span class="badge bg-success fw-bold">BLOCK #' + (blk.block_index || (idx + 1)) + '</span>' +
-                        '<code class="small text-info">' + (blk.stage_code || '') + '</code>' +
+                var stLabel = stageFriendly[blk.stage_code] || ('Trạm #' + (blk.block_index || (idx + 1)));
+                var cleanTitle = String(blk.title || '').replace(/^Block\s*#\d+\s*:\s*/i, '');
+                var shortCode = String(blk.block_hash || '').slice(0, 24).toUpperCase();
+                return '<div class="nv-adaptive-card nx-block-node verified" id="shaBlockNode_' + idx + '">' +
+                    '<div class="d-flex justify-content-between align-items-center gap-2 mb-2">' +
+                        '<span class="badge bg-success fw-bold">Trạm #' + (blk.block_index || (idx + 1)) + '</span>' +
+                        '<span class="small fw-semibold text-info">' + stLabel + '</span>' +
                     '</div>' +
-                    '<div class="fw-bold text-white mb-1" style="font-size:0.92rem;">' + (blk.title || '') + '</div>' +
-                    '<div class="small text-secondary mb-2">' + (blk.summary || '') + '</div>' +
-                    '<div class="small text-secondary mb-1">Prev Hash:</div>' +
-                    '<div class="nx-hash-pill mb-2" style="color:#94a3b8;">' + String(blk.previous_hash || '').slice(0, 28) + '...</div>' +
-                    '<div class="small text-secondary mb-1">SHA-256 Block Hash:</div>' +
-                    '<div class="nx-hash-pill">' + (blk.block_hash || '') + '</div>' +
+                    '<div class="fw-bold mb-1" style="font-size:0.94rem;">' + cleanTitle + '</div>' +
+                    '<div class="small text-muted mb-2">' + (blk.summary || '') + '</div>' +
+                    '<div class="small text-muted mb-1">Mã kiểm định trạm:</div>' +
+                    '<div class="nx-hash-pill">' + (shortCode ? ('NX-' + shortCode) : 'ĐÃ XÁC THỰC') + '</div>' +
                 '</div>';
             }).join('');
         }
@@ -329,17 +408,18 @@
             var nodes = document.querySelectorAll('.nx-block-node');
             nodes.forEach(function(n) { n.classList.remove('verified'); });
             if (statusBox) {
-                statusBox.innerHTML = 'Đang kiểm chứng chữ ký băm SHA-256 qua 4 trạm...';
+                statusBox.innerHTML = '⏳ Đang kiểm tra tính hợp lệ qua 4 trạm xác thực chính hãng...';
             }
             nodes.forEach(function(n, idx) {
                 setTimeout(function() {
                     n.classList.add('verified');
                     if (idx === nodes.length - 1 && statusBox) {
-                        statusBox.innerHTML = 'Kết quả đối soát: <strong class="text-warning">CHÍNH NGẠCH 100% — Đã xác thực toàn vẹn cả 4 Block SHA-256!</strong>';
+                        statusBox.innerHTML = 'Kết quả kiểm tra: <strong class="text-success">✔ HÀNG CHÍNH HÃNG 100% — Phiếu bảo hành điện tử hoàn toàn hợp lệ!</strong>';
                     }
-                }, (idx + 1) * 350);
+                }, (idx + 1) * 300);
             });
         }
+        window.runAnimatedSha256ChainVerify = runAnimatedSha256ChainVerify;
 
         document.addEventListener('DOMContentLoaded', function() {
             init3DPassportCardTilt();

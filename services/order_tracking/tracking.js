@@ -33,8 +33,18 @@ async function lookupTracking(overrideQuery) {
     try {
         var res = await fetch('/api/tracking/order-lifecycle?code=' + encodeURIComponent(q) + '&_t=' + Date.now(), { cache: 'no-store' });
         var data = await res.json();
+        if (res.status === 401 || (data && data.require_login)) {
+            box.innerHTML =
+                '<div class="nv-adaptive-card p-4 rounded-4 border text-center shadow-sm">' +
+                    '<div class="fs-2 mb-2">🔒</div>' +
+                    '<h5 class="fw-bold mb-1">Tra Cứu Vận Đơn Bảo Mật</h5>' +
+                    '<p class="small text-muted mb-3">' + ((data && data.error) || 'Nhập chính xác Mã vận đơn (VD: NVX-...) vào ô phía trên để xem tiến trình giao hàng, hoặc đăng nhập để xem danh sách đơn hàng của bạn.') + '</p>' +
+                    '<a href="/services/auth/auth.html?redirect=' + encodeURIComponent('/services/order_tracking/tracking.html') + '" class="btn btn-nvidia btn-sm fw-bold px-4">🔑 Đăng Nhập Xem Đơn Hàng Của Tôi</a>' +
+                '</div>';
+            return;
+        }
         if (!res.ok || !data || data.ok === false) {
-            box.innerHTML = '<div class="nv-adaptive-card p-4 text-center text-warning fw-bold">⚠️ Không tìm thấy vận đơn khớp mã [' + q + ']. Đang tải vận đơn mới nhất...</div>';
+            box.innerHTML = '<div class="nv-adaptive-card p-4 rounded-4 border text-center text-warning fw-bold">📦 ' + ((data && data.error) || ('Không tìm thấy vận đơn khớp mã [' + q + ']. Vui lòng kiểm tra lại mã vận đơn của bạn!')) + '</div>';
             return;
         }
         __activeTrackingOrderData = data;
@@ -141,8 +151,9 @@ function renderNvxTrackingLifecycleView(data) {
         '</div>';
     }).join('');
 
-    var inspectionActionCardHtml =
-        '<div class="nv-adaptive-card p-4 rounded-4 border mb-4 shadow" style="border: 2px solid ' + (isInspecting ? '#76b900' : 'rgba(148,163,184,0.3)') + ' !important; background: rgba(15, 23, 42, 0.9);">' +
+    var inspectionActionCardHtml = data.pii_masked
+        ? '<div class="nv-adaptive-card p-3 rounded-4 border border-info mb-4 small">🔒 <strong>Chế độ tra cứu nhanh cho khách:</strong> Thông tin cá nhân và thao tác xác nhận nhận hàng / hoàn đơn được bảo vệ. Nếu đây là đơn hàng của bạn, hãy <a href="/services/auth/auth.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search) + '" class="fw-bold text-info">Đăng nhập tài khoản mua hàng</a> để thao tác.</div>'
+        : '<div class="nv-adaptive-card p-4 rounded-4 border mb-4 shadow" style="border: 2px solid ' + (isInspecting ? '#76b900' : 'rgba(148,163,184,0.3)') + ' !important; background: rgba(15, 23, 42, 0.9);">' +
             '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom border-secondary border-opacity-25 pb-2 mb-3">' +
                 '<div>' +
                     '<span class="badge ' + (isInspecting ? 'bg-nvidia' : 'bg-info text-dark') + ' mb-1">QUYỀN LỢI ĐỒNG KIỂM 24H &amp; BẢO VỆ NGƯỜI MUA (SOP-01)</span>' +
@@ -223,11 +234,11 @@ function renderNvxTrackingLifecycleView(data) {
                         '</div>' +
                     '</div>' +
                     '<div class="small mb-3">' +
-                        '<div class="mb-1">👤 <strong>Người nhận:</strong> ' + (data.customer_name || 'Khách mua hàng') + ' (' + (data.phone || '0988123456') + ')</div>' +
-                        '<div class="mb-1">📍 <strong>Điểm giao nhận:</strong> ' + (data.shipping_address || 'TP. Hồ Chí Minh') + '</div>' +
-                        '<div class="mb-1">🚐 <strong>Chuyên viên giao nhận:</strong> ' + (radar.courier_name || 'Trần Hoàng Nam') + ' (' + (radar.courier_phone || '0909.888.799') + ')</div>' +
-                        '<div class="mb-1">🚛 <strong>Phương tiện chuyên dụng:</strong> <code>' + (radar.vehicle_code || 'NVX-VAN-29A-886.88') + '</code></div>' +
-                        '<div class="mb-1">🛡️ <strong>Trạng thái Quỹ Escrow:</strong> <span class="badge bg-success">' + (data.escrow_status || 'holding').toUpperCase() + '</span></div>' +
+                        '<div class="mb-1">👤 <strong>Người nhận:</strong> ' + (data.customer_name || 'Khách hàng') + (data.phone ? (' (' + data.phone + ')') : '') + '</div>' +
+                        '<div class="mb-1">📍 <strong>Điểm giao nhận:</strong> ' + (data.shipping_address || 'Đang cập nhật') + '</div>' +
+                        '<div class="mb-1">🚐 <strong>Chuyên viên giao nhận:</strong> ' + (radar.courier_name || 'Đội ngũ giao nhận Nexora') + (radar.courier_phone ? (' (' + radar.courier_phone + ')') : '') + '</div>' +
+                        '<div class="mb-1">🚛 <strong>Phương tiện vận chuyển:</strong> <code>' + (radar.vehicle_code || 'NX-EXPRESS') + '</code></div>' +
+                        '<div class="mb-1">🛡️ <strong>Bảo vệ thanh toán:</strong> <span class="badge bg-success">' + ((data.escrow_status === 'released') ? 'Đã hoàn tất' : 'Đang bảo vệ an toàn') + '</span></div>' +
                         '<div class="mt-2 pt-2 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-baseline">' +
                             '<span class="fw-bold">Giá trị bảo lãnh Escrow:</span>' +
                             '<strong class="fs-4 text-warning">' + Number(data.total_amount || 0).toLocaleString('vi-VN') + ' ₫</strong>' +

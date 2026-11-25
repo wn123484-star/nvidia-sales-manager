@@ -6721,3 +6721,134 @@ img, canvas, svg, video {
         padding-right: 8px !important;
     }
 }
+
+/* ==========================================================================
+   V19.7: NÚT ICON CON MÈO GỌN GÀNG TINH TẾ (#nvUnifiedHubToggleBtn)
+   & NÚT CAMERA TÌM KIẾM ẢNH TRÊN HEADER
+   ========================================================================== */
+.nv-hdr-cam-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: #34d399 !important;
+    transition: background-color 0.16s ease, color 0.16s ease !important;
+}
+.nv-hdr-cam-btn:hover {
+    background-color: rgba(16, 185, 129, 0.22) !important;
+    color: #6ee7b7 !important;
+}
+
+.nv-cat-fab-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.nv-cat-fab-tooltip {
+    position: absolute;
+    right: 68px;
+    bottom: 13px;
+    background: rgba(15, 23, 42, 0.94);
+    color: #f8fafc;
+    border: 1px solid rgba(16, 185, 129, 0.55);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    transform: translateX(6px);
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.nv-cat-fab-wrap:hover .nv-cat-fab-tooltip,
+.nv-cat-fab-wrap:focus-within .nv-cat-fab-tooltip {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.nv-cat-fab-btn {
+    position: relative;
+    width: 58px !important;
+    height: 58px !important;
+    min-width: 58px !important;
+    min-height: 58px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    border: 2.5px solid rgba(255, 255, 255, 0.92) !important;
+    background: radial-gradient(circle at 32% 28%, #fde047 0%, #eab308 55%, #10b981 100%) !important;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 0 3px rgba(16, 185, 129, 0.24) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease !important;
+    overflow: visible !important;
+}
+
+.nv-cat-fab-btn:hover {
+    transform: translateY(-2px) scale(1.06) !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.44), 0 0 0 5px rgba(16, 185, 129, 0.34) !important;
+}
+
+.nv-cat-fab-btn:active {
+    transform: scale(0.96) !important;
+}
+
+.nv-cat-fab-svg {
+    display: block;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
+    transition: transform 0.2s ease;
+}
+
+.nv-cat-fab-btn:hover .nv-cat-fab-svg {
+    transform: scale(1.05);
+}
+
+.nv-cat-fab-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* Visual Search Drag-Over State */
+.nvx-visual-dropzone {
+    transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+}
+.nvx-visual-dropzone.is-dragover {
+    border-color: #fde047 !important;
+    background: rgba(16, 185, 129, 0.22) !important;
+    transform: scale(1.01);
+}
+
+@media (max-width: 575.98px) {
+    .nv-cat-fab-btn {
+        width: 52px !important;
+        height: 52px !important;
+        min-width: 52px !important;
+        min-height: 52px !important;
+    }
+    .nv-cat-fab-svg {
+        width: 31px;
+        height: 31px;
+    }
+    .nv-cat-fab-tooltip {
+        display: none !important;
+    }
+}

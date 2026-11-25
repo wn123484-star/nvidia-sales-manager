@@ -253,8 +253,8 @@
                 <div class="nvx-addr-col">
                     <div class="fw-bold text-info mb-1">👤 Đến: (Địa Chỉ Khách Nhận)</div>
                     <div class="fw-bold fs-6" id="wbCustomerName">Khách hàng</div>
-                    <div id="wbShippingAddress" class="small">Hà Nội</div>
-                    <div class="mt-1 small"><strong>SĐT Nhận:</strong> <span id="wbCustomerPhone">0988 777 666</span></div>
+                    <div id="wbShippingAddress" class="small">Đang cập nhật</div>
+                    <div class="mt-1 small"><strong>SĐT Nhận:</strong> <span id="wbCustomerPhone">Đang cập nhật</span></div>
                 </div>
             </div>
 
@@ -405,8 +405,8 @@
             document.getElementById('wbSellerPhone').textContent = data.seller_phone || '0848 307 774';
 
             document.getElementById('wbCustomerName').textContent = data.customer_name || 'Khách nhận hàng';
-            document.getElementById('wbShippingAddress').textContent = data.shipping_address || 'Hà Nội';
-            document.getElementById('wbCustomerPhone').textContent = data.phone || '0988 777 666';
+            document.getElementById('wbShippingAddress').textContent = data.shipping_address || 'Đang cập nhật';
+            document.getElementById('wbCustomerPhone').textContent = data.phone || 'Đã ẩn';
 
             const items = Array.isArray(data.items) && data.items.length ? data.items : [
                 { product_name: data.product_name || 'Sản phẩm Công nghệ Nvidia', quantity: data.quantity || 1, unit_price: data.unit_price || 0 }

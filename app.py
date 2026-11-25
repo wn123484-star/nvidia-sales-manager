@@ -12197,14 +12197,24 @@ def nexora_v18_web_bridge_js_bundle():
             hdr.style.setProperty('left', '0px', 'important');
             hdr.style.setProperty('right', '0px', 'important');
             hdr.style.setProperty('width', '100%', 'important');
-            hdr.style.setProperty('z-index', '1045', 'important');
-            hdr.style.setProperty('transform', 'translate3d(0, 0, 0)', 'important');
+            hdr.style.setProperty('z-index', '2147483000', 'important');
+            hdr.style.setProperty('transform', 'none', 'important');
             hdr.style.setProperty('translate', 'none', 'important');
             hdr.style.setProperty('margin-top', '0px', 'important');
             hdr.style.setProperty('visibility', 'visible', 'important');
             hdr.style.setProperty('opacity', '1', 'important');
 
-            var spacer = document.getElementById('nxHeaderFixedSpacer');
+            var primarySp = document.getElementById('nvxHeaderStickySpacer');
+            var dupSp = document.getElementById('nxHeaderFixedSpacer');
+            if (primarySp) {
+                if (dupSp) dupSp.remove();
+                var hHp = Math.ceil((hdr.getBoundingClientRect ? hdr.getBoundingClientRect().height : 0) || hdr.offsetHeight || 126) + 8;
+                primarySp.style.height = hHp + 'px';
+                primarySp.style.minHeight = hHp + 'px';
+                return;
+            }
+
+            var spacer = dupSp;
             var anchorNode = (hdr.parentElement && (hdr.parentElement.id === 'header-placeholder' || hdr.parentElement.id === 'headerContainer' || hdr.parentElement.id === 'navbar-placeholder'))
                 ? hdr.parentElement
                 : hdr;
@@ -13634,6 +13644,16 @@ register_v195_upgrades(
     {
         "get_conn": _get_direct_sqlite_conn,
         "send_otp_email": _send_otp_email_via_resend_engine,
+    },
+)
+
+from core.v197_rbac_privacy_guard import register_v197_rbac_privacy_guards
+
+register_v197_rbac_privacy_guards(
+    app,
+    {
+        "get_conn": _get_direct_sqlite_conn,
+        "resolve_mobile_user": _resolve_authenticated_mobile_user,
     },
 )
 

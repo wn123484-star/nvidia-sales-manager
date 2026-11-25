@@ -695,10 +695,12 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             "/services/order_tracking/tracking.html",
             "/services/order_tracking/shipper.html",
             "/services/warranty/warranty-check.html",
+            "/services/legal/legal-docs.html",
             "/services/auth/seller-auth.html",
             "/services/mobile/mobile-app.html",
             "/services/admin_dispute/admin-center.html",
             "/services/admin_dispute/arbitration-court.html",
+            "/services/admin_dispute/trade-in-manager.html",
         ]
         viewports = [
             ("Mobile-390x844", 390, 844),
@@ -744,27 +746,87 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
         """)
         rec_e2e("Header Color Tone Switcher", skin_after == "cyberpunk_neon", f"data-nv-skin={skin_after}")
 
-        # Visual Image Search modal & sample search
-        vis_cnt = cdp.eval_js("""
+        # Header non-overlap + Compact Circular Cat FAB + Refined Tucked Cat (V19.7)
+        v197_home_res = cdp.eval_js("""
+        (async () => {
+            const hdr = document.getElementById('mainHeader');
+            const mainEl = document.querySelector('main');
+            const firstChild = mainEl ? mainEl.firstElementChild : null;
+            const hdrBot = hdr ? Math.round(hdr.getBoundingClientRect().bottom) : 0;
+            const firstTop = firstChild ? Math.round(firstChild.getBoundingClientRect().top) : 0;
+
+            const fab = document.getElementById('nvUnifiedHubToggleBtn');
+            const fabRect = fab ? fab.getBoundingClientRect() : {width: 999, height: 999};
+            const fabSvg = Boolean(fab && fab.querySelector('svg.nv-cat-fab-svg'));
+            const noDupWarrantyBtn = !document.getElementById('nvxHeaderWarrantyPassportBtn');
+
+            if (window.__nividaCatInstance && typeof window.__nividaCatInstance.tuckCatBehindChat === 'function') {
+                await window.__nividaCatInstance.tuckCatBehindChat();
+            } else if (typeof tuckCatBehindChat === 'function') {
+                tuckCatBehindChat();
+                await new Promise(r => setTimeout(r, 1100));
+            }
+            const catTuckedState = window.__nividaCatInstance ? window.__nividaCatInstance.state : '';
+            if (window.__nividaCatInstance && typeof window.__nividaCatInstance.summonCatBackOut === 'function') {
+                await window.__nividaCatInstance.summonCatBackOut();
+            }
+            const gapPx = firstTop - hdrBot;
+
+            return {
+                hdrBot, firstTop, gapPx, noOverlap: gapPx >= -1 && gapPx <= 48,
+                fabW: Math.round(fabRect.width), fabH: Math.round(fabRect.height),
+                fabCompact: fabRect.width <= 64 && fabRect.height <= 64,
+                fabSvg, noDupWarrantyBtn, catTuckedState
+            };
+        })()
+        """)
+        rec_e2e(
+            "V19.7 Header Non-Overlap & Compact Circular Cat FAB + Refined Tucked Cat",
+            isinstance(v197_home_res, dict) and v197_home_res.get("noOverlap") and v197_home_res.get("fabCompact") and v197_home_res.get("fabSvg") and v197_home_res.get("noDupWarrantyBtn") and v197_home_res.get("catTuckedState") == "TUCKED_BEHIND_CHAT",
+            str(v197_home_res)
+        )
+
+        # Visual Image Search modal: Default Drag & Drop + Live Camera Tab + Sample Search (V19.7)
+        vis_res = cdp.eval_js("""
         (async () => {
             const b = document.getElementById('headerImageSearchBtn');
-            if (!b) return -1;
+            if (!b) return {err: 'missing headerImageSearchBtn'};
             b.click();
-            await new Promise(r => setTimeout(r, 150));
+            await new Promise(r => setTimeout(r, 180));
+            const dropPane = document.getElementById('nvxVisualDropPane');
+            const camPane = document.getElementById('nvxVisualCamPane');
+            const dropZone = document.getElementById('nvxVisualDropZone');
+            const defaultDropVisible = Boolean(dropPane && !dropPane.classList.contains('d-none') && camPane && camPane.classList.contains('d-none') && dropZone);
+
+            // Switch to Camera tab & verify video/capture UI exists
+            const camTabBtn = document.getElementById('nvxVisualCamTabBtn');
+            if (camTabBtn) camTabBtn.click();
+            await new Promise(r => setTimeout(r, 250));
+            const camVisible = Boolean(camPane && !camPane.classList.contains('d-none') && document.getElementById('nvxVisualCamVideo') && document.getElementById('nvxVisualCamCaptureBtn'));
+
+            // Switch back to Drag-Drop tab cleanly
+            const dropTabBtn = document.getElementById('nvxVisualDropTabBtn');
+            if (dropTabBtn) dropTabBtn.click();
+            await new Promise(r => setTimeout(r, 120));
+
             const sBtn = document.querySelector('#nvxImageSearchModal button[onclick*="gpu"]');
-            if (!sBtn) return -2;
-            sBtn.click();
+            if (sBtn) sBtn.click();
             let cards = 0;
             for (let i = 0; i < 18; i++) {
                 await new Promise(r => setTimeout(r, 200));
                 cards = document.querySelectorAll('#nvxVisualSearchResultsGrid a').length;
                 if (cards >= 3) break;
             }
-            document.getElementById('nvxImageSearchModal')?.remove();
-            return cards;
+            if (typeof closeVisualImageSearchModal === 'function') closeVisualImageSearchModal();
+            else document.getElementById('nvxImageSearchModal')?.remove();
+            return {defaultDropVisible, camVisible, cards};
         })()
         """)
-        rec_e2e("Visual Image Search Button & Results", isinstance(vis_cnt, int) and vis_cnt >= 3, f"cards_rendered={vis_cnt}")
+        rec_e2e(
+            "V19.7 Visual Image Search (Default Drag-Drop + Camera Tab + Results)",
+            isinstance(vis_res, dict) and vis_res.get("defaultDropVisible") and vis_res.get("camVisible") and vis_res.get("cards", 0) >= 3,
+            str(vis_res)
+        )
 
         # Cat AI Commands: switch style (matcha), font size (large), icon pack (set_1)
         cat_cmd_res = cdp.eval_js("""
@@ -862,10 +924,14 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             return true;
         }})()
         """)
-        # Real page reload!
+        # Real page reload! Click compact Cat Icon FAB to open hub and verify persisted chat history!
         navigate_and_wait(f"{BASE_URL}/services/home/index.html", 1440, 900, 1.4)
         after_reload_has = cdp.eval_js(f"""
         (() => {{
+            const dock = document.getElementById('nvUnifiedHubDock');
+            if (dock && dock.classList.contains('d-none')) {{
+                document.getElementById('nvUnifiedHubToggleBtn')?.click();
+            }}
             const txt = (document.getElementById('nvxCatChatHistoryBox') || {{}}).innerText || '';
             return txt.includes('{marker}');
         }})()
@@ -889,6 +955,37 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             "Chat Persists on F5 Reload & Zero-Leak After Logout",
             after_reload_has is True and after_logout_leaked is False,
             f"persisted_on_reload={after_reload_has}, leaked_after_logout={after_logout_leaked}"
+        )
+
+        # E2E-3B (V19.7): As Guest (logged out!), Warranty page syncs Header/Footer, leaks ZERO serials/PII, zero CSS clipping!
+        navigate_and_wait(f"{BASE_URL}/services/warranty/warranty-check.html", 1440, 900, 1.3)
+        warr_guest_res = cdp.eval_js("""
+        (async () => {
+            const hasHdr = Boolean(document.getElementById('mainHeader'));
+            const hasFtr = Boolean(document.querySelector('footer.nvidia-unified-footer'));
+            const hdrBot = hasHdr ? Math.round(document.getElementById('mainHeader').getBoundingClientRect().bottom) : 0;
+            const mainTop = document.querySelector('main') ? Math.round(document.querySelector('main').getBoundingClientRect().top) : 0;
+            const chipHtml = (document.getElementById('availableSerialChipsBox') || {}).innerText || '';
+            const leakedSerialsToGuest = chipHtml.includes('NX-SN-');
+            const hasDevJargon = document.body.innerText.includes('user_hardware_garage') || document.body.innerText.includes('HARDWARE PASSPORT');
+
+            // Search a real serial as Guest -> must show masked owner & zero bottom clipping of hash box!
+            document.getElementById('warrantySerialInput').value = 'NX-SN-2026-18718982';
+            submitWarrantySerialLookup(null);
+            await new Promise(r => setTimeout(r, 600));
+            const ownerTxt = (document.getElementById('ppOwnerName') || {}).textContent || '';
+            const cardRect = document.getElementById('passport3DCard').getBoundingClientRect();
+            const hashRect = document.getElementById('ppMerkleRootHash').getBoundingClientRect();
+            const hashNotClipped = hashRect.bottom <= cardRect.bottom + 2 && hashRect.height > 12;
+            const ownerMasked = ownerTxt.includes('ẩn') || ownerTxt.includes('chính hãng');
+            const noB2bText = !document.body.innerText.includes('Đấu Thầu Doanh Nghiệp B2B');
+            return {hasHdr, hasFtr, noOverlap: mainTop >= hdrBot - 1, leakedSerialsToGuest, hasDevJargon, ownerMasked, hashNotClipped, noB2bText, ownerTxt};
+        })()
+        """)
+        rec_e2e(
+            "V19.7 Warranty Page (Header/Footer Sync + Guest Zero-Leak + No Hash Clip + Friendly Copy)",
+            isinstance(warr_guest_res, dict) and warr_guest_res.get("hasHdr") and warr_guest_res.get("hasFtr") and warr_guest_res.get("noOverlap") and (not warr_guest_res.get("leakedSerialsToGuest")) and (not warr_guest_res.get("hasDevJargon")) and warr_guest_res.get("ownerMasked") and warr_guest_res.get("hashNotClipped") and warr_guest_res.get("noB2bText"),
+            str(warr_guest_res)
         )
 
         # E2E-4: Mobile WebApp Login -> Send OTP -> Open In-App Web Gateway -> Verify Web Portal IS LOGGED IN!
@@ -927,8 +1024,17 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             str(mobile_sso_res)
         )
 
-        # E2E-5: Checkout Live Cargo Classification & Dual-Shipper Picker UI
-        navigate_and_wait(f"{BASE_URL}/services/cart_checkout/checkout.html", 1440, 900, 1.6)
+        # E2E-5: Checkout Live Cargo Classification & Dual-Shipper Picker UI (with real cart item, NO hardcoded demo inputs!)
+        navigate_and_wait(f"{BASE_URL}/services/cart_checkout/checkout.html", 1440, 900, 1.0)
+        cdp.eval_js("""
+        (() => {
+            localStorage.setItem('nvidia_cart', JSON.stringify([{
+                id: 1, product_id: 1, name: 'RTX 4090 Flagship 24GB', price: 45990000, quantity: 1, unit: 'Chiếc', warranty: '36 tháng'
+            }]));
+            if (typeof initCheckoutPage === 'function') initCheckoutPage();
+        })()
+        """)
+        time.sleep(1.1)
         chk_ship_res = cdp.eval_js("""
         (async () => {
             for (let i = 0; i < 15; i++) {
@@ -939,12 +1045,14 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             const badge = (document.getElementById('chkCargoClassBadge') || {}).textContent || '';
             const enf = (document.getElementById('chkCargoEnforcementBadge') || {}).textContent || '';
             const optCards = document.querySelectorAll('#chkShipperOptionsGrid > div').length;
-            return {hasCard: Boolean(card), badge, enf, optCards};
+            const noHardcodedName = (document.getElementById('chkCustomerName')?.value || '') !== 'Nguyễn Văn Khách';
+            localStorage.removeItem('nvidia_cart');
+            return {hasCard: Boolean(card), badge, enf, optCards, noHardcodedName};
         })()
         """)
         rec_e2e(
-            "Checkout Cargo-Class & Dual-Shipper Picker UI",
-            isinstance(chk_ship_res, dict) and chk_ship_res.get("hasCard") and chk_ship_res.get("optCards", 0) >= 2,
+            "Checkout Cargo-Class & Dual-Shipper Picker UI (Zero Hardcoded Demo PII)",
+            isinstance(chk_ship_res, dict) and chk_ship_res.get("hasCard") and chk_ship_res.get("optCards", 0) >= 2 and chk_ship_res.get("noHardcodedName"),
             str(chk_ship_res)
         )
 
@@ -1131,7 +1239,7 @@ def main():
 
     # Also generate detailed Markdown report QA_1000_DETAILED_REPORT.md
     md_lines = [
-        f"# BÁO CÁO KIỂM THỬ CHI TIẾT {grand_total_tcs:,} TEST CASES TRUNG THỰC — NEXORA MALL V19.6 (`finnal`)",
+        f"# BÁO CÁO KIỂM THỬ CHI TIẾT {grand_total_tcs:,} TEST CASES TRUNG THỰC — NEXORA MALL V19.7 (`finnal`)",
         "",
         f"- **Thời điểm chạy**: `{report['timestamp']}`",
         f"- **Tổng số Test Cases thực thi**: **{grand_total_tcs:,}** (Đạt: **{grand_passed_tcs:,}** • Lỗi: **{grand_total_tcs - grand_passed_tcs}** • Tỉ lệ: **{report['summary']['grand_pass_rate_pct']}%**)",
@@ -1149,7 +1257,7 @@ def main():
         md_lines.append(f"| `{s['suite']}` | {s['bot_name']} | **{s['passed']}** | {s['failed']} | {s['total']} |")
     ch_r = [t for t in atomic_browser_tcs if t["suite"] == "11_CHROME_RESPONSIVE"]
     ch_e = [t for t in atomic_browser_tcs if t["suite"] == "12_CHROME_INTERACTIVE_E2E"]
-    md_lines.append(f"| `11_CHROME_RESPONSIVE` | Bot 11 • Chrome Headless Responsive (19 trang × 3 màn hình × 5 chỉ tiêu) | **{sum(1 for x in ch_r if x['passed'])}** | {sum(1 for x in ch_r if not x['passed'])} | {len(ch_r)} |")
+    md_lines.append(f"| `11_CHROME_RESPONSIVE` | Bot 11 • Chrome Headless Responsive ({len(report['responsive_checks']) // 3} trang × 3 màn hình × 5 chỉ tiêu) | **{sum(1 for x in ch_r if x['passed'])}** | {sum(1 for x in ch_r if not x['passed'])} | {len(ch_r)} |")
     md_lines.append(f"| `12_CHROME_INTERACTIVE_E2E` | Bot 12 • Chrome Interactive E2E (Bấm nút, F5, SSO, Shipper, Admin Bot) | **{sum(1 for x in ch_e if x['passed'])}** | {sum(1 for x in ch_e if not x['passed'])} | {len(ch_e)} |")
     md_lines.append(f"| **TỔNG CỘNG** | **12 Bot Kiểm Thử Trung Thực Toàn Diện** | **{grand_passed_tcs:,}** | **{grand_total_tcs - grand_passed_tcs}** | **{grand_total_tcs:,}** |")
     md_lines.append("")

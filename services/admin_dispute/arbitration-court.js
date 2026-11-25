@@ -237,11 +237,15 @@ async function createNewCourtCaseInline() {
     var uRaw = localStorage.getItem('nvidia_user') || localStorage.getItem('auth_user');
     var user = null;
     try { user = uRaw ? JSON.parse(uRaw) : null; } catch (e) {}
+    if (!user) {
+        if (typeof openQuickAuthModal === 'function') openQuickAuthModal('tạo hồ sơ khiếu nại và đối chất');
+        return;
+    }
 
-    var buyerName = (user && (user.full_name || user.username)) ? (user.full_name || user.username) : 'Nguyễn Hưng';
-    var orderCode = (ordInp ? ordInp.value : '#NVD-1068').trim();
+    var buyerName = (user.full_name || user.username || 'Khách hàng');
+    var orderCode = (ordInp ? ordInp.value : '').trim();
     var sopCode = (sopSel ? sopSel.value : 'SOP-01');
-    var reasonText = (rsnInp && rsnInp.value.trim()) ? rsnInp.value.trim() : ('Yêu cầu Trọng tài AI giải quyết tranh chấp ' + sopCode + ' cho đơn hàng ' + orderCode);
+    var reasonText = (rsnInp && rsnInp.value.trim()) ? rsnInp.value.trim() : ('Yêu cầu phân xử khiếu nại cho đơn hàng ' + (orderCode || 'gần nhất'));
 
     try {
         var res = await fetch('/api/admin-dispute/disputes/create-user-case', {
@@ -269,24 +273,30 @@ window.submitNewDisputeCase = createNewCourtCaseInline;
 
 async function loadArbitrationCourtCases(preferredCaseId) {
     mountUserFriendlyCreateDisputeBarOnCourtPage();
+    var sidebarBox = $ac('courtCasesSidebarList') || $ac('disputeListContainer') || $ac('courtCaseListBox');
     try {
-        var res = await fetch('/api/admin-dispute/court/cases');
+        var res = await fetch('/api/admin-dispute/court/cases?_t=' + Date.now());
+        if (res.status === 401 || res.status === 403) {
+            __courtCasesList = [];
+            if (sidebarBox) {
+                sidebarBox.innerHTML =
+                    '<div class="p-4 text-center rounded-3 border border-warning">' +
+                        '<div class="fs-3 mb-2">🔒</div>' +
+                        '<div class="fw-bold mb-1">Vui lòng đăng nhập để xem hồ sơ phân xử của bạn</div>' +
+                        '<div class="small text-muted mb-3">Mọi hồ sơ khiếu nại và đối chất đều được bảo mật riêng theo tài khoản để bảo vệ thông tin khách hàng.</div>' +
+                        '<a href="/services/auth/auth.html?redirect=' + encodeURIComponent('/services/admin_dispute/arbitration-court.html') + '" class="btn btn-nvidia btn-sm fw-bold">🔑 Đăng Nhập Ngay</a>' +
+                    '</div>';
+            }
+            return;
+        }
         var data = {};
         if (res.ok) {
             data = await res.json();
         } else {
-            var res2 = await fetch('/api/admin-dispute/disputes');
+            var res2 = await fetch('/api/admin-dispute/disputes?_t=' + Date.now());
             if (res2.ok) data = await res2.json();
         }
         var list = Array.isArray(data) ? data : (data.cases || data.disputes || []);
-        if (!list.length) {
-            await fetch('/api/admin-dispute/disputes/seed-demo', { method: 'POST' });
-            var res3 = await fetch('/api/admin-dispute/disputes');
-            if (res3.ok) {
-                var d3 = await res3.json();
-                list = Array.isArray(d3) ? d3 : (d3.cases || d3.disputes || []);
-            }
-        }
         __courtCasesList = list;
         renderCourtCasesSidebar(list);
 
@@ -323,7 +333,7 @@ function renderCourtCasesSidebar(list) {
                 '<strong class="text-nvidia font-monospace">#ARB-' + String(c.id).padStart(4, '0') + '</strong>' +
                 '<span class="badge ' + (isResolved ? 'bg-success' : 'bg-warning text-dark') + '">' + (c.sop_code || 'SOP-01') + ' • ' + (isResolved ? 'Đã Phán Quyết' : 'Đang Xử Lý') + '</span>' +
             '</div>' +
-            '<div class="small fw-bold mb-1">Đơn #NVD-' + (c.order_id || c.id) + ' • 👤 ' + (c.buyer_name || 'Nguyễn Hưng') + '</div>' +
+            '<div class="small fw-bold mb-1">Đơn #NVD-' + (c.order_id || c.id) + ' • 👤 ' + (c.buyer_name || 'Khách hàng') + '</div>' +
             '<div class="small text-secondary text-truncate mb-1">' + (c.reason || c.title || 'Khiếu nại bảo hành & SLA') + '</div>' +
             '<div class="d-flex justify-content-between align-items-center small pt-1 border-top border-secondary border-opacity-25">' +
                 '<span class="text-info font-monospace">Escrow: ' + Number(c.amount || 1890000).toLocaleString('vi-VN') + ' ₫</span>' +
@@ -353,27 +363,32 @@ async function selectCourtCase(caseId) {
     var setTxt = function(id, val) { var el = $ac(id); if (el) el.textContent = val; };
     setTxt('courtActiveCaseCode', '#ARB-' + String(c.id).padStart(4, '0'));
     setTxt('courtActiveOrderCode', 'Đơn hàng #NVD-' + (c.order_id || c.id));
-    setTxt('courtActiveBuyerName', c.buyer_name || 'Nguyễn Hưng');
-    setTxt('courtActiveSellerName', c.seller_name || 'ASUS ROG Official Flagship Mall');
-    setTxt('courtActiveEscrowAmount', Number(c.amount || 1890000).toLocaleString('vi-VN') + ' ₫');
-    setTxt('courtActiveReasonText', c.reason || 'Yêu cầu đối chiếu chính sách bảo hành SOP-01 & cam kết giao hàng SLA.');
-    setTxt('courtActiveStatusBadge', c.status === 'resolved' ? 'ĐÃ PHÁN QUYẾT & GIẢI NGÂN' : 'ĐANG PHONG TỎA ESCROW & ĐỐI CHẤT');
+    setTxt('courtActiveBuyerName', c.buyer_name || 'Khách hàng');
+    setTxt('courtActiveSellerName', c.seller_name || 'Gian hàng đối tác');
+    setTxt('courtActiveEscrowAmount', Number(c.amount || 0).toLocaleString('vi-VN') + ' ₫');
+    setTxt('courtActiveReasonText', c.reason || 'Yêu cầu đối chiếu chính sách bảo hành & cam kết giao hàng.');
+    setTxt('courtActiveStatusBadge', c.status === 'resolved' ? 'ĐÃ PHÁN QUYẾT & GIẢI NGÂN' : 'ĐANG BẢO VỆ TIỀN & ĐỐI CHẤT');
 
+    var curUser = typeof window.getAuthUser === 'function' ? window.getAuthUser() : null;
+    var isAdminUser = Boolean(curUser && String(curUser.role || '').toLowerCase() === 'admin');
     var verdictBox = $ac('courtAiVerdictBox') || $ac('aiVerdictDetailBox');
     if (verdictBox) {
         var verdictHtml = (c.ai_suggestion || (
-            '⚖️ [PHÁN QUYẾT ĐỀ XUẤT TỪ TRỌNG TÀI GEMINI AI - ' + (c.sop_code || 'SOP-01') + ']:\n' +
-            '1. Xác thực Quỹ Bảo Lãnh Escrow: Đang phong tỏa ' + Number(c.amount || 1890000).toLocaleString('vi-VN') + ' ₫ của Đơn hàng #NVD-' + (c.order_id || c.id) + '.\n' +
-            '2. Đối chiếu Dữ liệu Bất biến SQLite: Đã kiểm tra bản chụp product_policy_history và nhật ký vận đơn NVX.\n' +
-            '3. Kết luận Đề xuất: Bảo vệ quyền lợi Người mua (' + (c.buyer_name || 'Nguyễn Hưng') + ') — Đề xuất Hoàn tiền 100% về Ví NVIDIA Pay hoặc Đổi mới sản phẩm kèm mã đền bù HOATOC50K.'
+            '⚖️ [ĐỀ XUẤT HỖ TRỢ TỪ TRỌNG TÀI AI]:\n' +
+            '1. Bảo vệ khoản thanh toán: Đang tạm giữ an toàn ' + Number(c.amount || 0).toLocaleString('vi-VN') + ' ₫ của Đơn hàng #NVD-' + (c.order_id || c.id) + '.\n' +
+            '2. Đối chiếu lịch sử chính sách: Hệ thống đã kiểm tra lịch sử cam kết bảo hành và hành trình vận đơn.\n' +
+            '3. Đề xuất xử lý: Bảo vệ quyền lợi Người mua (' + (c.buyer_name || 'Khách hàng') + ') — Hoàn tiền 100% về Ví Nexora Pay hoặc hỗ trợ đổi mới sản phẩm.'
         ));
+        var adminVerdictBtns = isAdminUser
+            ? ('<button type="button" class="btn btn-success btn-sm fw-bold" onclick="executeCourtVerdict(\'refund_buyer_100\')">💸 Phán Quyết: Hoàn 100% Cho Người Mua</button>' +
+               '<button type="button" class="btn btn-info text-dark btn-sm fw-bold" onclick="executeCourtVerdict(\'split_50_50_voucher\')">🤝 Phán Quyết: Đổi Mới &amp; Tặng Voucher</button>' +
+               '<button type="button" class="btn btn-outline-warning btn-sm fw-bold" onclick="executeCourtVerdict(\'release_seller_100\')">🔓 Giải Ngân Cho Gian Hàng</button>')
+            : '<span class="badge bg-secondary">🔒 Chỉ Quản trị viên (Thẩm phán) mới có quyền bấm phán quyết giải ngân cuối cùng</span>';
         verdictBox.innerHTML =
             '<div class="small mb-3" style="white-space:pre-line;line-height:1.6;">' + verdictHtml + '</div>' +
-            '<div class="d-flex flex-wrap gap-2 pt-2 border-top border-secondary border-opacity-25">' +
+            '<div class="d-flex flex-wrap align-items-center gap-2 pt-2 border-top border-secondary border-opacity-25">' +
                 '<button type="button" class="btn btn-nvidia btn-sm fw-bold" onclick="triggerCurrentCaseAiAnalysis()">🤖 Yêu Cầu Trọng Tài AI Phân Tích Lại</button>' +
-                '<button type="button" class="btn btn-success btn-sm fw-bold" onclick="executeCourtVerdict(\'refund_buyer_100\')">💸 Phán Quyết: Hoàn 100% Tiền Cho Người Mua</button>' +
-                '<button type="button" class="btn btn-info text-dark btn-sm fw-bold" onclick="executeCourtVerdict(\'split_50_50_voucher\')">🤝 Phán Quyết: Đổi Mới &amp; Tặng Voucher Đền Bù</button>' +
-                '<button type="button" class="btn btn-outline-warning btn-sm fw-bold" onclick="executeCourtVerdict(\'release_seller_100\')">🔓 Giải Ngân Cho Gian Hàng</button>' +
+                adminVerdictBtns +
             '</div>';
     }
 

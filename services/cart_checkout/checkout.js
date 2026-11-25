@@ -1,5 +1,5 @@
 var __chkCartItems = [];
-var __chkUserWallet = { bank_balance: 25000000, coins: 25000 };
+var __chkUserWallet = { bank_balance: 0, coins: 0 };
 var __chkAvailableVouchers = [];
 var __chkAppliedVoucher = null;
 var __chkComputedTotals = { subtotal: 0, shipping: 30000, voucherDiscount: 0, coinsDiscount: 0, finalTotal: 0 };
@@ -20,7 +20,7 @@ var __chkSelectedShipper = {
 
 function generateSessionQrToken() {
     var u = typeof getAuthUser === 'function' ? getAuthUser() : null;
-    var uid = (u && u.id) ? u.id : 13;
+    var uid = (u && u.id) ? u.id : 'GUEST';
     var savedTok = sessionStorage.getItem('nvx_active_checkout_qr_token');
     if (savedTok) return savedTok;
     var newTok = 'NVXPAY-' + uid + '-' + Date.now().toString().slice(-6);
@@ -30,34 +30,29 @@ function generateSessionQrToken() {
 
 async function initCheckoutPage() {
     var u = typeof getAuthUser === 'function' ? getAuthUser() : null;
-    var uid = (u && u.id) ? u.id : 13;
+    var uid = (u && u.id) ? Number(u.id) : 0;
 
     if (u) {
         var nameInp = document.getElementById('chkCustomerName');
         var phoneInp = document.getElementById('chkCustomerPhone');
-        if (nameInp && (u.full_name || u.username)) nameInp.value = u.full_name || u.username;
-        if (phoneInp && u.phone) phoneInp.value = u.phone;
+        var addrInp = document.getElementById('chkShippingAddress');
+        if (nameInp && !nameInp.value && (u.full_name || u.username)) nameInp.value = u.full_name || u.username;
+        if (phoneInp && !phoneInp.value && u.phone) phoneInp.value = u.phone;
+        if (addrInp && !addrInp.value && (u.shipping_address || u.address)) addrInp.value = u.shipping_address || u.address;
     }
 
     __chkCartItems = typeof getCart === 'function' ? getCart() : [];
     if (!__chkCartItems.length) {
-        try {
-            var pRes = await fetch('/api/home/products?sort_by=popular');
-            var pData = await pRes.json();
-            if (pData.products && pData.products.length) {
-                var sample = pData.products[0];
-                __chkCartItems = [{
-                    id: sample.id,
-                    product_id: sample.id,
-                    name: sample.name,
-                    price: Number(sample.price || 1590000),
-                    quantity: 1,
-                    unit: sample.unit || 'Chiếc',
-                    warranty: sample.warranty || '36 tháng',
-                    image_url: sample.image_url || '/assets/icons/icon.png'
-                }];
-            }
-        } catch (e) {}
+        var itemsBox = document.getElementById('chkCartItemsList');
+        if (itemsBox) {
+            itemsBox.innerHTML =
+                '<div class="p-4 text-center rounded-3 border border-secondary border-opacity-25">' +
+                    '<div class="fs-3 mb-2">🛒</div>' +
+                    '<div class="fw-bold mb-1">Giỏ hàng của bạn hiện đang trống</div>' +
+                    '<div class="small text-muted mb-3">Hãy chọn sản phẩm yêu thích trên Nexora Mall để tiến hành đặt hàng an toàn.</div>' +
+                    '<a href="/services/home/index.html" class="btn btn-nvidia btn-sm fw-bold">🏠 Khám Phá Sản Phẩm</a>' +
+                '</div>';
+        }
     }
 
     __chkActiveQrToken = generateSessionQrToken();
@@ -65,18 +60,21 @@ async function initCheckoutPage() {
     window.__activeCheckoutQrToken = __chkActiveQrToken;
 
     var tokEl = document.getElementById('chkQrTokenText');
-    if (tokEl) tokEl.textContent = 'Mã Phiên QR: ' + __chkActiveQrToken;
+    if (tokEl) tokEl.textContent = 'Mã thanh toán QR: ' + __chkActiveQrToken;
 
     try {
-        var results = await Promise.all([
-            fetch('/api/settings/bank-wallet?user_id=' + uid),
-            fetch('/api/vouchers/list?user_id=' + uid + '&active_only=1'),
+        var fetchList = [
+            uid > 0 ? fetch('/api/settings/bank-wallet?user_id=' + uid) : Promise.resolve(null),
+            fetch('/api/vouchers/list?active_only=1'),
             loadCheckoutCargoShipperRecommendations()
-        ]);
+        ];
+        var results = await Promise.all(fetchList);
         var wRes = results[0];
         var vRes = results[1];
         if (wRes && wRes.ok) {
             __chkUserWallet = await wRes.json();
+        } else {
+            __chkUserWallet = { bank_balance: 0, coins: 0 };
         }
         if (vRes && vRes.ok) {
             var vData = await vRes.json();
@@ -84,20 +82,23 @@ async function initCheckoutPage() {
         }
     } catch (e) {}
 
-    renderCheckoutCartItems();
+    if (__chkCartItems.length) {
+        renderCheckoutCartItems();
+    }
     populateCheckoutVouchersDropdown();
     if (!__chkCargoRecommend) {
         await loadCheckoutCargoShipperRecommendations();
     }
     recalculateCheckoutTotals();
 
-    // Khởi tạo phiên QR ở trạng thái AWAITING_PAYMENT trên Server (tuyệt đối không tự duyệt khi chưa bấm xác nhận)
-    await ensureServerQrPaymentSessionCreated();
-    await checkIfCurrentQrTokenAlreadyPaid();
+    if (__chkCartItems.length) {
+        await ensureServerQrPaymentSessionCreated();
+        await checkIfCurrentQrTokenAlreadyPaid();
+    }
 
     if (__chkPollTimer) clearInterval(__chkPollTimer);
     __chkPollTimer = setInterval(function() {
-        if (!__chkIsCurrentQrPaid) {
+        if (__chkCartItems.length && !__chkIsCurrentQrPaid) {
             checkIfCurrentQrTokenAlreadyPaid();
         }
     }, 1500);

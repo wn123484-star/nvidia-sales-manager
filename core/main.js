@@ -1105,8 +1105,8 @@ function mountSettingsEmailOtpRewardWidget() {
     var user = null;
     try { user = uRaw ? JSON.parse(uRaw) : null; } catch (e) {}
 
-    var defaultName = (user && (user.full_name || user.username)) ? (user.full_name || user.username) : 'Nguyễn Hưng';
-    var defaultEmail = (user && user.email) ? user.email : 'hungnguyendva@gmail.com';
+    var defaultName = (user && (user.full_name || user.username)) ? (user.full_name || user.username) : 'Khách hàng';
+    var defaultEmail = (user && user.email) ? user.email : '';
     var isVerified = Boolean(user && Number(user.email_verified) === 1);
 
     /* KHỐI 2: TRUNG TÂM KHIẾU NẠI ĐƠN HÀNG & TÒA ÁN TRỌNG TÀI AI DÀNH CHO NGƯỜI DÙNG */
@@ -1320,8 +1320,12 @@ async function submitUserDisputeFromSettingsAndOpenCourt() {
     var uRaw = localStorage.getItem('nvidia_user') || localStorage.getItem('auth_user');
     var user = null;
     try { user = uRaw ? JSON.parse(uRaw) : null; } catch (e) {}
+    if (!user) {
+        if (typeof openQuickAuthModal === 'function') openQuickAuthModal('gửi yêu cầu hỗ trợ / phân xử đơn hàng');
+        return;
+    }
 
-    var buyerName = (user && (user.full_name || user.username)) ? (user.full_name || user.username) : 'Nguyễn Hưng';
+    var buyerName = (user.full_name || user.username || 'Khách hàng');
     var orderCode = (ordInp ? ordInp.value : '#NVD-1024').trim();
     var sopCode = (sopSel ? sopSel.value : 'SOP-01');
     var reasonText = (rsnInp && rsnInp.value.trim()) ? rsnInp.value.trim() : ('Yêu cầu Trọng tài AI đối chiếu ' + sopCode + ' và bảo vệ quyền lợi người mua cho đơn ' + orderCode);
@@ -1575,18 +1579,18 @@ async function syncMultiEventsBannerOnHome() {
             '<div class="d-flex flex-column gap-2">' +
                 activeEvents.map(function(ev) {
                     var themeCol = ev.theme_color || 'rgb(118, 185, 0)';
+                    var friendlyDate = (ev.date_label || 'Ưu đãi đặc biệt').replace(/_/g, ' ');
                     return '<div class="p-3 rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2 shadow-sm" style="background:linear-gradient(90deg, rgba(15,23,42,0.94) 0%, rgba(15,23,42,0.82) 100%);border-color:' + themeCol + '!important;border-left:6px solid ' + themeCol + '!important;">' +
                         '<div>' +
-                            '<div class="d-flex align-items-center gap-2 mb-1">' +
-                                '<span class="badge fw-bold" style="background:' + themeCol + ';color:#090d16;">🎪 SỰ KIỆN ĐANG DIỄN RA (' + (ev.date_label || ev.event_code) + ')</span>' +
-                                '<span class="badge bg-dark border border-secondary font-monospace">' + ev.event_code + '</span>' +
+                            '<div class="d-flex flex-wrap align-items-center gap-2 mb-1">' +
+                                '<span class="badge fw-bold" style="background:' + themeCol + ';color:#090d16;">🎉 SỰ KIỆN ĐANG DIỄN RA • ' + friendlyDate + '</span>' +
                                 '<span class="badge bg-warning text-dark fw-bold">Giảm tới ' + (ev.discount_percent || 15) + '%</span>' +
                             '</div>' +
                             '<h6 class="fw-bold m-0 text-light">' + (ev.event_name || ev.title) + '</h6>' +
-                            '<div class="small text-secondary mt-1">' + (ev.description || '') + '</div>' +
+                            '<div class="small text-light opacity-75 mt-1">' + (ev.description || '') + '</div>' +
                         '</div>' +
                         '<div class="d-flex align-items-center gap-2">' +
-                            '<a href="/services/vouchers/vouchers.html" class="btn btn-nvidia btn-sm fw-bold px-3 py-2">🎟️ Nhận Mã ' + (ev.voucher_code || 'NVIDIAMALL100K') + ' →</a>' +
+                            '<a href="/services/vouchers_deals/vouchers.html" class="btn btn-nvidia btn-sm fw-bold px-3 py-2">🎟️ Nhận Mã ' + (ev.voucher_code || 'NVIDIAMALL100K') + ' →</a>' +
                         '</div>' +
                     '</div>';
                 }).join('') +
@@ -1664,7 +1668,7 @@ async function initHomeBrandAndTypeFilterBar() {
                     '</select>' +
                 '</div>' +
                 '<div class="col-lg-4 col-md-6">' +
-                    '<div class="fw-bold text-info mb-1">📦 Lọc Theo Chủng Loại (' + Object.keys(typesMap).length + ' Loại SP):</div>' +
+                    '<div class="fw-bold text-nvidia mb-1">📦 Lọc Theo Chủng Loại (' + Object.keys(typesMap).length + ' Loại SP):</div>' +
                     '<select id="nvxFilterProductTypeSelect" class="form-select form-select-sm" onchange="applyHomeAdvancedCatalogFilter()">' +
                         '<option value="">-- Tất cả ' + Object.keys(typesMap).length + ' Chủng Loại Sản Phẩm --</option>' +
                         typeOptions +
@@ -2919,7 +2923,7 @@ function renderGlobalHeaderAndFooter() {
                                 <div class="nv-topbar-dropdown-menu nvx-dropdown-menu">
                                     <a href="/services/mobile/mobile-app.html" class="nv-topbar-dropdown-item text-info fw-bold">📱 Siêu App Nexora Mobile</a>
                                     <a href="/services/pc_builder/pc-builder.html" class="nv-topbar-dropdown-item">🛠️ Trạm Build PC AI</a>
-                                    <a href="/services/warranty/warranty-check.html" class="nv-topbar-dropdown-item text-warning fw-bold">🛡️ Hộ Chiếu Bảo Hành Số</a>
+                                    <a href="/services/warranty/warranty-check.html" class="nv-topbar-dropdown-item text-warning fw-bold">🛡️ Tra Cứu Bảo Hành Điện Tử</a>
                                     <a href="/services/compare/compare.html" class="nv-topbar-dropdown-item">⚖️ So Sánh &amp; Wishlist</a>
                                     <a href="/services/order_tracking/tracking.html" class="nv-topbar-dropdown-item">🚚 Tra Cứu Vận Đơn NX Express</a>
                                     <a href="/services/order_tracking/shipper.html" class="nv-topbar-dropdown-item text-success fw-bold">🚛 Trạm Shipper 4 Cấp &amp; Đội Xe Shop</a>
@@ -2964,7 +2968,7 @@ function renderGlobalHeaderAndFooter() {
                         <div class="nv-header-search-col">
                             <form onsubmit="handleGlobalHeaderSearch(event)" class="d-flex">
                                 <input type="search" id="globalSearchInput" class="form-control form-control-sm rounded-start-3" placeholder="${sellerModeActive ? '⚡ Tìm nhanh đơn hàng SOP-01, mã vận đơn NVX, sản phẩm tồn kho của Shop...' : '✨ Tìm kiếm sản phẩm, thương hiệu, linh kiện PC trên Nexora Mall...'}">
-                                <button type="button" id="headerImageSearchBtn" class="btn btn-dark border-top border-bottom border-secondary btn-sm px-2 text-success" title="Tìm kiếm bằng Hình ảnh AI (Alt+I)" onclick="openVisualImageSearchModal()">📷</button>
+                                <button type="button" id="headerImageSearchBtn" class="btn btn-dark border-top border-bottom border-secondary btn-sm px-2 nv-hdr-cam-btn" title="Tìm kiếm bằng Hình ảnh — Kéo thả ảnh hoặc Bật Camera (Alt+I)" aria-label="Tìm kiếm bằng hình ảnh" onclick="openVisualImageSearchModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></button>
                                 <button type="button" id="headerVoiceSearchBtn" class="btn btn-dark border-top border-bottom border-secondary btn-sm px-2 text-info" title="Tìm kiếm bằng Giọng nói AI (Mèo AI tự động bấm tìm)" onclick="startGlobalVoiceSearch()">🎙️</button>
                                 <button type="submit" id="globalSearchBtn" class="btn btn-nvidia btn-sm px-3 rounded-end-3 fw-bold">🔍</button>
                             </form>
@@ -3577,7 +3581,7 @@ function initMultiWindowMessengerDock() {
 
     if (document.getElementById('nvMessengerLauncherBar')) return;
 
-    const hubMinimized = localStorage.getItem('nvx_unified_hub_minimized') === '1';
+    const hubMinimized = localStorage.getItem('nvx_unified_hub_minimized') !== '0';
     const loggedInInit = isUserLoggedIn();
     const initChatCnt = loggedInInit ? 3 : 0;
 
@@ -3721,11 +3725,11 @@ function initMultiWindowMessengerDock() {
                         <div class="row g-2 mb-2">
                             <div class="col-5">
                                 <label class="fw-bold mb-1 text-light">Mã đơn #</label>
-                                <input type="number" id="chatReportOrderId" class="form-control form-control-sm" style="background:#0f172a;color:#fff;border-color:#475569;" value="1" min="1">
+                                <input type="number" id="chatReportOrderId" class="form-control form-control-sm" style="background:#0f172a;color:#fff;border-color:#475569;" placeholder="VD: 1024" min="1">
                             </div>
                             <div class="col-7">
                                 <label class="fw-bold mb-1 text-light">Gian hàng</label>
-                                <input type="text" id="chatReportTarget" class="form-control form-control-sm" style="background:#0f172a;color:#fff;border-color:#475569;" value="ASUS ROG Official Mall">
+                                <input type="text" id="chatReportTarget" class="form-control form-control-sm" style="background:#0f172a;color:#fff;border-color:#475569;" placeholder="Tên gian hàng (tùy chọn)">
                             </div>
                         </div>
                         <div class="mb-2">
@@ -3741,13 +3745,36 @@ function initMultiWindowMessengerDock() {
                 </div>
             </div>
 
-            <!-- Nút Pill Hợp Nhất Duy Nhất Ở Góc Dưới Phải -->
-            <button type="button" id="nvUnifiedHubToggleBtn" data-nv-slot="nav_ai_cat"
-                    class="btn btn-nvidia rounded-pill shadow-lg px-3 py-2 fw-bold d-flex align-items-center gap-2"
-                    style="border:2px solid #ffffff;font-size:12.5px;box-shadow:0 10px 28px rgba(0,0,0,0.6);"
-                    onclick="toggleUnifiedHubDock()">
-                <span>🐱 Trợ Lý Mèo &amp; 💬 Chat (<span id="nvMessengerPillCount">${initChatCnt}</span>)</span>
-            </button>
+            <!-- Nút Icon Con Mèo Gọn Gàng Tinh Tế Ở Góc Dưới Phải -->
+            <div class="nv-cat-fab-wrap">
+                <span class="nv-cat-fab-tooltip">Trợ Lý Mèo AI &amp; Chat</span>
+                <button type="button" id="nvUnifiedHubToggleBtn" data-nv-slot="nav_ai_cat"
+                        class="nv-cat-fab-btn"
+                        title="Trợ Lý Mèo AI &amp; Chat Hỗ Trợ"
+                        aria-label="Mở Trợ Lý Mèo AI và Chat"
+                        onclick="toggleUnifiedHubDock()">
+                    <svg class="nv-cat-fab-svg" viewBox="0 0 64 64" width="36" height="36" aria-hidden="true">
+                        <path d="M16 26 L12 10 L26 18 Z" fill="#fef3c7" stroke="#0f172a" stroke-width="2.6" stroke-linejoin="round"/>
+                        <path d="M48 26 L52 10 L38 18 Z" fill="#fef3c7" stroke="#0f172a" stroke-width="2.6" stroke-linejoin="round"/>
+                        <path d="M16.5 22 L14.8 14.5 L22.5 19 Z" fill="#fda4af"/>
+                        <path d="M47.5 22 L49.2 14.5 L41.5 19 Z" fill="#fda4af"/>
+                        <ellipse cx="32" cy="36" rx="20" ry="17" fill="#fffbeb" stroke="#0f172a" stroke-width="2.6"/>
+                        <circle cx="24.5" cy="34.5" r="2.7" fill="#0f172a"/>
+                        <circle cx="39.5" cy="34.5" r="2.7" fill="#0f172a"/>
+                        <circle cx="25.3" cy="33.6" r="0.95" fill="#ffffff"/>
+                        <circle cx="40.3" cy="33.6" r="0.95" fill="#ffffff"/>
+                        <ellipse cx="19" cy="38.5" rx="3.2" ry="1.8" fill="#fda4af" opacity="0.72"/>
+                        <ellipse cx="45" cy="38.5" rx="3.2" ry="1.8" fill="#fda4af" opacity="0.72"/>
+                        <polygon points="32,37.8 29.8,35.6 34.2,35.6" fill="#fb7185"/>
+                        <path d="M28.2 40.3 Q32 43.2 35.8 40.3" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round"/>
+                        <line x1="11" y1="35.5" x2="17" y2="36.5" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="11" y1="39.5" x2="17" y2="39" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="53" y1="35.5" x2="47" y2="36.5" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>
+                        <line x1="53" y1="39.5" x2="47" y2="39" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                    <span id="nvMessengerPillCount" class="nv-cat-fab-badge ${initChatCnt > 0 ? '' : 'd-none'}">${initChatCnt}</span>
+                </button>
+            </div>
         </div>
     `;
     document.body.appendChild(launcher);
@@ -3832,7 +3859,10 @@ async function loadMessengerContactsList() {
         __nvMessengerOpenWindows = [];
         __nvMessengerSessionsCache = [];
         if (cntEl) cntEl.textContent = '0';
-        if (pillCntEl) pillCntEl.textContent = '0';
+        if (pillCntEl) {
+            pillCntEl.textContent = '0';
+            pillCntEl.classList.add('d-none');
+        }
         if (hintEl) hintEl.classList.add('d-none');
         if (threadBox) {
             threadBox.innerHTML = '';
@@ -3860,7 +3890,10 @@ async function loadMessengerContactsList() {
         });
         if (res.status === 401) {
             if (cntEl) cntEl.textContent = '0';
-            if (pillCntEl) pillCntEl.textContent = '0';
+            if (pillCntEl) {
+                pillCntEl.textContent = '0';
+                pillCntEl.classList.add('d-none');
+            }
             if (box) {
                 box.classList.remove('d-none');
                 box.innerHTML = `<div class="p-3 rounded-3 text-center" style="background:rgba(15,23,42,0.92);border:1px dashed rgba(16,185,129,0.55);"><div class="fw-bold small text-white mb-2">🔒 Phiên đăng nhập đã hết hạn — vui lòng đăng nhập lại để xem chat bảo mật.</div><a href="/services/auth/auth.html" class="btn btn-nvidia btn-sm rounded-pill px-3 fw-bold">Đăng Nhập</a></div>`;
@@ -3871,7 +3904,10 @@ async function loadMessengerContactsList() {
         const list = Array.isArray(data) ? data : (data.sessions || []);
         __nvMessengerSessionsCache = list;
         if (cntEl) cntEl.textContent = String(list.length);
-        if (pillCntEl) pillCntEl.textContent = String(list.length);
+        if (pillCntEl) {
+            pillCntEl.textContent = String(list.length);
+            pillCntEl.classList.toggle('d-none', list.length <= 0);
+        }
 
         if (!box) return;
         if (!list.length) {
@@ -4228,14 +4264,20 @@ function bindFixedHeaderSpacerResizeObserver() {
         }
     }
     const syncHeight = () => {
-        const rectH = headerEl.getBoundingClientRect ? Math.round(headerEl.getBoundingClientRect().height) : 0;
-        const h = rectH || headerEl.offsetHeight || 124;
+        const rectH = headerEl.getBoundingClientRect ? Math.ceil(headerEl.getBoundingClientRect().height) : 0;
+        const h = (rectH || headerEl.offsetHeight || 132) + 12;
         if (spacer) {
             spacer.style.height = h + 'px';
             spacer.style.minHeight = h + 'px';
         }
     };
     syncHeight();
+    setTimeout(syncHeight, 120);
+    setTimeout(syncHeight, 480);
+    setTimeout(syncHeight, 1100);
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(syncHeight).catch(() => {});
+    }
     if (typeof ResizeObserver !== 'undefined' && !headerEl.dataset.nvResizeObserved) {
         headerEl.dataset.nvResizeObserved = '1';
         const ro = new ResizeObserver(() => syncHeight());
@@ -4245,6 +4287,7 @@ function bindFixedHeaderSpacerResizeObserver() {
         window.__nvHeaderScrollResizeBound = true;
         window.addEventListener('resize', syncHeight, { passive: true });
         window.addEventListener('scroll', syncHeight, { passive: true });
+        window.addEventListener('load', syncHeight, { passive: true });
     }
 }
 window.bindFixedHeaderSpacerResizeObserver = bindFixedHeaderSpacerResizeObserver;
@@ -4312,47 +4355,13 @@ window.toggleTuckOrSummonCat = toggleTuckOrSummonCat;
    [FEAT-AUTH-003] & [FEAT-PAY-004] CỔNG BẮT BUỘC ĐĂNG NHẬP (QUICK AUTH MODAL)
    Cho Chuyển Tiền, Nạp/Rút Tiền, Đấu Giá, Gửi Báo Giá RFQ & Phiên Demo RBAC
    ========================================================================== */
+/* [FEAT-AUTH-003] Điều hướng sang trang Đăng nhập chính thức (không tự gắn tài khoản mẫu vào localStorage) */
 function quickDemoLoginAsRole(role = 'buyer') {
-    const demoUsers = {
-        buyer: {
-            id: 13,
-            username: 'khach_hang_vip',
-            full_name: 'Nguyễn Hưng (Khách VIP)',
-            email: 'hungnguyendva@gmail.com',
-            role: 'buyer',
-            coins: 125000,
-            email_verified: 1
-        },
-        seller: {
-            id: 2,
-            username: 'asus_rog_mall',
-            full_name: 'ASUS ROG Official Mall',
-            company_name: 'ASUS ROG Official Mall',
-            email: 'seller@mail.castle-tech.cloud',
-            role: 'seller',
-            coins: 250000,
-            email_verified: 1
-        },
-        admin: {
-            id: 1,
-            username: 'admin_nvidia',
-            full_name: 'Tổng Chỉ Huy Nexora Admin',
-            email: 'admin@mail.castle-tech.cloud',
-            role: 'admin',
-            coins: 999000,
-            email_verified: 1
-        }
-    };
-    const picked = demoUsers[role] || demoUsers.buyer;
-    setAuthUser(picked);
     document.getElementById('nvxQuickAuthModal')?.remove();
-    document.getElementById('nvxAdminRbacGuardBanner')?.remove();
-    notifyToast(`🔓 Đã đăng nhập phiên ${picked.full_name} (${picked.role.toUpperCase()})!`, 'success');
-    const redir = sessionStorage.getItem('nvx_post_login_redirect');
-    if (redir) {
-        sessionStorage.removeItem('nvx_post_login_redirect');
-    }
-    setTimeout(() => window.location.reload(), 250);
+    const target = role === 'seller'
+        ? '/services/auth/seller-auth.html'
+        : ('/services/auth/auth.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search));
+    window.location.href = target;
 }
 window.quickDemoLoginAsRole = quickDemoLoginAsRole;
 
@@ -4380,7 +4389,7 @@ function openQuickAuthModal(actionLabel = 'thực hiện giao dịch tài chính
                 <div class="d-flex align-items-center gap-2">
                     <span style="font-size:1.4rem;">🔒</span>
                     <div>
-                        <span class="badge bg-warning text-dark fw-bold" style="font-size:10px;">YÊU CẦU XÁC THỰC TÀI KHOẢN [FEAT-AUTH-003]</span>
+                        <span class="badge bg-warning text-dark fw-bold" style="font-size:10px;">BẢO MẬT TÀI KHOẢN</span>
                         <h6 class="fw-bold m-0 text-white">Vui Lòng Đăng Nhập Để Tiếp Tục</h6>
                     </div>
                 </div>
@@ -5002,7 +5011,7 @@ function openColorblindPreviewModal() {
         <div class="p-4 rounded-4 border border-info shadow-lg" style="max-width:780px;width:100%;background:#0f172a;color:#f8fafc;max-height:90vh;overflow-y:auto;">
             <div class="d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-25 pb-2 mb-3">
                 <div>
-                    <span class="badge bg-info text-dark fw-bold mb-1">TRUNG TÂM TRỢ NĂNG THỊ GIÁC &amp; ĐA KHUYẾT TẬT [FEAT-ACC-009]</span>
+                    <span class="badge bg-info text-dark fw-bold mb-1">TRUNG TÂM TRỢ NĂNG THỊ GIÁC &amp; HỖ TRỢ ĐA DẠNG</span>
                     <h5 class="fw-bold m-0 text-white">♿ Bộ Lọc Mù Màu (5 Chế Độ CVD) &amp; Xem Trước Màu Sắc Thực Tế</h5>
                 </div>
                 <button type="button" class="nvx-checkin-close-circle-btn" onclick="document.getElementById('nvxColorblindPreviewModal')?.remove()">✕</button>
@@ -5327,14 +5336,24 @@ function initNexoraStickyHeaderLock() {
         hdr.style.setProperty('left', '0px', 'important');
         hdr.style.setProperty('right', '0px', 'important');
         hdr.style.setProperty('width', '100%', 'important');
-        hdr.style.setProperty('z-index', '1045', 'important');
-        hdr.style.setProperty('transform', 'translate3d(0, 0, 0)', 'important');
+        hdr.style.setProperty('z-index', '2147483000', 'important');
+        hdr.style.setProperty('transform', 'none', 'important');
         hdr.style.setProperty('translate', 'none', 'important');
         hdr.style.setProperty('margin-top', '0px', 'important');
         hdr.style.setProperty('visibility', 'visible', 'important');
         hdr.style.setProperty('opacity', '1', 'important');
 
-        var spacer = document.getElementById('nxHeaderFixedSpacer');
+        var primarySpacer = document.getElementById('nvxHeaderStickySpacer');
+        var dupSpacer = document.getElementById('nxHeaderFixedSpacer');
+        if (primarySpacer) {
+            if (dupSpacer) dupSpacer.remove();
+            var hHeightP = Math.ceil((hdr.getBoundingClientRect ? hdr.getBoundingClientRect().height : 0) || hdr.offsetHeight || 126) + 8;
+            primarySpacer.style.height = hHeightP + 'px';
+            primarySpacer.style.minHeight = hHeightP + 'px';
+            return;
+        }
+
+        var spacer = dupSpacer;
         var anchorNode = (hdr.parentElement && (hdr.parentElement.id === 'header-placeholder' || hdr.parentElement.id === 'headerContainer' || hdr.parentElement.id === 'navbar-placeholder'))
             ? hdr.parentElement
             : hdr;
@@ -5350,7 +5369,7 @@ function initNexoraStickyHeaderLock() {
 
         var hHeight = hdr.offsetHeight || 0;
         if (hHeight > 24 && spacer) {
-            spacer.style.height = hHeight + 'px';
+            spacer.style.height = (hHeight + 8) + 'px';
             spacer.style.display = 'block';
         }
 
@@ -5529,12 +5548,22 @@ function initNexoraStickyHeaderLock() {
         hdr.style.setProperty('left', '0px', 'important');
         hdr.style.setProperty('right', '0px', 'important');
         hdr.style.setProperty('width', '100%', 'important');
-        hdr.style.setProperty('z-index', '1045', 'important');
+        hdr.style.setProperty('z-index', '2147483000', 'important');
         hdr.style.setProperty('transform', 'none', 'important');
         hdr.style.setProperty('translate', 'none', 'important');
         hdr.style.setProperty('margin-top', '0px', 'important');
 
-        var spacer = document.getElementById('nxHeaderFixedSpacer');
+        var primarySp2 = document.getElementById('nvxHeaderStickySpacer');
+        var dupSp2 = document.getElementById('nxHeaderFixedSpacer');
+        if (primarySp2) {
+            if (dupSp2) dupSp2.remove();
+            var hH2 = Math.ceil((hdr.getBoundingClientRect ? hdr.getBoundingClientRect().height : 0) || hdr.offsetHeight || 126) + 8;
+            primarySp2.style.height = hH2 + 'px';
+            primarySp2.style.minHeight = hH2 + 'px';
+            return;
+        }
+
+        var spacer = dupSp2;
         var anchorNode = (hdr.parentElement && (hdr.parentElement.id === 'header-placeholder' || hdr.parentElement.id === 'headerContainer' || hdr.parentElement.id === 'navbar-placeholder'))
             ? hdr.parentElement
             : hdr;
@@ -5693,45 +5722,29 @@ function mountNexoraWarrantyPassportHeaderTab() {
     var hdr = document.querySelector('#header-placeholder, #headerContainer, header');
     if (!hdr) return;
 
-    if (!document.getElementById('nvxHeaderWarrantyPassportBtn')) {
-        var allLinks = hdr.querySelectorAll('a, button');
-        var payBtn = null;
-        var compareLink = null;
-        for (var i = 0; i < allLinks.length; i++) {
-            var el = allLinks[i];
-            var txt = (el.textContent || '').trim().toLowerCase();
-            var href = (el.getAttribute('href') || '').toLowerCase();
-            if (txt.indexOf('nexora pay') !== -1 || href.indexOf('bank.html') !== -1) {
-                payBtn = el;
-            }
-            if (txt.indexOf('so sánh') !== -1 || href.indexOf('compare.html') !== -1) {
-                compareLink = el;
-            }
-        }
+    // Xóa nút thừa cũ trên tầng 1 để giữ thanh topbar 1 dòng gọn gàng (bảo hành đã nằm trong Tiện Ích & Tầng 3)
+    var legacyTopBtn = document.getElementById('nvxHeaderWarrantyPassportBtn');
+    if (legacyTopBtn) legacyTopBtn.remove();
 
-        if (payBtn && payBtn.parentNode) {
-            var wBtn = document.createElement('a');
-            wBtn.id = 'nvxHeaderWarrantyPassportBtn';
-            wBtn.href = '/services/warranty/warranty-check.html';
-            wBtn.className = 'btn btn-sm fw-bold rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1';
-            wBtn.style.cssText = 'background:linear-gradient(135deg,#065f46,#059669);color:#fde047;border:1.5px solid #10b981;font-size:12px;text-decoration:none;box-shadow:0 4px 12px rgba(16,185,129,0.28);';
-            wBtn.innerHTML = '🛡️ Hộ Chiếu Bảo Hành';
-            if (payBtn.nextSibling) {
-                payBtn.parentNode.insertBefore(wBtn, payBtn.nextSibling);
-            } else {
-                payBtn.parentNode.appendChild(wBtn);
-            }
+    var allLinks = hdr.querySelectorAll('a, button');
+    var compareLink = null;
+    for (var i = 0; i < allLinks.length; i++) {
+        var el = allLinks[i];
+        var txt = (el.textContent || '').trim().toLowerCase();
+        var href = (el.getAttribute('href') || '').toLowerCase();
+        if (txt.indexOf('so sánh') !== -1 || href.indexOf('compare.html') !== -1) {
+            compareLink = el;
         }
+    }
 
-        if (compareLink && compareLink.parentNode && !document.getElementById('nvxSubbarWarrantyLink')) {
-            var subLink = document.createElement('a');
-            subLink.id = 'nvxSubbarWarrantyLink';
-            subLink.href = '/services/warranty/warranty-check.html';
-            subLink.className = compareLink.className;
-            subLink.style.cssText = 'color:#a3e635 !important;font-weight:700;text-decoration:none;margin-right:12px;';
-            subLink.innerHTML = '🛡️ Tra Cứu Bảo Hành S/N';
-            compareLink.parentNode.insertBefore(subLink, compareLink);
-        }
+    if (compareLink && compareLink.parentNode && !document.getElementById('nvxSubbarWarrantyLink')) {
+        var subLink = document.createElement('a');
+        subLink.id = 'nvxSubbarWarrantyLink';
+        subLink.href = '/services/warranty/warranty-check.html';
+        subLink.className = compareLink.className;
+        subLink.style.cssText = 'color:#a3e635 !important;font-weight:700;text-decoration:none;margin-right:12px;';
+        subLink.innerHTML = '🛡️ Tra Cứu Bảo Hành';
+        compareLink.parentNode.insertBefore(subLink, compareLink);
     }
 
     var dropdownMenus = hdr.querySelectorAll('.dropdown-menu');
@@ -5739,7 +5752,7 @@ function mountNexoraWarrantyPassportHeaderTab() {
         var menuHtml = (menu.innerHTML || '').toLowerCase();
         if ((menuHtml.indexOf('pc-builder') !== -1 || menuHtml.indexOf('tracking.html') !== -1) && menuHtml.indexOf('warranty-check.html') === -1) {
             var li = document.createElement('li');
-            li.innerHTML = '<a class="dropdown-item fw-bold text-warning" href="/services/warranty/warranty-check.html">🛡️ Hộ Chiếu Bảo Hành 4-Block SHA-256</a>';
+            li.innerHTML = '<a class="dropdown-item fw-bold text-warning" href="/services/warranty/warranty-check.html">🛡️ Tra Cứu Bảo Hành Điện Tử</a>';
             menu.appendChild(li);
         }
     });
@@ -6302,45 +6315,29 @@ function mountNexoraWarrantyPassportHeaderTab() {
     var hdr = document.querySelector('#header-placeholder, #headerContainer, header');
     if (!hdr) return;
 
-    if (!document.getElementById('nvxHeaderWarrantyPassportBtn')) {
-        var allLinks = hdr.querySelectorAll('a, button');
-        var payBtn = null;
-        var compareLink = null;
-        for (var i = 0; i < allLinks.length; i++) {
-            var el = allLinks[i];
-            var txt = (el.textContent || '').trim().toLowerCase();
-            var href = (el.getAttribute('href') || '').toLowerCase();
-            if (txt.indexOf('nexora pay') !== -1 || href.indexOf('bank.html') !== -1) {
-                payBtn = el;
-            }
-            if (txt.indexOf('so sánh') !== -1 || href.indexOf('compare.html') !== -1) {
-                compareLink = el;
-            }
-        }
+    // Xóa nút thừa cũ trên tầng 1 để giữ thanh topbar 1 dòng gọn gàng (bảo hành đã nằm trong Tiện Ích & Tầng 3)
+    var legacyTopBtn = document.getElementById('nvxHeaderWarrantyPassportBtn');
+    if (legacyTopBtn) legacyTopBtn.remove();
 
-        if (payBtn && payBtn.parentNode) {
-            var wBtn = document.createElement('a');
-            wBtn.id = 'nvxHeaderWarrantyPassportBtn';
-            wBtn.href = '/services/warranty/warranty-check.html';
-            wBtn.className = 'btn btn-sm fw-bold rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1';
-            wBtn.style.cssText = 'background:linear-gradient(135deg,#065f46,#059669);color:#fde047;border:1.5px solid #10b981;font-size:12px;text-decoration:none;box-shadow:0 4px 12px rgba(16,185,129,0.28);';
-            wBtn.innerHTML = '🛡️ Hộ Chiếu Bảo Hành';
-            if (payBtn.nextSibling) {
-                payBtn.parentNode.insertBefore(wBtn, payBtn.nextSibling);
-            } else {
-                payBtn.parentNode.appendChild(wBtn);
-            }
+    var allLinks = hdr.querySelectorAll('a, button');
+    var compareLink = null;
+    for (var i = 0; i < allLinks.length; i++) {
+        var el = allLinks[i];
+        var txt = (el.textContent || '').trim().toLowerCase();
+        var href = (el.getAttribute('href') || '').toLowerCase();
+        if (txt.indexOf('so sánh') !== -1 || href.indexOf('compare.html') !== -1) {
+            compareLink = el;
         }
+    }
 
-        if (compareLink && compareLink.parentNode && !document.getElementById('nvxSubbarWarrantyLink')) {
-            var subLink = document.createElement('a');
-            subLink.id = 'nvxSubbarWarrantyLink';
-            subLink.href = '/services/warranty/warranty-check.html';
-            subLink.className = compareLink.className;
-            subLink.style.cssText = 'color:#a3e635 !important;font-weight:700;text-decoration:none;margin-right:12px;';
-            subLink.innerHTML = '🛡️ Tra Cứu Bảo Hành S/N';
-            compareLink.parentNode.insertBefore(subLink, compareLink);
-        }
+    if (compareLink && compareLink.parentNode && !document.getElementById('nvxSubbarWarrantyLink')) {
+        var subLink = document.createElement('a');
+        subLink.id = 'nvxSubbarWarrantyLink';
+        subLink.href = '/services/warranty/warranty-check.html';
+        subLink.className = compareLink.className;
+        subLink.style.cssText = 'color:#a3e635 !important;font-weight:700;text-decoration:none;margin-right:12px;';
+        subLink.innerHTML = '🛡️ Tra Cứu Bảo Hành';
+        compareLink.parentNode.insertBefore(subLink, compareLink);
     }
 
     var dropdownMenus = hdr.querySelectorAll('.dropdown-menu');
@@ -6348,7 +6345,7 @@ function mountNexoraWarrantyPassportHeaderTab() {
         var menuHtml = (menu.innerHTML || '').toLowerCase();
         if ((menuHtml.indexOf('pc-builder') !== -1 || menuHtml.indexOf('tracking.html') !== -1) && menuHtml.indexOf('warranty-check.html') === -1) {
             var li = document.createElement('li');
-            li.innerHTML = '<a class="dropdown-item fw-bold text-warning" href="/services/warranty/warranty-check.html">🛡️ Hộ Chiếu Bảo Hành 4-Block SHA-256</a>';
+            li.innerHTML = '<a class="dropdown-item fw-bold text-warning" href="/services/warranty/warranty-check.html">🛡️ Tra Cứu Bảo Hành Điện Tử</a>';
             menu.appendChild(li);
         }
     });

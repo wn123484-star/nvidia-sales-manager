@@ -175,8 +175,8 @@ function renderProductDetailView(p, extraData) {
     var reviewsList = (__currentProductReviews && __currentProductReviews.length)
         ? __currentProductReviews
         : [
-            { user_name: 'Nguyễn Hưng', rating: 5, comment: 'Sản phẩm chính hãng đúng mô tả, đóng gói cẩn thận và kích hoạt bảo hành QR rất nhanh!', created_at: 'Hôm nay' },
-            { user_name: 'Trần Minh Quân', rating: 5, comment: 'Giao nhanh NVX 2H đúng hẹn, hiệu năng thực tế vượt mong đợi. Rất yên tâm vì có quỹ bảo lãnh Escrow.', created_at: 'Hôm qua' }
+            { user_name: 'Khách hàng đã mua', rating: 5, comment: 'Sản phẩm chính hãng đúng mô tả, đóng gói cẩn thận và kích hoạt bảo hành điện tử rất nhanh!', created_at: 'Gần đây' },
+            { user_name: 'Người mua xác thực', rating: 5, comment: 'Giao nhanh đúng hẹn, chất lượng thực tế rất tốt. Rất yên tâm khi mua trên Nexora Mall.', created_at: 'Gần đây' }
         ];
 
     var mountBox = findProductDetailMountBox();

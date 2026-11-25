@@ -668,8 +668,9 @@
                 const dr = dock.getBoundingClientRect();
                 if (dr.width > 0) {
                     return {
-                        x: Math.max(this.leftWallX, Math.min(this.rightWallX, dr.left + dr.width * 0.52)),
-                        y: Math.max(this.ceilingY + 24, dr.top + 8)
+                        x: Math.max(this.leftWallX, Math.min(this.rightWallX, dr.right - 48)),
+                        y: Math.max(this.ceilingY + 24, dr.top + 4),
+                        anchorMode: 'dock'
                     };
                 }
             }
@@ -677,14 +678,16 @@
                 const br = btn.getBoundingClientRect();
                 if (br.width > 0) {
                     return {
-                        x: Math.max(this.leftWallX, Math.min(this.rightWallX, br.left + br.width * 0.52)),
-                        y: Math.max(this.ceilingY + 24, br.top + 8)
+                        x: Math.max(this.leftWallX, Math.min(this.rightWallX, br.left + br.width * 0.5)),
+                        y: Math.max(this.ceilingY + 24, br.top + 6),
+                        anchorMode: 'fab'
                     };
                 }
             }
             return {
-                x: Math.max(this.leftWallX, window.innerWidth - 135),
-                y: Math.max(this.ceilingY + 24, window.innerHeight - 54)
+                x: Math.max(this.leftWallX, window.innerWidth - 47),
+                y: Math.max(this.ceilingY + 24, window.innerHeight - 66),
+                anchorMode: 'fab'
             };
         }
 
@@ -1573,103 +1576,134 @@
             const scX = this.softBody.smoothScaleX;
             const scY = this.softBody.smoothScaleY;
 
-            /* [FEAT-CAT-002.6] VẼ TRẠNG THÁI LẤP LÓ SAU KHUNG CHAT (TUCKED_BEHIND_CHAT) */
+            /* [FEAT-CAT-002.6] VẼ TRẠNG THÁI MÈO THU VÀO THANH POPUP CHAT TINH TẾ, GỌN GÀNG, HÀI HÒA */
             if (st === 'TUCKED_BEHIND_CHAT') {
-                ctx.save();
-                ctx.translate(cx, cy);
-                const gesture = this.peekActiveGesture || 'ears_only';
-                const earTwitch = Math.sin(t * 7.5) * 0.08;
-                const headPeekOffsetY = gesture === 'face' ? -14 : -2;
+                const hideMeta = this.getChatTopHideCoords();
+                const isFabAnchor = hideMeta.anchorMode !== 'dock';
+                const peekScale = isFabAnchor ? 0.72 : 0.84;
+                const breathY = Math.sin(t * 2.6) * 1.1;
 
-                /* 1. Động tác 'tail': Thò cái đuôi cong vẫy qua lại ở mép bên khung Chat */
+                ctx.save();
+                ctx.translate(cx, cy + breathY);
+                ctx.scale(peekScale, peekScale);
+
+                const gesture = this.peekActiveGesture || 'ears_only';
+                const earTwitch = Math.sin(t * 5.2) * 0.055;
+                const headPeekOffsetY = gesture === 'face' ? -10 : -1.5;
+
+                ctx.shadowColor = 'rgba(15, 23, 42, 0.26)';
+                ctx.shadowBlur = 7;
+                ctx.shadowOffsetY = 2;
+
+                /* 1. Động tác 'tail': Đuôi mảnh cong nhẹ sang TRÁI (không bao giờ chạm mép phải màn hình) */
                 if (gesture === 'tail') {
-                    const tailWag = Math.sin(t * 10) * 14;
+                    const tailWag = Math.sin(t * 7.5) * 9;
                     ctx.save();
                     ctx.lineCap = 'round';
                     ctx.strokeStyle = b.stroke;
-                    ctx.lineWidth = 11;
+                    ctx.lineWidth = 8.2;
                     ctx.beginPath();
-                    ctx.moveTo(26, 2);
-                    ctx.bezierCurveTo(44, -6, 56, -24 + tailWag, 64, -12 + tailWag);
+                    ctx.moveTo(-22, 6);
+                    ctx.bezierCurveTo(-36, -2, -45, -18 + tailWag, -36, -24 + tailWag);
                     ctx.stroke();
-                    ctx.strokeStyle = b.pCol;
-                    ctx.lineWidth = 7;
+                    ctx.strokeStyle = b.pCol || b.body;
+                    ctx.lineWidth = 5.0;
                     ctx.stroke();
                     ctx.restore();
                 }
 
-                /* Ló 2 tai mèo vểnh lên nhúc nhích & chỏm đầu phía trên viền nút Chat */
+                /* 2. Chỏm đầu tròn mềm & 2 tai bầu bĩnh cân đối ôm sát viền nút Icon Mèo */
                 ctx.save();
                 ctx.translate(0, headPeekOffsetY);
 
                 [-1, 1].forEach(side => {
                     ctx.save();
-                    ctx.translate(side * 12, -12);
-                    ctx.rotate(side * 0.22 + (side === 1 ? earTwitch : -earTwitch));
+                    ctx.translate(side * 11.5, -10.5);
+                    ctx.rotate(side * 0.24 + (side === 1 ? earTwitch : -earTwitch));
                     const earP = new Path2D();
-                    earP.moveTo(-9, 4);
-                    earP.quadraticCurveTo(-5, -15, 0, -18);
-                    earP.quadraticCurveTo(5, -15, 9, 4);
+                    earP.moveTo(-7.2, 4.5);
+                    earP.quadraticCurveTo(-5.2, -10.5, 0, -13.2);
+                    earP.quadraticCurveTo(5.2, -10.5, 7.2, 4.5);
                     earP.closePath();
                     ctx.fillStyle = b.pattern === 'points' ? b.pCol : b.body;
                     ctx.fill(earP);
-                    ctx.lineWidth = 3.5;
+                    ctx.lineWidth = 2.4;
+                    ctx.lineJoin = 'round';
                     ctx.strokeStyle = b.stroke;
                     ctx.stroke(earP);
 
                     const innerP = new Path2D();
-                    innerP.moveTo(-4, 2);
-                    innerP.quadraticCurveTo(0, -10.5, 4, 2);
+                    innerP.moveTo(-3.4, 2.2);
+                    innerP.quadraticCurveTo(0, -7.2, 3.4, 2.2);
                     innerP.closePath();
-                    ctx.fillStyle = 'rgb(251, 207, 232)';
+                    ctx.fillStyle = 'rgba(253, 164, 175, 0.85)';
                     ctx.fill(innerP);
                     ctx.restore();
                 });
 
-                /* Chỏm đầu (hoặc nửa khuôn mặt nếu gesture === 'face') */
+                /* Đường cong chỏm đầu mềm mại ôm theo cung tròn của nút FAB */
                 ctx.beginPath();
-                ctx.arc(0, 2, 20, Math.PI, 0, false);
+                ctx.moveTo(-18.5, 4);
+                ctx.quadraticCurveTo(-18.5, -15, 0, -15.5);
+                ctx.quadraticCurveTo(18.5, -15, 18.5, 4);
+                ctx.quadraticCurveTo(0, 0.5, -18.5, 4);
+                ctx.closePath();
                 ctx.fillStyle = b.body;
                 ctx.fill();
-                ctx.lineWidth = 3.6;
+                ctx.lineWidth = 2.4;
+                ctx.lineJoin = 'round';
                 ctx.strokeStyle = b.stroke;
                 ctx.stroke();
 
-                /* 2. Động tác 'face': Nhô nửa khuôn mặt và đôi mắt tròn xoe lên nhìn lén người dùng 1.5 giây */
+                /* 3. Động tác 'face': Nhô đôi mắt long lanh + má hồng xinh xắn nhìn lén 1.5s */
                 if (gesture === 'face') {
-                    [-7.5, 7.5].forEach((ex, idxE) => {
+                    ctx.shadowBlur = 0;
+                    [-6.8, 6.8].forEach((ex, idxE) => {
+                        const eyeH = Math.max(0.7, 3.9 * this.eyeOpen);
                         ctx.fillStyle = idxE === 0 ? b.eyeColor : b.eyeColor2;
                         ctx.beginPath();
-                        ctx.arc(ex, -3, 5.2, 0, Math.PI * 2);
+                        ctx.ellipse(ex, -4.2, 3.9, eyeH, 0, 0, Math.PI * 2);
                         ctx.fill();
-                        ctx.fillStyle = '#090d16';
-                        ctx.beginPath();
-                        ctx.arc(ex, -3, 3.3, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.fillStyle = '#ffffff';
-                        ctx.beginPath();
-                        ctx.arc(ex - 1.5, -4.5, 1.6, 0, Math.PI * 2);
-                        ctx.fill();
+                        if (this.eyeOpen > 0.35) {
+                            ctx.fillStyle = '#0f172a';
+                            ctx.beginPath();
+                            ctx.arc(ex, -4.2, 2.3, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillStyle = '#ffffff';
+                            ctx.beginPath();
+                            ctx.arc(ex - 1.0, -5.2, 1.15, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
                     });
+                    /* Má hồng nhẹ */
+                    ctx.fillStyle = 'rgba(251, 113, 133, 0.42)';
+                    ctx.beginPath();
+                    ctx.ellipse(-11.5, -1.2, 2.8, 1.5, 0, 0, Math.PI * 2);
+                    ctx.ellipse(11.5, -1.2, 2.8, 1.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    /* Mũi nhỏ hồng */
+                    ctx.fillStyle = '#fb7185';
+                    ctx.beginPath();
+                    ctx.arc(0, -1.2, 1.5, 0, Math.PI * 2);
+                    ctx.fill();
                 }
                 ctx.restore();
 
-                /* 3. Động tác 'paws': Thò 2 bàn chân măng cụt bám lên gờ trên của thanh Chat */
+                /* 4. Động tác 'paws': 2 bàn chân măng cụt nhỏ xinh đặt gọn trên gờ nút icon */
                 if (gesture === 'paws') {
-                    [-16, 16].forEach(px => {
+                    [-13.5, 13.5].forEach(px => {
                         ctx.save();
-                        ctx.translate(px, 0);
+                        ctx.translate(px, 2.5);
                         ctx.fillStyle = b.belly || '#ffffff';
                         ctx.strokeStyle = b.stroke;
-                        ctx.lineWidth = 2.6;
+                        ctx.lineWidth = 2.0;
                         ctx.beginPath();
-                        ctx.roundRect(-6.5, -5, 13, 10, 5);
+                        ctx.roundRect(-5.2, -3.8, 10.4, 7.6, 4);
                         ctx.fill();
                         ctx.stroke();
-                        /* Đệm thịt hồng măng cụt */
-                        ctx.fillStyle = 'rgb(244, 114, 182)';
+                        ctx.fillStyle = 'rgba(244, 114, 182, 0.85)';
                         ctx.beginPath();
-                        ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+                        ctx.arc(0, 0.2, 1.7, 0, Math.PI * 2);
                         ctx.fill();
                         ctx.restore();
                     });

@@ -51,9 +51,11 @@ ALL_HTML_PAGES = [
     "/services/compare/compare.html",
     "/services/settings/settings.html",
     "/services/legal/terms.html",
+    "/services/legal/legal-docs.html",
     "/services/mobile/mobile-app.html",
     "/services/admin_dispute/admin-center.html",
     "/services/admin_dispute/arbitration-court.html",
+    "/services/admin_dispute/trade-in-manager.html",
 ]
 
 ICON_PACKS = ["default", "set_1", "set_2", "set_3", "set_4"]
@@ -227,6 +229,12 @@ def run_comprehensive_1000_qa_audit(app, get_conn, base_dir: str):
         add_tc("01_HTML_PAGES", bot1, page_url, f"Không còn dấu vết Đấu Giá Ngược ({os.path.basename(page_url)})",
                no_dutch_leak, "Đã gỡ sạch Đấu Giá Ngược", f"clean={no_dutch_leak}", 0.1, "MEDIUM")
 
+        if "/mobile/" not in page_url:
+            has_hdr_ftr = ('id="header-placeholder"' in html_txt) and ('id="footer-placeholder"' in html_txt)
+            add_tc("01_HTML_PAGES", bot1, page_url, f"Đồng bộ Header & Footer toàn sàn ({os.path.basename(page_url)})",
+                   has_hdr_ftr, "Có #header-placeholder & #footer-placeholder",
+                   f"hdr={'id=\"header-placeholder\"' in html_txt}, ftr={'id=\"footer-placeholder\"' in html_txt}", 0.05, "HIGH")
+
         # Bot 02: Audit EVERY individual inline handler binding on this page!
         page_scripts = script_src_re.findall(html_txt)
         inline_js_blob = "\n".join(inline_script_re.findall(html_txt))
@@ -345,6 +353,20 @@ def run_comprehensive_1000_qa_audit(app, get_conn, base_dir: str):
              {"guest": (401,), "buyer": (200,), "seller": (200,), "shipper_t1": (200,), "admin": (200,)}),
             ("POST", "/api/auth/update-security-profile", {"user_id": 1, "full_name": "IDOR Probe"},
              {"guest": (401,), "buyer": (403,), "seller": (403,), "shipper_t1": (403,), "admin": (200,)}),
+            ("GET", "/api/admin/trade-in-evaluations", None,
+             {"guest": (401,), "buyer": (403,), "seller": (403,), "shipper_t1": (403,), "admin": (200,)}),
+            ("GET", "/api/admin-dispute/overview", None,
+             {"guest": (401,), "buyer": (403,), "seller": (403,), "shipper_t1": (403,), "admin": (200,)}),
+            ("GET", "/api/admin-dispute/security-center", None,
+             {"guest": (401,), "buyer": (403,), "seller": (403,), "shipper_t1": (403,), "admin": (200,)}),
+            ("GET", "/api/admin-dispute/fraud-risk-radar", None,
+             {"guest": (401,), "buyer": (403,), "seller": (403,), "shipper_t1": (403,), "admin": (200,)}),
+            ("GET", "/api/admin-dispute/court/cases", None,
+             {"guest": (401,), "buyer": (200,), "seller": (200,), "shipper_t1": (200,), "admin": (200,)}),
+            ("GET", "/api/settings/bank-wallet?user_id=1", None,
+             {"guest": (401,), "buyer": (403,), "seller": (403,), "shipper_t1": (403,), "admin": (200,)}),
+            ("GET", "/api/tracking/order-lifecycle", None,
+             {"guest": (401,), "buyer": (200,), "seller": (200,), "shipper_t1": (200,), "admin": (200,)}),
         ]
 
         created_probe_pids = []
@@ -365,6 +387,58 @@ def run_comprehensive_1000_qa_audit(app, get_conn, base_dir: str):
                        f"RBAC [{rname.upper()}] → {method} {path}",
                        rr.status_code in exp_codes,
                        f"HTTP {list(exp_codes)}", f"HTTP {rr.status_code}", dt, "CRITICAL")
+
+        # V19.7 Zero-Leak Privacy Assertions (Guest must NEVER receive other users' serials, orders, wallet, or coins!)
+        r_gw = c_guest.get("/api/warranty/lookup").get_json(silent=True) or {}
+        add_tc("03_RBAC_MATRIX", bot3, "GET /api/warranty/lookup",
+               "Privacy [GUEST] không lộ danh sách mã Serial của tài khoản khác",
+               len(r_gw.get("available_serials") or []) == 0 and r_gw.get("is_authenticated") is False,
+               "available_serials=[]", f"count={len(r_gw.get('available_serials') or [])}", 0.4, "CRITICAL")
+
+        r_gws = c_guest.get("/api/warranty/lookup?serial_no=NX-SN-2026-18718982").get_json(silent=True) or {}
+        pp_g = r_gws.get("passport") or {}
+        add_tc("03_RBAC_MATRIX", bot3, "GET /api/warranty/lookup?serial_no=...",
+               "Privacy [GUEST] tra cứu Serial ẩn tên chủ sở hữu & user_id & lịch hẹn",
+               r_gws.get("owner_masked") is True and ("user_id" not in pp_g) and len(r_gws.get("bookings") or []) == 0,
+               "owner_masked=True, no user_id, bookings=[]",
+               f"masked={r_gws.get('owner_masked')}, has_uid={'user_id' in pp_g}, bookings={len(r_gws.get('bookings') or [])}", 0.4, "CRITICAL")
+
+        r_gtl = c_guest.get("/api/tracking/lookup").get_json(silent=True) or {}
+        add_tc("03_RBAC_MATRIX", bot3, "GET /api/tracking/lookup",
+               "Privacy [GUEST] không lộ 8 đơn hàng gần nhất của người khác",
+               len(r_gtl.get("orders") or []) == 0,
+               "orders=[]", f"orders={len(r_gtl.get('orders') or [])}", 0.4, "CRITICAL")
+
+        r_gt1 = c_guest.get("/api/tracking/order-lifecycle?order_id=1").get_json(silent=True) or {}
+        add_tc("03_RBAC_MATRIX", bot3, "GET /api/tracking/order-lifecycle?order_id=1",
+               "Privacy [GUEST] tra mã đơn ẩn PII & không lộ số dư Ví người mua",
+               r_gt1.get("pii_masked") is True and float(r_gt1.get("buyer_wallet_balance") or 0) == 0.0,
+               "pii_masked=True & buyer_wallet_balance=0",
+               f"masked={r_gt1.get('pii_masked')}, bal={r_gt1.get('buyer_wallet_balance')}", 0.4, "CRITICAL")
+
+        r_gmg = c_guest.get("/api/minigame/status?user_id=13").get_json(silent=True) or {}
+        add_tc("03_RBAC_MATRIX", bot3, "GET /api/minigame/status?user_id=13",
+               "Privacy [GUEST] không lộ Xu & tên user #13 tại Minigame",
+               r_gmg.get("require_login") is True and int(r_gmg.get("coins") or 0) == 0,
+               "require_login=True & coins=0", f"req_login={r_gmg.get('require_login')}, coins={r_gmg.get('coins')}", 0.3, "CRITICAL")
+
+        r_gfm = c_guest.get("/api/minigame/farm?user_id=13").get_json(silent=True) or {}
+        add_tc("03_RBAC_MATRIX", bot3, "GET /api/minigame/farm?user_id=13",
+               "Privacy [GUEST] không lộ Nông trại & Xu user #13",
+               r_gfm.get("require_login") is True and int(r_gfm.get("coins") or 0) == 0,
+               "require_login=True & coins=0", f"req_login={r_gfm.get('require_login')}, coins={r_gfm.get('coins')}", 0.3, "CRITICAL")
+
+        r_gnt = c_guest.get("/api/mobile/notifications").get_json(silent=True) or {}
+        add_tc("03_RBAC_MATRIX", bot3, "GET /api/mobile/notifications",
+               "Privacy [GUEST] không lộ thông báo riêng tư trên Mobile API",
+               r_gnt.get("require_login") is True and len(r_gnt.get("notifications") or []) == 0,
+               "require_login=True & notifications=[]", f"cnt={len(r_gnt.get('notifications') or [])}", 0.3, "CRITICAL")
+
+        r_god = c_guest.get("/api/seller/orders/1/detail").get_json(silent=True) or {}
+        add_tc("03_RBAC_MATRIX", bot3, "GET /api/seller/orders/1/detail",
+               "Privacy [GUEST] ẩn SĐT & địa chỉ khách trên phiếu vận đơn",
+               r_god.get("pii_masked") is True and "****" in str(r_god.get("phone") or "****"),
+               "pii_masked=True & phone masked", f"masked={r_god.get('pii_masked')}, phone={r_god.get('phone')}", 0.3, "CRITICAL")
 
         # Clean up RBAC probe products immediately
         if created_probe_pids:
@@ -751,6 +825,8 @@ def run_comprehensive_1000_qa_audit(app, get_conn, base_dir: str):
 
         neg_wallets = cur.execute("SELECT COUNT(*) FROM users WHERE wallet_balance < 0").fetchone()[0]
         add_tc("09_DB_AI_LOGIC", bot9, "sqlite:users.wallet_balance", "Không có tài khoản âm số dư ví", neg_wallets == 0, "0 accounts < 0", f"neg_count={neg_wallets}", 0.1, "CRITICAL")
+        b2b_rem = cur.execute("SELECT COUNT(*) FROM user_hardware_garage WHERE product_name LIKE '%Đấu Thầu%' OR brand LIKE '%B2B%'").fetchone()[0]
+        add_tc("09_DB_AI_LOGIC", bot9, "sqlite:user_hardware_garage", "Đã làm sạch dữ liệu cũ [Đấu Thầu Doanh Nghiệp B2B] trong bảo hành", b2b_rem == 0, "0 legacy B2B rows", f"b2b_rows={b2b_rem}", 0.1, "HIGH")
         conn.close()
 
         # Reverse auction retired
@@ -926,7 +1002,7 @@ def run_comprehensive_1000_qa_audit(app, get_conn, base_dir: str):
 
     report_payload = {
         "ok": True,
-        "engine_version": "QA-1000-HONEST-V19.6",
+        "engine_version": "QA-1000-HONEST-V19.7",
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "bots_deployed": 12,
         "total": total_cnt,
@@ -942,7 +1018,7 @@ def run_comprehensive_1000_qa_audit(app, get_conn, base_dir: str):
         # Keep backward-compatible `results` key pointing to full granular cases (failed first if any, else all)
         "results": sorted(test_cases, key=lambda x: (0 if not x["is_healthy"] else 1, x["tc_id"])),
         "message": (
-            f"🤖 Bộ 12 Bot QA Trung Thực V19.6 đã thực thi {total_cnt:,} Test Cases chi tiết "
+            f"🤖 Bộ 12 Bot QA Trung Thực V19.7 đã thực thi {total_cnt:,} Test Cases chi tiết "
             f"({passed_cnt:,}/{total_cnt:,} PASS • {pass_rate}% • {failed_cnt} lỗi • {total_buttons_audited} nút/handler) "
             f"trong {elapsed_ms} ms!"
         ),
