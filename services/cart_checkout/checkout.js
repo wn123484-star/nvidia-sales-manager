@@ -70,7 +70,8 @@ async function initCheckoutPage() {
     try {
         var results = await Promise.all([
             fetch('/api/settings/bank-wallet?user_id=' + uid),
-            fetch('/api/vouchers/list?user_id=' + uid + '&active_only=1')
+            fetch('/api/vouchers/list?user_id=' + uid + '&active_only=1'),
+            loadCheckoutCargoShipperRecommendations()
         ]);
         var wRes = results[0];
         var vRes = results[1];
@@ -85,7 +86,9 @@ async function initCheckoutPage() {
 
     renderCheckoutCartItems();
     populateCheckoutVouchersDropdown();
-    await loadCheckoutCargoShipperRecommendations();
+    if (!__chkCargoRecommend) {
+        await loadCheckoutCargoShipperRecommendations();
+    }
     recalculateCheckoutTotals();
 
     // Khởi tạo phiên QR ở trạng thái AWAITING_PAYMENT trên Server (tuyệt đối không tự duyệt khi chưa bấm xác nhận)

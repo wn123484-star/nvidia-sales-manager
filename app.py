@@ -13637,6 +13637,10 @@ register_v195_upgrades(
     },
 )
 
+from core.qa_1000_engine import register_qa_1000_routes
+
+register_qa_1000_routes(app, _get_direct_sqlite_conn, BASE_DIR)
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))

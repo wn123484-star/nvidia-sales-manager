@@ -237,7 +237,36 @@ def process_cat_assistant_command(data):
                 "groq_used": False
             }
 
-        # [FEAT-ACC-009.4] PHÂN BIỆT THÔNG MINH: HỎI PHIÊN BẢN MÀU SẢN PHẨM vs. KHÓ NHÌN MÀU / MÙ MÀU
+        # [FEAT-ACC-009.4] CHẾ ĐỘ MÙ MÀU CVD CỤ THỂ (5 CHẾ ĐỘ) + BÁO MÀU PIXEL
+        if any(k in msg_norm for k in ["tat che do mu mau", "tat mu mau", "mu mau ve binh thuong", "bo loc mau binh thuong"]):
+            return {
+                "action_type": "SET_CVD_MODE",
+                "cvd_mode": "none",
+                "enable_hover_color_inspector": False,
+                "cat_state": "sit_paw_wave_hi",
+                "cat_expr": "uwu",
+                "particle": "sparkle",
+                "bubble_text": "🐾 Mèo đã tắt bộ lọc mù màu CVD và đưa màu sắc hiển thị về chế độ tiêu chuẩn rồi nhé!",
+                "groq_used": False
+            }
+        for cvd_key, cvd_kws, cvd_lbl in [
+            ("protanopia", ["protanopia", "mu mau do"], "Mù màu Đỏ (Protanopia)"),
+            ("deuteranopia", ["deuteranopia", "mu mau luc", "mu mau xanh la"], "Mù màu Lục (Deuteranopia)"),
+            ("tritanopia", ["tritanopia", "mu mau xanh duong", "mu mau vang"], "Mù màu Xanh-Vàng (Tritanopia)"),
+            ("high_contrast", ["tuong phan cao", "high contrast", "sieu tuong phan"], "Siêu Tương Phản Cao (High Contrast)"),
+        ]:
+            if any(k in msg_norm for k in cvd_kws):
+                return {
+                    "action_type": "SET_CVD_MODE",
+                    "cvd_mode": cvd_key,
+                    "enable_hover_color_inspector": True,
+                    "cat_state": "ai_magic_cape_spin",
+                    "cat_expr": "lovestruck_sparkle",
+                    "particle": "sparkle",
+                    "bubble_text": f"🐾 Mèo đã bật chế độ trợ năng [{cvd_lbl}] kèm đọc màu nhanh dưới con trỏ chuột cho bạn rồi nhé!",
+                    "groq_used": False
+                }
+
         is_normal_variant_query = any(
             k in msg_norm for k in [
                 "co mau trang khong", "con mau hong khong", "co may mau",
@@ -249,7 +278,7 @@ def process_cat_assistant_command(data):
                 "toi khong thay mau", "khong thay mau", "toi bi mu mau", "bi mu mau",
                 "mu mau", "khong phan biet duoc mau", "mau nay la mau gi vay toi nhin khong ro",
                 "nhin khong ro mau", "ho tro xem mau giao dien", "ho tro xem mau",
-                "kho nhin mau qua", "bat bao mau"
+                "kho nhin mau qua", "bat bao mau", "doc mau pixel", "doc mau nhanh"
             ]
         )
         if is_colorblind_assist_phrase and not is_normal_variant_query:
@@ -259,7 +288,7 @@ def process_cat_assistant_command(data):
                 "cat_state": "ai_magic_cape_spin",
                 "cat_expr": "lovestruck_sparkle",
                 "particle": "sparkle",
-                "bubble_text": "🐾 Mèo đã bật chế độ Hỗ Trợ Nhìn Màu & Báo Màu Khi Trỏ Chuột 2 Giây cho bạn rồi nhé! Bạn chỉ cần giữ chuột 2 giây ở bất kỳ nút hay sản phẩm nào, Mèo sẽ đọc rõ màu sắc giúp bạn!",
+                "bubble_text": "🐾 Mèo đã bật chế độ Hỗ Trợ Nhìn Màu & Đọc Màu Nhanh Vùng Pixel Dưới Con Trỏ Chuột cho bạn rồi nhé!",
                 "groq_used": False
             }
 
@@ -314,14 +343,14 @@ def process_cat_assistant_command(data):
             ("swiss_finance", ["thuy si", "swiss", "tai chinh"], "Tài Chính Thụy Sĩ (Swiss Banking Light)"),
             ("apple_cupertino", ["apple", "cupertino", "minimal", "toi gian"], "Apple Cupertino Minimal"),
             ("muji_warm_paper", ["muji", "giay am", "warm paper", "doc sach"], "Giấy Ấm Muji (Warm Paper)"),
-            ("nordic_snow", ["bac au", "nordic", "tuyet"], "Tuyết Bắc Âu (Nordic Snow)"),
-            ("oxford_academic", ["oxford", "han lam", "academic"], "Hàn Lâm Oxford (Academic Light)"),
-            ("bloomberg_terminal", ["bloomberg", "chung khoan", "terminal"], "Chứng Khoán Bloomberg (Dark)"),
-            ("obsidian_luxury", ["obsidian", "vang kim", "luxury", "vip"], "Đen Tuyền Vàng Kim (Obsidian Luxury)"),
-            ("emerald_tech", ["ngoc luc bao", "emerald", "matrix"], "Công Nghệ Ngọc Lục Bảo (Emerald Tech)"),
+            ("nordic_snow", ["bac au", "nordic", "tuyet", "bang gia", "giang sinh", "noel"], "Tuyết Bắc Âu (Nordic Snow)"),
+            ("oxford_academic", ["oxford", "han lam", "academic", "hoc thuat"], "Hàn Lâm Oxford (Academic Light)"),
+            ("bloomberg_terminal", ["bloomberg", "chung khoan", "terminal", "wall street"], "Chứng Khoán Bloomberg (Dark)"),
+            ("obsidian_luxury", ["obsidian", "vang kim", "luxury", "vip", "kim tuoc"], "Đen Tuyền Vàng Kim (Obsidian Luxury)"),
+            ("emerald_tech", ["ngoc luc bao", "luc bao", "emerald", "matrix"], "Công Nghệ Ngọc Lục Bảo (Emerald Tech)"),
             ("ocean_breeze", ["dai duong", "ocean", "breeze"], "Đại Dương Sâu (Deep Ocean)"),
-            ("kyoto_autumn", ["kyoto", "mua thu", "autumn"], "Thu Kyoto (Kyoto Autumn)"),
-            ("tet_festival", ["tet", "le hoi", "xuan"], "Lễ Hội Tết (Lunar Festival)")
+            ("kyoto_autumn", ["kyoto", "mua thu", "autumn", "la do", "trung thu"], "Thu Kyoto (Kyoto Autumn)"),
+            ("tet_festival", ["tet", "le hoi", "xuan", "sum vay"], "Lễ Hội Tết (Lunar Festival)")
         ]
         for skin_key, kw_list, skin_label in skin_rules:
             if any(k in msg_norm for k in kw_list):
@@ -350,7 +379,7 @@ def process_cat_assistant_command(data):
         if any(k in msg_norm for k in ["co chu", "font", "chu to", "chu lon", "chu nho", "phong to chu", "thu nho chu"]):
             font_mode = "normal"
             font_lbl = "Tiêu chuẩn (16px - 100%)"
-            if any(k in msg_norm for k in ["rat lon", "rat to", "cuc to", "to nhat", "xlarge", "120"]):
+            if any(k in msg_norm for k in ["sieu lon", "sieu to", "rat lon", "rat to", "cuc to", "to nhat", "lon nhat", "xlarge", "120"]):
                 font_mode = "xlarge"
                 font_lbl = "Rất lớn (19px - 120%)"
             elif any(k in msg_norm for k in ["tang", "to len", "lon len", "chu to", "chu lon", "phong to", "large", "110"]):
@@ -376,16 +405,16 @@ def process_cat_assistant_command(data):
             if any(k in msg_norm for k in ["mac dinh", "default", "goc"]):
                 target_set = "default"
                 set_lbl = "Bộ Mặc Định (Nexora Emerald SVG)"
-            elif any(k in msg_norm for k in ["so 1", "bo 1", "set 1", "set_1", "neon", "cyber"]):
+            elif any(k in msg_norm for k in ["icon 1", "so 1", "bo 1", "set 1", "set_1", "neon", "cyber"]):
                 target_set = "set_1"
                 set_lbl = "Bộ Icon #1 (Cyber Neon Pulse)"
-            elif any(k in msg_norm for k in ["so 2", "bo 2", "set 2", "set_2", "toi gian", "minimal"]):
+            elif any(k in msg_norm for k in ["icon 2", "so 2", "bo 2", "set 2", "set_2", "toi gian", "minimal"]):
                 target_set = "set_2"
                 set_lbl = "Bộ Icon #2 (Minimalist Geometric)"
-            elif any(k in msg_norm for k in ["so 3", "bo 3", "set 3", "set_3", "vang", "gold", "luxury"]):
+            elif any(k in msg_norm for k in ["icon 3", "so 3", "bo 3", "set 3", "set_3", "vang", "gold", "luxury"]):
                 target_set = "set_3"
                 set_lbl = "Bộ Icon #3 (Luxury Obsidian Gold)"
-            elif any(k in msg_norm for k in ["so 4", "bo 4", "set 4", "set_4", "pastel", "matcha"]):
+            elif any(k in msg_norm for k in ["icon 4", "so 4", "bo 4", "set 4", "set_4", "pastel", "matcha"]):
                 target_set = "set_4"
                 set_lbl = "Bộ Icon #4 (Pastel Matcha Soft)"
             return {

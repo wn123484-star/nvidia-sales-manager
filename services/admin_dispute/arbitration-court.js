@@ -472,3 +472,51 @@ document.addEventListener('DOMContentLoaded', function() {
     __currentPartyRole = getInitialPartyRoleFromUrl();
     loadArbitrationCourtCases();
 });
+
+
+/* V19.6: HOÀN THIỆN 4 HANDLER TÒA ÁN TRỌNG TÀI BỊ THIẾU TRONG ARBITRATION-COURT.HTML */
+async function changeCaseSopWorkflow(sopCode) {
+    if (!__activeCaseId && __courtCasesList.length) __activeCaseId = __courtCasesList[0].id;
+    if (!__activeCaseId) return;
+    try {
+        var res = await fetch('/api/admin-dispute/disputes/' + __activeCaseId + '/ai-triage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sop_code: sopCode || 'SOP-01' })
+        });
+        var data = await res.json();
+        if (typeof notifyToast === 'function') notifyToast(data.message || ('⚖️ Đã chuyển quy trình đối chiếu sang [' + sopCode + ']!'), res.ok ? 'success' : 'warning');
+        await loadArbitrationCourtCases(__activeCaseId);
+    } catch (e) {}
+}
+window.changeCaseSopWorkflow = changeCaseSopWorkflow;
+
+async function submitPartyEvidenceForm(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    await submitCourtEvidence();
+}
+window.submitPartyEvidenceForm = submitPartyEvidenceForm;
+
+async function submitNewArbitrationCase(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    var ordSel = document.getElementById('newArbOrderIdSelect');
+    var sopSel = document.getElementById('newArbSopSelect') || document.getElementById('courtNewSopCodeSelect');
+    var rsnInp = document.getElementById('newArbReasonInput') || document.getElementById('courtNewReasonInput');
+    if (ordSel && document.getElementById('courtNewOrderCodeInput')) {
+        document.getElementById('courtNewOrderCodeInput').value = ordSel.value || '#NVD-1068';
+    }
+    if (sopSel && document.getElementById('courtNewSopCodeSelect') && sopSel.id !== 'courtNewSopCodeSelect') {
+        document.getElementById('courtNewSopCodeSelect').value = sopSel.value;
+    }
+    if (rsnInp && document.getElementById('courtNewReasonInput') && rsnInp.id !== 'courtNewReasonInput') {
+        document.getElementById('courtNewReasonInput').value = rsnInp.value;
+    }
+    await createNewCourtCaseInline();
+}
+window.submitNewArbitrationCase = submitNewArbitrationCase;
+
+function onSelectOrderForNewDispute(orderVal) {
+    var inp = document.getElementById('courtNewOrderCodeInput');
+    if (inp && orderVal) inp.value = String(orderVal).startsWith('#') ? orderVal : ('#NVD-' + orderVal);
+}
+window.onSelectOrderForNewDispute = onSelectOrderForNewDispute;

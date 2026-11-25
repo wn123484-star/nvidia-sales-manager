@@ -2233,3 +2233,29 @@
         window.__nividaCatInstance = new WebLiquidCatAssistant();
     }
 })();
+
+
+/* V19.6: BỔ SUNG HÀM GỌI MÈO RA / CẤT MÈO CHO TRANG SETTINGS */
+function summonAiCatFromBehindChat() {
+    try { localStorage.setItem('nvx_cat_tucked', '0'); } catch (e) {}
+    var inst = window.__nividaCatInstance;
+    if (inst) {
+        if (typeof inst.setTuckedBehindChat === 'function') inst.setTuckedBehindChat(false);
+        else if (inst.canvas) inst.canvas.style.display = 'block';
+    }
+    var dock = document.getElementById('nividaCatAssistantDock');
+    if (dock) dock.classList.remove('d-none');
+    if (typeof notifyToast === 'function') notifyToast('😺 Đã gọi Trợ lý Mèo AI ra màn hình!', 'success');
+}
+window.summonAiCatFromBehindChat = summonAiCatFromBehindChat;
+
+function tuckAiCatBehindChatBox(silent) {
+    try { localStorage.setItem('nvx_cat_tucked', '1'); } catch (e) {}
+    var inst = window.__nividaCatInstance;
+    if (inst) {
+        if (typeof inst.setTuckedBehindChat === 'function') inst.setTuckedBehindChat(true);
+        else if (inst.canvas) inst.canvas.style.display = 'none';
+    }
+    if (!silent && typeof notifyToast === 'function') notifyToast('🫣 Đã cất gọn Mèo AI sau khung chat!', 'info');
+}
+window.tuckAiCatBehindChatBox = tuckAiCatBehindChatBox;

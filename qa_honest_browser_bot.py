@@ -207,18 +207,25 @@ def run_api_and_security_suite(report):
     with open(manifest_path, "r", encoding="utf-8") as rf:
         orig_manifest_txt = rf.read()
 
-    # 1. Built-in 12-Bot QA Squad
-    r_qa = requests.get(f"{BASE_URL}/api/settings/qa-bot-audit", timeout=30)
+    # 1. Built-in 12-Bot QA Squad (1,000+ Granular Test Cases!)
+    r_qa = requests.get(f"{BASE_URL}/api/settings/qa-bot-audit", timeout=90)
     qa_json = r_qa.json() if r_qa.ok else {}
+    qa_total = int(qa_json.get("total") or 0)
+    qa_passed = int(qa_json.get("passed") or 0)
+    qa_issues = int(qa_json.get("issues_found") if qa_json.get("issues_found") is not None else 999)
+    report["qa_1000_suite_breakdown"] = qa_json.get("suite_breakdown") or []
+    report["qa_1000_backend_total"] = qa_total
+    report["qa_1000_backend_passed"] = qa_passed
+    report["qa_1000_backend_failed"] = qa_issues
     rec(
-        "Built-in 12-Bot QA Squad (/api/settings/qa-bot-audit)",
-        r_qa.status_code == 200 and qa_json.get("issues_found") == 0 and qa_json.get("bots_deployed") == 12,
-        f"status={r_qa.status_code}, bots={qa_json.get('bots_deployed')}, passed={qa_json.get('passed')}/{qa_json.get('total')}, issues={qa_json.get('issues_found')}"
+        "Built-in 12-Bot QA Squad 1,000+ Detailed Test Cases (/api/settings/qa-bot-audit)",
+        r_qa.status_code == 200 and qa_total >= 1000 and qa_issues == 0 and qa_json.get("bots_deployed") == 12,
+        f"status={r_qa.status_code}, bots={qa_json.get('bots_deployed')}, passed={qa_passed}/{qa_total}, issues={qa_issues}, ms={qa_json.get('elapsed_ms')}"
     )
-    if qa_json.get("issues_found", 0) > 0:
-        for item in qa_json.get("results") or []:
+    if qa_issues > 0:
+        for item in (qa_json.get("test_cases") or qa_json.get("results") or []):
             if not item.get("is_healthy"):
-                print("    [QA-ISSUE]", item.get("bot_name"), item.get("url"), item.get("diagnostic_note"), flush=True)
+                print("    [QA-ISSUE]", item.get("tc_id"), item.get("suite"), item.get("target"), item.get("title"), "->", item.get("actual"), flush=True)
 
     # 2. Reverse Auction (Dutch & RFQ) retired -> HTTP 410
     r_rfq = requests.get(f"{BASE_URL}/api/rfq/requests", timeout=5)
@@ -374,13 +381,51 @@ def run_api_and_security_suite(report):
         f"ticket={r_sso_tok.status_code}, exchange={r_sso_ex.status_code}, synced_uid={r_fresh_chat.get('user_id')}"
     )
 
-    # 7. RUN_NEXORA_WEB.bat Venv Auto-Launcher Check
+    # 7. RUN_NEXORA_WEB.bat REAL cmd.exe Execution + Live Flask Startup Verification!
     bat_path = os.path.join(BASE_DIR, "RUN_NEXORA_WEB.bat")
-    bat_txt = open(bat_path, "r", encoding="utf-8", errors="ignore").read() if os.path.isfile(bat_path) else ""
+    bat_raw = open(bat_path, "rb").read() if os.path.isfile(bat_path) else b""
+    bat_crlf_ok = (b"\r\n" in bat_raw) and (b"\n" not in bat_raw.replace(b"\r\n", b""))
+    bat_ascii_ok = all(b < 128 for b in bat_raw)
+    bat_live_ok = False
+    bat_live_detail = ""
+    if os.name == "nt" and os.path.isfile(bat_path):
+        env_live = dict(os.environ)
+        env_live["PORT"] = "18099"
+        env_live["NEXORA_NO_BROWSER"] = "1"
+        env_live["PYTHONUTF8"] = "1"
+        env_live["PYTHONIOENCODING"] = "utf-8"
+        p_bat = subprocess.Popen(
+            ["cmd.exe", "/d", "/c", bat_path],
+            cwd=BASE_DIR, env=env_live,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if hasattr(subprocess, "CREATE_NEW_PROCESS_GROUP") else 0
+        )
+        try:
+            for _ in range(45):
+                if p_bat.poll() is not None:
+                    break
+                try:
+                    rr_live = requests.get("http://127.0.0.1:18099/api/finance/public-robinhood-summary", timeout=1.5)
+                    if rr_live.status_code == 200:
+                        bat_live_ok = True
+                        bat_live_detail = "HTTP 200 on port 18099 via RUN_NEXORA_WEB.bat"
+                        break
+                except Exception:
+                    time.sleep(0.45)
+            if not bat_live_ok:
+                bat_live_detail = f"poll={p_bat.poll()}"
+        finally:
+            try:
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(p_bat.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+            except Exception:
+                try:
+                    p_bat.kill()
+                except Exception:
+                    pass
     rec(
-        "Venv .bat Auto-Launcher (RUN_NEXORA_WEB.bat)",
-        os.path.isfile(bat_path) and "venv" in bat_txt.lower() and "activate.bat" in bat_txt.lower() and "app.py" in bat_txt.lower(),
-        f"exists={os.path.isfile(bat_path)}, bytes={len(bat_txt)}"
+        "Venv .bat Real cmd.exe & Live Flask Launch (RUN_NEXORA_WEB.bat)",
+        os.path.isfile(bat_path) and bat_crlf_ok and bat_ascii_ok and bat_live_ok,
+        f"crlf={bat_crlf_ok}, ascii={bat_ascii_ok}, live={bat_live_ok} ({bat_live_detail})"
     )
 
     # 8. Strict OTP-Verified Forgot Password (ZERO 888888 backdoor + single-use + login with new password)
@@ -709,8 +754,12 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             const sBtn = document.querySelector('#nvxImageSearchModal button[onclick*="gpu"]');
             if (!sBtn) return -2;
             sBtn.click();
-            await new Promise(r => setTimeout(r, 700));
-            const cards = document.querySelectorAll('#nvxVisualSearchResultsGrid a').length;
+            let cards = 0;
+            for (let i = 0; i < 18; i++) {
+                await new Promise(r => setTimeout(r, 200));
+                cards = document.querySelectorAll('#nvxVisualSearchResultsGrid a').length;
+                if (cards >= 3) break;
+            }
             document.getElementById('nvxImageSearchModal')?.remove();
             return cards;
         })()
@@ -879,9 +928,13 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
         )
 
         # E2E-5: Checkout Live Cargo Classification & Dual-Shipper Picker UI
-        navigate_and_wait(f"{BASE_URL}/services/cart_checkout/checkout.html", 1440, 900, 1.4)
+        navigate_and_wait(f"{BASE_URL}/services/cart_checkout/checkout.html", 1440, 900, 1.6)
         chk_ship_res = cdp.eval_js("""
-        (() => {
+        (async () => {
+            for (let i = 0; i < 15; i++) {
+                if (document.querySelectorAll('#chkShipperOptionsGrid > div').length >= 2) break;
+                await new Promise(r => setTimeout(r, 200));
+            }
             const card = document.getElementById('chkCargoShipperPolicyCard');
             const badge = (document.getElementById('chkCargoClassBadge') || {}).textContent || '';
             const enf = (document.getElementById('chkCargoEnforcementBadge') || {}).textContent || '';
@@ -1008,19 +1061,114 @@ def main():
     resp_fail = [c for c in report["responsive_checks"] if not c["passed"]]
     e2e_fail = [c for c in report["e2e_checks"] if not c["passed"]]
 
+    # Expand 57 (page x viewport) into 285 atomic browser responsive assertions (5 per viewport-page)
+    atomic_browser_tcs = []
+    tc_seq = int(report.get("qa_1000_backend_total") or 0)
+    for rc in report["responsive_checks"]:
+        pg = rc["page"]
+        vp = rc["viewport"]
+        for cname, ok_c, exp_c, act_c in [
+            (f"CSS Overflow <=6px ({vp})", int(rc.get("overflow_px", 999)) <= 6, "<= 6px", f"{rc.get('overflow_px')}px"),
+            (f"0 JS Uncaught Exceptions ({vp})", len(rc.get("js_exceptions") or []) == 0, "0 exceptions", f"{len(rc.get('js_exceptions') or [])}"),
+            (f"0 Broken Images ({vp})", len(rc.get("broken_imgs") or []) == 0, "0 broken imgs", f"{len(rc.get('broken_imgs') or [])}"),
+            (f"0 External CDN Requests ({vp})", len(rc.get("cdn_hits") or []) == 0, "0 CDN", f"{len(rc.get('cdn_hits') or [])}"),
+            (f"0 Local HTTP >=400 Errors ({vp})", len(rc.get("failed_reqs") or []) == 0, "0 errors", f"{len(rc.get('failed_reqs') or [])}"),
+        ]:
+            tc_seq += 1
+            atomic_browser_tcs.append({
+                "tc_id": f"TC-{tc_seq:04d}",
+                "suite": "11_CHROME_RESPONSIVE",
+                "target": pg,
+                "title": f"{pg} — {cname}",
+                "expected": exp_c,
+                "actual": act_c,
+                "status": "PASS" if ok_c else "FAIL",
+                "passed": bool(ok_c),
+            })
+
+    for ec in report["e2e_checks"]:
+        tc_seq += 1
+        atomic_browser_tcs.append({
+            "tc_id": f"TC-{tc_seq:04d}",
+            "suite": "12_CHROME_INTERACTIVE_E2E",
+            "target": "Chrome CDP E2E",
+            "title": ec["name"],
+            "expected": "Interactive browser assertion PASS",
+            "actual": ec["detail"],
+            "status": "PASS" if ec["passed"] else "FAIL",
+            "passed": bool(ec["passed"]),
+        })
+
+    backend_tot = int(report.get("qa_1000_backend_total") or 0)
+    backend_pass = int(report.get("qa_1000_backend_passed") or 0)
+    browser_tot = len(atomic_browser_tcs)
+    browser_pass = sum(1 for t in atomic_browser_tcs if t["passed"])
+    grand_total_tcs = backend_tot + browser_tot
+    grand_passed_tcs = backend_pass + browser_pass
+
+    report["atomic_browser_test_cases"] = atomic_browser_tcs
     report["summary"] = {
+        "grand_total_test_cases": grand_total_tcs,
+        "grand_passed_test_cases": grand_passed_tcs,
+        "grand_failed_test_cases": grand_total_tcs - grand_passed_tcs,
+        "grand_pass_rate_pct": round((grand_passed_tcs / grand_total_tcs) * 100.0, 2) if grand_total_tcs else 0.0,
+        "qa_1000_backend_passed": backend_pass,
+        "qa_1000_backend_total": backend_tot,
         "api_passed": len(report["api_checks"]) - len(api_fail),
         "api_total": len(report["api_checks"]),
         "responsive_passed": len(report["responsive_checks"]) - len(resp_fail),
         "responsive_total": len(report["responsive_checks"]),
+        "browser_atomic_passed": browser_pass,
+        "browser_atomic_total": browser_tot,
         "e2e_passed": len(report["e2e_checks"]) - len(e2e_fail),
         "e2e_total": len(report["e2e_checks"]),
-        "all_passed": (len(api_fail) == 0 and len(resp_fail) == 0 and len(e2e_fail) == 0),
+        "all_passed": (len(api_fail) == 0 and len(resp_fail) == 0 and len(e2e_fail) == 0 and backend_pass == backend_tot and backend_tot >= 1000),
     }
 
     out_path = os.path.join(BASE_DIR, "qa_honest_report.json")
     with open(out_path, "w", encoding="utf-8") as wf:
         json.dump(report, wf, ensure_ascii=False, indent=2)
+
+    # Also generate detailed Markdown report QA_1000_DETAILED_REPORT.md
+    md_lines = [
+        f"# BÁO CÁO KIỂM THỬ CHI TIẾT {grand_total_tcs:,} TEST CASES TRUNG THỰC — NEXORA MALL V19.6 (`finnal`)",
+        "",
+        f"- **Thời điểm chạy**: `{report['timestamp']}`",
+        f"- **Tổng số Test Cases thực thi**: **{grand_total_tcs:,}** (Đạt: **{grand_passed_tcs:,}** • Lỗi: **{grand_total_tcs - grand_passed_tcs}** • Tỉ lệ: **{report['summary']['grand_pass_rate_pct']}%**)",
+        f"- **Backend 10 Bot Chi Tiết (`core/qa_1000_engine.py`)**: **{backend_pass:,} / {backend_tot:,} PASS**",
+        f"- **Google Chrome Headless Responsive (19 trang × 3 màn hình × 5 tiêu chí)**: **{sum(1 for t in atomic_browser_tcs if t['suite']=='11_CHROME_RESPONSIVE' and t['passed'])} / {sum(1 for t in atomic_browser_tcs if t['suite']=='11_CHROME_RESPONSIVE')} PASS**",
+        f"- **Chrome Interactive E2E**: **{len(report['e2e_checks']) - len(e2e_fail)} / {len(report['e2e_checks'])} PASS**",
+        f"- **Full JSON chi tiết từng TC**: `qa_1000_latest_report.json` & `qa_honest_report.json` (tải `.CSV`/`.JSON` trực tiếp tại Admin Center → `/api/settings/qa-bot-audit/export?format=csv`).",
+        "",
+        "## 1. Bảng Tổng Hợp Theo 12 Phân Hệ Bot Kiểm Thử",
+        "",
+        "| Phân Hệ (Suite) | Đội Bot Phụ Trách | Đạt (PASS) | Lỗi (FAIL) | Tổng TC |",
+        "|---|---|---:|---:|---:|",
+    ]
+    for s in (report.get("qa_1000_suite_breakdown") or []):
+        md_lines.append(f"| `{s['suite']}` | {s['bot_name']} | **{s['passed']}** | {s['failed']} | {s['total']} |")
+    ch_r = [t for t in atomic_browser_tcs if t["suite"] == "11_CHROME_RESPONSIVE"]
+    ch_e = [t for t in atomic_browser_tcs if t["suite"] == "12_CHROME_INTERACTIVE_E2E"]
+    md_lines.append(f"| `11_CHROME_RESPONSIVE` | Bot 11 • Chrome Headless Responsive (19 trang × 3 màn hình × 5 chỉ tiêu) | **{sum(1 for x in ch_r if x['passed'])}** | {sum(1 for x in ch_r if not x['passed'])} | {len(ch_r)} |")
+    md_lines.append(f"| `12_CHROME_INTERACTIVE_E2E` | Bot 12 • Chrome Interactive E2E (Bấm nút, F5, SSO, Shipper, Admin Bot) | **{sum(1 for x in ch_e if x['passed'])}** | {sum(1 for x in ch_e if not x['passed'])} | {len(ch_e)} |")
+    md_lines.append(f"| **TỔNG CỘNG** | **12 Bot Kiểm Thử Trung Thực Toàn Diện** | **{grand_passed_tcs:,}** | **{grand_total_tcs - grand_passed_tcs}** | **{grand_total_tcs:,}** |")
+    md_lines.append("")
+    md_lines.append("## 2. Chi Tiết 15 Kịch Bản End-to-End API, .BAT & Bảo Mật")
+    md_lines.append("")
+    md_lines.append("| # | Kịch Bản Kiểm Thử | Kết Quả | Chi Tiết Thực Đo |")
+    md_lines.append("|---:|---|---|---|")
+    for idx, c in enumerate(report["api_checks"], start=1):
+        md_lines.append(f"| {idx} | {c['name']} | **{'PASS' if c['passed'] else 'FAIL'}** | `{c['detail']}` |")
+    md_lines.append("")
+    md_lines.append("## 3. Chi Tiết 10 Kịch Bản Tương Tác Trình Duyệt Thật (Chrome CDP E2E)")
+    md_lines.append("")
+    md_lines.append("| # | Luồng Tương Tác Trình Duyệt | Kết Quả | Kết Quả Đo Thực Tế |")
+    md_lines.append("|---:|---|---|---|")
+    for idx, c in enumerate(report["e2e_checks"], start=1):
+        md_lines.append(f"| {idx} | {c['name']} | **{'PASS' if c['passed'] else 'FAIL'}** | `{c['detail']}` |")
+
+    with open(os.path.join(BASE_DIR, "QA_1000_DETAILED_REPORT.md"), "w", encoding="utf-8") as mf:
+        mf.write("\n".join(md_lines) + "\n")
 
     print("\n" + "=" * 78)
     print("FINAL HONEST QA REPORT SUMMARY:", json.dumps(report["summary"], ensure_ascii=False))

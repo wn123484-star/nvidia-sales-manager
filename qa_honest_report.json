@@ -1,10 +1,10 @@
 {
-  "timestamp": "2026-11-25 18:55:31",
+  "timestamp": "2026-11-25 19:26:10",
   "api_checks": [
     {
-      "name": "Built-in 12-Bot QA Squad (/api/settings/qa-bot-audit)",
+      "name": "Built-in 12-Bot QA Squad 1,000+ Detailed Test Cases (/api/settings/qa-bot-audit)",
       "passed": true,
-      "detail": "status=200, bots=12, passed=55/55, issues=0"
+      "detail": "status=200, bots=12, passed=1030/1030, issues=0, ms=13859.1"
     },
     {
       "name": "Reverse Auction (RFQ & Dutch) Removed",
@@ -44,12 +44,12 @@
     {
       "name": "WebApp -> Web Portal Signed SSO Handoff",
       "passed": true,
-      "detail": "ticket=200, exchange=200, synced_uid=124"
+      "detail": "ticket=200, exchange=200, synced_uid=186"
     },
     {
-      "name": "Venv .bat Auto-Launcher (RUN_NEXORA_WEB.bat)",
+      "name": "Venv .bat Real cmd.exe & Live Flask Launch (RUN_NEXORA_WEB.bat)",
       "passed": true,
-      "detail": "exists=True, bytes=2401"
+      "detail": "crlf=True, ascii=True, live=True (HTTP 200 on port 18099 via RUN_NEXORA_WEB.bat)"
     },
     {
       "name": "Strict OTP Forgot Password (No 888888 Backdoor + Single-Use)",
@@ -83,7 +83,7 @@
       "viewport": "Mobile-390x844",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 115,
+      "visible_buttons": 56,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -94,7 +94,7 @@
       "viewport": "Tablet-768x1024",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 115,
+      "visible_buttons": 56,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -105,7 +105,7 @@
       "viewport": "Desktop-1440x900",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 115,
+      "visible_buttons": 56,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -116,7 +116,7 @@
       "viewport": "Mobile-390x844",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 48,
+      "visible_buttons": 34,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -127,7 +127,7 @@
       "viewport": "Tablet-768x1024",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 48,
+      "visible_buttons": 34,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -138,7 +138,7 @@
       "viewport": "Desktop-1440x900",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 48,
+      "visible_buttons": 34,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -512,7 +512,7 @@
       "viewport": "Mobile-390x844",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 65,
+      "visible_buttons": 69,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -523,7 +523,7 @@
       "viewport": "Tablet-768x1024",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 65,
+      "visible_buttons": 69,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -534,7 +534,7 @@
       "viewport": "Desktop-1440x900",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 65,
+      "visible_buttons": 69,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -644,7 +644,7 @@
       "viewport": "Mobile-390x844",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 194,
+      "visible_buttons": 88,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -655,7 +655,7 @@
       "viewport": "Tablet-768x1024",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 194,
+      "visible_buttons": 189,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -666,7 +666,7 @@
       "viewport": "Desktop-1440x900",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 194,
+      "visible_buttons": 189,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -740,7 +740,7 @@
     {
       "name": "Mobile WebApp OTP Send & In-App Web Gateway SSO Login Sync",
       "passed": true,
-      "detail": "{'otpBannerOk': True, 'otpCodeLen': 6, 'webLoggedInUsername': 'qa_buyer_b_1795607735'}"
+      "detail": "{'otpBannerOk': True, 'otpCodeLen': 6, 'webLoggedInUsername': 'qa_buyer_b_1795609585'}"
     },
     {
       "name": "Checkout Cargo-Class & Dual-Shipper Picker UI",
@@ -750,7 +750,7 @@
     {
       "name": "Shipper Portal 4-Tier Operations UI",
       "passed": true,
-      "detail": "{'prof': 'Điều Phối Tổng (Quản Trị Viên Nivida)', 'rulesCnt': 4, 'rowsCnt': 15}"
+      "detail": "{'prof': 'Điều Phối Tổng (Quản Trị Viên Nivida)', 'rulesCnt': 4, 'rowsCnt': 17}"
     },
     {
       "name": "Admin Ecosystem Bot UI + Shipper Tier Matrix",
@@ -758,11 +758,3046 @@
       "detail": "{'hasBotSec': True, 'hasShipSec': True, 'shipRows': 5, 'ticksAfter': 1}"
     }
   ],
+  "qa_1000_suite_breakdown": [
+    {
+      "bot_name": "Bot 01 • Kiểm Toán Trang HTML, Vendor Local & Zero-CDN",
+      "failed": 0,
+      "passed": 156,
+      "suite": "01_HTML_PAGES",
+      "total": 156
+    },
+    {
+      "bot_name": "Bot 02 • Kiểm Toán Chi Tiết Từng Nút Bấm & Handler JS",
+      "failed": 0,
+      "passed": 477,
+      "suite": "02_UI_HANDLERS",
+      "total": 477
+    },
+    {
+      "bot_name": "Bot 03 • Ma Trận Phân Quyền RBAC (5 Vai Trò × 16 API)",
+      "failed": 0,
+      "passed": 80,
+      "suite": "03_RBAC_MATRIX",
+      "total": 80
+    },
+    {
+      "bot_name": "Bot 04 • 5 Bộ Icon × 14 Vị Trí & Công Tắc Từng Icon",
+      "failed": 0,
+      "passed": 84,
+      "suite": "04_ICON_PACKS",
+      "total": 84
+    },
+    {
+      "bot_name": "Bot 05 • Trợ Lý Mèo AI (16 Style • 5 Mù Màu • 4 Cỡ Chữ • 5 Icon • Giọng Nói)",
+      "failed": 0,
+      "passed": 36,
+      "suite": "05_CAT_AI_ACCESSIBILITY",
+      "total": 36
+    },
+    {
+      "bot_name": "Bot 06 • Bảo Mật Quên Mật Khẩu OTP (0 Backdoor) & Signed SSO",
+      "failed": 0,
+      "passed": 20,
+      "suite": "06_AUTH_OTP_SSO",
+      "total": 20
+    },
+    {
+      "bot_name": "Bot 07 • Shipper Kép (Đội Xe Shop + Đối Tác 4 Cấp) & 4 Nhóm Hàng",
+      "failed": 0,
+      "passed": 40,
+      "suite": "07_SHIPPER_CARGO",
+      "total": 40
+    },
+    {
+      "bot_name": "Bot 08 • Kiểm Thử Tường Lửa WAF (SQLi • XSS • Path Traversal • Fuzzing)",
+      "failed": 0,
+      "passed": 42,
+      "suite": "08_WAF_SECURITY",
+      "total": 42
+    },
+    {
+      "bot_name": "Bot 09 • Toàn Vẹn SQLite, AI Toàn Sàn, Quỹ Robin Hood & Hệ Sinh Thái Bot",
+      "failed": 0,
+      "passed": 64,
+      "suite": "09_DB_AI_LOGIC",
+      "total": 64
+    },
+    {
+      "bot_name": "Bot 10 • Thư Viện Local, PWA, Đồng Bộ Android & Trình Chạy .BAT",
+      "failed": 0,
+      "passed": 31,
+      "suite": "10_ASSETS_BAT_SYNC",
+      "total": 31
+    }
+  ],
+  "qa_1000_backend_total": 1030,
+  "qa_1000_backend_passed": 1030,
+  "qa_1000_backend_failed": 0,
+  "atomic_browser_test_cases": [
+    {
+      "tc_id": "TC-1031",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1032",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1033",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1034",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1035",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1036",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1037",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1038",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1039",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1040",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1041",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1042",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1043",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1044",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1045",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/home/index.html",
+      "title": "/services/home/index.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1046",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1047",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1048",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1049",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1050",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1051",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1052",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1053",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1054",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1055",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1056",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1057",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1058",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1059",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1060",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/product/product-detail.html?id=1",
+      "title": "/services/product/product-detail.html?id=1 — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1061",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1062",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1063",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1064",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1065",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1066",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1067",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1068",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1069",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1070",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1071",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1072",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1073",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1074",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1075",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auction/auction.html",
+      "title": "/services/auction/auction.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1076",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1077",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1078",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1079",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1080",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1081",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1082",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1083",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1084",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1085",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1086",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1087",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1088",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1089",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1090",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/market_tracker/price-tracker.html",
+      "title": "/services/market_tracker/price-tracker.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1091",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1092",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1093",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1094",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1095",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1096",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1097",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1098",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1099",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1100",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1101",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1102",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1103",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1104",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1105",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/settings/settings.html",
+      "title": "/services/settings/settings.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1106",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1107",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1108",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1109",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1110",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1111",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1112",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1113",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1114",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1115",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1116",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1117",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1118",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1119",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1120",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/vouchers_deals/vouchers.html",
+      "title": "/services/vouchers_deals/vouchers.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1121",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1122",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1123",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1124",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1125",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1126",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1127",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1128",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1129",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1130",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1131",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1132",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1133",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1134",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1135",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/farm.html",
+      "title": "/services/minigame/farm.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1136",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1137",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1138",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1139",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1140",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1141",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1142",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1143",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1144",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1145",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1146",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1147",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1148",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1149",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1150",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/minigame/minigame.html",
+      "title": "/services/minigame/minigame.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1151",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1152",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1153",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1154",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1155",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1156",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1157",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1158",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1159",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1160",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1161",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1162",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1163",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1164",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1165",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/pc_builder/pc-builder.html",
+      "title": "/services/pc_builder/pc-builder.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1166",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1167",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1168",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1169",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1170",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1171",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1172",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1173",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1174",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1175",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1176",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1177",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1178",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1179",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1180",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/cart.html",
+      "title": "/services/cart_checkout/cart.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1181",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1182",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1183",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1184",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1185",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1186",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1187",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1188",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1189",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1190",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1191",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1192",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1193",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1194",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1195",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/checkout.html",
+      "title": "/services/cart_checkout/checkout.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1196",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1197",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1198",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1199",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1200",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1201",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1202",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1203",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1204",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1205",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1206",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1207",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1208",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1209",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1210",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/cart_checkout/bank.html",
+      "title": "/services/cart_checkout/bank.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1211",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1212",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1213",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1214",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1215",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1216",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1217",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1218",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1219",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1220",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1221",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1222",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1223",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1224",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1225",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/tracking.html",
+      "title": "/services/order_tracking/tracking.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1226",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1227",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1228",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1229",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1230",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1231",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1232",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1233",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1234",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1235",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1236",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1237",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1238",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1239",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1240",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/order_tracking/shipper.html",
+      "title": "/services/order_tracking/shipper.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1241",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1242",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1243",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1244",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1245",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1246",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1247",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1248",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1249",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1250",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1251",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1252",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1253",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1254",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1255",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/warranty/warranty-check.html",
+      "title": "/services/warranty/warranty-check.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1256",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1257",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1258",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1259",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1260",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1261",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1262",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1263",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1264",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1265",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1266",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1267",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1268",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1269",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1270",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/auth/seller-auth.html",
+      "title": "/services/auth/seller-auth.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1271",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1272",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1273",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1274",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1275",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1276",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1277",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1278",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1279",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1280",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1281",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1282",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1283",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1284",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1285",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/mobile/mobile-app.html",
+      "title": "/services/mobile/mobile-app.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1286",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1287",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1288",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1289",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1290",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1291",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1292",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1293",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1294",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1295",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1296",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1297",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1298",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1299",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1300",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/admin-center.html",
+      "title": "/services/admin_dispute/admin-center.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1301",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — CSS Overflow <=6px (Mobile-390x844)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1302",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 JS Uncaught Exceptions (Mobile-390x844)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1303",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 Broken Images (Mobile-390x844)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1304",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 External CDN Requests (Mobile-390x844)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1305",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 Local HTTP >=400 Errors (Mobile-390x844)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1306",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — CSS Overflow <=6px (Tablet-768x1024)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1307",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 JS Uncaught Exceptions (Tablet-768x1024)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1308",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 Broken Images (Tablet-768x1024)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1309",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 External CDN Requests (Tablet-768x1024)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1310",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 Local HTTP >=400 Errors (Tablet-768x1024)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1311",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — CSS Overflow <=6px (Desktop-1440x900)",
+      "expected": "<= 6px",
+      "actual": "0px",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1312",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 JS Uncaught Exceptions (Desktop-1440x900)",
+      "expected": "0 exceptions",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1313",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 Broken Images (Desktop-1440x900)",
+      "expected": "0 broken imgs",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1314",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 External CDN Requests (Desktop-1440x900)",
+      "expected": "0 CDN",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1315",
+      "suite": "11_CHROME_RESPONSIVE",
+      "target": "/services/admin_dispute/arbitration-court.html",
+      "title": "/services/admin_dispute/arbitration-court.html — 0 Local HTTP >=400 Errors (Desktop-1440x900)",
+      "expected": "0 errors",
+      "actual": "0",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1316",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Header Color Tone Switcher",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "data-nv-skin=cyberpunk_neon",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1317",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Visual Image Search Button & Results",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "cards_rendered=12",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1318",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Cat AI Commands (Style + Font Size + Icon Pack)",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "{'skin1': 'matcha_zen_light', 'font1': 'large', 'icon1': 'set_1'}",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1319",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Fast Pixel Color Reader & Alt+/ Accessibility Hotkey",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "{'visible': True, 'colorTxt': 'Xanh cổ vịt đậm', 'metaTxt': '#059669 • RGB(5,150,105) • Vùng Giao Diện', 'hkModal': True}",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1320",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Settings 5 Icon Packs & 14 Per-Slot Toggle Switches",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "{'cnt': 14, 'packs': 5, 'checkedAfter': True}",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1321",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Chat Persists on F5 Reload & Zero-Leak After Logout",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "persisted_on_reload=True, leaked_after_logout=False",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1322",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Mobile WebApp OTP Send & In-App Web Gateway SSO Login Sync",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "{'otpBannerOk': True, 'otpCodeLen': 6, 'webLoggedInUsername': 'qa_buyer_b_1795609585'}",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1323",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Checkout Cargo-Class & Dual-Shipper Picker UI",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "{'hasCard': True, 'badge': '💎 Hàng Giá Trị Cao / Niêm Phong Serial (>15 triệu)', 'enf': '🔒 BẮT BUỘC: BẮT BUỘC SHIPPER KÝ QUỸ / SHOP FLEET', 'optCards': 3}",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1324",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Shipper Portal 4-Tier Operations UI",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "{'prof': 'Điều Phối Tổng (Quản Trị Viên Nivida)', 'rulesCnt': 4, 'rowsCnt': 17}",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1325",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
+      "title": "Admin Ecosystem Bot UI + Shipper Tier Matrix",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "{'hasBotSec': True, 'hasShipSec': True, 'shipRows': 5, 'ticksAfter': 1}",
+      "status": "PASS",
+      "passed": true
+    }
+  ],
   "summary": {
+    "grand_total_test_cases": 1325,
+    "grand_passed_test_cases": 1325,
+    "grand_failed_test_cases": 0,
+    "grand_pass_rate_pct": 100.0,
+    "qa_1000_backend_passed": 1030,
+    "qa_1000_backend_total": 1030,
     "api_passed": 15,
     "api_total": 15,
     "responsive_passed": 57,
     "responsive_total": 57,
+    "browser_atomic_passed": 295,
+    "browser_atomic_total": 295,
     "e2e_passed": 10,
     "e2e_total": 10,
     "all_passed": true

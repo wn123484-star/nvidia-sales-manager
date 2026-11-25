@@ -102,3 +102,11 @@
   - [x] **Chrome Headless Responsive & CSS**: **57/57 PASS** (19 trang gồm `shipper.html` & `seller-auth.html` × Mobile `390×844`, Tablet `768×1024`, Desktop `1440×900` — `0px` tràn ngang, `0` lỗi JS, `0` ảnh vỡ, `0` CDN ngoài).
   - [x] **Real Browser Interactive E2E**: **10/10 PASS**.
 - [x] Cập nhật tài liệu nghiệm thu, dọn sạch dữ liệu kiểm thử tạm trong SQLite và push lên GitHub `nvidia` nhánh **`finnal`**.
+
+
+---
+
+## 15. Nâng Cấp V19.6 — Sửa Triệt Để Lỗi Sập `.bat` & Báo Cáo Chi Tiết 1.325 Test Cases
+- [x] Khắc phục triệt để lỗi `RUN_NEXORA_WEB.bat` sập trong < 1 giây khi mở trên Windows: chuyển toàn bộ file sang thuần ASCII + chuẩn xuống dòng **Windows CRLF (`\r\n`)**, thêm `.gitattributes` (`*.bat text eol=crlf`), dùng nhãn `goto` an toàn với đường dẫn có dấu cách, bật `PYTHONUTF8=1` & `PYTHONIOENCODING=utf-8` (chống `UnicodeEncodeError` từ Windows Explorer), kiểm chứng chạy thật trong `cmd.exe` khởi động Flask thành công HTTP `200`.
+- [x] Nâng cấp Bộ Bot QA từ 55 dòng gộp chung lên **1.325 Test Cases chi tiết độc lập** ([`core/qa_1000_engine.py`](core/qa_1000_engine.py) + [`qa_honest_browser_bot.py`](qa_honest_browser_bot.py)) và phát hiện + vá thật **9 hàm JS bị thiếu trên nút bấm** (`summonAiCatFromBehindChat`, `tuckAiCatBehindChatBox`, `loadJsonFileIntoTextarea`, 4 hàm Tòa Án Trọng Tài), bổ sung lệnh Mèo AI cho 5 chế độ mù màu CVD, cỡ chữ `xlarge` và 5 bộ icon, đồng thời cô lập IP tấn công WAF giả lập (`198.51.100.88`).
+- [x] Bổ sung giao diện xem, lọc theo Phân hệ/Trạng thái, tìm kiếm, phân trang và xuất báo cáo `.CSV` / `.JSON` trực tiếp trong Admin Center (`/api/settings/qa-bot-audit/export`) kèm báo cáo chi tiết [`QA_1000_DETAILED_REPORT.md`](QA_1000_DETAILED_REPORT.md) (**1.325 / 1.325 PASS — 100.0%**).

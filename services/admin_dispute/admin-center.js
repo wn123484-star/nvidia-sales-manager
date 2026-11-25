@@ -1101,19 +1101,28 @@ function mountVisibleAdminCommandHub() {
             '<div id="vendorPreloadStatusBox" class="mt-2 pt-2 border-top small d-none"></div>' +
         '</div>' +
 
-        '<!-- TAB 3: ĐỘI QUÂN 9 BOT QA V11.0 & RADAR CHẤM ĐIỂM RỦI RO GIAN LẬN (0-100) -->' +
+        '<!-- TAB 3: ĐỘI QUÂN 12 BOT QA TRUNG THỰC (1,000+ TEST CASES CHI TIẾT) -->' +
         '<div id="hubTab_tester_dev" class="admin-hub-pane d-none">' +
             '<div class="p-3 rounded-3 border mb-3" style="background: rgba(118, 185, 0, 0.08);">' +
                 '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">' +
-                    '<div><span class="badge bg-warning text-dark fw-bold">👑 QA BOT SQUAD V11.0 (9 BOTS)</span><strong class="ms-2">🤖 Đội Quân 9 Bot Kiểm Thử Tự Động Toàn Diện (25 Trang • RBAC • Mù Màu CVD • 3 Thuật Toán)</strong></div>' +
+                    '<div><span class="badge bg-warning text-dark fw-bold">👑 QA BOT SQUAD V19.6 (1,000+ TEST CASES)</span><strong class="ms-2">🤖 Bộ 12 Bot Kiểm Thử Chi Tiết Từng Nút, RBAC 5 Vai Trò, OTP, Shipper 4 Cấp, WAF &amp; SQLite</strong></div>' +
                     '<div class="d-flex flex-wrap gap-2">' +
-                        '<button type="button" id="btnDeployQaBotSquad" class="btn btn-nvidia btn-sm fw-bold px-3" onclick="deployQaBotSquadScan()">🚀 Triển Khai Đội Quân 9 Bot QA Ngay</button>' +
-                        '<a href="/api/settings/server-logs/export-txt" target="_blank" class="btn btn-warning text-dark btn-sm fw-bold">📥 Xuất Log (.TXT)</a>' +
-                        '<button type="button" class="btn btn-outline-info btn-sm" onclick="loadTesterTelemetryAndErrorCatalog()">🔄 Làm Mới</button>' +
+                        '<button type="button" id="btnDeployQaBotSquad" class="btn btn-nvidia btn-sm fw-bold px-3" onclick="deployQaBotSquadScan()">🚀 Chạy 1,000+ Test Cases Ngay</button>' +
+                        '<a href="/api/settings/qa-bot-audit/export?format=csv" target="_blank" class="btn btn-success btn-sm fw-bold">📊 Xuất Báo Cáo (.CSV)</a>' +
+                        '<a href="/api/settings/qa-bot-audit/export?format=json" target="_blank" class="btn btn-outline-info btn-sm fw-bold">📥 Xuất Chi Tiết (.JSON)</a>' +
+                        '<a href="/api/settings/server-logs/export-txt" target="_blank" class="btn btn-warning text-dark btn-sm fw-bold">📄 Log (.TXT)</a>' +
                     '</div>' +
                 '</div>' +
-                '<div id="qaBotSquadStatusBanner" class="small text-muted">Sẵn sàng điều động 9 Bot QA tuần tra toàn sàn.</div>' +
-                '<div id="qaBotSquadResultBox" class="table-responsive rounded-3 border p-2 mt-2 d-none" style="max-height: 260px; overflow-y: auto;"><table class="table table-sm table-bordered align-middle mb-0" style="font-size: 11.5px;"><thead><tr><th>Đội Bot (1-9)</th><th>Nhiệm Vụ Kiểm Toán</th><th>Đường Dẫn</th><th>HTTP</th><th>Số Nút</th><th>Chẩn Đoán</th></tr></thead><tbody id="qaBotSquadTableBody"></tbody></table></div>' +
+                '<div id="qaBotSquadStatusBanner" class="small fw-semibold text-muted mb-2">Sẵn sàng thực thi hơn 1,000 Test Cases chi tiết (0 bỏ qua, 0 tô xanh giả).</div>' +
+                '<div id="qaBot1000SuiteSummaryRow" class="row g-2 mb-2 d-none"></div>' +
+                '<div id="qaBot1000FilterBar" class="row g-2 align-items-center mb-2 d-none small">' +
+                    '<div class="col-md-4"><select id="qaBotSuiteFilter" class="form-select form-select-sm" onchange="renderQaBot1000Page(1)"><option value="all">Tất cả 10 Phân Hệ Bot</option></select></div>' +
+                    '<div class="col-md-2"><select id="qaBotStatusFilter" class="form-select form-select-sm" onchange="renderQaBot1000Page(1)"><option value="all">Tất cả Trạng thái</option><option value="FAIL">❌ Chỉ xem LỖI (FAIL)</option><option value="PASS">✅ Chỉ xem ĐẠT (PASS)</option></select></div>' +
+                    '<div class="col-md-4"><input type="search" id="qaBotSearchFilter" class="form-control form-control-sm" placeholder="🔍 Lọc theo TC-ID, nút, API, trang..." oninput="renderQaBot1000Page(1)"></div>' +
+                    '<div class="col-md-2 text-end"><span id="qaBotPageInfoBadge" class="badge bg-dark border border-info">0 / 0 TC</span></div>' +
+                '</div>' +
+                '<div id="qaBotSquadResultBox" class="table-responsive rounded-3 border p-2 mt-2 d-none" style="max-height: 360px; overflow-y: auto;"><table class="table table-sm table-bordered table-hover align-middle mb-0" style="font-size: 11.5px;"><thead><tr><th>Mã TC</th><th>Phân Hệ / Bot</th><th>Mục Tiêu &amp; Mô Tả Test Case</th><th>Kỳ Vọng</th><th>Thực Tế</th><th>KQ</th><th>ms</th></tr></thead><tbody id="qaBotSquadTableBody"></tbody></table></div>' +
+                '<div id="qaBot1000PagerBar" class="d-flex justify-content-between align-items-center mt-2 d-none small"></div>' +
             '</div>' +
             '<div class="row g-3">' +
                 '<div class="col-lg-6"><div class="table-responsive rounded-3 border p-2" style="max-height: 220px; overflow-y: auto;"><table class="table table-sm table-bordered align-middle mb-0" style="font-size: 11.5px;"><thead><tr><th>Người Thao Tác</th><th>Trang</th><th>Sự Kiện</th><th>Trạng Thái</th></tr></thead><tbody id="hubTesterTelemetryBody"></tbody></table></div></div>' +
@@ -1917,23 +1926,109 @@ async function triggerPreloadLocalVendors() {
 }
 window.triggerPreloadLocalVendors = triggerPreloadLocalVendors;
 
+var __qa1000AllCases = [];
+var __qa1000CurPage = 1;
+var __qa1000PageSize = 50;
+
+function renderQaBot1000Page(pageNum) {
+    var tbody = $id('qaBotSquadTableBody');
+    var pager = $id('qaBot1000PagerBar');
+    var infoB = $id('qaBotPageInfoBadge');
+    if (!tbody) return;
+    var suiteVal = ($id('qaBotSuiteFilter') && $id('qaBotSuiteFilter').value) || 'all';
+    var stVal = ($id('qaBotStatusFilter') && $id('qaBotStatusFilter').value) || 'all';
+    var kw = (($id('qaBotSearchFilter') && $id('qaBotSearchFilter').value) || '').trim().toLowerCase();
+
+    var filtered = __qa1000AllCases.filter(function(tc) {
+        if (suiteVal !== 'all' && tc.suite !== suiteVal) return false;
+        if (stVal !== 'all' && tc.status !== stVal) return false;
+        if (kw) {
+            var hay = ((tc.tc_id || '') + ' ' + (tc.suite || '') + ' ' + (tc.target || '') + ' ' + (tc.title || '') + ' ' + (tc.actual || '')).toLowerCase();
+            if (hay.indexOf(kw) === -1) return false;
+        }
+        return true;
+    });
+
+    var totalPages = Math.max(1, Math.ceil(filtered.length / __qa1000PageSize));
+    __qa1000CurPage = Math.max(1, Math.min(pageNum || 1, totalPages));
+    var start = (__qa1000CurPage - 1) * __qa1000PageSize;
+    var slice = filtered.slice(start, start + __qa1000PageSize);
+
+    if (infoB) infoB.textContent = filtered.length.toLocaleString('vi-VN') + ' / ' + __qa1000AllCases.length.toLocaleString('vi-VN') + ' TC';
+
+    if (!slice.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Không có Test Case nào khớp bộ lọc.</td></tr>';
+    } else {
+        tbody.innerHTML = slice.map(function(tc) {
+            var badgeCls = tc.is_healthy ? 'bg-success' : 'bg-danger';
+            return '<tr>' +
+                '<td class="font-monospace fw-bold text-nowrap">' + (tc.tc_id || '') + '</td>' +
+                '<td class="small text-info">' + (tc.suite || '') + '</td>' +
+                '<td><div class="fw-semibold">' + (tc.title || '') + '</div><div class="font-monospace text-muted" style="font-size:10.5px;">' + (tc.target || '') + '</div></td>' +
+                '<td class="small text-muted">' + (tc.expected || '') + '</td>' +
+                '<td class="small">' + (tc.actual || '') + '</td>' +
+                '<td><span class="badge ' + badgeCls + '">' + (tc.status || 'PASS') + '</span></td>' +
+                '<td class="font-monospace text-muted">' + (tc.latency_ms || 0) + '</td>' +
+            '</tr>';
+        }).join('');
+    }
+
+    if (pager) {
+        pager.classList.remove('d-none');
+        pager.innerHTML =
+            '<span class="text-muted">Hiển thị ' + (filtered.length ? (start + 1) : 0) + '–' + Math.min(start + __qa1000PageSize, filtered.length) + ' / ' + filtered.length + ' Test Cases (Trang ' + __qa1000CurPage + '/' + totalPages + ')</span>' +
+            '<div class="btn-group btn-group-sm">' +
+                '<button type="button" class="btn btn-outline-secondary" ' + (__qa1000CurPage <= 1 ? 'disabled' : '') + ' onclick="renderQaBot1000Page(' + (__qa1000CurPage - 1) + ')">« Trước</button>' +
+                '<button type="button" class="btn btn-outline-secondary" ' + (__qa1000CurPage >= totalPages ? 'disabled' : '') + ' onclick="renderQaBot1000Page(' + (__qa1000CurPage + 1) + ')">Sau »</button>' +
+            '</div>';
+    }
+}
+window.renderQaBot1000Page = renderQaBot1000Page;
+
 async function deployQaBotSquadScan() {
     var btn = $id('btnDeployQaBotSquad');
     var box = $id('qaBotSquadResultBox');
-    var tbody = $id('qaBotSquadTableBody');
+    var banner = $id('qaBotSquadStatusBanner');
+    var suiteRow = $id('qaBot1000SuiteSummaryRow');
+    var filterBar = $id('qaBot1000FilterBar');
+    var suiteSel = $id('qaBotSuiteFilter');
     if (btn) btn.disabled = true;
+    if (banner) banner.textContent = '⏳ Đang thực thi 1,000+ Test Cases chi tiết trên toàn sàn (HTML, Nút JS, RBAC 5 Vai Trò, Icon, Mèo AI, OTP, Shipper 4 Cấp, WAF, SQLite, .BAT)...';
     try {
-        var res = await fetch('/api/settings/qa-bot-audit', { method: 'POST' });
+        var res = await fetch('/api/settings/qa-bot-audit', { method: 'POST', credentials: 'same-origin' });
         var data = await res.json();
-        if (box && tbody && Array.isArray(data.results)) {
-            box.classList.remove('d-none');
-            tbody.innerHTML = data.results.map(function(r) {
-                return '<tr><td class="fw-bold text-info">' + r.bot_name + '</td><td>' + r.target_name + '</td><td class="font-monospace">' + r.url + '</td><td><span class="badge ' + (r.is_healthy ? 'bg-success' : 'bg-danger') + '">' + r.status_code + '</span></td><td>' + r.buttons_checked + ' nút</td><td>' + r.diagnostic_note + '</td></tr>';
+        __qa1000AllCases = Array.isArray(data.test_cases) ? data.test_cases : (Array.isArray(data.results) ? data.results : []);
+        if (banner) {
+            banner.className = 'small fw-bold mb-2 ' + ((data.failed || 0) === 0 ? 'text-nvidia' : 'text-danger');
+            banner.textContent = data.message || ('Hoàn tất ' + __qa1000AllCases.length + ' Test Cases!');
+        }
+        if (suiteRow && Array.isArray(data.suite_breakdown)) {
+            suiteRow.classList.remove('d-none');
+            suiteRow.innerHTML = data.suite_breakdown.map(function(s) {
+                var okS = (s.failed || 0) === 0;
+                return '<div class="col-6 col-md-4 col-xl-2">' +
+                    '<div class="p-2 rounded border ' + (okS ? 'border-success' : 'border-danger') + '" style="cursor:pointer;" onclick="if(document.getElementById(\'qaBotSuiteFilter\')){document.getElementById(\'qaBotSuiteFilter\').value=\'' + s.suite + '\';renderQaBot1000Page(1);}">' +
+                        '<div class="small fw-bold text-truncate">' + s.suite + '</div>' +
+                        '<div class="fw-bold ' + (okS ? 'text-nvidia' : 'text-danger') + '">' + s.passed + ' / ' + s.total + ' PASS</div>' +
+                        '<div class="small text-muted">' + (s.failed ? ('❌ ' + s.failed + ' lỗi') : '✅ 0 lỗi') + '</div>' +
+                    '</div>' +
+                '</div>';
             }).join('');
         }
-        if (typeof notifyToast === 'function') notifyToast(data.message, 'success');
+        if (suiteSel && Array.isArray(data.suite_breakdown)) {
+            suiteSel.innerHTML = '<option value="all">Tất cả ' + data.suite_breakdown.length + ' Phân Hệ (' + __qa1000AllCases.length + ' TC)</option>' +
+                data.suite_breakdown.map(function(s) {
+                    return '<option value="' + s.suite + '">' + s.suite + ' (' + s.passed + '/' + s.total + ')</option>';
+                }).join('');
+        }
+        if (filterBar) filterBar.classList.remove('d-none');
+        if (box) box.classList.remove('d-none');
+        renderQaBot1000Page(1);
+        if (typeof notifyToast === 'function') notifyToast(data.message, (data.failed || 0) === 0 ? 'success' : 'warning');
         loadTesterTelemetryAndErrorCatalog();
-    } catch (err) {} finally {
+    } catch (err) {
+        if (banner) { banner.className = 'small fw-bold text-danger mb-2'; banner.textContent = '⚠️ Lỗi chạy QA Bot: ' + err.message; }
+    } finally {
         if (btn) btn.disabled = false;
     }
 }
@@ -2775,3 +2870,24 @@ document.addEventListener('DOMContentLoaded', function() {
     setTimeout(loadAdminEcosystemBotPanel, 350);
     setTimeout(loadAdminShippersTierPanel, 450);
 });
+
+
+/* V19.6: ĐỌC TỆP .JSON TỪ MÁY TÍNH VÀO TEXTAREA ADMIN */
+function loadJsonFileIntoTextarea(ev, targetTextareaId) {
+    var input = ev && ev.target ? ev.target : null;
+    if (!input || !input.files || !input.files.length) return;
+    var file = input.files[0];
+    var reader = new FileReader();
+    reader.onload = function(loadEv) {
+        var ta = document.getElementById(targetTextareaId);
+        if (ta) {
+            ta.value = String(loadEv.target.result || '');
+            ta.style.borderColor = '#10b981';
+        }
+        if (typeof notifyToast === 'function') {
+            notifyToast('📂 Đã nạp nội dung tệp [' + file.name + '] vào khung biên tập JSON!', 'success');
+        }
+    };
+    reader.readAsText(file, 'UTF-8');
+}
+window.loadJsonFileIntoTextarea = loadJsonFileIntoTextarea;
