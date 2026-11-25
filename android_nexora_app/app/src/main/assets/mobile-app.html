@@ -632,9 +632,29 @@
             <input type="text" id="nxAuthIdentifierInput" placeholder="Nhập Username hoặc Email (Khách hàng hoặc Admin)..." style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface-2);color:var(--nx-text);">
             <input type="password" id="nxAuthPasswordInput" placeholder="Nhập mật khẩu tài khoản..." style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:8px;background:var(--nx-surface-2);color:var(--nx-text);">
             <input type="text" id="nxAuthFullNameInput" placeholder="Họ và tên (Nếu đăng ký tài khoản mới)..." style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--nx-border);margin-bottom:12px;background:var(--nx-surface-2);color:var(--nx-text);">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
                 <button type="button" style="padding:11px;border:none;border-radius:12px;background:var(--nx-primary-grad);color:#fff;font-weight:800;cursor:pointer;" onclick="submitMobileAuthForm('login')">Đăng Nhập Ngay</button>
                 <button type="button" style="padding:11px;border:1px solid var(--nx-primary);border-radius:12px;background:var(--nx-surface-2);color:var(--nx-primary);font-weight:800;cursor:pointer;" onclick="submitMobileAuthForm('register')">Đăng Ký Mới</button>
+            </div>
+            <div style="text-align:right;margin-bottom:8px;">
+                <button type="button" style="background:none;border:none;color:var(--nx-primary);font-size:0.78rem;font-weight:800;cursor:pointer;text-decoration:underline;" onclick="toggleMobileForgotPasswordPane()">
+                    🔑 Quên mật khẩu? Xác thực OTP 6 số để đổi mật khẩu
+                </button>
+            </div>
+            <div id="nxMobileForgotPane" style="display:none;padding:12px;border-radius:14px;background:var(--nx-surface-2);border:1.5px solid var(--nx-primary);margin-bottom:10px;">
+                <div style="font-size:0.78rem;font-weight:800;color:var(--nx-primary);margin-bottom:6px;">📩 KHÔI PHỤC MẬT KHẨU BẮT BUỘC XÁC THỰC OTP</div>
+                <div style="display:flex;gap:6px;margin-bottom:6px;">
+                    <input type="text" id="nxForgotIdentInput" placeholder="Username / Email / SĐT..." style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--nx-border);background:var(--nx-surface);color:var(--nx-text);">
+                    <button type="button" style="padding:8px 11px;border:none;border-radius:10px;background:#f59e0b;color:#052e16;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="sendMobileForgotPasswordOtp()">Gửi OTP</button>
+                </div>
+                <div id="nxForgotStatusBanner" style="display:none;padding:7px 9px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid #10b981;font-size:0.73rem;font-weight:700;margin-bottom:6px;"></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+                    <input type="text" id="nxForgotOtpInput" maxlength="6" placeholder="Mã OTP 6 số..." style="padding:8px 10px;border-radius:10px;border:1px solid var(--nx-border);background:var(--nx-surface);color:var(--nx-text);font-weight:800;text-align:center;">
+                    <input type="password" id="nxForgotNewPwInput" placeholder="Mật khẩu mới (≥6 ký tự)" style="padding:8px 10px;border-radius:10px;border:1px solid var(--nx-border);background:var(--nx-surface);color:var(--nx-text);">
+                </div>
+                <button type="button" style="width:100%;padding:9px;border:none;border-radius:10px;background:var(--nx-primary-grad);color:#fff;font-weight:800;font-size:0.78rem;cursor:pointer;" onclick="submitMobileForgotPasswordReset()">
+                    🛡️ Xác Thực OTP &amp; Đổi Mật Khẩu Ngay
+                </button>
             </div>
             <button type="button" class="nx-google-oauth-btn" onclick="openGoogleAccountChooserModal()">
                 <canvas class="nx-canvas-icon-sm nx-canvas-icon" data-nx-icon="google_g_logo" width="96" height="96"></canvas>

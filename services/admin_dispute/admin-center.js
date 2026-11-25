@@ -2575,3 +2575,203 @@ window.issueRobinHoodVouchersFromAdmin = issueRobinHoodVouchersFromAdmin;
 document.addEventListener('DOMContentLoaded', function() {
     setTimeout(loadAdminFinancePolicyDashboard, 250);
 });
+
+
+/* ==========================================================================
+   V19.5: HỆ SINH THÁI BOT TỰ VẬN HÀNH SÀN (BẬT/TẮT) & PHÂN CẤP SHIPPER 4 CẤP
+   ========================================================================== */
+function renderAdminEcosystemBotPanel(data) {
+    if (!data || !data.ok) return;
+    var cfg = data.config || {};
+    var st = data.stats || {};
+    var setTxt = function(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
+    var setChk = function(id, v) { var el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+    var setVal = function(id, v) { var el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+
+    setChk('ecoBotMasterToggle', cfg.enabled);
+    var statusBadge = document.getElementById('ecoBotMasterStatusBadge');
+    if (statusBadge) {
+        statusBadge.className = 'badge ' + (cfg.enabled ? 'bg-success' : 'bg-secondary') + ' fs-6';
+        statusBadge.textContent = cfg.enabled ? '🟢 ĐANG VẬN HÀNH TỰ ĐỘNG' : '⚪ ĐANG TẮT (CHỜ ADMIN BẬT)';
+    }
+    setVal('ecoBotIntervalSec', cfg.interval_sec || 45);
+    setVal('ecoBotMaxSellers', cfg.max_bot_sellers || 8);
+    setVal('ecoBotMaxBuyers', cfg.max_bot_buyers || 15);
+    setChk('ecoBotSubSeller', cfg.auto_register_seller);
+    setChk('ecoBotSubBuyer', cfg.auto_register_buyer);
+    setChk('ecoBotSubOrders', cfg.auto_place_orders);
+    setChk('ecoBotSubAuction', cfg.auto_auction_bids);
+    setChk('ecoBotSubSocial', cfg.auto_social_engagement);
+
+    setTxt('ecoBotStatSellers', st.bot_sellers || 0);
+    setTxt('ecoBotStatBuyers', st.bot_buyers || 0);
+    setTxt('ecoBotStatProducts', st.bot_products || 0);
+    setTxt('ecoBotStatOrders', st.bot_orders || 0);
+    setTxt('ecoBotStatTicks', cfg.total_ticks || 0);
+
+    var tbody = document.getElementById('adminEcoBotLogsBody');
+    if (tbody) {
+        var logs = Array.isArray(data.logs) ? data.logs : [];
+        if (!logs.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-2">Chưa có chu kỳ Bot nào. Gạt công tắc BẬT hoặc bấm "⚡ Chạy 1 Chu Kỳ Ngay" để vận hành.</td></tr>';
+        } else {
+            tbody.innerHTML = logs.slice(0, 15).map(function(l) {
+                return '<tr>' +
+                    '<td class="font-monospace">#' + (l.tick_no || 0) + '</td>' +
+                    '<td><span class="badge bg-dark border border-info">' + (l.bot_type || 'bot') + '</span></td>' +
+                    '<td class="small">' + (l.detail || '') + '</td>' +
+                    '<td class="small text-muted text-nowrap">' + (l.created_at || '') + '</td>' +
+                '</tr>';
+            }).join('');
+        }
+    }
+}
+
+async function loadAdminEcosystemBotPanel() {
+    try {
+        var res = await fetch('/api/admin-dispute/ecosystem-bot/status?_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) return;
+        var data = await res.json();
+        renderAdminEcosystemBotPanel(data);
+    } catch (e) {}
+}
+window.loadAdminEcosystemBotPanel = loadAdminEcosystemBotPanel;
+
+async function saveAdminEcosystemBotConfig(overrideEnabled) {
+    var msgEl = document.getElementById('ecoBotActionStatusMsg');
+    var enabledVal = (typeof overrideEnabled === 'boolean')
+        ? overrideEnabled
+        : Boolean((document.getElementById('ecoBotMasterToggle') || {}).checked);
+    var payload = {
+        enabled: enabledVal,
+        interval_sec: Number((document.getElementById('ecoBotIntervalSec') || {}).value || 45),
+        max_bot_sellers: Number((document.getElementById('ecoBotMaxSellers') || {}).value || 8),
+        max_bot_buyers: Number((document.getElementById('ecoBotMaxBuyers') || {}).value || 15),
+        auto_register_seller: Boolean((document.getElementById('ecoBotSubSeller') || {}).checked),
+        auto_register_buyer: Boolean((document.getElementById('ecoBotSubBuyer') || {}).checked),
+        auto_place_orders: Boolean((document.getElementById('ecoBotSubOrders') || {}).checked),
+        auto_auction_bids: Boolean((document.getElementById('ecoBotSubAuction') || {}).checked),
+        auto_social_engagement: Boolean((document.getElementById('ecoBotSubSocial') || {}).checked)
+    };
+    try {
+        var res = await fetch('/api/admin-dispute/ecosystem-bot/config', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        var data = await res.json();
+        if (res.ok && data.ok) {
+            renderAdminEcosystemBotPanel(data);
+            if (msgEl) { msgEl.className = 'small fw-bold text-success mt-2'; msgEl.textContent = data.message || 'Đã lưu cấu hình Bot!'; }
+            if (typeof notifyToast === 'function') notifyToast(data.message || 'Đã cập nhật Hệ Sinh Thái Bot!', 'success');
+        } else if (msgEl) {
+            msgEl.className = 'small fw-bold text-danger mt-2';
+            msgEl.textContent = data.error || 'Không thể lưu cấu hình Bot!';
+        }
+    } catch (e) {}
+}
+window.saveAdminEcosystemBotConfig = saveAdminEcosystemBotConfig;
+
+async function triggerAdminEcosystemBotTick() {
+    var msgEl = document.getElementById('ecoBotActionStatusMsg');
+    if (msgEl) { msgEl.className = 'small fw-bold text-info mt-2'; msgEl.textContent = '⏳ Đang chạy 1 chu kỳ Hệ sinh thái Bot (Đăng ký Shop, User, Đơn hàng, Đấu giá)...'; }
+    try {
+        var res = await fetch('/api/admin-dispute/ecosystem-bot/run-tick', { method: 'POST', credentials: 'same-origin' });
+        var data = await res.json();
+        if (res.ok && data.ok) {
+            renderAdminEcosystemBotPanel(data);
+            if (msgEl) { msgEl.className = 'small fw-bold text-success mt-2'; msgEl.textContent = data.message || 'Đã chạy xong chu kỳ Bot!'; }
+            if (typeof notifyToast === 'function') notifyToast(data.message || 'Đã chạy 1 chu kỳ Bot!', 'success');
+            if (typeof loadOverviewAndConfig === 'function') loadOverviewAndConfig();
+            if (typeof loadAdminFinancePolicyDashboard === 'function') loadAdminFinancePolicyDashboard();
+        } else if (msgEl) {
+            msgEl.className = 'small fw-bold text-danger mt-2';
+            msgEl.textContent = data.error || 'Chạy chu kỳ Bot thất bại!';
+        }
+    } catch (e) {}
+}
+window.triggerAdminEcosystemBotTick = triggerAdminEcosystemBotTick;
+
+async function purgeAdminEcosystemBotData() {
+    if (!confirm('Xác nhận dọn sạch toàn bộ tài khoản, sản phẩm & đơn hàng do Bot sinh ra? (Dữ liệu người thật được bảo toàn 100%)')) return;
+    var msgEl = document.getElementById('ecoBotActionStatusMsg');
+    try {
+        var res = await fetch('/api/admin-dispute/ecosystem-bot/purge', { method: 'POST', credentials: 'same-origin' });
+        var data = await res.json();
+        if (res.ok && data.ok) {
+            renderAdminEcosystemBotPanel(data);
+            if (msgEl) { msgEl.className = 'small fw-bold text-warning mt-2'; msgEl.textContent = data.message || 'Đã dọn sạch dữ liệu Bot!'; }
+            if (typeof notifyToast === 'function') notifyToast(data.message || 'Đã dọn dữ liệu Bot!', 'info');
+            if (typeof loadOverviewAndConfig === 'function') loadOverviewAndConfig();
+        }
+    } catch (e) {}
+}
+window.purgeAdminEcosystemBotData = purgeAdminEcosystemBotData;
+
+async function loadAdminShippersTierPanel() {
+    try {
+        var res = await fetch('/api/admin-dispute/shippers?_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) return;
+        var data = await res.json();
+        if (!data || !data.ok) return;
+
+        var ccBar = document.getElementById('adminCargoCountsBar');
+        if (ccBar && data.cargo_counts) {
+            var cc = data.cargo_counts;
+            ccBar.innerHTML =
+                '<span class="badge bg-secondary">📦 Tiêu chuẩn: ' + (cc.standard || 0) + ' SP</span> ' +
+                '<span class="badge bg-info text-dark">🧪 Dễ vỡ: ' + (cc.fragile_tech || 0) + ' SP</span> ' +
+                '<span class="badge bg-warning text-dark">💎 Giá trị cao: ' + (cc.high_value_gpu || 0) + ' SP</span> ' +
+                '<span class="badge bg-danger">🧊 Siêu trọng / Tủ lạnh / Server: ' + (cc.oversized_heavy || 0) + ' SP</span>';
+        }
+
+        var tbody = document.getElementById('adminShippersTierBody');
+        if (!tbody) return;
+        var list = data.shippers || [];
+        tbody.innerHTML = list.map(function(s) {
+            var isShop = s.fleet_type === 'shop_fleet';
+            return '<tr>' +
+                '<td class="fw-bold">' + (isShop ? '🏪 ' : '🚚 ') + (s.full_name || 'Shipper') +
+                    '<div class="small text-muted">' + (s.partner_company || '') + ' • ' + (s.vehicle_type || '') + '</div></td>' +
+                '<td><span class="badge ' + (isShop ? 'bg-success' : 'bg-info text-dark') + '">' + (isShop ? 'ĐỘI XE SHOP' : 'ĐỐI TÁC') + '</span></td>' +
+                '<td>' +
+                    '<select id="admShipTier_' + s.id + '" class="form-select form-select-sm">' +
+                        '<option value="T1_STANDARD"' + (s.tier_code === 'T1_STANDARD' ? ' selected' : '') + '>Cấp 1: T1 Standard (≤15kg)</option>' +
+                        '<option value="T2_PRO_FRAGILE"' + (s.tier_code === 'T2_PRO_FRAGILE' ? ' selected' : '') + '>Cấp 2: T2 Pro Dễ Vỡ (≤25kg)</option>' +
+                        '<option value="T3_ELITE_HIGHVAL"' + (s.tier_code === 'T3_ELITE_HIGHVAL' ? ' selected' : '') + '>Cấp 3: T3 Elite Giá Trị Cao</option>' +
+                        '<option value="T4_HEAVY_FREIGHT"' + (s.tier_code === 'T4_HEAVY_FREIGHT' ? ' selected' : '') + '>Cấp 4: T4 Xe Tải Siêu Trọng</option>' +
+                        '<option value="SHOP_FLEET"' + (s.tier_code === 'SHOP_FLEET' ? ' selected' : '') + '>Đội Xe Riêng Shop (Lắp đặt)</option>' +
+                    '</select>' +
+                '</td>' +
+                '<td class="small">⭐ ' + Number(s.rating || 4.8).toFixed(2) + ' • Hư hại ' + Number(s.damage_rate_pct || 0.1).toFixed(2) + '% • Ký quỹ ' + Number(s.deposit_escrow || 0).toLocaleString('vi-VN') + '₫</td>' +
+                '<td class="text-end">' +
+                    '<button type="button" class="btn btn-nvidia btn-sm py-0 fw-bold" onclick="updateAdminShipperTier(' + s.id + ')">💾 Lưu Hạng</button>' +
+                '</td>' +
+            '</tr>';
+        }).join('');
+    } catch (e) {}
+}
+window.loadAdminShippersTierPanel = loadAdminShippersTierPanel;
+
+async function updateAdminShipperTier(shipperId) {
+    var sel = document.getElementById('admShipTier_' + shipperId);
+    if (!sel) return;
+    try {
+        var res = await fetch('/api/admin-dispute/shippers/update-tier', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ shipper_id: shipperId, tier_code: sel.value, is_active: true })
+        });
+        var data = await res.json();
+        if (typeof notifyToast === 'function') notifyToast(data.message || data.error || 'Đã cập nhật hạng Shipper!', res.ok ? 'success' : 'warning');
+        if (res.ok && data.ok) loadAdminShippersTierPanel();
+    } catch (e) {}
+}
+window.updateAdminShipperTier = updateAdminShipperTier;
+
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(loadAdminEcosystemBotPanel, 350);
+    setTimeout(loadAdminShippersTierPanel, 450);
+});

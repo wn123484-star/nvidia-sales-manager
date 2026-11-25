@@ -103,6 +103,7 @@
                                 <div class="auth-segmented-tabs" role="group">
                                     <button type="button" id="selTabBtn_login" class="btn btn-nvidia fw-bold" onclick="switchSellerAuthTab('login')">Đăng nhập</button>
                                     <button type="button" id="selTabBtn_register" class="btn btn-outline-secondary fw-bold text-light" onclick="switchSellerAuthTab('register')">Mở Shop</button>
+                                    <button type="button" id="selTabBtn_recovery" class="btn btn-outline-secondary fw-bold text-light" onclick="switchSellerAuthTab('recovery')">Quên MK</button>
                                 </div>
                             </div>
                         </div>
@@ -119,7 +120,7 @@
                                 <div class="mb-3">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
                                         <label class="form-label small fw-bold m-0">🔒 Mật khẩu Gian hàng</label>
-                                        <a href="/services/auth/auth.html?tab=recovery" class="small text-nvidia text-decoration-none fw-semibold">Quên mật khẩu Shop?</a>
+                                        <button type="button" class="btn btn-link btn-sm p-0 small text-nvidia text-decoration-none fw-semibold" onclick="switchSellerAuthTab('recovery')">Quên mật khẩu Shop (OTP)?</button>
                                     </div>
                                     <div class="input-group">
                                         <input type="password" id="selLoginPw" class="form-control" placeholder="Nhập mật khẩu..." required>
@@ -217,6 +218,35 @@
                                 </div>
                             </form>
                         </div>
+
+                        <!-- TAB 3: QUÊN MẬT KHẨU GIAN HÀNG BẮT BUỘC XÁC THỰC OTP 6 SỐ -->
+                        <div id="selPane_recovery" class="d-none">
+                            <form onsubmit="submitSellerForgotPasswordReset(event)">
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1">🏪 Tài khoản Shop / Email / SĐT đã đăng ký *</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="text" id="selRecIdentifier" class="form-control" placeholder="VD: seller@mail.castle-tech.cloud hoặc asus_rog_mall" required>
+                                        <button type="button" class="btn btn-warning text-dark fw-bold" onclick="requestSellerForgotOtp()">📩 Gửi OTP</button>
+                                    </div>
+                                </div>
+                                <div id="selRecOtpStatusBox" class="alert alert-info py-2 small d-none mb-2"></div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1">🔑 Mã Xác Thực OTP (Bắt buộc 6 chữ số) *</label>
+                                    <input type="text" id="selRecOtpCode" class="form-control form-control-sm font-monospace fw-bold text-center" maxlength="6" placeholder="Nhập 6 chữ số OTP..." required>
+                                </div>
+                                <div class="row g-2 mb-3">
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-bold mb-1">🔒 Mật khẩu mới (≥ 6 ký tự) *</label>
+                                        <input type="password" id="selRecNewPw" class="form-control form-control-sm" minlength="6" placeholder="Mật khẩu mới..." required>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-bold mb-1">🔒 Xác nhận mật khẩu *</label>
+                                        <input type="password" id="selRecConfirmPw" class="form-control form-control-sm" minlength="6" placeholder="Nhập lại mật khẩu..." required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-nvidia w-100 fw-bold py-2 shadow-sm">🛡️ Xác Thực OTP &amp; Đổi Mật Khẩu Shop</button>
+                            </form>
+                        </div>
                     </div>
 
                     <div class="seller-portal-callout mt-3 d-flex justify-content-between align-items-center gap-2">
@@ -255,9 +285,69 @@
         function switchSellerAuthTab(tab) {
             document.getElementById('selPane_login')?.classList.toggle('d-none', tab !== 'login');
             document.getElementById('selPane_register')?.classList.toggle('d-none', tab !== 'register');
+            document.getElementById('selPane_recovery')?.classList.toggle('d-none', tab !== 'recovery');
             document.getElementById('selTabBtn_login').className = tab === 'login' ? 'btn btn-nvidia fw-bold' : 'btn btn-outline-secondary fw-bold text-light';
             document.getElementById('selTabBtn_register').className = tab === 'register' ? 'btn btn-nvidia fw-bold' : 'btn btn-outline-secondary fw-bold text-light';
-            document.getElementById('sellerAuthTitle').textContent = tab === 'login' ? 'Đăng Nhập Gian Hàng' : 'Đăng Ký Mở Gian Hàng Mới';
+            const recBtn = document.getElementById('selTabBtn_recovery');
+            if (recBtn) recBtn.className = tab === 'recovery' ? 'btn btn-nvidia fw-bold' : 'btn btn-outline-secondary fw-bold text-light';
+            document.getElementById('sellerAuthTitle').textContent =
+                tab === 'login' ? 'Đăng Nhập Gian Hàng'
+                : (tab === 'register' ? 'Đăng Ký Mở Gian Hàng Mới' : 'Khôi Phục Mật Khẩu Shop (OTP)');
+        }
+
+        async function requestSellerForgotOtp() {
+            const ident = (document.getElementById('selRecIdentifier')?.value || '').trim();
+            if (!ident) {
+                showSellerBanner('Vui lòng nhập Email, Tên tài khoản Shop hoặc SĐT!', true);
+                return;
+            }
+            const res = await fetch('/api/auth/forgot-password/send-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ identifier: ident })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                showSellerBanner(data.error || 'Không thể gửi mã OTP!', true);
+                return;
+            }
+            showSellerBanner(data.message || 'Đã gửi mã OTP 6 số!', false);
+            const box = document.getElementById('selRecOtpStatusBox');
+            if (box) {
+                box.classList.remove('d-none');
+                box.innerHTML = `📩 Đã gửi tới <strong>${data.masked_email || ident}</strong> (${data.delivery_channel || 'OTP'}).`
+                    + (data.demo_otp_hint ? ` <span class="badge bg-dark text-warning font-monospace ms-1">OTP Local: ${data.demo_otp_hint}</span>` : '');
+            }
+        }
+
+        async function submitSellerForgotPasswordReset(e) {
+            e.preventDefault();
+            const ident = (document.getElementById('selRecIdentifier')?.value || '').trim();
+            const otp = (document.getElementById('selRecOtpCode')?.value || '').trim();
+            const newPw = (document.getElementById('selRecNewPw')?.value || '').trim();
+            const cfPw = (document.getElementById('selRecConfirmPw')?.value || '').trim();
+            if (newPw !== cfPw) {
+                showSellerBanner('Mật khẩu xác nhận không khớp!', true);
+                return;
+            }
+            const res = await fetch('/api/auth/forgot-password/reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ identifier: ident, otp_code: otp, new_password: newPw, confirm_password: cfPw })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                showSellerBanner(data.error || 'Mã OTP không đúng hoặc đã hết hạn!', true);
+                return;
+            }
+            showSellerBanner(data.message || 'Đã đổi mật khẩu thành công!', false);
+            setTimeout(() => {
+                const uEl = document.getElementById('selLoginId');
+                const pEl = document.getElementById('selLoginPw');
+                if (uEl) uEl.value = ident;
+                if (pEl) pEl.value = newPw;
+                switchSellerAuthTab('login');
+            }, 700);
         }
 
         function showSellerBanner(msg, isErr = false) {

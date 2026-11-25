@@ -62,3 +62,43 @@
   - [x] **51/51 Responsive & CSS checks PASS** (17 trang × 3 màn hình: Mobile `390×844`, Tablet `768×1024`, Desktop `1440×900` — `0px` tràn ngang, `0` JS exception, `0` ảnh vỡ, `0` CDN ngoài).
   - [x] **7/7 Real Browser Interactive E2E flows PASS**.
 - [x] Lập báo cáo nghiệm thu `FINAL_ACCEPTANCE_REPORT.md` và đẩy lên GitHub nhánh **`finnal`**.
+
+
+---
+
+# PHASE 2 (V19.5 FINNAL) — RÀ SOÁT PHÂN QUYỀN, QUÊN MẬT KHẨU OTP, `.BAT` VENV, SHIPPER KÉP 4 CẤP & HỆ SINH THÁI BOT ADMIN
+
+> Kiến trúc chi tiết tại [`ARCHITECTURE_SHIPPER_AND_BOT_ECOSYSTEM.md`](ARCHITECTURE_SHIPPER_AND_BOT_ECOSYSTEM.md).
+
+## 10. Trình Chạy `.bat` Vào `venv` & Rà Soát Lỗ Hổng Phân Quyền / Logic Cô Lập / AI
+- [x] Tạo tệp khởi động 1 chạm [`RUN_NEXORA_WEB.bat`](RUN_NEXORA_WEB.bat): tự nhận diện/khởi tạo `venv`, chạy `venv\Scripts\activate.bat`, khởi chạy Flask (`app.py`) và tự động mở trình duyệt khi cổng `8000` sẵn sàng.
+- [x] Xóa lỗ hổng giả mạo RBAC phía Client (`quickDemoLoginAsRole('admin'/'seller')`) khỏi `core/main.js`; thêm Route Guard cho `shipper.html` (`shipper`/`seller`/`admin`), ẩn liên kết Admin khỏi Footer/Header đối với vai trò không phải Admin và khóa góc nhìn Thẩm Phán Admin trên `arbitration-court.js`.
+- [x] Siết chặt RBAC Backend (`core/v195_shipper_bot_otp.py`, `services/auth/api.py`):
+  - [x] Chặn `401` Guest / `403` Buyer trên `POST/PUT/DELETE /api/seller/products`, `GET /api/seller/orders?role=admin`, `POST /api/seller/orders/<id>/packaging-proof`, `PUT /api/seller/orders/<id>/status` và kiểm tra quyền sở hữu `seller_id`.
+  - [x] Vá lỗ hổng IDOR trên `POST /api/auth/update-security-profile` (cấm sửa `user_id` tài khoản khác).
+  - [x] Chặn `401`/`403` trên phán quyết Tòa Án Trọng Tài (`admin_dispute.*resolve/decide*`).
+- [x] Khắc phục lỗi khóa ghi SQLite (`database/db_manager.py`: bật `timeout=25.0`, `busy_timeout=15000`, `journal_mode=WAL`) và cố định migrate schema 1 lần duy nhất (`_V195_SCHEMA_READY`).
+- [x] Hoàn thiện hệ sinh thái AI toàn sàn: bổ sung **Trợ Lý AI Tự Động Trả Lời Store Chat** (`services/admin_dispute/api.py`) khi `chat_mode == 'ai'` (tra cứu giá/tồn kho/bảo hành/vận chuyển thực từ SQLite + Groq fallback), kiểm chứng 100% Cat AI, Visual Image Search, AI PC Builder, AI Arbitration Court và AI Trade-In.
+
+## 11. Cơ Chế Quên Mật Khẩu Bắt Buộc Xác Thực OTP Nghiêm Ngặt
+- [x] Xóa hoàn toàn mã backdoor `888888` và từ khóa câu hỏi bảo mật cứng (`nvidia`/`admin`) trong `services/auth/api.py`.
+- [x] Xây dựng cặp API nghiêm ngặt `POST /api/auth/forgot-password/send-otp` (OTP 6 số ngẫu nhiên `secrets`, gửi email Resend bất đồng bộ không treo request, lưu `account_security_otps` kèm `target_key`, TTL 10 phút) & `POST /api/auth/forgot-password/reset` (bắt buộc đúng 6 số, dùng 1 lần duy nhất `is_used = 1`, mật khẩu ≥ 6 ký tự, ghi nhật ký `security_audit_logs`).
+- [x] Tích hợp luồng Quên Mật Khẩu OTP đồng bộ trên 3 cổng: **Khách mua (`auth.html`/`auth.js`)**, **Kênh Người Bán (`seller-auth.html` tab `Quên MK`)** và **Mobile Web App (`mobile-app.html`/`mobile-app.js` + `android_nexora_app`)**.
+
+## 12. Hệ Thống Phân Loại Mặt Hàng (4 Nhóm) & Shipper Kép (Đội Xe Shop + Đối Tác 4 Cấp)
+- [x] Phân loại 4 nhóm hàng hóa (`products.cargo_class`): `standard` (**GỢI Ý** T1+), `fragile_tech` (**BẮT BUỘC** T2+ / Shop), `high_value_gpu` (**BẮT BUỘC** T3+ / Shop), `oversized_heavy` — tủ lạnh, máy chủ Rack 4U (**BẮT BUỘC** tận dụng Đội xe/kỹ thuật lắp đặt riêng của Shop `SHOP_FLEET` hoặc Đối tác Xe tải Cấp 4 `T4_HEAVY_FREIGHT`, chặn tuyệt đối T1/T2/T3!).
+- [x] Khởi tạo bảng `shippers`, seed 2 sản phẩm siêu trọng mẫu (Tủ lạnh 617L & Máy chủ HGX 4U), 4 cấp Đối tác (`T1..T4`), Đội xe Shop (`SHOP_FLEET`) và tài khoản Shipper kiểm thử (`shipper_pro`, `shipper_t1`).
+- [x] Nối thông suốt toàn bộ vòng đời (0 logic cô lập): `sell.html` + `seller-dashboard.html` (Cấu hình Đội Xe Shop `/api/seller/shop-fleet/config`) → `checkout.html`/`checkout.js` (`POST /api/shipping/recommend-options`, khóa hạng yếu & chặn `HTTP 400` ở Backend) → **Cổng Điều Phối Shipper thật (`services/order_tracking/shipper.html`)** (thay thế hoàn toàn trang placeholder, khóa `HTTP 403` nếu Shipper T1 cố nhận đơn siêu trọng) → **Bảng Quản Trị Phân Cấp Shipper trong `admin-center.html`**.
+
+## 13. Hệ Sinh Thái Bot Tự Vận Hành Sàn Cho Admin (Bật / Tắt Động)
+- [x] Xây dựng bảng `ecosystem_bot_config` (mặc định **TẮT** `enabled = 0`) & `ecosystem_bot_logs` + daemon nền nhẹ an toàn khóa luồng.
+- [x] Xây dựng 4 API Admin-Only (`401`/`403`): `/status`, `/config` (công tắc tổng + 5 công tắc con: mở Shop & đăng SP, đăng ký User mua, đặt đơn chuẩn Shipper, đấu giá bơm Quỹ Robin Hood, lưu Voucher), `/run-tick` (`⚡ Chạy 1 Chu Kỳ Ngay`) và `/purge` (`🧹 Dọn Dữ Liệu Bot` chỉ xóa bản ghi `is_bot_account=1`/`is_bot_order=1`, bảo toàn 100% người thật).
+- [x] Tích hợp bảng điều khiển Hệ Sinh Thái Bot trực quan vào `admin-center.html` & `admin-center.js`.
+
+## 14. Nghiệm Thu Trung Thực Phase 2 (V19.5) & Đẩy Code Lên `finnal`
+- [x] Mở rộng `qa_honest_browser_bot.py` kiểm thử trung thực toàn diện:
+  - [x] **12-Bot QA Squad**: **55/55 PASS (0 lỗi)**.
+  - [x] **API, RBAC, OTP, Shipper 4-Tier, AI & Ecosystem Bot**: **15/15 PASS**.
+  - [x] **Chrome Headless Responsive & CSS**: **57/57 PASS** (19 trang gồm `shipper.html` & `seller-auth.html` × Mobile `390×844`, Tablet `768×1024`, Desktop `1440×900` — `0px` tràn ngang, `0` lỗi JS, `0` ảnh vỡ, `0` CDN ngoài).
+  - [x] **Real Browser Interactive E2E**: **10/10 PASS**.
+- [x] Cập nhật tài liệu nghiệm thu, dọn sạch dữ liệu kiểm thử tạm trong SQLite và push lên GitHub `nvidia` nhánh **`finnal`**.

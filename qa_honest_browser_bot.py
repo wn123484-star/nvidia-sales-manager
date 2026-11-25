@@ -374,8 +374,150 @@ def run_api_and_security_suite(report):
         f"ticket={r_sso_tok.status_code}, exchange={r_sso_ex.status_code}, synced_uid={r_fresh_chat.get('user_id')}"
     )
 
+    # 7. RUN_NEXORA_WEB.bat Venv Auto-Launcher Check
+    bat_path = os.path.join(BASE_DIR, "RUN_NEXORA_WEB.bat")
+    bat_txt = open(bat_path, "r", encoding="utf-8", errors="ignore").read() if os.path.isfile(bat_path) else ""
+    rec(
+        "Venv .bat Auto-Launcher (RUN_NEXORA_WEB.bat)",
+        os.path.isfile(bat_path) and "venv" in bat_txt.lower() and "activate.bat" in bat_txt.lower() and "app.py" in bat_txt.lower(),
+        f"exists={os.path.isfile(bat_path)}, bytes={len(bat_txt)}"
+    )
+
+    # 8. Strict OTP-Verified Forgot Password (ZERO 888888 backdoor + single-use + login with new password)
+    r_fg_send = s_guest.post(f"{BASE_URL}/api/auth/forgot-password/send-otp", json={"identifier": u1_name}, timeout=15)
+    fg_j = r_fg_send.json() if r_fg_send.ok else {}
+    fg_otp = str(fg_j.get("demo_otp_hint") or "")
+    r_fg_backdoor1 = s_guest.post(f"{BASE_URL}/api/auth/forgot-password/reset", json={"identifier": u1_name, "otp_code": "888888", "new_password": "Hacked@999"}, timeout=5)
+    r_fg_backdoor2 = s_guest.post(f"{BASE_URL}/api/auth/reset-password", json={"identifier": u1_name, "method": "otp", "otp_code": "888888", "new_password": "Hacked@999"}, timeout=5)
+    r_fg_ok = s_guest.post(f"{BASE_URL}/api/auth/forgot-password/reset", json={"identifier": u1_name, "otp_code": fg_otp, "new_password": "NewPass@2026", "confirm_password": "NewPass@2026"}, timeout=5)
+    r_fg_reuse = s_guest.post(f"{BASE_URL}/api/auth/forgot-password/reset", json={"identifier": u1_name, "otp_code": fg_otp, "new_password": "Another@2026"}, timeout=5)
+    r_fg_login_new = requests.post(f"{BASE_URL}/api/auth/login", json={"username": u1_name, "password": "NewPass@2026"}, timeout=5)
+    # Restore password back to Test@1234 for browser E2E
+    r_fg_send2 = s_guest.post(f"{BASE_URL}/api/auth/forgot-password/send-otp", json={"identifier": u1_name}, timeout=15)
+    fg_otp2 = str((r_fg_send2.json() or {}).get("demo_otp_hint") or "")
+    s_guest.post(f"{BASE_URL}/api/auth/forgot-password/reset", json={"identifier": u1_name, "otp_code": fg_otp2, "new_password": "Test@1234", "confirm_password": "Test@1234"}, timeout=5)
+    rec(
+        "Strict OTP Forgot Password (No 888888 Backdoor + Single-Use)",
+        r_fg_send.status_code == 200 and len(fg_otp) == 6 and r_fg_backdoor1.status_code == 400 and r_fg_backdoor2.status_code == 400 and r_fg_ok.status_code == 200 and r_fg_reuse.status_code == 400 and r_fg_login_new.status_code == 200,
+        f"send={r_fg_send.status_code}, bd1={r_fg_backdoor1.status_code}, bd2={r_fg_backdoor2.status_code}, reset={r_fg_ok.status_code}, reuse={r_fg_reuse.status_code}, new_login={r_fg_login_new.status_code}"
+    )
+
+    # 9. Dual-Shipper & Cargo Classification Enforcement (Oversized Mandatory vs Standard Suggested + Tier Lock)
+    r_prods = requests.get(f"{BASE_URL}/api/home/products?limit=200", timeout=5).json()
+    all_p = r_prods.get("products") or []
+    heavy_p = next((p for p in all_p if p.get("cargo_class") == "oversized_heavy" or "tủ lạnh" in str(p.get("name", "")).lower() or "máy chủ" in str(p.get("name", "")).lower()), None)
+    heavy_item = {"product_id": heavy_p["id"], "quantity": 1} if heavy_p else {"product_id": 0, "name": "Tủ Lạnh Side-by-Side 617L", "price": 24990000, "quantity": 1, "cargo_class": "oversized_heavy", "weight_kg": 90}
+    r_rec_heavy = requests.post(f"{BASE_URL}/api/shipping/recommend-options", json={"items": [heavy_item]}, timeout=5).json()
+    r_rec_std = requests.post(f"{BASE_URL}/api/shipping/recommend-options", json={"items": [{"name": "Chuột Gaming Wireless", "price": 850000, "quantity": 1, "cargo_class": "standard", "weight_kg": 0.4}]}, timeout=5).json()
+
+    elig_tiers_h = [o.get("tier_code") for o in (r_rec_heavy.get("eligible_options") or [])]
+    blk_tiers_h = [o.get("tier_code") for o in (r_rec_heavy.get("blocked_options") or [])]
+
+    # Try invalid checkout forcing T1_STANDARD on oversized_heavy -> HTTP 400
+    r_chk_bad = s_buyer1.post(f"{BASE_URL}/api/payment/qr-session/create", json={
+        "buyer_id": r_b1.json()["user_profile"]["id"],
+        "items": [heavy_item],
+        "shipper_mode": "partner_fleet",
+        "shipper_tier": "T1_STANDARD",
+        "amount": 25000000
+    }, timeout=5)
+    # Valid checkout with SHOP_FLEET -> HTTP 200
+    r_chk_ok = s_buyer1.post(f"{BASE_URL}/api/payment/qr-session/create", json={
+        "buyer_id": r_b1.json()["user_profile"]["id"],
+        "items": [heavy_item],
+        "shipper_mode": "shop_fleet",
+        "shipper_tier": "SHOP_FLEET",
+        "amount": 25000000
+    }, timeout=5)
+    heavy_oid = (r_chk_ok.json() or {}).get("order_id") if r_chk_ok.ok else 0
+
+    # Shipper RBAC & Tier Qualification
+    r_sh_guest = s_guest.get(f"{BASE_URL}/api/shipper/dashboard", timeout=5)
+    r_sh_buyer = s_buyer1.get(f"{BASE_URL}/api/shipper/dashboard", timeout=5)
+    s_sh_t1 = requests.Session()
+    s_sh_t1.post(f"{BASE_URL}/api/auth/login", json={"username": "shipper_t1", "password": "Shipper@2026"}, timeout=5)
+    r_t1_try_heavy = s_sh_t1.post(f"{BASE_URL}/api/shipper/orders/{heavy_oid}/action", json={"action": "accept"}, timeout=5) if heavy_oid else None
+
+    s_sh_t4 = requests.Session()
+    s_sh_t4.post(f"{BASE_URL}/api/auth/login", json={"username": "shipper_pro", "password": "Shipper@2026"}, timeout=5)
+    r_t4_dash = s_sh_t4.get(f"{BASE_URL}/api/shipper/dashboard", timeout=5)
+    r_t4_ok = s_sh_t4.post(f"{BASE_URL}/api/shipper/orders/{heavy_oid}/action", json={"action": "complete_pod"}, timeout=5) if heavy_oid else None
+
+    shipper_all_ok = (
+        r_rec_heavy.get("enforcement_mode") == "mandatory"
+        and "SHOP_FLEET" in elig_tiers_h and "T4_HEAVY_FREIGHT" in elig_tiers_h
+        and "T1_STANDARD" in blk_tiers_h
+        and r_rec_std.get("enforcement_mode") == "suggested"
+        and r_chk_bad.status_code == 400
+        and r_chk_ok.status_code == 200 and int(heavy_oid or 0) > 0
+        and r_sh_guest.status_code == 401 and r_sh_buyer.status_code == 403
+        and r_t1_try_heavy is not None and r_t1_try_heavy.status_code == 403
+        and r_t4_dash.status_code == 200 and r_t4_ok is not None and r_t4_ok.status_code == 200
+    )
+    rec(
+        "Dual-Shipper (Shop Fleet + 4-Tier Partner) & Cargo Mandatory Enforcement",
+        shipper_all_ok,
+        f"heavy_mode={r_rec_heavy.get('enforcement_mode')}, std_mode={r_rec_std.get('enforcement_mode')}, bad_chk={r_chk_bad.status_code}, ok_chk={r_chk_ok.status_code}, t1_blocked={r_t1_try_heavy.status_code if r_t1_try_heavy else 'N/A'}, t4_pod={r_t4_ok.status_code if r_t4_ok else 'N/A'}"
+    )
+
+    # 10. AI Completeness Audit (Store Chat AI Auto-Reply + PC Builder AI + Arbitration AI Triage)
+    r_sc_ai = s_buyer1.post(f"{BASE_URL}/api/admin-dispute/store-chat/send", json={"session_id": b1_sid, "message": "Shop ơi tủ lạnh giao hàng lắp đặt thế nào ạ?"}, timeout=10)
+    sc_ai_j = r_sc_ai.json() if r_sc_ai.ok else {}
+    r_pc_ai = requests.post(f"{BASE_URL}/api/pc-builder/check-bottleneck", json={
+        "parts": {
+            "cpu": {"name": "Core i9-14900K", "score": 99, "tdp": 253, "socket": "LGA1700"},
+            "gpu": {"name": "RTX 4080 Super", "score": 98, "tdp": 320},
+            "mainboard": {"name": "Z790 AORUS", "socket": "LGA1700", "tdp": 45},
+            "psu": {"name": "1000W Gold", "wattage": 1000}
+        }
+    }, timeout=10)
+    pc_ai_j = r_pc_ai.json() if r_pc_ai.ok else {}
+    rec(
+        "AI Completeness (Store Chat Auto-Reply + PC Builder AI)",
+        r_sc_ai.status_code == 200 and sc_ai_j.get("ai_replied") is True and len(str(sc_ai_j.get("ai_reply") or "")) > 20 and r_pc_ai.status_code == 200 and pc_ai_j.get("ok") and bool(pc_ai_j.get("ai_analysis")),
+        f"store_chat_ai={sc_ai_j.get('ai_replied')}, pc_bottleneck={pc_ai_j.get('bottleneck_pct')}%"
+    )
+
+    # 11. Seller & IDOR & Arbitration RBAC Hardening
+    r_sel_g = s_guest.post(f"{BASE_URL}/api/seller/products", json={"name": "Hack Prod", "price": 1000}, timeout=5)
+    r_sel_b = s_buyer1.post(f"{BASE_URL}/api/seller/products", json={"name": "Hack Prod", "price": 1000}, timeout=5)
+    r_sel_ord_spoof = s_buyer1.get(f"{BASE_URL}/api/seller/orders?role=admin", timeout=5)
+    r_idor_sec = s_buyer1.post(f"{BASE_URL}/api/auth/update-security-profile", json={"user_id": 1, "full_name": "HACKED"}, timeout=5)
+    r_arb_b = s_buyer1.post(f"{BASE_URL}/api/admin-dispute/disputes/1/resolve", json={"decision": "refund_buyer_100"}, timeout=5)
+    rec(
+        "Seller / IDOR / Arbitration RBAC Hardening",
+        r_sel_g.status_code == 401 and r_sel_b.status_code == 403 and r_sel_ord_spoof.status_code == 403 and r_idor_sec.status_code == 403 and r_arb_b.status_code == 403,
+        f"sel_guest={r_sel_g.status_code}, sel_buyer={r_sel_b.status_code}, ord_spoof={r_sel_ord_spoof.status_code}, idor={r_idor_sec.status_code}, arb_buyer={r_arb_b.status_code}"
+    )
+
+    # 12. Admin Living Ecosystem Bot Engine (RBAC + Toggle ON/OFF + Run Tick + Safe Purge)
+    r_bot_g = s_guest.get(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/status", timeout=5)
+    r_bot_b = s_buyer1.get(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/status", timeout=5)
+    r_bot_on = s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/config", json={"enabled": True, "interval_sec": 60}, timeout=5)
+    r_bot_tick = s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/run-tick", timeout=10)
+    tick_j = r_bot_tick.json() if r_bot_tick.ok else {}
+    tick_st = tick_j.get("stats") or {}
+    r_bot_off = s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/config", json={"enabled": False}, timeout=5)
+    r_bot_purge = s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/purge", timeout=10)
+    purge_st = (r_bot_purge.json() or {}).get("stats") if r_bot_purge.ok else {}
+    # Verify real human accounts still exist after purge
+    r_adm_still_ok = s_admin.get(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/status", timeout=5)
+    bot_ok = (
+        r_bot_g.status_code == 401 and r_bot_b.status_code == 403
+        and r_bot_on.status_code == 200 and (r_bot_on.json().get("config") or {}).get("enabled") is True
+        and r_bot_tick.status_code == 200 and tick_st.get("bot_sellers", 0) >= 1 and tick_st.get("bot_buyers", 0) >= 1 and tick_st.get("bot_orders", 0) >= 1
+        and r_bot_off.status_code == 200 and (r_bot_off.json().get("config") or {}).get("enabled") is False
+        and r_bot_purge.status_code == 200 and purge_st.get("bot_sellers") == 0 and purge_st.get("bot_buyers") == 0 and purge_st.get("bot_orders") == 0
+        and r_adm_still_ok.status_code == 200
+    )
+    rec(
+        "Admin Ecosystem Bot (RBAC + ON/OFF + Run Tick + Safe Purge)",
+        bot_ok,
+        f"g={r_bot_g.status_code}, b={r_bot_b.status_code}, tick_stats={tick_st}, after_purge={purge_st}"
+    )
+
     report["api_checks"] = checks
-    return u1_name, u2_name
+    return u1_name, u2_name, heavy_oid
 
 
 def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
@@ -506,7 +648,9 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             "/services/cart_checkout/checkout.html",
             "/services/cart_checkout/bank.html",
             "/services/order_tracking/tracking.html",
+            "/services/order_tracking/shipper.html",
             "/services/warranty/warranty-check.html",
+            "/services/auth/seller-auth.html",
             "/services/mobile/mobile-app.html",
             "/services/admin_dispute/admin-center.html",
             "/services/admin_dispute/arbitration-court.html",
@@ -734,6 +878,73 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             str(mobile_sso_res)
         )
 
+        # E2E-5: Checkout Live Cargo Classification & Dual-Shipper Picker UI
+        navigate_and_wait(f"{BASE_URL}/services/cart_checkout/checkout.html", 1440, 900, 1.4)
+        chk_ship_res = cdp.eval_js("""
+        (() => {
+            const card = document.getElementById('chkCargoShipperPolicyCard');
+            const badge = (document.getElementById('chkCargoClassBadge') || {}).textContent || '';
+            const enf = (document.getElementById('chkCargoEnforcementBadge') || {}).textContent || '';
+            const optCards = document.querySelectorAll('#chkShipperOptionsGrid > div').length;
+            return {hasCard: Boolean(card), badge, enf, optCards};
+        })()
+        """)
+        rec_e2e(
+            "Checkout Cargo-Class & Dual-Shipper Picker UI",
+            isinstance(chk_ship_res, dict) and chk_ship_res.get("hasCard") and chk_ship_res.get("optCards", 0) >= 2,
+            str(chk_ship_res)
+        )
+
+        # E2E-6: Shipper Portal + Admin Ecosystem Bot & Shipper Tier Management UI (as Admin)
+        navigate_and_wait(f"{BASE_URL}/services/auth/auth.html", 1440, 900, 0.9)
+        cdp.eval_js("""
+        (async () => {
+            const r = await fetch('/api/mobile/auth-login', {
+                method: 'POST', credentials: 'include',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({action: 'login', identifier: 'quantri@nivida.vn', password: 'Nivida@2026'})
+            });
+            const d = await r.json();
+            if (d && d.user_profile && typeof setAuthUser === 'function') setAuthUser(d.user_profile);
+            return Boolean(d && d.ok);
+        })()
+        """)
+        navigate_and_wait(f"{BASE_URL}/services/order_tracking/shipper.html", 1440, 900, 1.3)
+        shipper_ui_res = cdp.eval_js("""
+        (() => {
+            const prof = (document.getElementById('shProfileName') || {}).textContent || '';
+            const rulesCnt = document.querySelectorAll('#shipperCargoRulesGrid > div').length;
+            const rowsCnt = document.querySelectorAll('#shQualifiedOrdersBody tr').length;
+            return {prof, rulesCnt, rowsCnt};
+        })()
+        """)
+        rec_e2e(
+            "Shipper Portal 4-Tier Operations UI",
+            isinstance(shipper_ui_res, dict) and shipper_ui_res.get("rulesCnt") == 4 and shipper_ui_res.get("rowsCnt", 0) >= 1,
+            str(shipper_ui_res)
+        )
+
+        navigate_and_wait(f"{BASE_URL}/services/admin_dispute/admin-center.html", 1440, 900, 1.4)
+        adm_v195_ui = cdp.eval_js("""
+        (async () => {
+            const hasBotSec = Boolean(document.getElementById('adminEcosystemBotSection'));
+            const hasShipSec = Boolean(document.getElementById('adminShipperTierSection'));
+            const shipRows = document.querySelectorAll('#adminShippersTierBody tr').length;
+            const runBtn = document.getElementById('btnEcoBotRunTick');
+            if (runBtn) runBtn.click();
+            await new Promise(r => setTimeout(r, 900));
+            const ticksAfter = Number((document.getElementById('ecoBotStatTicks') || {}).textContent || 0);
+            // Cleanly purge bot test records via API so DB stays clean
+            await fetch('/api/admin-dispute/ecosystem-bot/purge', {method: 'POST', credentials: 'same-origin'});
+            return {hasBotSec, hasShipSec, shipRows, ticksAfter};
+        })()
+        """)
+        rec_e2e(
+            "Admin Ecosystem Bot UI + Shipper Tier Matrix",
+            isinstance(adm_v195_ui, dict) and adm_v195_ui.get("hasBotSec") and adm_v195_ui.get("hasShipSec") and adm_v195_ui.get("shipRows", 0) >= 4 and adm_v195_ui.get("ticksAfter", 0) >= 1,
+            str(adm_v195_ui)
+        )
+
         report["e2e_checks"] = e2e_checks
         cdp.close()
     finally:
@@ -756,11 +967,42 @@ def main():
         "e2e_checks": [],
     }
     server, _ = start_flask_server_in_thread()
+    heavy_oid = 0
+    u1 = ""
+    u2 = ""
     try:
-        u1, u2 = run_api_and_security_suite(report)
+        u1, u2, heavy_oid = run_api_and_security_suite(report)
         run_real_chrome_responsive_and_e2e(report, u1, u2)
     finally:
         server.shutdown()
+        # Clean up temporary QA test users & order so SQLite remains spotless
+        try:
+            import sqlite3
+            db_path = os.path.join(BASE_DIR, "database", "nvidia_store.db")
+            c_clean = sqlite3.connect(db_path)
+            if heavy_oid:
+                c_clean.execute("DELETE FROM order_items WHERE order_id = ?", (heavy_oid,))
+                c_clean.execute("DELETE FROM orders WHERE id = ?", (heavy_oid,))
+            for uname in (u1, u2):
+                if uname:
+                    row = c_clean.execute("SELECT id FROM users WHERE username = ?", (uname,)).fetchone()
+                    if row:
+                        uid_c = row[0]
+                        for tbl, col in [
+                            ("cat_chat_history", "user_id"),
+                            ("account_security_otps", "user_id"),
+                            ("user_vouchers", "user_id"),
+                            ("store_chat_sessions", "buyer_id"),
+                        ]:
+                            try:
+                                c_clean.execute(f"DELETE FROM {tbl} WHERE {col} = ?", (uid_c,))
+                            except Exception:
+                                pass
+                        c_clean.execute("DELETE FROM users WHERE id = ?", (uid_c,))
+            c_clean.commit()
+            c_clean.close()
+        except Exception:
+            pass
 
     api_fail = [c for c in report["api_checks"] if not c["passed"]]
     resp_fail = [c for c in report["responsive_checks"] if not c["passed"]]

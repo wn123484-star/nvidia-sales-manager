@@ -4422,3 +4422,89 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     setInterval(syncMobileBridge, 6000);
 });
+
+
+/* ==========================================================================
+   V19.5: QUÊN MẬT KHẨU BẮT BUỘC XÁC THỰC OTP TRÊN MOBILE WEB APP
+   ========================================================================== */
+function toggleMobileForgotPasswordPane() {
+    var pane = document.getElementById('nxMobileForgotPane');
+    if (!pane) return;
+    pane.style.display = (pane.style.display === 'none' || !pane.style.display) ? 'block' : 'none';
+    var loginId = (document.getElementById('nxAuthIdentifierInput') || {}).value || '';
+    var fgEl = document.getElementById('nxForgotIdentInput');
+    if (fgEl && !fgEl.value && loginId) fgEl.value = loginId;
+}
+window.toggleMobileForgotPasswordPane = toggleMobileForgotPasswordPane;
+
+async function sendMobileForgotPasswordOtp() {
+    var ident = ((document.getElementById('nxForgotIdentInput') || {}).value || '').trim();
+    var st = document.getElementById('nxForgotStatusBanner');
+    if (!ident) {
+        if (typeof nxToast === 'function') nxToast('Vui lòng nhập Username, Email hoặc SĐT!', true);
+        return;
+    }
+    try {
+        var base = (typeof getApiBaseUrl === 'function' ? getApiBaseUrl() : window.location.origin);
+        var res = await fetch(base + '/api/auth/forgot-password/send-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier: ident })
+        });
+        var data = await res.json();
+        if (st) {
+            st.style.display = 'block';
+            if (res.ok && data.ok) {
+                st.style.borderColor = '#10b981';
+                st.innerHTML = '📩 ' + (data.message || 'Đã gửi mã OTP 6 số!')
+                    + (data.demo_otp_hint ? ' <strong style="color:#f59e0b;font-family:monospace;">[OTP Local: ' + data.demo_otp_hint + ']</strong>' : '');
+            } else {
+                st.style.borderColor = '#ef4444';
+                st.textContent = '⚠️ ' + (data.error || 'Không thể gửi mã OTP!');
+            }
+        }
+    } catch (e) {
+        if (st) {
+            st.style.display = 'block';
+            st.textContent = '⚠️ Lỗi kết nối máy chủ khi gửi OTP!';
+        }
+    }
+}
+window.sendMobileForgotPasswordOtp = sendMobileForgotPasswordOtp;
+
+async function submitMobileForgotPasswordReset() {
+    var ident = ((document.getElementById('nxForgotIdentInput') || {}).value || '').trim();
+    var otp = ((document.getElementById('nxForgotOtpInput') || {}).value || '').trim();
+    var newPw = ((document.getElementById('nxForgotNewPwInput') || {}).value || '').trim();
+    var st = document.getElementById('nxForgotStatusBanner');
+    if (!ident || !otp || newPw.length < 6) {
+        if (st) {
+            st.style.display = 'block';
+            st.style.borderColor = '#ef4444';
+            st.textContent = '⚠️ Vui lòng nhập đủ tài khoản, mã OTP 6 số và mật khẩu mới (≥ 6 ký tự)!';
+        }
+        return;
+    }
+    try {
+        var base = (typeof getApiBaseUrl === 'function' ? getApiBaseUrl() : window.location.origin);
+        var res = await fetch(base + '/api/auth/forgot-password/reset', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier: ident, otp_code: otp, new_password: newPw, confirm_password: newPw })
+        });
+        var data = await res.json();
+        if (st) {
+            st.style.display = 'block';
+            st.style.borderColor = (res.ok && data.ok) ? '#10b981' : '#ef4444';
+            st.textContent = (res.ok && data.ok) ? (data.message || '✅ Đã đổi mật khẩu thành công!') : ('⚠️ ' + (data.error || 'Sai mã OTP!'));
+        }
+        if (res.ok && data.ok) {
+            var idInp = document.getElementById('nxAuthIdentifierInput');
+            var pwInp = document.getElementById('nxAuthPasswordInput');
+            if (idInp) idInp.value = ident;
+            if (pwInp) pwInp.value = newPw;
+            if (typeof nxToast === 'function') nxToast('✅ Xác thực OTP & đổi mật khẩu thành công! Bạn có thể bấm Đăng Nhập Ngay.');
+        }
+    } catch (e) {}
+}
+window.submitMobileForgotPasswordReset = submitMobileForgotPasswordReset;

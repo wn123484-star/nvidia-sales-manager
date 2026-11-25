@@ -205,6 +205,103 @@
                 </div>
             </div>
 
+            <!-- [V19.5] HỆ SINH THÁI BOT TỰ VẬN HÀNH SÀN (BẬT / TẮT ĐỘNG) -->
+            <div id="adminEcosystemBotSection" class="bg-surface border border-2 border-info p-3 rounded-3 shadow-sm mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 border-bottom pb-2">
+                    <div>
+                        <span class="badge bg-info text-dark me-1">🤖 HỆ SINH THÁI BOT TỰ VẬN HÀNH SÀN (ADMIN BẬT / TẮT)</span>
+                        <strong class="fs-6">Tự Động Đăng Ký Bên Bán + Bên Mua + Đặt Đơn + Đấu Giá Robin Hood Để Sàn Luôn Vận Hành</strong>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span id="ecoBotMasterStatusBadge" class="badge bg-secondary fs-6">⚪ ĐANG TẮT</span>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" id="ecoBotMasterToggle" onchange="saveAdminEcosystemBotConfig(this.checked)">
+                            <label class="form-check-label small fw-bold text-nvidia" for="ecoBotMasterToggle">Bật / Tắt Hệ Sinh Thái Bot</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3 text-center">
+                    <div class="col-6 col-md">
+                        <div class="p-2 rounded border"><div class="small text-muted">Bot Người Bán</div><div class="fs-5 fw-bold text-warning" id="ecoBotStatSellers">0</div></div>
+                    </div>
+                    <div class="col-6 col-md">
+                        <div class="p-2 rounded border"><div class="small text-muted">Bot Khách Mua</div><div class="fs-5 fw-bold text-info" id="ecoBotStatBuyers">0</div></div>
+                    </div>
+                    <div class="col-6 col-md">
+                        <div class="p-2 rounded border"><div class="small text-muted">SP Bot Niêm Yết</div><div class="fs-5 fw-bold text-nvidia" id="ecoBotStatProducts">0</div></div>
+                    </div>
+                    <div class="col-6 col-md">
+                        <div class="p-2 rounded border"><div class="small text-muted">Đơn Bot Phát Sinh</div><div class="fs-5 fw-bold text-success" id="ecoBotStatOrders">0</div></div>
+                    </div>
+                    <div class="col-12 col-md">
+                        <div class="p-2 rounded border"><div class="small text-muted">Tổng Chu Kỳ Đã Chạy</div><div class="fs-5 fw-bold" id="ecoBotStatTicks">0</div></div>
+                    </div>
+                </div>
+
+                <div class="row g-2 align-items-end small mb-3">
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold mb-1">Chu kỳ chạy (giây)</label>
+                        <input type="number" id="ecoBotIntervalSec" class="form-control form-control-sm" value="45" min="15" max="300">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold mb-1">Giới hạn Bot Shop</label>
+                        <input type="number" id="ecoBotMaxSellers" class="form-control form-control-sm" value="8" min="1" max="50">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold mb-1">Giới hạn Bot User</label>
+                        <input type="number" id="ecoBotMaxBuyers" class="form-control form-control-sm" value="15" min="1" max="100">
+                    </div>
+                    <div class="col-12 col-md-6 d-flex flex-wrap gap-2 justify-content-md-end">
+                        <button type="button" class="btn btn-nvidia btn-sm fw-bold" onclick="saveAdminEcosystemBotConfig()">💾 Lưu Cấu Hình Bot</button>
+                        <button type="button" id="btnEcoBotRunTick" class="btn btn-warning text-dark btn-sm fw-bold" onclick="triggerAdminEcosystemBotTick()">⚡ Chạy 1 Chu Kỳ Ngay</button>
+                        <button type="button" id="btnEcoBotPurge" class="btn btn-outline-danger btn-sm fw-bold" onclick="purgeAdminEcosystemBotData()">🧹 Dọn Dữ Liệu Bot</button>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-3 small mb-2">
+                    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="ecoBotSubSeller" checked><label class="form-check-label fw-semibold" for="ecoBotSubSeller">🏪 Bot mở Shop &amp; đăng SP</label></div>
+                    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="ecoBotSubBuyer" checked><label class="form-check-label fw-semibold" for="ecoBotSubBuyer">👤 Bot đăng ký User mua</label></div>
+                    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="ecoBotSubOrders" checked><label class="form-check-label fw-semibold" for="ecoBotSubOrders">📦 Bot đặt đơn đúng chuẩn Shipper</label></div>
+                    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="ecoBotSubAuction" checked><label class="form-check-label fw-semibold" for="ecoBotSubAuction">🔨 Bot đấu giá bơm Quỹ Robin Hood</label></div>
+                    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="ecoBotSubSocial" checked><label class="form-check-label fw-semibold" for="ecoBotSubSocial">🎟️ Bot lưu Voucher &amp; tương tác</label></div>
+                </div>
+
+                <div id="ecoBotActionStatusMsg" class="small fw-bold mb-2"></div>
+
+                <div class="table-responsive" style="max-height:190px;overflow-y:auto;">
+                    <table class="table table-sm table-hover align-middle small mb-0">
+                        <thead><tr><th>Chu Kỳ</th><th>Phân Hệ Bot</th><th>Nghiệp Vụ Thực Thi (SQLite Live)</th><th>Thời Gian</th></tr></thead>
+                        <tbody id="adminEcoBotLogsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- [V19.5] QUẢN LÝ PHÂN CẤP CHẤT LƯỢNG SHIPPER ĐỐI TÁC (4 CẤP) & ĐỘI XE SHOP -->
+            <div id="adminShipperTierSection" class="bg-surface border border-2 border-warning p-3 rounded-3 shadow-sm mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 border-bottom pb-2">
+                    <div>
+                        <span class="badge bg-warning text-dark me-1">🚚 PHÂN CẤP CHẤT LƯỢNG SHIPPER ĐỐI TÁC (T1 → T4) &amp; ĐỘI XE SHOP</span>
+                        <strong class="fs-6">Kiểm Soát Năng Lực Giao Nhận Hàng Đặc Thù (Dễ Vỡ, Giá Trị Cao, Tủ Lạnh, Máy Chủ)</strong>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1" id="adminCargoCountsBar"></div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle small mb-0">
+                        <thead>
+                            <tr>
+                                <th>Đội Giao Nhận / Phương Tiện</th>
+                                <th>Nguồn</th>
+                                <th style="min-width:210px;">Phân Cấp Chất Lượng</th>
+                                <th>Chỉ Số Uy Tín &amp; Ký Quỹ</th>
+                                <th class="text-end">Cập Nhật</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminShippersTierBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
             <div class="bg-surface border border-2 border-nvidia p-3 rounded-3 shadow-sm mb-3">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 border-bottom pb-2">
                     <div>

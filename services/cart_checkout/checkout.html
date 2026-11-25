@@ -135,10 +135,9 @@
                             <input type="text" id="chkShippingAddress" class="form-control" value="Số 1 Đại Cồ Việt, Quận Hai Bà Trưng, Hà Nội" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Đơn vị vận chuyển SLA</label>
-                            <select id="chkShippingCarrier" class="form-select" onchange="recalculateCheckoutTotals()">
-                                <option value="30000">🚚 NX EXPRESS 2H (30.000đ • Tặng 50K nếu trễ)</option>
-                                <option value="0">🎁 Giao Tiêu Chuẩn Miễn Phí (0đ • Bảo hiểm hàng hóa)</option>
+                            <label class="form-label fw-bold">Đơn vị vận chuyển SLA (Tự động lọc theo loại hàng)</label>
+                            <select id="chkShippingCarrier" class="form-select" onchange="onSelectCheckoutShipperDropdown(this.value)">
+                                <option value="30000">🚚 Đang phân tích nhóm hàng hóa &amp; Shipper...</option>
                             </select>
                         </div>
                         <div class="col-md-6">
@@ -147,6 +146,22 @@
                                 <option value="NVIDIA_PAY_QR">🏦 Quét Mã QR / Ngân Hàng Số NEXORA PAY (Khuyên dùng)</option>
                                 <option value="COD_ESCROW">📦 Thanh Toán Khi Nhận Hàng (COD Đồng Kiểm)</option>
                             </select>
+                        </div>
+
+                        <!-- V19.5: PHÂN LOẠI HÀNG HÓA & CHỌN NGUỒN SHIPPER KÉP (ĐỘI XE SHOP + ĐỐI TÁC 4 CẤP) -->
+                        <div class="col-12">
+                            <div id="chkCargoShipperPolicyCard" class="p-3 rounded-3 border" style="background: rgba(14, 165, 233, 0.07); border-color: #0ea5e9 !important;">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <div class="d-flex flex-wrap align-items-center gap-1">
+                                        <span id="chkCargoClassBadge" class="badge bg-info text-dark fw-bold">📦 Đang phân loại hàng hóa...</span>
+                                        <span id="chkCargoEnforcementBadge" class="badge bg-warning text-dark fw-bold">GỢI Ý / BẮT BUỘC</span>
+                                    </div>
+                                    <small class="text-muted fw-semibold" id="chkCargoWeightSummary">Khối lượng ước tính: -- kg</small>
+                                </div>
+                                <div id="chkCargoRuleReasonText" class="small mb-2 fw-semibold"></div>
+                                <div id="chkShipperOptionsGrid" class="row g-2"></div>
+                                <div id="chkBlockedShippersBox" class="mt-2 pt-2 border-top border-secondary border-opacity-25 d-none"></div>
+                            </div>
                         </div>
                     </div>
                 </div>

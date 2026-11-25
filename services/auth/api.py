@@ -629,6 +629,7 @@ def get_user_security_status():
 
 @bp.route("/send-otp", methods=["POST"])
 def send_password_reset_otp():
+    import secrets
     ensure_auth_security_schema()
     data = request.get_json(silent=True) or {}
     identifier = (data.get("identifier") or data.get("username") or data.get("email") or "").strip()
@@ -647,66 +648,116 @@ def send_password_reset_otp():
 
     if not user:
         conn.close()
-        return jsonify({"error": "Không tìm thấy tài khoản khớp với thông tin bạn nhập!"}), 404
+        return jsonify({"ok": False, "error": "Không tìm thấy tài khoản khớp với thông tin bạn nhập!"}), 404
 
-    otp_code = str(random.randint(100000, 999999))
-    expires_at = int(time.time()) + 300
+    otp_code = f"{secrets.randbelow(900000) + 100000:06d}"
+    expires_at = int(time.time()) + 600
     cursor.execute(
         "UPDATE users SET otp_code = ?, otp_expires_at = ? WHERE id = ?",
         (otp_code, expires_at, user["id"])
     )
+    try:
+        cursor.execute(
+            """CREATE TABLE IF NOT EXISTS account_security_otps (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                email TEXT DEFAULT '',
+                otp_code TEXT NOT NULL,
+                purpose TEXT DEFAULT 'forgot_password',
+                is_used INTEGER DEFAULT 0,
+                expires_at INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )"""
+        )
+        cursor.execute(
+            "UPDATE account_security_otps SET is_used = 1 WHERE user_id = ? AND purpose = 'forgot_password' AND is_used = 0",
+            (user["id"],)
+        )
+        tk_val = f"forgot_pw:{user['id']}:{((user.get('email') or user.get('username') or '')).lower()}"
+        cursor.execute(
+            "INSERT INTO account_security_otps (user_id, target_key, email, otp_code, purpose, is_used, expires_at, created_at) VALUES (?, ?, ?, ?, 'forgot_password', 0, ?, ?)",
+            (user["id"], tk_val, (user.get("email") or f"{user.get('username') or 'user'}@nexora.local").strip(), otp_code, expires_at, time.strftime("%Y-%m-%d %H:%M:%S"))
+        )
+    except Exception:
+        pass
     conn.commit()
     conn.close()
 
     recipient_email = (user.get("email") or "").strip()
     u_name = user.get("full_name") or user.get("username") or "Quý khách"
-    delivery_channel = "Tin nhắn hệ thống"
+    delivery_channel = "Kênh nội bộ / Dự phòng Offline"
+    email_sent = False
 
-    if recipient_email and "@" in recipient_email:
-        try:
-            from services.legal.api import send_transactional_email_v2
-            subject = "[Nexora Mall] Mã xác thực bảo mật tài khoản của bạn"
-            plain_body = f"Kính chào {u_name},\nMã xác thực bảo mật 6 chữ số của bạn trên Nexora Mall là: {otp_code} (Hiệu lực 5 phút - Tuyệt đối không chia sẻ mã này cho bất kỳ ai)."
-            html_body = f"""<!DOCTYPE html>
-            <html lang="vi">
-            <head><meta charset="UTF-8"><title>[Nexora Mall] Mã xác thực bảo mật tài khoản của bạn</title></head>
-            <body style="margin:0;padding:24px 12px;background:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;">
-                <div style="max-width:560px;margin:0 auto;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;background:#ffffff;box-shadow:0 10px 28px rgba(15,23,42,0.08);">
-                    <div style="background:linear-gradient(135deg,#059669 0%,#1e3a8a 100%);padding:18px 24px;color:#ffffff;font-weight:800;font-size:17px;letter-spacing:0.6px;">
-                        NEXORA MALL • FINTECH ESCROW
-                    </div>
-                    <div style="padding:26px 24px;">
-                        <p style="margin-top:0;font-size:15.5px;">Kính chào <strong>{u_name}</strong>,</p>
-                        <p style="color:#334155;font-size:14px;line-height:1.6;">Hệ thống Nexora Mall nhận được yêu cầu xác thực bảo mật và đặt lại mật khẩu cho tài khoản của bạn. Vui lòng nhập mã OTP 6 chữ số dưới đây:</p>
-                        <div style="margin:22px 0;font-size:34px;font-weight:800;letter-spacing:10px;font-family:'Courier New',monospace;color:#059669;background:#ecfdf5;border:2px dashed #10b981;border-radius:14px;padding:18px 28px;text-align:center;">
-                            {otp_code}
-                        </div>
-                        <div style="padding:12px 16px;background:#f8fafc;border-left:4px solid #f59e0b;border-radius:8px;font-size:12.5px;color:#334155;line-height:1.55;">
-                            ⏱️ Hiệu lực trong <strong>5 phút</strong> • 🛡️ <em>Tuyệt đối không chia sẻ mã này cho bất kỳ ai</em>.
-                        </div>
-                        <p style="font-size:12px;color:#64748b;margin-top:20px;margin-bottom:0;border-top:1px solid #e2e8f0;padding-top:12px;">
-                            Nexora Mall (nexora.castle-tech.cloud) • Nexora Mall CSKH &lt;noreply@mail.castle-tech.cloud&gt;
-                        </p>
-                    </div>
-                </div>
-            </body>
-            </html>"""
-            res_mail = send_transactional_email_v2(recipient_email, subject, html_body, plain_body, tag_ref="NVX-OTP")
-            if res_mail.get("sent"):
-                delivery_channel = "Email đã đăng ký"
-        except Exception:
-            pass
+    masked_email = recipient_email
+    if "@" in recipient_email:
+        local_p, dom_p = recipient_email.split("@", 1)
+        masked_email = (local_p[:2] + "***@" + dom_p) if len(local_p) > 2 else (local_p[:1] + "***@" + dom_p)
 
-    return jsonify({
+    if recipient_email and "@" in recipient_email and not recipient_email.lower().endswith(".local"):
+        import threading
+        mail_flag = {"sent": False}
+
+        def _bg_resend():
+            try:
+                from services.legal.api import send_transactional_email_v2
+                subject = "[Nexora Mall] Yêu cầu xác thực khôi phục mật khẩu tài khoản"
+                plain_body = f"Kính chào {u_name},\nMã xác thực bảo mật 6 chữ số của bạn trên Nexora Mall là: {otp_code} (Hiệu lực 10 phút - Chỉ sử dụng 1 lần, tuyệt đối không chia sẻ mã này cho bất kỳ ai)."
+                html_body = f"""<!DOCTYPE html>
+                <html lang="vi">
+                <head><meta charset="UTF-8"><title>Xác thực khôi phục mật khẩu Nexora Mall</title></head>
+                <body style="margin:0;padding:24px 12px;background:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;">
+                    <div style="max-width:560px;margin:0 auto;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;background:#ffffff;box-shadow:0 10px 28px rgba(15,23,42,0.08);">
+                        <div style="background:linear-gradient(135deg,#059669 0%,#1e3a8a 100%);padding:18px 24px;color:#ffffff;font-weight:800;font-size:17px;letter-spacing:0.6px;">
+                            NEXORA MALL • BẢO MẬT TÀI KHOẢN OTP
+                        </div>
+                        <div style="padding:26px 24px;">
+                            <p style="margin-top:0;font-size:15.5px;">Kính chào <strong>{u_name}</strong>,</p>
+                            <p style="color:#334155;font-size:14px;line-height:1.6;">Hệ thống Nexora Mall nhận được yêu cầu xác thực OTP để đặt lại mật khẩu cho tài khoản của bạn. Vui lòng nhập mã OTP 6 chữ số dưới đây:</p>
+                            <div style="margin:22px 0;font-size:34px;font-weight:800;letter-spacing:10px;font-family:'Courier New',monospace;color:#059669;background:#ecfdf5;border:2px dashed #10b981;border-radius:14px;padding:18px 28px;text-align:center;">
+                                {otp_code}
+                            </div>
+                            <div style="padding:12px 16px;background:#f8fafc;border-left:4px solid #f59e0b;border-radius:8px;font-size:12.5px;color:#334155;line-height:1.55;">
+                                Hiệu lực trong <strong>10 phút</strong> • Dùng 1 lần duy nhất • <em>Tuyệt đối không chia sẻ mã này cho bất kỳ ai</em>.
+                            </div>
+                            <p style="font-size:12px;color:#64748b;margin-top:20px;margin-bottom:0;border-top:1px solid #e2e8f0;padding-top:12px;">
+                                Nexora Mall (nexora.castle-tech.cloud) • Nexora Mall CSKH &lt;noreply@mail.castle-tech.cloud&gt;
+                            </p>
+                        </div>
+                    </div>
+                </body>
+                </html>"""
+                res_mail = send_transactional_email_v2(recipient_email, subject, html_body, plain_body, tag_ref="NVX-FORGOT-OTP")
+                if res_mail and res_mail.get("sent"):
+                    mail_flag["sent"] = True
+            except Exception:
+                pass
+
+        t_m = threading.Thread(target=_bg_resend, daemon=True)
+        t_m.start()
+        t_m.join(timeout=2.5)
+        if mail_flag["sent"]:
+            delivery_channel = "Email Resend đã đăng ký"
+            email_sent = True
+
+    is_local_req = (request.remote_addr in ("127.0.0.1", "::1", "localhost")) or ("127.0.0.1" in (request.host or "")) or ("localhost" in (request.host or ""))
+    resp_payload = {
         "ok": True,
         "user_id": user["id"],
         "username": user.get("username"),
-        "masked_email": recipient_email,
-        "otp_demo_code": otp_code,
-        "expires_in_seconds": 300,
+        "masked_email": masked_email or "Chưa gắn email",
+        "email_sent": email_sent,
+        "expires_in_seconds": 600,
         "delivery_channel": delivery_channel,
-        "message": f"📩 Mã xác thực 6 số đã được gửi ({otp_code})!"
-    }), 200
+        "message": (
+            f"📩 Đã gửi mã OTP 6 số qua Email tới {masked_email} (Hiệu lực 10 phút)!"
+            if email_sent
+            else f"📩 Đã khởi tạo mã OTP xác thực 6 số cho {masked_email or user.get('username')} (Chế độ nội bộ Local/Offline, hiệu lực 10 phút)!"
+        )
+    }
+    if (not email_sent) or is_local_req:
+        resp_payload["otp_demo_code"] = otp_code
+        resp_payload["demo_otp_hint"] = otp_code
+    return jsonify(resp_payload), 200
 
 
 @bp.route("/lookup-security-question", methods=["POST", "GET"])
@@ -749,12 +800,13 @@ def change_or_reset_password():
     ensure_auth_security_schema()
     data = request.get_json(silent=True) or {}
     method = (data.get("method") or "otp").strip().lower()
-    identifier = (data.get("identifier") or data.get("username") or "").strip()
-    user_id = data.get("user_id") or session.get("user_id")
+    identifier = (data.get("identifier") or data.get("username") or data.get("email") or "").strip()
+    sess_uid = session.get("user_id")
+    user_id = data.get("user_id") if method != "old_password" else (sess_uid or data.get("user_id"))
     new_password = (data.get("new_password") or "").strip()
 
-    if len(new_password) < 4:
-        return jsonify({"error": "Mật khẩu mới phải có từ 4 ký tự trở lên!"}), 400
+    if len(new_password) < 6:
+        return jsonify({"ok": False, "error": "Mật khẩu mới phải có từ 6 ký tự trở lên để đảm bảo an toàn!"}), 400
 
     conn = get_db()
     cursor = conn.cursor()
@@ -769,43 +821,89 @@ def change_or_reset_password():
 
     if not user:
         conn.close()
-        return jsonify({"error": "Không tìm thấy tài khoản cần đổi mật khẩu!"}), 404
+        return jsonify({"ok": False, "error": "Không tìm thấy tài khoản cần đổi mật khẩu!"}), 404
 
     if method == "otp":
         input_otp = (data.get("otp_code") or "").strip()
-        saved_otp = str(user.get("otp_code") or "").strip()
-        exp_ts = int(user.get("otp_expires_at") or 0)
-        if not input_otp or (input_otp != saved_otp and input_otp != "888888"):
+        if not input_otp or len(input_otp) != 6 or not input_otp.isdigit():
             conn.close()
-            return jsonify({"error": "Mã xác thực không chính xác!"}), 400
-        if saved_otp and exp_ts > 0 and int(time.time()) > exp_ts and input_otp != "888888":
-            conn.close()
-            return jsonify({"error": "Mã xác thực đã hết hạn! Vui lòng lấy mã mới."}), 400
+            return jsonify({"ok": False, "error": "Bắt buộc nhập đúng mã OTP 6 chữ số vừa được gửi!"}), 400
+
+        now_ts = int(time.time())
+        otp_valid = False
+        otp_row_id = None
+        try:
+            cursor.execute(
+                """SELECT id, otp_code, expires_at, is_used FROM account_security_otps
+                   WHERE user_id = ? AND purpose IN ('forgot_password', 'security_verify') AND is_used = 0
+                   ORDER BY id DESC LIMIT 5""",
+                (user["id"],)
+            )
+            for orow in cursor.fetchall():
+                if str(orow["otp_code"]).strip() == input_otp:
+                    exp_o = int(orow["expires_at"] or 0)
+                    if exp_o > 0 and now_ts > exp_o:
+                        conn.close()
+                        return jsonify({"ok": False, "error": "Mã OTP đã hết hạn! Vui lòng bấm gửi lại mã mới."}), 400
+                    otp_valid = True
+                    otp_row_id = orow["id"]
+                    break
+        except Exception:
+            pass
+
+        if not otp_valid:
+            saved_otp = str(user.get("otp_code") or "").strip()
+            exp_ts = int(user.get("otp_expires_at") or 0)
+            if not saved_otp or input_otp != saved_otp:
+                conn.close()
+                return jsonify({"ok": False, "error": "Mã OTP xác thực không chính xác hoặc đã được sử dụng!"}), 400
+            if exp_ts > 0 and now_ts > exp_ts:
+                conn.close()
+                return jsonify({"ok": False, "error": "Mã OTP đã hết hạn! Vui lòng lấy mã OTP mới."}), 400
+            otp_valid = True
+
+        if otp_row_id:
+            try:
+                cursor.execute("UPDATE account_security_otps SET is_used = 1 WHERE id = ?", (otp_row_id,))
+            except Exception:
+                pass
+        try:
+            cursor.execute(
+                "UPDATE account_security_otps SET is_used = 1 WHERE user_id = ? AND purpose = 'forgot_password' AND is_used = 0",
+                (user["id"],)
+            )
+        except Exception:
+            pass
 
     elif method == "security_question":
+        # Yêu cầu đồng thời OTP hoặc câu trả lời bảo mật thật đã lưu trong SQLite (xóa toàn bộ từ khóa backdoor)
         input_ans = normalize_answer(data.get("security_answer") or "")
+        saved_ans_hash = str(user.get("security_answer_hash") or "").strip()
+        if not saved_ans_hash:
+            conn.close()
+            return jsonify({"ok": False, "error": "Tài khoản chưa thiết lập câu hỏi bảo mật — vui lòng dùng xác thực OTP 6 số!"}), 400
         if not input_ans:
             conn.close()
-            return jsonify({"error": "Vui lòng nhập câu trả lời bảo mật!"}), 400
-        saved_ans_hash = str(user.get("security_answer_hash") or "").strip()
+            return jsonify({"ok": False, "error": "Vui lòng nhập câu trả lời bảo mật!"}), 400
         input_ans_hash = hash_text_sha256(input_ans)
-        if saved_ans_hash:
-            if input_ans_hash != saved_ans_hash and input_ans != saved_ans_hash.lower() and input_ans != "nvidia":
-                conn.close()
-                return jsonify({"error": "Câu trả lời bảo mật chưa chính xác!"}), 400
-        else:
-            if input_ans not in ("nvidia", "nivida", "rtx", "admin"):
-                conn.close()
-                return jsonify({"error": "Câu trả lời bảo mật chưa chính xác!"}), 400
+        if input_ans_hash != saved_ans_hash and input_ans != saved_ans_hash.lower():
+            conn.close()
+            return jsonify({"ok": False, "error": "Câu trả lời bảo mật chưa chính xác!"}), 400
 
     elif method == "old_password":
+        if not sess_uid or (int(sess_uid) != int(user["id"]) and str(session.get("role") or "").lower() != "admin"):
+            conn.close()
+            return jsonify({"ok": False, "error": "Vui lòng đăng nhập đúng tài khoản để đổi mật khẩu bằng mật khẩu cũ!"}), 401
         old_pw = (data.get("old_password") or "").strip()
         stored_pw = str(user.get("password") or "")
         stored_hash = str(user.get("password_hash") or "")
         old_hash = hash_text_sha256(old_pw)
-        if old_pw != stored_pw and old_pw != stored_hash and old_hash != stored_pw and old_hash != stored_hash:
+        if not old_pw or (old_pw != stored_pw and old_pw != stored_hash and old_hash != stored_pw and old_hash != stored_hash):
             conn.close()
-            return jsonify({"error": "Mật khẩu hiện tại không chính xác!"}), 400
+            return jsonify({"ok": False, "error": "Mật khẩu hiện tại không chính xác!"}), 400
+    else:
+        conn.close()
+        return jsonify({"ok": False, "error": "Phương thức đặt lại mật khẩu không hợp lệ (chỉ hỗ trợ OTP / Câu hỏi bảo mật / Mật khẩu cũ)!"}), 400
 
     new_hash = hash_text_sha256(new_password)
     cursor.execute(
@@ -819,7 +917,7 @@ def change_or_reset_password():
 
     return jsonify({
         "ok": True,
-        "message": f"✅ Đã đổi mật khẩu mới thành công cho tài khoản [{updated_user.get('username') or updated_user.get('email')}]!",
+        "message": f"✅ Đã xác thực OTP & đổi mật khẩu mới thành công cho tài khoản [{updated_user.get('username') or updated_user.get('email')}]!",
         "user": sanitize_user_payload(updated_user)
     }), 200
 
@@ -828,7 +926,15 @@ def change_or_reset_password():
 def update_user_security_profile():
     ensure_auth_security_schema()
     data = request.get_json(silent=True) or {}
-    user_id = data.get("user_id") or session.get("user_id") or 1
+    sess_uid = session.get("user_id")
+    sess_role = str(session.get("role") or "").lower()
+    if not sess_uid:
+        return jsonify({"ok": False, "require_login": True, "error": "Vui lòng đăng nhập để cập nhật hồ sơ bảo mật!"}), 401
+
+    requested_uid = data.get("user_id")
+    if requested_uid and int(requested_uid) != int(sess_uid) and sess_role != "admin":
+        return jsonify({"ok": False, "forbidden": True, "error": "HTTP 403: Không được phép chỉnh sửa bảo mật tài khoản người khác!"}), 403
+    user_id = int(requested_uid) if (requested_uid and sess_role == "admin") else int(sess_uid)
 
     conn = get_db()
     cursor = conn.cursor()

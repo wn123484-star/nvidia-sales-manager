@@ -173,6 +173,12 @@ function mountUserFriendlyCreateDisputeBarOnCourtPage() {
     bar.id = 'nvxCourtQuickCreateCaseBar';
     bar.className = 'nv-adaptive-card p-3 mb-4 rounded-4 border shadow-sm';
     bar.style.borderLeft = '5px solid #76b900';
+    var uRaw0 = localStorage.getItem('nvidia_user') || localStorage.getItem('auth_user');
+    var curUser0 = null;
+    try { curUser0 = uRaw0 ? JSON.parse(uRaw0) : null; } catch (e) {}
+    var isCourtAdmin = Boolean(curUser0 && String(curUser0.role || '').toLowerCase() === 'admin');
+    var isCourtSeller = Boolean(curUser0 && ['seller', 'admin'].includes(String(curUser0.role || '').toLowerCase()));
+
     bar.innerHTML =
         '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom border-secondary border-opacity-25 pb-2 mb-3">' +
             '<div>' +
@@ -182,8 +188,8 @@ function mountUserFriendlyCreateDisputeBarOnCourtPage() {
             '<div class="d-flex flex-wrap gap-2">' +
                 '<div class="btn-group btn-group-sm">' +
                     '<button type="button" class="btn btn-nvidia fw-bold" onclick="setArbitrationPartyRole(\'buyer\', this)">👤 Người Mua</button>' +
-                    '<button type="button" class="btn btn-outline-warning fw-bold" onclick="setArbitrationPartyRole(\'seller\', this)">🏪 Gian Hàng</button>' +
-                    '<button type="button" class="btn btn-outline-info fw-bold" onclick="setArbitrationPartyRole(\'admin\', this)">⚖️ Thẩm Phán Admin</button>' +
+                    (isCourtSeller ? '<button type="button" class="btn btn-outline-warning fw-bold" onclick="setArbitrationPartyRole(\'seller\', this)">🏪 Gian Hàng</button>' : '') +
+                    (isCourtAdmin ? '<button type="button" class="btn btn-outline-info fw-bold" onclick="setArbitrationPartyRole(\'admin\', this)">⚖️ Thẩm Phán Admin</button>' : '<span class="badge bg-dark border border-secondary align-self-center ms-1" style="font-size:10.5px;">⚖️ Phán quyết cuối do Admin thực thi</span>') +
                 '</div>' +
                 '<a href="/services/settings/settings.html" class="btn btn-outline-light btn-sm fw-bold">⬅ Về Cài Đặt Tài Khoản</a>' +
             '</div>' +

@@ -115,6 +115,40 @@
                     </div>
                 </div>
 
+                <div class="nv-adaptive-card p-3 mb-3 shadow-sm border-start border-4 border-info" id="sellerShopFleetCard">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <span class="badge bg-info text-dark fw-bold mb-1">🚚 TẬN DỤNG ĐỘI SHIPPER / XE TẢI RIÊNG CỦA SHOP (V19.5)</span>
+                            <h6 class="fw-bold m-0">Cấu Hình Đội Giao Lắp Nội Bộ Cho Hàng Siêu Trọng (Tủ Lạnh, Máy Chủ, Dàn PC Khủng)</h6>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <a href="/services/order_tracking/shipper.html" class="btn btn-outline-info btn-sm fw-bold">🚛 Mở Trạm Điều Phối Shipper ↗</a>
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" id="sellerShopFleetEnabled" checked>
+                                <label class="form-check-label small fw-bold text-nvidia" for="sellerShopFleetEnabled">Bật Đội Xe Shop</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-2 align-items-end small">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold mb-1">Loại phương tiện &amp; Nhân sự</label>
+                            <input type="text" id="sellerShopFleetVehicle" class="form-control form-control-sm" value="Xe tải 500kg + 2 kỹ thuật viên lắp đặt tận nơi">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold mb-1">Tải trọng tối đa (kg)</label>
+                            <input type="number" id="sellerShopFleetMaxWeight" class="form-control form-control-sm" value="600" min="20" max="2000">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold mb-1">Ghi chú cam kết lắp đặt</label>
+                            <input type="text" id="sellerShopFleetNote" class="form-control form-control-sm" value="Miễn phí lắp đặt &amp; test điện cho tủ lạnh, máy chủ Rack 4U.">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="button" class="btn btn-nvidia btn-sm fw-bold w-100" onclick="saveSellerShopFleetConfig()">💾 Lưu Đội Xe</button>
+                        </div>
+                    </div>
+                    <div id="sellerShopFleetStatusMsg" class="small fw-bold text-success mt-2 d-none"></div>
+                </div>
+
                 <div class="nv-adaptive-card p-3 shadow-sm">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                         <h5 class="fw-bold text-nvidia m-0">🤖 Trợ Lý Gemini / Groq AI Phân Tích Kinh Doanh &amp; Tồn Kho</h5>
@@ -299,6 +333,21 @@
                     <div class="col-4">
                         <label class="form-label small fw-semibold">Cam kết Bảo hành</label>
                         <input type="text" id="qeWarranty" class="form-control form-control-sm" value="36 tháng Chính hãng">
+                    </div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-8">
+                        <label class="form-label small fw-semibold">🚚 Nhóm hàng vận chuyển (Cargo Class)</label>
+                        <select id="qeCargoClass" class="form-select form-select-sm">
+                            <option value="standard">📦 Tiêu chuẩn (Gợi ý T1+)</option>
+                            <option value="fragile_tech">🧪 Dễ vỡ / Kỹ thuật (Bắt buộc T2+ / Shop)</option>
+                            <option value="high_value_gpu">💎 Giá trị cao &gt;15M (Bắt buộc T3+ / Shop)</option>
+                            <option value="oversized_heavy">🧊 Cồng kềnh / Siêu trọng: Tủ lạnh, Server (Bắt buộc Đội xe Shop / T4)</option>
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">Trọng lượng (kg)</label>
+                        <input type="number" step="0.1" id="qeWeightKg" class="form-control form-control-sm" value="1.5">
                     </div>
                 </div>
                 <div class="row g-2 mb-2 align-items-end">

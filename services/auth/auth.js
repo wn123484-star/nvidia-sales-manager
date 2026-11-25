@@ -1149,28 +1149,33 @@ async function requestSendOtpCode() {
     }
     const banner = document.getElementById('smartOtpDisplayBanner');
     try {
-        const res = await fetch('/api/auth/send-otp', {
+        const res = await fetch('/api/auth/forgot-password/send-otp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ identifier: ident })
         });
         const data = await res.json();
-        if (!res.ok) {
-            showAuthBanner(data.error || 'Không thể gửi mã!', 'error');
+        if (!res.ok || !data.ok) {
+            showAuthBanner(data.error || 'Không thể gửi mã OTP!', 'error');
             return;
         }
+        showAuthBanner(data.message || '📩 Đã gửi mã OTP 6 số thành công!', 'success');
         if (banner) {
             banner.classList.remove('d-none');
+            const hintHtml = data.demo_otp_hint
+                ? `<div class="mt-1 d-flex justify-content-between align-items-center"><span class="small text-warning">Mã OTP nội bộ (Dev/Offline):</span><span class="badge bg-nvidia fs-6 font-monospace">${data.demo_otp_hint}</span></div>`
+                : '';
             banner.innerHTML = `
-                <div class="d-flex justify-content-between align-items-center">
-                    <span>📲 Mã xác thực của bạn:</span>
-                    <span class="badge bg-nvidia fs-6 font-monospace">${data.otp_demo_code}</span>
+                <div class="small">
+                    <div>📩 Kênh gửi: <strong>${data.delivery_channel || 'Email bảo mật'}</strong> (${data.masked_email || ident})</div>
+                    <div class="text-muted">⏱️ Hiệu lực 10 phút • Dùng 1 lần duy nhất • Bắt buộc nhập đúng 6 số để đổi mật khẩu.</div>
+                    ${hintHtml}
                 </div>
             `;
         }
-        const otpInp = document.getElementById('recOtpCodeInput');
-        if (otpInp && data.otp_demo_code) otpInp.value = data.otp_demo_code;
-    } catch (e) {}
+    } catch (e) {
+        showAuthBanner('Lỗi kết nối máy chủ khi gửi mã OTP!', 'error');
+    }
 }
 
 async function loadUserSecurityQuestionForRecovery() {
@@ -1195,35 +1200,57 @@ async function submitPasswordResetAction(e) {
     const ident = document.getElementById('recIdentifierInput')?.value.trim() || '';
     const newPw = document.getElementById('recNewPasswordInput')?.value.trim() || '';
     const confirmPw = document.getElementById('recConfirmPasswordInput')?.value.trim() || '';
+    const otpVal = document.getElementById('recOtpCodeInput')?.value.trim() || '';
+    if (!ident) {
+        showAuthBanner('Vui lòng nhập Email, Tên đăng nhập hoặc SĐT!', 'error');
+        return;
+    }
+    if (newPw.length < 6) {
+        showAuthBanner('Mật khẩu mới phải có từ 6 ký tự trở lên!', 'error');
+        return;
+    }
     if (newPw !== confirmPw) {
         showAuthBanner('Mật khẩu xác nhận không khớp!', 'error');
         return;
     }
-    const payload = {
-        identifier: ident,
-        method: __activeRecoveryMethod,
-        new_password: newPw,
-        otp_code: document.getElementById('recOtpCodeInput')?.value.trim() || '',
-        security_answer: document.getElementById('recSecurityAnswerInput')?.value.trim() || ''
-    };
+    if (__activeRecoveryMethod === 'otp' && (!/^\d{6}$/.test(otpVal))) {
+        showAuthBanner('Vui lòng nhập chính xác mã OTP gồm 6 chữ số đã được gửi!', 'error');
+        return;
+    }
     try {
-        const res = await fetch('/api/auth/reset-password', {
+        const endpoint = __activeRecoveryMethod === 'otp'
+            ? '/api/auth/forgot-password/reset'
+            : '/api/auth/reset-password';
+        const payload = __activeRecoveryMethod === 'otp'
+            ? { identifier: ident, otp_code: otpVal, new_password: newPw, confirm_password: confirmPw }
+            : {
+                identifier: ident,
+                method: __activeRecoveryMethod,
+                new_password: newPw,
+                otp_code: otpVal,
+                security_answer: document.getElementById('recSecurityAnswerInput')?.value.trim() || ''
+            };
+        const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
         const data = await res.json();
-        if (!res.ok) {
-            showAuthBanner(data.error || 'Đổi mật khẩu thất bại!', 'error');
+        if (!res.ok || !data.ok) {
+            showAuthBanner(data.error || 'Xác thực OTP hoặc đổi mật khẩu thất bại!', 'error');
             return;
         }
         showAuthBanner(data.message, 'success');
         setTimeout(() => {
-            document.getElementById('loginUsername').value = ident;
-            document.getElementById('loginPassword').value = newPw;
+            const uEl = document.getElementById('loginUsername');
+            const pEl = document.getElementById('loginPassword');
+            if (uEl) uEl.value = ident;
+            if (pEl) pEl.value = newPw;
             switchAuthTab('login');
-        }, 700);
-    } catch (err) {}
+        }, 800);
+    } catch (err) {
+        showAuthBanner('Lỗi kết nối máy chủ khi đổi mật khẩu!', 'error');
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {

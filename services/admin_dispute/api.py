@@ -1260,9 +1260,76 @@ def send_store_chat_message():
         "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message) VALUES (?, ?, ?, ?)",
         (session_id, sender_role, sender_name, msg[:1000])
     )
+
+    ai_reply_text = ""
+    if sender_role == "buyer" and str(sess_dict.get("chat_mode") or "ai").lower() == "ai":
+        store_label = str(sess_dict.get("seller_store_name") or "Gian hàng Chính hãng Nexora")
+        low_m = msg.lower()
+        # Tra cứu thực tế kho sản phẩm & dịch vụ giao nhận từ SQLite để AI trả lời sát thực tế
+        try:
+            sid = int(sess_dict.get("seller_id") or 1)
+            cursor.execute(
+                "SELECT name, price, stock, warranty, COALESCE(cargo_class, 'standard') as cargo_class FROM products WHERE seller_id = ? ORDER BY sold_count DESC LIMIT 5",
+                (sid,)
+            )
+            shop_prods = [dict(r) for r in cursor.fetchall()]
+            if not shop_prods:
+                cursor.execute("SELECT name, price, stock, warranty FROM products ORDER BY sold_count DESC LIMIT 3")
+                shop_prods = [dict(r) for r in cursor.fetchall()]
+        except Exception:
+            shop_prods = []
+
+        try:
+            sys_p = (
+                f"Bạn là Trợ lý AI CSKH của gian hàng '{store_label}' trên sàn Nexora Mall. "
+                "Trả lời ngắn gọn, lịch sự bằng Tiếng Việt dựa trên danh sách sản phẩm thực tế của Shop và quy trình bảo hành điện tử / Shipper 4 cấp / bảo lãnh Escrow."
+            )
+            ctx_p = json.dumps({"buyer_question": msg, "shop_products": shop_prods[:4]}, ensure_ascii=False)
+            groq_ans, _ = call_groq_with_fallback(sys_p, ctx_p, force_json=False)
+            if groq_ans and len(str(groq_ans).strip()) > 10:
+                ai_reply_text = str(groq_ans).strip()[:950]
+        except Exception:
+            pass
+
+        if not ai_reply_text:
+            top_item = shop_prods[0] if shop_prods else {"name": "Linh kiện phần cứng chính hãng", "price": 15900000, "warranty": "36 tháng Chính hãng", "stock": 12}
+            if any(k in low_m for k in ("ship", "giao", "vận chuyển", "cồng kềnh", "tủ lạnh", "máy chủ", "lắp đặt")):
+                ai_reply_text = (
+                    f"🤖 [{store_label} AI]: Gian hàng hỗ trợ 2 hình thức giao nhận đạt chuẩn: "
+                    "(1) Đội Shipper/Xe tải riêng của Shop giao & lắp đặt tận nơi cho hàng cồng kềnh/siêu trọng (tủ lạnh, máy chủ, bàn ghế); "
+                    "(2) Shipper Đối tác 4 cấp chất lượng (T1 Tiêu chuẩn → T2 Dễ vỡ → T3 Giá trị cao → T4 Xe tải nặng). Bạn chọn ngay tại bước Checkout nhé!"
+                )
+            elif any(k in low_m for k in ("bảo hành", "serial", "lỗi", "đổi trả", "rma")):
+                ai_reply_text = (
+                    f"🤖 [{store_label} AI]: 100% sản phẩm kèm Phiếu Bảo Hành Điện Tử gắn mã vạch Serial định danh ({top_item.get('warranty', '36 tháng Chính hãng')}) "
+                    "và được bảo lãnh dòng tiền 100% qua Quỹ Nexora Escrow. Cần hỗ trợ trực tiếp từ Chủ Shop, bạn chỉ cần nhắn 'Gặp nhân viên' nhé!"
+                )
+            elif any(k in low_m for k in ("giá", "bao nhiêu", "tồn kho", "còn hàng", "mua", "rtx", "gpu", "cpu")):
+                ai_reply_text = (
+                    f"🤖 [{store_label} AI]: Hiện Shop đang sẵn hàng nổi bật [{top_item.get('name')}] giá niêm yết {int(float(top_item.get('price') or 0)):,} ₫ "
+                    f"(Tồn kho: {top_item.get('stock', 10)}, BH: {top_item.get('warranty', '36 tháng')}). Bạn có thể áp thêm Voucher Robin Hood tại bước thanh toán!"
+                )
+            else:
+                ai_reply_text = (
+                    f"🤖 [{store_label} AI]: Chào {sender_name}! Cảm ơn bạn đã liên hệ {store_label}. "
+                    f"Shop đã ghi nhận câu hỏi '{msg[:80]}'. Hiện các mã chính hãng (như {top_item.get('name')}) đều có sẵn kho, bảo hành điện tử đầy đủ & bảo lãnh Escrow 100%. "
+                    "Bạn cần tư vấn giá, lắp đặt hay giao hàng hỏa tốc cứ nhắn mình nhé!"
+                )
+
+        cursor.execute(
+            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message) VALUES (?, 'ai', ?, ?)",
+            (session_id, f"🤖 Trợ Lý AI ({store_label})", ai_reply_text[:1000])
+        )
+
     conn.commit()
     conn.close()
-    return jsonify({"ok": True, "session_id": session_id, "sender_role": sender_role}), 200
+    return jsonify({
+        "ok": True,
+        "session_id": session_id,
+        "sender_role": sender_role,
+        "ai_replied": bool(ai_reply_text),
+        "ai_reply": ai_reply_text
+    }), 200
 
 
 @bp.route("/json-files", methods=["GET", "POST"])

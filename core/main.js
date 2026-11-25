@@ -172,20 +172,64 @@ window.logoutUser = logoutUser;
 function enforceProtectedRouteGuard() {
     const path = window.location.pathname.toLowerCase();
     const user = getAuthUser();
+    const role = user ? String(user.role || 'buyer').toLowerCase() : '';
 
     if (path.includes('/admin_dispute/admin-center.html')) {
-        if (!user || user.role !== 'admin') {
+        if (!user || role !== 'admin') {
             setTimeout(() => renderAdminRbacGuardBanner(), 80);
             return true;
         }
     } else if (path.includes('/seller/seller-dashboard.html') || path.includes('/seller/sell.html') || path.includes('/seller/store-customization.html')) {
-        if (!user || (user.role !== 'seller' && user.role !== 'admin')) {
+        if (!user || (role !== 'seller' && role !== 'admin')) {
             window.location.replace('/services/auth/seller-auth.html');
             return false;
+        }
+    } else if (path.includes('/order_tracking/shipper.html')) {
+        if (!user || !['shipper', 'seller', 'admin'].includes(role)) {
+            setTimeout(() => renderShipperRbacGuardBanner(), 80);
+            return true;
         }
     }
     return true;
 }
+
+function renderShipperRbacGuardBanner() {
+    if (document.getElementById('nvxShipperRbacGuardBanner')) return;
+    const u = getAuthUser();
+    const role = u ? String(u.role || 'buyer').toLowerCase() : '';
+    if (u && ['shipper', 'seller', 'admin'].includes(role)) return;
+    const banner = document.createElement('div');
+    banner.id = 'nvxShipperRbacGuardBanner';
+    Object.assign(banner.style, {
+        position: 'fixed',
+        inset: '0',
+        zIndex: '2147483600',
+        background: 'rgba(7, 11, 18, 0.90)',
+        backdropFilter: 'blur(12px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px'
+    });
+    banner.innerHTML = `
+        <div class="p-4 rounded-4 border border-info shadow-lg text-center" style="max-width:520px;width:100%;background:#0f172a;color:#f8fafc;">
+            <div class="mb-2" style="font-size:2.3rem;">🚚</div>
+            <span class="badge bg-info text-dark fw-bold mb-2">PHÂN QUYỀN TRẠM SHIPPER &amp; ĐỘI XE SHOP</span>
+            <h5 class="fw-bold text-white mb-2">Khu Vực Điều Phối Vận Đơn Shipper (4 Cấp &amp; Đội Xe Shop)</h5>
+            <p class="small text-secondary mb-3">
+                Trang <code>shipper.html</code> yêu cầu tài khoản có quyền <strong>Shipper</strong>, <strong>Chủ Shop (Đội xe nội bộ)</strong> hoặc <strong>Admin</strong>.
+                Trạng thái hiện tại: <strong>${u ? (u.username + ' (' + role + ')') : 'Khách (Guest)'}</strong>.
+            </p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a href="/services/auth/auth.html?redirect=/services/order_tracking/shipper.html" class="btn btn-nvidia btn-sm px-3 py-2 fw-bold">🔑 Đăng Nhập Tài Khoản Shipper / Admin</a>
+                <a href="/services/auth/seller-auth.html" class="btn btn-outline-info btn-sm px-3 py-2 fw-bold">🏪 Đăng Nhập Kênh Người Bán</a>
+                <a href="/services/home/index.html" class="btn btn-outline-secondary btn-sm px-3 py-2">← Về Trang Chủ</a>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(banner);
+}
+window.renderShipperRbacGuardBanner = renderShipperRbacGuardBanner;
 
 function renderAdminRbacGuardBanner() {
     if (document.getElementById('nvxAdminRbacGuardBanner')) return;
@@ -197,7 +241,7 @@ function renderAdminRbacGuardBanner() {
         position: 'fixed',
         inset: '0',
         zIndex: '2147483600',
-        background: 'rgba(7, 11, 18, 0.88)',
+        background: 'rgba(7, 11, 18, 0.90)',
         backdropFilter: 'blur(12px)',
         display: 'flex',
         alignItems: 'center',
@@ -207,16 +251,13 @@ function renderAdminRbacGuardBanner() {
     banner.innerHTML = `
         <div class="p-4 rounded-4 border border-warning shadow-lg text-center" style="max-width:540px;width:100%;background:#0f172a;color:#f8fafc;">
             <div class="mb-2" style="font-size:2.4rem;">🛡️</div>
-            <span class="badge bg-warning text-dark fw-bold mb-2">CỔNG BẢO MẬT PHÂN QUYỀN RBAC 4 CẤP [FEAT-AUTH-003]</span>
+            <span class="badge bg-warning text-dark fw-bold mb-2">CỔNG BẢO MẬT PHÂN QUYỀN RBAC NGHIÊM NGẶT</span>
             <h5 class="fw-bold text-white mb-2">Khu Vực Quản Trị Viên Cấp Cao (Admin Mission Control)</h5>
             <p class="small text-secondary mb-3">
-                Trang <code>admin-center.html</code> yêu cầu quyền <strong>Admin (role === 'admin')</strong>. Hiện tại bạn đang ở trạng thái <strong>${u ? (u.username + ' (' + (u.role || 'buyer') + ')') : 'Khách (Guest)'}</strong>.
+                Trang <code>admin-center.html</code> yêu cầu xác thực máy chủ với quyền <strong>Admin (role === 'admin')</strong>. Trạng thái hiện tại: <strong>${u ? (u.username + ' (' + (u.role || 'buyer') + ')') : 'Khách (Guest)'}</strong>.
             </p>
             <div class="d-flex flex-wrap justify-content-center gap-2">
-                <button type="button" class="btn btn-nvidia fw-bold px-3 py-2" onclick="quickDemoLoginAsRole('admin')">
-                    ⚡ Chuyển Nhanh Sang Phiên Admin Demo (Giảng Viên / Tester Chấm Điểm)
-                </button>
-                <a href="/services/auth/auth.html?redirect=admin" class="btn btn-outline-light btn-sm px-3 py-2 fw-bold">🔑 Đăng Nhập Tài Khoản Admin</a>
+                <a href="/services/auth/auth.html?redirect=/services/admin_dispute/admin-center.html" class="btn btn-nvidia btn-sm px-3 py-2 fw-bold">🔑 Đăng Nhập Tài Khoản Admin Chính Thức</a>
                 <a href="/services/home/index.html" class="btn btn-outline-secondary btn-sm px-3 py-2">← Về Trang Chủ</a>
             </div>
         </div>
@@ -2741,6 +2782,7 @@ function renderGlobalHeaderAndFooter() {
     const useWebIcon = localStorage.getItem('nvx_use_web_icon') !== '0';
 
     const isAdmin = Boolean(user && user.role === 'admin');
+    const isShipperOps = Boolean(user && ['shipper', 'seller', 'admin'].includes(String(user.role || '').toLowerCase()));
     const isSellerRoleOrPage = Boolean((user && user.role === 'seller') || (window.location.pathname || '').toLowerCase().includes('/seller/seller-dashboard.html'));
     const sellerModeActive = isSellerWorkspaceHeaderActive();
     document.documentElement.setAttribute('data-header-role-mode', sellerModeActive ? 'seller' : 'buyer');
@@ -2786,6 +2828,7 @@ function renderGlobalHeaderAndFooter() {
     const userControlsHtml = user ? `
         ${streakAndNotifClusterHtml}
         <span class="badge bg-dark border border-warning text-warning py-1 px-2" style="font-size: 11px;" id="headerUserCoinsBadge">🪙 ${Number(user.coins || 25000).toLocaleString('vi-VN')} Xu</span>
+        ${isShipperOps ? `<a href="/services/order_tracking/shipper.html" class="btn btn-outline-info btn-sm py-1 px-2 fw-bold text-nowrap" style="font-size: 11.5px;">🚚 Shipper</a>` : ''}
         ${isAdmin ? `<a href="/services/admin_dispute/admin-center.html" class="btn btn-warning text-dark btn-sm py-1 px-2 fw-bold text-nowrap" style="font-size: 11.5px;">🛠️ Quản Trị</a>` : ''}
         <a href="/services/settings/settings.html" class="btn btn-outline-light btn-sm py-1 px-2 fw-semibold text-nowrap d-inline-flex align-items-center" style="font-size: 11.5px;">${avatarHtml}<span>${displayName}</span></a>
         <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 text-nowrap" style="font-size: 11px;" onclick="logoutUser()">Thoát</button>
@@ -2879,6 +2922,7 @@ function renderGlobalHeaderAndFooter() {
                                     <a href="/services/warranty/warranty-check.html" class="nv-topbar-dropdown-item text-warning fw-bold">🛡️ Hộ Chiếu Bảo Hành Số</a>
                                     <a href="/services/compare/compare.html" class="nv-topbar-dropdown-item">⚖️ So Sánh &amp; Wishlist</a>
                                     <a href="/services/order_tracking/tracking.html" class="nv-topbar-dropdown-item">🚚 Tra Cứu Vận Đơn NX Express</a>
+                                    <a href="/services/order_tracking/shipper.html" class="nv-topbar-dropdown-item text-success fw-bold">🚛 Trạm Shipper 4 Cấp &amp; Đội Xe Shop</a>
                                     <a href="/services/legal/terms.html" class="nv-topbar-dropdown-item">📜 Điều Khoản Bảo Lãnh Escrow</a>
                                 </div>
                             </div>
@@ -2987,7 +3031,8 @@ function renderGlobalHeaderAndFooter() {
                         <div class="col-md-3">
                             <h6 class="fw-bold text-nvidia mb-2">Quản Trị &amp; Pháp Lý</h6>
                             <div class="d-flex flex-column gap-1">
-                                <a href="/services/admin_dispute/admin-center.html" class="text-warning fw-bold">🤖 Trung Tâm Admin &amp; Đội Bot QA</a>
+                                ${isAdmin ? `<a href="/services/admin_dispute/admin-center.html" class="text-warning fw-bold">🤖 Trung Tâm Admin &amp; Hệ Sinh Thái Bot</a>` : ''}
+                                ${isShipperOps ? `<a href="/services/order_tracking/shipper.html" class="text-info fw-semibold">🚛 Trạm Điều Phối Shipper 4 Cấp</a>` : ''}
                                 <a href="/services/admin_dispute/arbitration-court.html">⚖️ Cổng Phân Xử &amp; Tòa Án Trọng Tài 3 Bên</a>
                                 <a href="/services/legal/terms.html">📜 Điều Khoản Pháp Lý &amp; Quy Chuẩn SOP</a>
                                 <a href="/services/settings/settings.html">🎨 Cài Đặt Giao Diện &amp; Bảo Mật OTP</a>
@@ -4345,14 +4390,9 @@ function openQuickAuthModal(actionLabel = 'thực hiện giao dịch tài chính
                 Thao tác <strong>"${actionLabel}"</strong> yêu cầu tài khoản đã xác thực để bảo vệ số dư Ví <strong>Nexora Pay</strong> và chữ ký số <strong>Escrow</strong>.
             </p>
             <div class="d-grid gap-2 mb-3">
-                <a href="/services/auth/auth.html" class="btn btn-nvidia fw-bold py-2">🔑 Đi Tới Trang Đăng Nhập / Đăng Ký Chính Thức</a>
-                <button type="button" class="btn btn-outline-info btn-sm fw-bold py-2" onclick="quickDemoLoginAsRole('buyer')">
-                    ⚡ Đăng Nhập Nhanh Tài Khoản Khách VIP (Nguyễn Hưng - Demo Chấm Điểm)
-                </button>
-                <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-outline-warning btn-sm flex-fill fw-bold" onclick="quickDemoLoginAsRole('seller')">🏪 Phiên Seller</button>
-                    <button type="button" class="btn btn-outline-success btn-sm flex-fill fw-bold" onclick="quickDemoLoginAsRole('admin')">🛡️ Phiên Admin</button>
-                </div>
+                <a href="/services/auth/auth.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}" class="btn btn-nvidia fw-bold py-2">🔑 Đăng Nhập / Đăng Ký Tài Khoản Chính Thức</a>
+                <a href="/services/auth/seller-auth.html" class="btn btn-outline-info btn-sm fw-bold py-2">🏪 Đăng Nhập Kênh Người Bán (Seller Partner)</a>
+                <a href="/services/auth/auth.html?tab=recovery" class="btn btn-outline-warning btn-sm fw-bold py-2">📩 Quên Mật Khẩu? Khôi Phục Bằng OTP 6 Số</a>
             </div>
             <div class="small text-secondary text-center">
                 Sau khi đăng nhập, hệ thống sẽ tự động giữ nguyên trang hiện tại của bạn.

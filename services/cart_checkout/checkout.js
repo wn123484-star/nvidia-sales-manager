@@ -8,6 +8,15 @@ var __chkActiveOrderId = 0;
 var __chkIsCurrentQrPaid = false;
 var __chkPaidReceiptData = null;
 var __chkPollTimer = null;
+var __chkCargoRecommend = null;
+var __chkSelectedShipper = {
+    option_id: 'partner_T1_STANDARD',
+    shipper_id: 0,
+    shipper_mode: 'partner_fleet',
+    tier_code: 'T1_STANDARD',
+    title: 'Đối Tác Cấp 1 — Tiêu Chuẩn',
+    fee: 25000
+};
 
 function generateSessionQrToken() {
     var u = typeof getAuthUser === 'function' ? getAuthUser() : null;
@@ -76,6 +85,7 @@ async function initCheckoutPage() {
 
     renderCheckoutCartItems();
     populateCheckoutVouchersDropdown();
+    await loadCheckoutCargoShipperRecommendations();
     recalculateCheckoutTotals();
 
     // Khởi tạo phiên QR ở trạng thái AWAITING_PAYMENT trên Server (tuyệt đối không tự duyệt khi chưa bấm xác nhận)
@@ -192,12 +202,131 @@ async function applyCheckoutVoucherCode() {
 }
 window.applyCheckoutVoucherCode = applyCheckoutVoucherCode;
 
+async function loadCheckoutCargoShipperRecommendations() {
+    try {
+        var reqItems = __chkCartItems.map(function(i) {
+            return {
+                product_id: Number(i.product_id || i.id || 0),
+                name: i.name || '',
+                price: Number(i.price || 0),
+                quantity: Math.max(1, parseInt(i.quantity || i.qty || 1, 10)),
+                cargo_class: i.cargo_class || ''
+            };
+        });
+        var res = await fetch('/api/shipping/recommend-options', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: reqItems })
+        });
+        var data = await res.json();
+        if (!res.ok || !data.ok) return;
+        __chkCargoRecommend = data;
+        if (data.default_option) {
+            __chkSelectedShipper = data.default_option;
+        }
+        renderCheckoutCargoShipperUI(data);
+    } catch (e) {}
+}
+window.loadCheckoutCargoShipperRecommendations = loadCheckoutCargoShipperRecommendations;
+
+function renderCheckoutCargoShipperUI(rec) {
+    var badgeEl = document.getElementById('chkCargoClassBadge');
+    var enfEl = document.getElementById('chkCargoEnforcementBadge');
+    var weightEl = document.getElementById('chkCargoWeightSummary');
+    var reasonEl = document.getElementById('chkCargoRuleReasonText');
+    var gridEl = document.getElementById('chkShipperOptionsGrid');
+    var blockedEl = document.getElementById('chkBlockedShippersBox');
+    var selEl = document.getElementById('chkShippingCarrier');
+
+    var cmeta = rec.cargo_meta || {};
+    if (badgeEl) {
+        badgeEl.className = 'badge bg-' + (cmeta.badge_color || 'info') + (cmeta.badge_color === 'warning' || cmeta.badge_color === 'info' ? ' text-dark' : '') + ' fw-bold';
+        badgeEl.textContent = cmeta.label || ('Hàng hóa: ' + rec.cargo_class);
+    }
+    if (enfEl) {
+        var isMand = rec.enforcement_mode === 'mandatory';
+        enfEl.className = 'badge ' + (isMand ? 'bg-danger' : 'bg-success') + ' fw-bold';
+        enfEl.textContent = (isMand ? '🔒 BẮT BUỘC: ' : '💡 GỢI Ý: ') + (rec.enforcement_label || '');
+    }
+    if (weightEl) {
+        weightEl.textContent = 'Tổng nặng: ~' + (rec.total_weight_kg || 1.5) + ' kg' + (rec.requires_installation ? ' • 🔧 Cần lắp đặt tận nơi' : '');
+    }
+    if (reasonEl) {
+        reasonEl.textContent = rec.rule_reason || '';
+    }
+
+    var elig = rec.eligible_options || [];
+    if (selEl && elig.length) {
+        selEl.innerHTML = elig.map(function(opt) {
+            var isSel = __chkSelectedShipper && __chkSelectedShipper.option_id === opt.option_id;
+            return '<option value="' + opt.option_id + '"' + (isSel ? ' selected' : '') + '>' +
+                (opt.shipper_mode === 'shop_fleet' ? '🏪 ' : '🚚 ') + opt.title + ' (' + formatVND(opt.fee || 0) + ')' +
+            '</option>';
+        }).join('');
+    }
+
+    if (gridEl) {
+        gridEl.innerHTML = elig.map(function(opt) {
+            var active = __chkSelectedShipper && __chkSelectedShipper.option_id === opt.option_id;
+            var borderCls = active ? 'border-success border-2' : 'border-secondary border-opacity-50';
+            var bgStyle = active ? 'background:rgba(16,185,129,0.14);' : 'background:rgba(15,23,42,0.22);';
+            return '<div class="col-md-6">' +
+                '<div class="p-2 rounded-3 border h-100 ' + borderCls + '" style="cursor:pointer;' + bgStyle + '" onclick="selectCheckoutShipperOption(\'' + opt.option_id + '\')">' +
+                    '<div class="d-flex justify-content-between align-items-start gap-1 mb-1">' +
+                        '<span class="badge bg-' + (opt.badge_color || 'info') + (opt.badge_color === 'warning' || opt.badge_color === 'info' ? ' text-dark' : '') + '" style="font-size:10px;">' + (opt.badge_text || opt.tier_code) + '</span>' +
+                        '<strong class="text-nvidia small">' + (Number(opt.fee || 0) === 0 ? 'MIỄN PHÍ' : formatVND(opt.fee || 0)) + '</strong>' +
+                    '</div>' +
+                    '<div class="fw-bold small">' + (active ? '✅ ' : '⚪ ') + opt.title + '</div>' +
+                    '<div class="text-muted" style="font-size:11px;">' + (opt.vehicle_type || '') + '</div>' +
+                    '<div class="text-info" style="font-size:10.5px;">⏱️ ' + (opt.sla_text || '') + ' • ⭐ ' + Number(opt.rating || 4.8).toFixed(1) + '★</div>' +
+                '</div>' +
+            '</div>';
+        }).join('');
+    }
+
+    var blocked = rec.blocked_options || [];
+    if (blockedEl) {
+        if (blocked.length) {
+            blockedEl.classList.remove('d-none');
+            blockedEl.innerHTML = '<div class="small fw-bold text-danger mb-1">🚫 Đã khóa các hạng Shipper không đủ tiêu chuẩn cho mặt hàng này:</div>' +
+                blocked.map(function(b) {
+                    return '<div class="small text-muted opacity-75">• <del>' + b.title + '</del> — <em>' + (b.blocked_reason || 'Không đủ chuẩn') + '</em></div>';
+                }).join('');
+        } else {
+            blockedEl.classList.add('d-none');
+            blockedEl.innerHTML = '';
+        }
+    }
+}
+
+function selectCheckoutShipperOption(optionId) {
+    if (!__chkCargoRecommend) return;
+    var found = (__chkCargoRecommend.eligible_options || []).find(function(o) { return o.option_id === optionId; });
+    if (!found) return;
+    __chkSelectedShipper = found;
+    renderCheckoutCargoShipperUI(__chkCargoRecommend);
+    recalculateCheckoutTotals();
+    ensureServerQrPaymentSessionCreated();
+}
+window.selectCheckoutShipperOption = selectCheckoutShipperOption;
+
+function onSelectCheckoutShipperDropdown(val) {
+    if (__chkCargoRecommend && (__chkCargoRecommend.eligible_options || []).some(function(o) { return o.option_id === val; })) {
+        selectCheckoutShipperOption(val);
+    } else {
+        recalculateCheckoutTotals();
+    }
+}
+window.onSelectCheckoutShipperDropdown = onSelectCheckoutShipperDropdown;
+
 function recalculateCheckoutTotals() {
     var subtotal = __chkCartItems.reduce(function(s, i) {
         return s + Number(i.price || 0) * Math.max(1, parseInt(i.quantity || i.qty || 1, 10));
     }, 0);
-    var carrierEl = document.getElementById('chkShippingCarrier');
-    var shipping = Number(carrierEl ? carrierEl.value : 30000);
+    var shipping = (__chkSelectedShipper && __chkSelectedShipper.fee !== undefined)
+        ? Number(__chkSelectedShipper.fee || 0)
+        : Number((document.getElementById('chkShippingCarrier') || {}).value || 30000);
+    if (isNaN(shipping)) shipping = 30000;
     var voucherDiscount = __chkAppliedVoucher ? Number(__chkAppliedVoucher.discount_amount || 0) : 0;
 
     var availCoins = Number(__chkUserWallet.coins !== undefined ? __chkUserWallet.coins : 25000);
@@ -278,6 +407,12 @@ async function ensureServerQrPaymentSessionCreated() {
                 voucher_code: __chkAppliedVoucher ? __chkAppliedVoucher.code : '',
                 voucher_discount: __chkComputedTotals.voucherDiscount,
                 xu_used: __chkComputedTotals.coinsDiscount,
+                cargo_class: (__chkCargoRecommend && __chkCargoRecommend.cargo_class) || 'standard',
+                shipper_mode: (__chkSelectedShipper && __chkSelectedShipper.shipper_mode) || 'partner_fleet',
+                shipper_id: (__chkSelectedShipper && __chkSelectedShipper.shipper_id) || 0,
+                shipper_tier: (__chkSelectedShipper && __chkSelectedShipper.tier_code) || 'T1_STANDARD',
+                shipper_name: (__chkSelectedShipper && __chkSelectedShipper.title) || 'NX Express',
+                shipping_fee: __chkComputedTotals.shipping,
                 items: mappedItems
             })
         });

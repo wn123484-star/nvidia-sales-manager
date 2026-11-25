@@ -3,69 +3,261 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Trung Tâm Đối Tác Shipper (Đang Phát Triển) - Nexora Mall</title>
+    <title>Trạm Điều Phối Shipper 4 Cấp &amp; Đội Xe Shop - Nexora Mall</title>
     <link href="/assets/vendor/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/core/global.css">
 </head>
 <body>
     <div id="header-placeholder"></div>
+
     <main class="container py-4">
-        <div class="alert alert-warning border-warning border-2 rounded-4 p-4 shadow-sm mb-4">
+        <div class="nv-adaptive-card p-3 p-md-4 mb-4 shadow-sm border-start border-4 border-success">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div>
-                    <span class="badge bg-danger fs-6 mb-2">🚧 ĐANG PHÁT TRIỂN (UNDER DEVELOPMENT - BETA PREVIEW)</span>
-                    <h3 class="fw-bold m-0 text-dark">🚚 Cổng Điều Phối Giao Nhận Dành Cho Đối Tác Shipper</h3>
-                    <p class="mb-0 mt-1 text-dark">Phân hệ ứng dụng chuyên biệt dành cho tài xế giao hàng (GHN / GHTK / Nivida Express) đang được hoàn thiện kết nối GPS thời gian thực &amp; ký số POD.</p>
+                    <span class="badge bg-success mb-1">🚛 HỆ THỐNG SHIPPER KÉP (ĐỘI XE SHOP + ĐỐI TÁC 4 CẤP) • PHÂN LOẠI MẶT HÀNG THÔNG MINH</span>
+                    <h4 class="fw-bold m-0">Trạm Tác Nghiệp Shipper &amp; Giao Lắp Hàng Đặc Thù NX Express</h4>
+                    <small class="text-muted">Tự động lọc đơn theo phân cấp chất lượng Shipper (T1 → T4) &amp; Đội xe tải lắp đặt riêng của Shop cho hàng cồng kềnh (Tủ lạnh, Máy chủ...).</small>
                 </div>
-                <div class="d-flex gap-2">
-                    <a href="/services/order_tracking/tracking.html" class="btn btn-dark btn-sm">🔍 Về Trang Tra Cứu Vận Đơn</a>
-                    <a href="/services/home/index.html" class="btn btn-nvidia btn-sm">🏠 Về Trang Chủ</a>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-nvidia btn-sm fw-bold" onclick="loadShipperOperationsDashboard()">🔄 Làm Mới Đơn Hàng</button>
+                    <a href="/services/order_tracking/tracking.html" class="btn btn-outline-info btn-sm fw-bold">📦 Tra Cứu Vận Đơn</a>
                 </div>
             </div>
         </div>
-        <div class="row g-4">
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="badge bg-warning text-dark">MODULE 1 • ĐANG PHÁT TRIỂN</span>
-                        <span class="text-muted small">Tiến độ: 85%</span>
+
+        <div id="shipperAuthNoticeBox" class="alert alert-warning d-none mb-3"></div>
+
+        <!-- HỒ SƠ PHÂN CẤP SHIPPER & KPI -->
+        <div class="row g-3 mb-4" id="shipperProfileKpiRow">
+            <div class="col-lg-5">
+                <div class="nv-adaptive-card p-3 h-100 border border-success">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <div class="small text-muted fw-semibold">HỒ SƠ ĐỘI GIAO NHẬN ĐANG TRỰC</div>
+                            <h5 class="fw-bold text-nvidia m-0" id="shProfileName">Đang tải hồ sơ...</h5>
+                        </div>
+                        <span class="badge bg-warning text-dark fs-6" id="shProfileTierBadge">--</span>
                     </div>
-                    <h5 class="fw-bold">📦 Quét Barcode Nhận Hàng Từ Shop</h5>
-                    <p class="small text-muted">Tài xế quét mã vạch trên phiếu nhiệt 80mm tại kho Người Bán để tự động chuyển trạng thái sang Đang Giao Hàng.</p>
-                    <div class="p-3 rounded-3 bg-light text-dark border text-center small">
-                        [Khung Camera Quét Mã Vận Đơn Shipper - Đang hoàn thiện tích hợp phần cứng]
+                    <div class="small mb-1">🚐 Phương tiện: <strong id="shProfileVehicle">--</strong></div>
+                    <div class="small mb-1">⚖️ Tải trọng tối đa: <strong id="shProfileMaxWeight">-- kg</strong> • 🔧 Lắp đặt: <strong id="shProfileInstall">--</strong></div>
+                    <div class="small mb-0">⭐ Uy tín: <strong id="shProfileRating">--</strong> • 🛡️ Quỹ bảo chứng: <strong class="text-info" id="shProfileDeposit">--</strong></div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="row g-2 h-100">
+                    <div class="col-6 col-md-3">
+                        <div class="nv-adaptive-card p-3 h-100 text-center border-start border-4 border-success">
+                            <div class="small text-muted">Đơn Đạt Chuẩn</div>
+                            <div class="fs-3 fw-bold text-nvidia" id="shStatQualified">0</div>
+                            <small class="text-muted">Được phép nhận</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="nv-adaptive-card p-3 h-100 text-center border-start border-4 border-primary">
+                            <div class="small text-muted">Đang Trên Tuyến</div>
+                            <div class="fs-3 fw-bold text-info" id="shStatInTransit">0</div>
+                            <small class="text-muted">In-Transit</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="nv-adaptive-card p-3 h-100 text-center border-start border-4 border-warning">
+                            <div class="small text-muted">Đã Giao (POD)</div>
+                            <div class="fs-3 fw-bold text-warning" id="shStatCompleted">0</div>
+                            <small class="text-muted">Hoàn tất Escrow</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="nv-adaptive-card p-3 h-100 text-center border-start border-4 border-danger">
+                            <div class="small text-muted">Đơn Bị Khóa Cấp</div>
+                            <div class="fs-3 fw-bold text-danger" id="shStatRestricted">0</div>
+                            <small class="text-muted">Chưa đủ hạng</small>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="badge bg-warning text-dark">MODULE 2 • ĐANG PHÁT TRIỂN</span>
-                        <span class="text-muted small">Tiến độ: 75%</span>
-                    </div>
-                    <h5 class="fw-bold">🗺️ Định Tuyến Radar Giao Hỏa Tốc 2H</h5>
-                    <p class="small text-muted">Cảnh báo sớm các đơn hàng có nguy cơ trễ SLA để tự động kích hoạt luồng đền bù Voucher HOATOC50K cho khách.</p>
-                    <div class="p-3 rounded-3 bg-light text-dark border text-center small">
-                        [Bản Đồ Điều Phối Tuyến Đường Shipper Hà Nội &amp; TP.HCM - Đang phát triển]
-                    </div>
+        </div>
+
+        <!-- MA TRẬN 4 NHÓM HÀNG HÓA & QUY CHUẨN PHÂN CẤP -->
+        <div class="nv-adaptive-card p-3 mb-4 shadow-sm">
+            <h6 class="fw-bold text-nvidia mb-2">📋 Ma Trận Phân Loại Mặt Hàng &amp; Tiêu Chuẩn Shipper Bắt Buộc / Gợi Ý</h6>
+            <div class="row g-2 small" id="shipperCargoRulesGrid"></div>
+        </div>
+
+        <!-- HÀNG ĐỢI ĐƠN ĐẠT CHUẨN -->
+        <div class="nv-adaptive-card p-3 mb-4 shadow-sm">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold text-nvidia m-0">✅ 1. Hàng Đợi Vận Đơn Đủ Chuẩn Tác Nghiệp</h5>
+                    <small class="text-muted">Bấm Nhận Đơn ➔ Đang Giao ➔ Hoàn Tất POD (Tự động giải ngân Escrow cho Shop)</small>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="badge bg-warning text-dark">MODULE 3 • ĐANG PHÁT TRIỂN</span>
-                        <span class="text-muted small">Tiến độ: 90%</span>
-                    </div>
-                    <h5 class="fw-bold">📸 Chụp Ảnh Xác Nhận Giao Thành Công (POD)</h5>
-                    <p class="small text-muted">Tài xế tải ảnh kiện hàng giao tận tay khách để kích hoạt giải ngân tiền tạm giữ Escrow cho Gian hàng.</p>
-                    <div class="p-3 rounded-3 bg-light text-dark border text-center small">
-                        [Cổng Đồng Bộ Biên Bản Bàn Giao Điện Tử - Đang phát triển]
-                    </div>
-                </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle small mb-0">
+                    <thead>
+                        <tr>
+                            <th>Mã Vận Đơn</th>
+                            <th>Phân Loại Hàng &amp; Kiện</th>
+                            <th>Khách Hàng &amp; Địa Chỉ</th>
+                            <th>Nguồn Shipper &amp; Giá Trị</th>
+                            <th>Trạng Thái</th>
+                            <th class="text-end">Thao Tác Tác Nghiệp</th>
+                        </tr>
+                    </thead>
+                    <tbody id="shQualifiedOrdersBody">
+                        <tr><td colspan="6" class="text-center py-4 text-muted">Đang tải vận đơn từ SQLite...</td></tr>
+                    </tbody>
+                </table>
             </div>
+        </div>
+
+        <!-- DANH SÁCH ĐƠN BỊ KHÓA DO CHƯA ĐỦ CẤP -->
+        <div class="nv-adaptive-card p-3 shadow-sm border border-danger border-opacity-50">
+            <h6 class="fw-bold text-danger mb-2">🔒 2. Đơn Hàng Đặc Thù Khóa Theo Phân Cấp (Không Đủ Chuẩn Xe / Ký Quỹ)</h6>
+            <div id="shRestrictedOrdersBox" class="small text-muted">Không có đơn bị khóa cho hạng của bạn.</div>
         </div>
     </main>
+
     <div id="footer-placeholder"></div>
     <script src="/core/main.js"></script>
+    <script>
+        function fmtShipVnd(v) {
+            return Number(v || 0).toLocaleString('vi-VN') + ' ₫';
+        }
+
+        async function loadShipperOperationsDashboard() {
+            var notice = document.getElementById('shipperAuthNoticeBox');
+            try {
+                var res = await fetch('/api/shipper/dashboard?_t=' + Date.now(), {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                var data = await res.json();
+                if (!res.ok || !data.ok) {
+                    if (notice) {
+                        notice.classList.remove('d-none');
+                        notice.innerHTML = '🔒 <strong>' + (data.error || 'Vui lòng đăng nhập tài khoản Shipper / Chủ Shop / Admin!') + '</strong> ' +
+                            '<a href="/services/auth/auth.html?redirect=/services/order_tracking/shipper.html" class="btn btn-sm btn-nvidia fw-bold ms-2">Đăng nhập ngay</a>';
+                    }
+                    return;
+                }
+                if (notice) notice.classList.add('d-none');
+
+                var prof = data.shipper_profile || {};
+                var setTxt = function(id, val) { var el = document.getElementById(id); if (el) el.textContent = val; };
+                setTxt('shProfileName', prof.full_name || 'Shipper Nexora');
+                setTxt('shProfileTierBadge', (prof.tier_code || 'T1_STANDARD') + ' • Cấp ' + (prof.tier_level || 1));
+                setTxt('shProfileVehicle', prof.vehicle_type || '--');
+                setTxt('shProfileMaxWeight', (prof.max_weight_kg || 15) + ' kg');
+                setTxt('shProfileInstall', prof.supports_installation ? 'Có kỹ thuật lắp đặt' : 'Giao nhận tiêu chuẩn');
+                setTxt('shProfileRating', Number(prof.rating || 4.8).toFixed(2) + '★ (Hư hại ' + Number(prof.damage_rate_pct || 0.1).toFixed(2) + '%)');
+                setTxt('shProfileDeposit', fmtShipVnd(prof.deposit_escrow || 0));
+
+                var st = data.stats || {};
+                setTxt('shStatQualified', st.qualified_count || 0);
+                setTxt('shStatInTransit', st.in_transit_count || 0);
+                setTxt('shStatCompleted', st.completed_count || 0);
+                setTxt('shStatRestricted', st.restricted_count || 0);
+
+                var rulesGrid = document.getElementById('shipperCargoRulesGrid');
+                if (rulesGrid && data.cargo_classes) {
+                    rulesGrid.innerHTML = Object.values(data.cargo_classes).map(function(c) {
+                        var isMand = c.enforcement_mode === 'mandatory';
+                        return '<div class="col-md-6 col-xl-3">' +
+                            '<div class="p-2 rounded-3 border h-100">' +
+                                '<div class="d-flex justify-content-between align-items-center gap-1 mb-1">' +
+                                    '<span class="badge bg-' + c.badge_color + (c.badge_color === 'warning' || c.badge_color === 'info' ? ' text-dark' : '') + '">' + c.short_label + '</span>' +
+                                    '<span class="badge ' + (isMand ? 'bg-danger' : 'bg-success') + '" style="font-size:9.5px;">' + (isMand ? 'BẮT BUỘC' : 'GỢI Ý') + '</span>' +
+                                '</div>' +
+                                '<div class="fw-bold mb-1" style="font-size:12px;">' + c.label + '</div>' +
+                                '<div class="text-muted" style="font-size:11px;">' + c.rule_reason + '</div>' +
+                            '</div>' +
+                        '</div>';
+                    }).join('');
+                }
+
+                var qBody = document.getElementById('shQualifiedOrdersBody');
+                var qList = data.qualified_orders || [];
+                if (qBody) {
+                    if (!qList.length) {
+                        qBody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Hiện chưa có đơn hàng nào trong hàng đợi.</td></tr>';
+                    } else {
+                        qBody.innerHTML = qList.map(function(o) {
+                            var stLow = String(o.status || 'pending').toLowerCase();
+                            var stBadge = stLow === 'completed' ? 'bg-success' : (stLow === 'shipping' ? 'bg-primary' : 'bg-warning text-dark');
+                            var actionBtns = '';
+                            if (stLow === 'completed') {
+                                actionBtns = '<span class="badge bg-success">✅ Đã Giao &amp; Giải Ngân</span>';
+                            } else if (stLow === 'shipping') {
+                                actionBtns = '<button class="btn btn-success btn-sm fw-bold py-0" onclick="triggerShipperOrderAction(' + o.id + ', \'complete_pod\')">✅ Xác Nhận Giao Xong (POD)</button>';
+                            } else {
+                                actionBtns =
+                                    '<div class="d-flex justify-content-end gap-1 flex-wrap">' +
+                                        '<button class="btn btn-outline-info btn-sm py-0 fw-bold" onclick="triggerShipperOrderAction(' + o.id + ', \'accept\')">📥 Nhận Đơn</button>' +
+                                        '<button class="btn btn-nvidia btn-sm py-0 fw-bold" onclick="triggerShipperOrderAction(' + o.id + ', \'pickup\')">🚛 Xuất Phát Giao</button>' +
+                                    '</div>';
+                            }
+                            return '<tr>' +
+                                '<td class="font-monospace fw-bold">#NVD-' + o.id + '<div class="small text-info">' + (o.tracking_code || '') + '</div></td>' +
+                                '<td><span class="badge bg-' + (o.cargo_badge_color || 'secondary') + (o.cargo_badge_color === 'warning' || o.cargo_badge_color === 'info' ? ' text-dark' : '') + ' mb-1">' + (o.cargo_label || o.cargo_class) + '</span>' +
+                                    '<div class="small text-truncate" style="max-width:240px;">' + (o.items_summary || 'Đơn hàng Nexora') + '</div></td>' +
+                                '<td><strong>' + (o.customer_name || 'Khách hàng') + '</strong><div class="small text-muted">' + (o.phone || '') + ' • ' + (o.shipping_address || '') + '</div></td>' +
+                                '<td><span class="badge ' + (o.shipper_mode === 'shop_fleet' ? 'bg-success' : 'bg-dark border border-info') + '">' + (o.shipper_tier || 'T1') + '</span>' +
+                                    '<div class="fw-bold text-nvidia mt-1">' + fmtShipVnd(o.total_amount || 0) + '</div></td>' +
+                                '<td><span class="badge ' + stBadge + '">' + stLow.toUpperCase() + '</span></td>' +
+                                '<td class="text-end">' + actionBtns + '</td>' +
+                            '</tr>';
+                        }).join('');
+                    }
+                }
+
+                var rBox = document.getElementById('shRestrictedOrdersBox');
+                var rList = data.restricted_orders || [];
+                if (rBox) {
+                    if (!rList.length) {
+                        rBox.innerHTML = '<div class="text-success fw-semibold">✅ Cấp hạng hiện tại của bạn đủ chuẩn xử lý toàn bộ các nhóm đơn hàng đang hiển thị!</div>';
+                    } else {
+                        rBox.innerHTML = rList.map(function(o) {
+                            return '<div class="p-2 rounded border mb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">' +
+                                '<div><strong>#NVD-' + o.id + '</strong> • <span class="badge bg-danger">' + (o.cargo_label || o.cargo_class) + '</span> — ' + (o.items_summary || '') + '</div>' +
+                                '<span class="badge bg-dark text-warning border border-warning">🔒 ' + (o.lock_reason || 'Cần hạng cao hơn') + '</span>' +
+                            '</div>';
+                        }).join('');
+                    }
+                }
+            } catch (e) {
+                if (notice) {
+                    notice.classList.remove('d-none');
+                    notice.textContent = '⚠️ Lỗi kết nối máy chủ khi tải Trạm Shipper!';
+                }
+            }
+        }
+        window.loadShipperOperationsDashboard = loadShipperOperationsDashboard;
+
+        async function triggerShipperOrderAction(orderId, action) {
+            try {
+                var res = await fetch('/api/shipper/orders/' + orderId + '/action', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: action,
+                        pod_note: 'Đã kiểm tra ngoại quan, đối chiếu Serial & bàn giao lắp đặt hoàn tất'
+                    })
+                });
+                var data = await res.json();
+                if (typeof notifyToast === 'function') {
+                    notifyToast(data.message || data.error || 'Đã cập nhật vận đơn!', res.ok ? 'success' : 'warning');
+                }
+                if (res.ok && data.ok) {
+                    await loadShipperOperationsDashboard();
+                }
+            } catch (e) {}
+        }
+        window.triggerShipperOrderAction = triggerShipperOrderAction;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(loadShipperOperationsDashboard, 180);
+        });
+    </script>
 </body>
 </html>

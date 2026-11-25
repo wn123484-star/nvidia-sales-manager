@@ -13627,6 +13627,16 @@ register_v19_finnal_upgrades(
     },
 )
 
+from core.v195_shipper_bot_otp import register_v195_upgrades
+
+register_v195_upgrades(
+    app,
+    {
+        "get_conn": _get_direct_sqlite_conn,
+        "send_otp_email": _send_otp_email_via_resend_engine,
+    },
+)
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))

@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         loadDashboardData(user.id, user.role);
         loadSellerInboxSessions(user.id, user.role);
+        loadSellerShopFleetConfig();
     }
 
     document.getElementById('createProductForm')?.addEventListener('submit', (e) => handleCreateProduct(e, user.id));
@@ -746,6 +747,8 @@ function openQuickEditModal(id) {
     document.getElementById('qeUnit').value = p.unit || 'Chiếc';
     document.getElementById('qeWarranty').value = p.warranty || '36 tháng Chính hãng';
     document.getElementById('qeCategory').value = p.category || 'gpu';
+    if (document.getElementById('qeCargoClass')) document.getElementById('qeCargoClass').value = p.cargo_class || 'standard';
+    if (document.getElementById('qeWeightKg')) document.getElementById('qeWeightKg').value = p.weight_kg || 1.5;
     document.getElementById('qeBadge').value = p.discount_badge || '';
     document.getElementById('qeFlash').checked = Number(p.is_flash_sale) === 1;
     document.getElementById('qeDesc').value = p.description || '';
@@ -782,6 +785,9 @@ async function submitQuickEdit(e) {
         unit: document.getElementById('qeUnit').value.trim() || 'Chiếc',
         warranty: document.getElementById('qeWarranty').value.trim() || '36 tháng',
         category: document.getElementById('qeCategory').value,
+        cargo_class: document.getElementById('qeCargoClass')?.value || 'standard',
+        weight_kg: Number(document.getElementById('qeWeightKg')?.value || 1.5),
+        requires_installation: (document.getElementById('qeCargoClass')?.value === 'oversized_heavy') ? 1 : 0,
         discount_badge: document.getElementById('qeBadge').value.trim(),
         is_flash_sale: document.getElementById('qeFlash').checked ? 1 : 0,
         description: document.getElementById('qeDesc').value.trim(),
@@ -862,6 +868,9 @@ async function handleCreateProduct(e, sellerId) {
             stock: Number(document.getElementById('prodStock').value),
             unit: document.getElementById('prodUnit')?.value.trim() || 'Chiếc',
             warranty: document.getElementById('prodWarranty')?.value.trim() || '36 tháng Chính hãng',
+            cargo_class: document.getElementById('prodCargoClass')?.value || 'standard',
+            weight_kg: Number(document.getElementById('prodWeightKg')?.value || 1.5),
+            requires_installation: document.getElementById('prodRequiresInstall')?.checked ? 1 : 0,
             is_flash_sale: document.getElementById('prodFlashSale').checked ? 1 : 0,
             description: document.getElementById('prodDesc').value.trim(),
             image_url: imageUrl
@@ -883,3 +892,52 @@ async function handleCreateProduct(e, sellerId) {
         if (btn) btn.disabled = false;
     }
 }
+
+
+/* V19.5: CẤU HÌNH ĐỘI SHIPPER & XE TẢI LẮP ĐẶT RIÊNG CỦA SHOP */
+async function loadSellerShopFleetConfig() {
+    try {
+        const res = await fetch('/api/seller/shop-fleet/config', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !data.ok) return;
+        const chk = document.getElementById('sellerShopFleetEnabled');
+        const veh = document.getElementById('sellerShopFleetVehicle');
+        const maxW = document.getElementById('sellerShopFleetMaxWeight');
+        const note = document.getElementById('sellerShopFleetNote');
+        if (chk) chk.checked = Boolean(data.shop_self_ship_enabled);
+        if (veh && data.fleet_profile && data.fleet_profile.vehicle_type) veh.value = data.fleet_profile.vehicle_type;
+        if (maxW && data.fleet_profile && data.fleet_profile.max_weight_kg) maxW.value = data.fleet_profile.max_weight_kg;
+        if (note && data.shop_fleet_note) note.value = data.shop_fleet_note;
+    } catch (e) {}
+}
+window.loadSellerShopFleetConfig = loadSellerShopFleetConfig;
+
+async function saveSellerShopFleetConfig() {
+    const stEl = document.getElementById('sellerShopFleetStatusMsg');
+    const payload = {
+        shop_self_ship_enabled: Boolean(document.getElementById('sellerShopFleetEnabled')?.checked),
+        vehicle_type: (document.getElementById('sellerShopFleetVehicle')?.value || '').trim(),
+        max_weight_kg: Number(document.getElementById('sellerShopFleetMaxWeight')?.value || 600),
+        shop_fleet_note: (document.getElementById('sellerShopFleetNote')?.value || '').trim(),
+        supports_installation: true
+    };
+    try {
+        const res = await fetch('/api/seller/shop-fleet/config', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (stEl) {
+            stEl.classList.remove('d-none');
+            stEl.className = 'small fw-bold mt-2 ' + (res.ok && data.ok ? 'text-success' : 'text-danger');
+            stEl.textContent = data.message || data.error || 'Đã lưu cấu hình!';
+        }
+        if (typeof notifyToast === 'function') {
+            notifyToast(data.message || data.error || 'Đã cập nhật Đội xe Shop!', res.ok ? 'success' : 'warning');
+        }
+    } catch (e) {}
+}
+window.saveSellerShopFleetConfig = saveSellerShopFleetConfig;
