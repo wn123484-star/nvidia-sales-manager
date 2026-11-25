@@ -20,7 +20,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const badge = document.getElementById('sellerStoreBadge');
     if (badge) {
-        badge.textContent = `🏪 ${user.company_name || user.store_name || user.full_name} (${user.role.toUpperCase()})`;
+        const myShopCode = user.shop_code || ('NXS-' + String(user.id || 1).padStart(4, '0'));
+        badge.textContent = `🏪 ${user.company_name || user.store_name || user.full_name} • Mã: ${myShopCode} (${user.role.toUpperCase()})`;
         if (user.role === 'admin') {
             document.getElementById('sellerJsonSeedBtn')?.classList.remove('d-none');
         }

@@ -209,9 +209,14 @@
                             </div>
                             <div id="warrantyOwnerPrivacyNotice" class="small text-muted d-none mb-3"></div>
                         </div>
-                        <button type="button" id="btnVerifyWarrantyChain" class="btn btn-warning text-dark fw-bold w-100 py-2" onclick="runAnimatedSha256ChainVerify()">
-                            🔍 Kiểm Tra Tính Hợp Lệ Phiếu Bảo Hành
-                        </button>
+                        <div class="d-flex flex-column gap-2">
+                            <button type="button" id="btnVerifyWarrantyChain" class="btn btn-warning text-dark fw-bold w-100 py-2" onclick="runAnimatedSha256ChainVerify()">
+                                🔍 Kiểm Tra Tính Hợp Lệ Phiếu Bảo Hành
+                            </button>
+                            <a id="btnWarrantyToTradeIn" href="/services/admin_dispute/trade-in-manager.html" class="btn btn-success fw-bold w-100 py-2">
+                                ♻️ Định Giá Thu Cũ Lên Đời (+12% Tài Sản Số)
+                            </a>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -347,6 +352,10 @@
                 document.getElementById('ppPurchaseDate').textContent = p.purchase_date || 'Đang cập nhật';
                 document.getElementById('ppOwnerName').textContent = p.owner_name || 'Khách hàng chính hãng (Đã ẩn để bảo mật)';
                 document.getElementById('ppMerkleRootHash').textContent = (p.merkle_root_hash ? ('NX-CERT-' + String(p.merkle_root_hash).slice(0, 32).toUpperCase()) : 'NX-CERT-VERIFIED');
+                var tiBtn = document.getElementById('btnWarrantyToTradeIn');
+                if (tiBtn) {
+                    tiBtn.href = '/services/admin_dispute/trade-in-manager.html?serial=' + encodeURIComponent(p.serial_no || serialNo) + '&device=' + encodeURIComponent(p.product_name || '');
+                }
 
                 var privacyNotice = document.getElementById('warrantyOwnerPrivacyNotice');
                 if (privacyNotice) {

@@ -2913,6 +2913,7 @@ function renderGlobalHeaderAndFooter() {
                                 <div class="nv-topbar-dropdown-menu nvx-dropdown-menu">
                                     <a href="/services/market_tracker/price-tracker.html" class="nv-topbar-dropdown-item">📈 Theo Dõi Giá Thị Trường VN</a>
                                     <a href="/services/auction/auction.html" class="nv-topbar-dropdown-item">🔨 Sàn Đấu Giá Ký Quỹ Robin Hood</a>
+                                    <a href="/services/admin_dispute/trade-in-manager.html" class="nv-topbar-dropdown-item text-success fw-bold">♻️ Thu Cũ Đổi Mới AI (+12% S/N)</a>
                                 </div>
                             </div>
 
@@ -2923,6 +2924,7 @@ function renderGlobalHeaderAndFooter() {
                                 <div class="nv-topbar-dropdown-menu nvx-dropdown-menu">
                                     <a href="/services/mobile/mobile-app.html" class="nv-topbar-dropdown-item text-info fw-bold">📱 Siêu App Nexora Mobile</a>
                                     <a href="/services/pc_builder/pc-builder.html" class="nv-topbar-dropdown-item">🛠️ Trạm Build PC AI</a>
+                                    <a href="/services/admin_dispute/trade-in-manager.html" class="nv-topbar-dropdown-item text-success fw-bold">♻️ Thu Cũ Đổi Mới &amp; Định Giá AI</a>
                                     <a href="/services/warranty/warranty-check.html" class="nv-topbar-dropdown-item text-warning fw-bold">🛡️ Tra Cứu Bảo Hành Điện Tử</a>
                                     <a href="/services/compare/compare.html" class="nv-topbar-dropdown-item">⚖️ So Sánh &amp; Wishlist</a>
                                     <a href="/services/order_tracking/tracking.html" class="nv-topbar-dropdown-item">🚚 Tra Cứu Vận Đơn NX Express</a>

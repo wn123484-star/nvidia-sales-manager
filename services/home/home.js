@@ -50,8 +50,9 @@ function buildProductCardHtml(p) {
                     </div>
 
                     <div class="p-2 pb-0">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
+                        <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
                             <small class="text-muted text-truncate" style="font-size:10px;">🏪 ${p.store_name || 'Nexora Mall'} ☑️</small>
+                            <span class="badge bg-dark border border-secondary font-monospace flex-shrink-0" style="font-size:8.5px;" title="Mã Gian Hàng">${p.shop_code || ('NXS-' + String(p.seller_id || 1).padStart(4, '0'))}</span>
                         </div>
                         <a href="${detailUrl}" class="fw-bold text-decoration-none nv-card-6col-title mb-1" title="${(p.name || '').replace(/"/g, '&quot;')}">${p.name}</a>
                         <div class="text-muted mb-1" style="font-size:10.5px;">
@@ -197,6 +198,7 @@ function renderFeaturedStoresStrip() {
         const isMall = tierKey === 'mall';
         const badgeCls = isMall ? 'bg-danger' : 'bg-warning text-dark';
         const vTag = s.voucher_tag || meta.voucher;
+        const sCode = s.shop_code || ('NXS-' + String(s.id || (idx + 1)).padStart(4, '0'));
 
         return `
             <div class="col-6 col-sm-4 col-md-4 col-lg-2">
@@ -209,8 +211,9 @@ function renderFeaturedStoresStrip() {
                             </div>
                             <div class="text-truncate">
                                 <div class="fw-bold text-truncate" style="font-size:11.5px;" title="${displayName}">${displayName}</div>
-                                <span class="badge ${badgeCls}" style="font-size:9px;">${meta.badge}</span>
-                                <span class="badge bg-success" style="font-size:9px;">${vTag}</span>
+                                <span class="badge bg-dark border border-info font-monospace" style="font-size:8.5px;">${sCode}</span>
+                                <span class="badge ${badgeCls}" style="font-size:8.5px;">${meta.badge}</span>
+                                <span class="badge bg-success" style="font-size:8.5px;">${vTag}</span>
                             </div>
                         </div>
                         <div class="d-flex justify-content-between align-items-center border-top pt-1" style="font-size:10px;">

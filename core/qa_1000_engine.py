@@ -1201,6 +1201,19 @@ def register_qa_1000_routes(app, get_conn, base_dir: str):
 
     @app.route("/api/settings/qa-bot-audit/export", methods=["GET"])
     def export_qa_1000_detailed_report():
+        from flask import session as _fl_sess
+        uid = _fl_sess.get("user_id")
+        if not uid:
+            return jsonify({"ok": False, "require_login": True, "error": "Cần đăng nhập Quản trị viên (Admin) để xuất báo cáo QA!"}), 401
+        try:
+            _c = get_conn()
+            _u = _c.execute("SELECT role FROM users WHERE id = ? LIMIT 1", (int(uid),)).fetchone()
+            _c.close()
+            if not _u or str(_u["role"] or "").strip().lower() != "admin":
+                return jsonify({"ok": False, "forbidden": True, "error": "Chỉ Quản trị viên (Admin) mới có quyền xuất báo cáo QA!"}), 403
+        except Exception:
+            return jsonify({"ok": False, "forbidden": True, "error": "Không thể xác thực quyền Admin!"}), 403
+
         fmt = str(request.args.get("format") or "csv").strip().lower()
         cache_path = os.path.join(base_dir, "qa_1000_latest_report.json")
         if os.path.isfile(cache_path):

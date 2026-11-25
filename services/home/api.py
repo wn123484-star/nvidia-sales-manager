@@ -461,12 +461,20 @@ def get_home_products():
         "store_name TEXT DEFAULT ''",
         "company_name TEXT DEFAULT ''",
         "shop_tier TEXT DEFAULT 'mall'",
-        "verified_tick INTEGER DEFAULT 1"
+        "verified_tick INTEGER DEFAULT 1",
+        "shop_code TEXT DEFAULT ''"
     ]:
         try:
             cursor.execute(f"ALTER TABLE users ADD COLUMN {u_col}")
         except Exception:
             pass
+    try:
+        cursor.execute(
+            "UPDATE users SET shop_code = 'NXS-' || printf('%04d', id) "
+            "WHERE role IN ('seller', 'admin') AND (shop_code IS NULL OR TRIM(shop_code) = '')"
+        )
+    except Exception:
+        pass
     conn.commit()
 
     q_raw = (request.args.get("q") or "").strip()
@@ -482,6 +490,7 @@ def get_home_products():
         """
         SELECT p.*,
                COALESCE(NULLIF(u.store_name, ''), NULLIF(u.company_name, ''), NULLIF(u.full_name, ''), 'ASUS ROG Official Mall') as store_name,
+               COALESCE(NULLIF(u.shop_code, ''), 'NXS-' || printf('%04d', COALESCE(p.seller_id, 1))) as shop_code,
                COALESCE(u.shop_tier, 'mall') as shop_tier,
                COALESCE(u.verified_tick, 1) as verified_tick
         FROM products p
@@ -506,6 +515,7 @@ def get_home_products():
         """
         SELECT u.id, u.full_name, u.company_name,
                COALESCE(NULLIF(u.store_name, ''), NULLIF(u.company_name, ''), NULLIF(u.full_name, ''), 'Nexora Partner #' || u.id) as store_name,
+               COALESCE(NULLIF(u.shop_code, ''), 'NXS-' || printf('%04d', u.id)) as shop_code,
                COALESCE(u.shop_tier, 'mall') as shop_tier,
                COALESCE(u.verified_tick, 1) as verified_tick,
                COUNT(p.id) as product_count
@@ -547,9 +557,10 @@ def get_home_products():
             cat_str = str(p.get("category") or "")
             brand_str = str(p.get("brand") or "")
             store_str = str(p.get("store_name") or "")
+            shop_code_str = str(p.get("shop_code") or "")
             desc_str = str(p.get("description") or "")
 
-            full_folded = " ".join([name_str, desc_str, cat_str, brand_str, store_str]).casefold()
+            full_folded = " ".join([name_str, desc_str, cat_str, brand_str, store_str, shop_code_str]).casefold()
             full_unaccent = strip_vn_accents(full_folded)
             name_folded = name_str.casefold()
             name_unaccent = strip_vn_accents(name_str)

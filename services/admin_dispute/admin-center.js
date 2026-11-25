@@ -2724,6 +2724,7 @@ function renderAdminEcosystemBotPanel(data) {
     if (bhBar && data.behavior_breakdown) {
         var bb = data.behavior_breakdown;
         var pillMap = [
+            ['behavior_chain', '🔗 Chuỗi HV'],
             ['catalog_supply', '🆕 SP Mới'],
             ['price_equilibrium', '⚖️ Cung–Cầu'],
             ['gamification', '🌱 Nông Trại/Xu'],
@@ -2760,6 +2761,29 @@ function renderAdminEcosystemBotPanel(data) {
     setTxt('ecoBotStatWarranties', st.warranties_minted || 0);
     setTxt('ecoBotStatReviews', st.total_reviews || 0);
     setTxt('ecoBotStatTicks', cfg.total_ticks || 0);
+    setTxt(
+        'ecoBotJourneysSummaryBadge',
+        'Đang chạy: ' + (st.active_journeys || 0) + ' • Hoàn tất: ' + (st.completed_journeys || 0) + ' • Hồ sơ Thu cũ: ' + (st.trade_in_count || 0)
+    );
+
+    var jBody = document.getElementById('adminEcoBotJourneysBody');
+    if (jBody) {
+        var jList = Array.isArray(data.recent_journeys) ? data.recent_journeys : [];
+        if (!jList.length) {
+            jBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-2">Chưa có chuỗi hành vi nào. Bấm Chạy Real-Time hoặc Bơm 1 Đợt để khởi chạy chuỗi đa bước.</td></tr>';
+        } else {
+            jBody.innerHTML = jList.map(function(j) {
+                var done = j.status === 'completed';
+                var stepTxt = 'Bước ' + (j.current_step || 0) + '/' + (j.total_steps || 4);
+                return '<tr>' +
+                    '<td class="fw-bold">' + (j.buyer_name || 'Khách hàng') + '<div class="text-muted" style="font-size:10.5px;">' + (j.persona_label || '') + '</div></td>' +
+                    '<td class="fw-semibold">' + (j.chain_label || j.chain_code) + '</td>' +
+                    '<td><span class="badge ' + (done ? 'bg-success' : 'bg-info text-dark') + '">' + stepTxt + (done ? ' ✔' : '') + '</span></td>' +
+                    '<td class="small">' + (j.last_detail || '') + '</td>' +
+                '</tr>';
+            }).join('');
+        }
+    }
 
     var sdBody = document.getElementById('adminSupplyDemandMatrixBody');
     if (sdBody && sdList.length) {
@@ -2877,8 +2901,8 @@ async function saveAdminEcosystemBotConfig(overrideEnabled) {
         traffic_mode: (document.getElementById('ecoBotTrafficMode') || {}).value || 'auto_24_7',
         speed_multiplier: Number((document.getElementById('ecoBotSpeedMultiplier') || {}).value || 1),
         interval_sec: Number((document.getElementById('ecoBotIntervalSec') || {}).value || 15),
-        max_bot_sellers: Number((document.getElementById('ecoBotMaxSellers') || {}).value || 12),
-        max_bot_buyers: Number((document.getElementById('ecoBotMaxBuyers') || {}).value || 25),
+        max_bot_sellers: Math.min(150, Math.max(1, Number((document.getElementById('ecoBotMaxSellers') || {}).value || 20))),
+        max_bot_buyers: Math.min(500, Math.max(1, Number((document.getElementById('ecoBotMaxBuyers') || {}).value || 50))),
         auto_register_seller: Boolean((document.getElementById('ecoBotSubSeller') || {}).checked),
         auto_register_buyer: Boolean((document.getElementById('ecoBotSubBuyer') || {}).checked),
         auto_place_orders: Boolean((document.getElementById('ecoBotSubOrders') || {}).checked),

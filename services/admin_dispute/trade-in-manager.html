@@ -3,17 +3,41 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quản Trị Thu Cũ Đổi Mới &amp; Định Giá AI | NEXORA MALL</title>
+    <title>Thu Cũ Đổi Mới AI &amp; Trợ Giá Lên Đời +12% | NEXORA MALL</title>
     <link rel="stylesheet" href="/assets/vendor/bootstrap.min.css">
     <link rel="stylesheet" href="/core/global.css">
     <style>
         .nx-thumb-img {
-            width: 84px;
-            height: 68px;
+            width: 80px;
+            height: 64px;
             object-fit: cover;
             border-radius: 10px;
             border: 1px solid #10b981;
             background: #0f172a;
+        }
+        .nx-tradein-hero {
+            background: linear-gradient(135deg, #064e3b 0%, #0f172a 58%, #1e3a8a 100%);
+            border: 1.5px solid #10b981;
+            color: #f8fafc;
+            border-radius: 18px;
+        }
+        .nx-dropzone-box {
+            border: 2px dashed rgba(16, 185, 129, 0.65);
+            border-radius: 14px;
+            padding: 18px;
+            text-align: center;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+        .nx-dropzone-box.dragover {
+            background: rgba(16, 185, 129, 0.14);
+            border-color: #10b981;
+        }
+        .nx-step-pill {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 10px 12px;
         }
     </style>
 </head>
@@ -21,76 +45,190 @@
     <div id="header-placeholder"></div>
 
     <main id="nvxMainPageContent" class="nvidia-header-shell py-4" style="position: relative; z-index: 1 !important;">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom">
-            <div>
-                <span class="badge bg-warning text-dark fw-bold mb-1">🔄 THU CŨ ĐỔI MỚI THÔNG MINH</span>
-                <h4 class="fw-bold m-0">Trung Tâm Quản Trị Thẩm Định &amp; Thu Cũ Đổi Mới</h4>
-                <small class="text-muted">Định giá thiết bị cũ nhanh chóng bằng AI và duyệt mức trợ giá minh bạch cho khách hàng</small>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <a href="/services/admin_dispute/admin-center.html" class="btn btn-outline-info btn-sm fw-bold">🛡️ Trung Tâm Quản Trị</a>
-                <a href="/services/warranty/warranty-check.html" class="btn btn-outline-success btn-sm fw-bold">📋 Tra Cứu Bảo Hành</a>
-                <a href="/services/mobile/mobile-app.html" class="btn btn-nvidia btn-sm fw-bold">📱 Ứng Dụng Mobile</a>
-            </div>
-        </div>
-
-        <div id="tradeInRbacGuardAlert" class="d-none mb-4"></div>
-
-        <div class="row g-4 mb-4" id="tradeInWorkspaceRow">
-            <div class="col-lg-4">
-                <div class="nv-adaptive-card p-4 rounded-4 border shadow-sm h-100">
-                    <h6 class="fw-bold text-nvidia mb-2">📸 Thẩm Định Ảnh Thiết Bị Bằng AI</h6>
-                    <p class="small text-muted mb-3">Tải ảnh thiết bị thực tế để hệ thống AI nhận diện ngoại hình và gợi ý mức giá thu mua tham khảo.</p>
-                    <div class="mb-2">
-                        <label class="form-label small fw-bold">Tên hoặc dòng thiết bị gợi ý</label>
-                        <input type="text" id="adminTestDeviceHint" class="form-control form-control-sm" placeholder="VD: Card đồ họa RTX 4070 Super / Bàn phím cơ...">
+        <!-- HERO BANNER -->
+        <section class="nx-tradein-hero p-4 mb-4 shadow-sm">
+            <div class="row g-3 align-items-center">
+                <div class="col-lg-7">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="badge bg-warning text-dark fw-bold">♻️ THU CŨ ĐỔI MỚI THÔNG MINH AI</span>
+                        <span class="badge bg-success fw-bold">🛡️ Cộng Thưởng +12% Nếu Có Hộ Chiếu S/N</span>
+                        <span class="badge bg-info text-dark fw-bold">🔒 Bảo Lãnh Escrow 100%</span>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Chọn ảnh thiết bị cần định giá</label>
-                        <input type="file" id="adminTestImageFile" accept="image/*" class="form-control form-control-sm">
+                    <h3 class="fw-bold mb-2 text-white">Định Giá Thiết Bị Cũ Trong 5 Giây — Lên Đời Linh Kiện Chính Hãng</h3>
+                    <p class="small text-light opacity-90 mb-3">
+                        Liên thông trực tiếp với Phiếu Bảo Hành Điện Tử của bạn. Chọn thiết bị có mã Serial chính hãng để tự động nhận thêm <strong>+12% trợ giá tài sản số</strong>, khóa tiền bảo lãnh Escrow ngay lập tức và đặt Shipper tới thu máy tận nơi.
+                    </p>
+                    <div class="row g-2 small">
+                        <div class="col-md-4">
+                            <div class="nx-step-pill h-100"><strong>1. Chọn S/N hoặc Ảnh</strong><div class="opacity-75">Kéo thả ảnh, chụp camera hoặc chọn S/N trong tủ thiết bị</div></div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="nx-step-pill h-100"><strong>2. AI Định Giá Tức Thì</strong><div class="opacity-75">Phân tích ngoại hình, giá thị trường &amp; cộng thưởng +12%</div></div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="nx-step-pill h-100"><strong>3. Khóa Escrow &amp; Lên Đời</strong><div class="opacity-75">Chốt giá nhận mã vận đơn thu hồi &amp; bù chênh lệch mua mới</div></div>
+                        </div>
                     </div>
-                    <button type="button" id="btnRunAiValuationNow" class="btn btn-nvidia w-100 fw-bold" onclick="runAdminTestAiValuation()">
-                        ✨ Phân Tích &amp; Định Giá Ngay
-                    </button>
-                    <div id="adminTestValuationResult" class="mt-3 small"></div>
+                </div>
+                <div class="col-lg-5 text-lg-end">
+                    <div class="d-flex flex-wrap justify-content-lg-end gap-2 mb-2">
+                        <button type="button" id="tabBtnTradeInCustomer" class="btn btn-warning text-dark btn-sm fw-bold px-3" onclick="switchTradeInViewTab('customer')">
+                            ♻️ Định Giá &amp; Thu Cũ Của Tôi
+                        </button>
+                        <button type="button" id="tabBtnTradeInAdmin" class="btn btn-outline-light btn-sm fw-bold px-3 d-none" onclick="switchTradeInViewTab('admin')">
+                            🛡️ Duyệt Hồ Sơ (Quản Trị)
+                        </button>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-lg-end gap-2">
+                        <a href="/services/warranty/warranty-check.html" class="btn btn-outline-warning btn-sm fw-bold">🛡️ Tra Cứu S/N Bảo Hành</a>
+                        <a href="/services/home/index.html" class="btn btn-outline-light btn-sm fw-bold">🏠 Xem Sản Phẩm Mới</a>
+                    </div>
+                    <div id="tradeInUpgradeTargetBanner" class="mt-3 p-2 rounded-3 text-start small d-none" style="background:rgba(16,185,129,0.2);border:1px solid #34d399;"></div>
                 </div>
             </div>
+        </section>
 
-            <div class="col-lg-8">
-                <div class="nv-adaptive-card p-4 rounded-4 border shadow-sm h-100">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                        <h6 class="fw-bold m-0">📋 Danh Sách Hồ Sơ Thu Cũ Đổi Mới (<span id="evalCountLabel">0</span>)</h6>
-                        <div class="d-flex gap-2">
-                            <select id="evalStatusFilter" class="form-select form-select-sm" onchange="loadTradeInEvaluations()">
-                                <option value="ALL">Tất cả trạng thái</option>
-                                <option value="EVALUATED">Đã định giá AI</option>
-                                <option value="ACCEPTED_ESCROW">Đã chốt trợ giá</option>
-                                <option value="APPROVED">Đã duyệt thu mua</option>
-                                <option value="REJECTED">Từ chối</option>
+        <!-- TAB 1: CUSTOMER TRADE-IN STUDIO -->
+        <div id="tradeInCustomerPane">
+            <div class="row g-4 mb-4">
+                <!-- LEFT: FORM & PHOTO / S/N INPUT -->
+                <div class="col-lg-5">
+                    <div class="nv-adaptive-card p-4 rounded-4 border shadow-sm h-100">
+                        <h5 class="fw-bold text-nvidia mb-1">📸 Gửi Thiết Bị Thẩm Định AI</h5>
+                        <p class="small text-muted mb-3">Chọn thiết bị có Hộ chiếu S/N của bạn (tự động +12%), chọn mẫu thử nhanh hoặc kéo thả ảnh thực tế.</p>
+
+                        <!-- User's own Verified Warranty S/N Chips -->
+                        <div class="mb-3">
+                            <div class="small fw-bold mb-1">🛡️ Thiết bị có Hộ chiếu Bảo hành S/N của bạn (+12% trợ giá):</div>
+                            <div id="tradeInMyGarageChips" class="d-flex flex-wrap gap-1">
+                                <span class="small text-muted">Đang kiểm tra tủ thiết bị của bạn...</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold mb-1">Mã Serial S/N (tùy chọn — tự cộng +12% nếu hợp lệ)</label>
+                            <input type="text" id="tradeInSerialInput" class="form-control form-control-sm font-monospace" placeholder="VD: NX-SN-2026-18718982">
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold mb-1">Tên hoặc dòng thiết bị cần thu cũ</label>
+                            <input type="text" id="adminTestDeviceHint" class="form-control form-control-sm" placeholder="VD: Card đồ họa RTX 3080 10GB / Core i7-13700K...">
+                            <div class="d-flex flex-wrap gap-1 mt-2">
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:11px;" onclick="pickTradeInSampleDevice('RTX 3080 10GB Gaming OC')">RTX 3080 10GB</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:11px;" onclick="pickTradeInSampleDevice('Intel Core i7-13700K Box')">Core i7-13700K</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:11px;" onclick="pickTradeInSampleDevice('Laptop Gaming RTX 4060 16GB')">Laptop RTX 4060</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:11px;" onclick="pickTradeInSampleDevice('Màn hình OLED 27 inch 240Hz')">Màn OLED 27"</button>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold mb-1">Tình trạng ngoại hình hiện tại</label>
+                            <select id="tradeInConditionSelect" class="form-select form-select-sm">
+                                <option value="like_new">🌟 Như mới (99%) — Nguyên tem, hoạt động hoàn hảo</option>
+                                <option value="good">👍 Đẹp (94%) — Dùng giữ gìn, không móp méo</option>
+                                <option value="fair">🔧 Khá (85%) — Trầy nhẹ vỏ ngoài, chạy ổn định</option>
                             </select>
-                            <button type="button" class="btn btn-outline-info btn-sm fw-bold" onclick="loadTradeInEvaluations()">🔄 Làm Mới</button>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold mb-1">Ảnh thực tế thiết bị (Kéo thả, Chọn file hoặc Chụp Camera)</label>
+                            <div id="tradeInDropZone" class="nx-dropzone-box mb-2" onclick="document.getElementById('adminTestImageFile').click()">
+                                <div class="fs-4 mb-1">📷</div>
+                                <div class="small fw-bold">Kéo thả ảnh vào đây hoặc bấm để chọn ảnh</div>
+                                <div class="text-muted" style="font-size:11px;">Hỗ trợ JPG, PNG, WebP (không bắt buộc nếu đã nhập tên/S/N)</div>
+                                <img id="tradeInPreviewThumb" src="" alt="Preview" class="d-none mt-2 rounded-3 border border-success" style="max-height:110px;max-width:100%;object-fit:contain;">
+                            </div>
+                            <input type="file" id="adminTestImageFile" accept="image/*" class="form-control form-control-sm" onchange="onTradeInFileSelected(this)">
+                        </div>
+
+                        <button type="button" id="btnRunAiValuationNow" class="btn btn-nvidia w-100 fw-bold py-2" onclick="runAdminTestAiValuation()">
+                            ✨ Phân Tích &amp; Báo Giá Thu Cũ Ngay
+                        </button>
+                    </div>
+                </div>
+
+                <!-- RIGHT: LIVE VALUATION RESULT + UPGRADE SUGGESTIONS + MY HISTORY -->
+                <div class="col-lg-7 d-flex flex-column gap-4">
+                    <div class="nv-adaptive-card p-4 rounded-4 border shadow-sm">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="fw-bold m-0 text-nvidia">💎 Kết Quả Định Giá AI &amp; Gợi Ý Lên Đời</h5>
+                            <span id="tradeInEscrowBagBadge" class="badge bg-success">🔒 Túi Escrow: 0 ₫</span>
+                        </div>
+                        <div id="adminTestValuationResult" class="small">
+                            <div class="p-4 rounded-4 border text-center text-muted">
+                                <div class="fs-2 mb-2">♻️</div>
+                                <div class="fw-semibold">Chọn thiết bị hoặc nhập tên dòng máy ở cột bên trái rồi bấm <strong>Phân Tích &amp; Báo Giá Thu Cũ Ngay</strong>.</div>
+                                <div class="mt-1">Hệ thống AI sẽ ước tính giá thu mua minh bạch, cộng thêm <strong>+12% trợ giá Tài Sản Số</strong> nếu có S/N bảo hành và gợi ý sản phẩm lên đời kèm số tiền bù chênh lệch.</div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="table-responsive">
-                        <table class="table table-hover table-bordered align-middle small mb-0">
-                            <thead>
-                                <tr>
-                                    <th>#Mã</th>
-                                    <th>Ảnh Thiết Bị</th>
-                                    <th>Khách Hàng</th>
-                                    <th>Hãng &amp; Dòng Máy</th>
-                                    <th>Tình Trạng Ngoại Hình</th>
-                                    <th>Giá Thu Mua &amp; Trợ Giá</th>
-                                    <th>Trạng Thái</th>
-                                    <th>Xử Lý</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tradeInEvaluationsTbody">
-                                <tr><td colspan="8" class="text-center text-muted py-4">Đang tải danh sách hồ sơ thu cũ đổi mới...</td></tr>
-                            </tbody>
-                        </table>
+                    <div class="nv-adaptive-card p-4 rounded-4 border shadow-sm">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h6 class="fw-bold m-0">📋 Hồ Sơ Thu Cũ Đổi Mới Của Tôi (<span id="myTradeInCountLabel">0</span>)</h6>
+                            <button type="button" class="btn btn-outline-info btn-sm fw-bold py-0" onclick="loadMyTradeInHistory()">🔄 Làm Mới</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover table-bordered align-middle small mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>#Mã</th>
+                                        <th>Thiết Bị</th>
+                                        <th>Đánh Giá</th>
+                                        <th>Tổng Nhận</th>
+                                        <th>Trạng Thái &amp; Mã Thu Hồi</th>
+                                        <th>Thao Tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="myTradeInHistoryTbody">
+                                    <tr><td colspan="6" class="text-center text-muted py-3">Đang tải hồ sơ thu cũ của bạn...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: ADMIN APPROVAL MANAGER (STRICT ADMIN-ONLY) -->
+        <div id="tradeInAdminPane" class="d-none">
+            <div id="tradeInRbacGuardAlert" class="d-none mb-3"></div>
+            <div class="nv-adaptive-card p-4 rounded-4 border shadow-sm">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <span class="badge bg-danger mb-1">🛡️ QUẢN TRỊ THU CŨ ĐỔI MỚI (ADMIN)</span>
+                        <h5 class="fw-bold m-0">Danh Sách Toàn Bộ Hồ Sơ Khách Hàng (<span id="evalCountLabel">0</span>)</h5>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <select id="evalStatusFilter" class="form-select form-select-sm" onchange="loadTradeInEvaluations()">
+                            <option value="ALL">Tất cả trạng thái</option>
+                            <option value="EVALUATED">Đã định giá AI</option>
+                            <option value="ACCEPTED_ESCROW">Đã chốt trợ giá Escrow</option>
+                            <option value="APPROVED">Đã duyệt thu mua</option>
+                            <option value="REJECTED">Từ chối</option>
+                        </select>
+                        <button type="button" class="btn btn-outline-info btn-sm fw-bold" onclick="loadTradeInEvaluations()">🔄 Làm Mới</button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover table-bordered align-middle small mb-0">
+                        <thead>
+                            <tr>
+                                <th>#Mã</th>
+                                <th>Ảnh Thiết Bị</th>
+                                <th>Khách Hàng</th>
+                                <th>Hãng &amp; Dòng Máy</th>
+                                <th>Tình Trạng Ngoại Hình</th>
+                                <th>Giá Thu Mua &amp; Trợ Giá</th>
+                                <th>Trạng Thái</th>
+                                <th>Xử Lý</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tradeInEvaluationsTbody">
+                            <tr><td colspan="8" class="text-center text-muted py-4">Đang tải danh sách hồ sơ quản trị...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -100,9 +238,306 @@
 
     <script src="/core/main.js"></script>
     <script>
+        var __tradeInSelectedImageB64 = '';
+        var __tradeInLastEval = null;
+        var __tradeInUpgradeTarget = null;
+
         function formatVnd(n) {
             return Number(n || 0).toLocaleString('vi-VN') + ' ₫';
         }
+        window.formatVnd = formatVnd;
+
+        function switchTradeInViewTab(tabName) {
+            var custPane = document.getElementById('tradeInCustomerPane');
+            var admPane = document.getElementById('tradeInAdminPane');
+            var bCust = document.getElementById('tabBtnTradeInCustomer');
+            var bAdm = document.getElementById('tabBtnTradeInAdmin');
+            var isAdmTab = (tabName === 'admin');
+            if (custPane) custPane.classList.toggle('d-none', isAdmTab);
+            if (admPane) admPane.classList.toggle('d-none', !isAdmTab);
+            if (bCust) bCust.className = isAdmTab ? 'btn btn-outline-light btn-sm fw-bold px-3' : 'btn btn-warning text-dark btn-sm fw-bold px-3';
+            if (bAdm) bAdm.className = isAdmTab ? 'btn btn-warning text-dark btn-sm fw-bold px-3' : 'btn btn-outline-light btn-sm fw-bold px-3';
+            if (isAdmTab) loadTradeInEvaluations();
+        }
+        window.switchTradeInViewTab = switchTradeInViewTab;
+
+        function pickTradeInSampleDevice(nameStr) {
+            var inp = document.getElementById('adminTestDeviceHint');
+            if (inp) inp.value = nameStr || '';
+        }
+        window.pickTradeInSampleDevice = pickTradeInSampleDevice;
+
+        function selectOwnGarageSerialForTradeIn(sn, prodName) {
+            var snEl = document.getElementById('tradeInSerialInput');
+            var hintEl = document.getElementById('adminTestDeviceHint');
+            if (snEl) snEl.value = sn || '';
+            if (hintEl && prodName) hintEl.value = prodName;
+            if (typeof window.notifyToast === 'function') {
+                window.notifyToast('🛡️ Đã chọn S/N ' + sn + ' — tự động áp dụng thưởng +12% Tài Sản Số!', 'success');
+            }
+        }
+        window.selectOwnGarageSerialForTradeIn = selectOwnGarageSerialForTradeIn;
+
+        function onTradeInFileSelected(fileInput) {
+            if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
+            var reader = new FileReader();
+            reader.onload = function(ev) {
+                __tradeInSelectedImageB64 = String(ev.target.result || '');
+                var img = document.getElementById('tradeInPreviewThumb');
+                if (img && __tradeInSelectedImageB64) {
+                    img.src = __tradeInSelectedImageB64;
+                    img.classList.remove('d-none');
+                }
+            };
+            reader.readAsDataURL(fileInput.files[0]);
+        }
+        window.onTradeInFileSelected = onTradeInFileSelected;
+
+        function initTradeInDragDrop() {
+            var dz = document.getElementById('tradeInDropZone');
+            if (!dz) return;
+            ['dragenter', 'dragover'].forEach(function(evName) {
+                dz.addEventListener(evName, function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dz.classList.add('dragover');
+                });
+            });
+            ['dragleave', 'drop'].forEach(function(evName) {
+                dz.addEventListener(evName, function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dz.classList.remove('dragover');
+                });
+            });
+            dz.addEventListener('drop', function(e) {
+                var files = e.dataTransfer && e.dataTransfer.files;
+                if (files && files[0]) {
+                    var reader = new FileReader();
+                    reader.onload = function(ev) {
+                        __tradeInSelectedImageB64 = String(ev.target.result || '');
+                        var img = document.getElementById('tradeInPreviewThumb');
+                        if (img) {
+                            img.src = __tradeInSelectedImageB64;
+                            img.classList.remove('d-none');
+                        }
+                    };
+                    reader.readAsDataURL(files[0]);
+                }
+            });
+        }
+
+        async function loadMyTradeInHistory() {
+            var tbody = document.getElementById('myTradeInHistoryTbody');
+            var cntEl = document.getElementById('myTradeInCountLabel');
+            var gBox = document.getElementById('tradeInMyGarageChips');
+            var bagEl = document.getElementById('tradeInEscrowBagBadge');
+            var admBtn = document.getElementById('tabBtnTradeInAdmin');
+
+            try {
+                var res = await fetch('/api/trade-in/my-evaluations?_t=' + Date.now(), { credentials: 'same-origin' });
+                var data = await res.json();
+                if (res.status === 401 || !data || !data.ok) {
+                    if (gBox) {
+                        gBox.innerHTML = '<a href="/services/auth/auth.html?redirect=' + encodeURIComponent('/services/admin_dispute/trade-in-manager.html') + '" class="btn btn-outline-success btn-sm py-0 fw-bold">🔑 Đăng nhập để lấy S/N Bảo hành (+12%) &amp; chốt Escrow</a>';
+                    }
+                    if (cntEl) cntEl.textContent = '0';
+                    if (tbody) {
+                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Đăng nhập để lưu hồ sơ Thu cũ Đổi mới &amp; nhận tiền tạm giữ Escrow vào tài khoản của bạn.</td></tr>';
+                    }
+                    return;
+                }
+
+                if (bagEl) bagEl.textContent = '🔒 Túi Escrow: ' + formatVnd(data.escrow_protection_bag || 0);
+                if (admBtn && String(data.role || '').toLowerCase() === 'admin') {
+                    admBtn.classList.remove('d-none');
+                }
+
+                var garage = Array.isArray(data.garage_devices) ? data.garage_devices : [];
+                if (gBox) {
+                    if (!garage.length) {
+                        gBox.innerHTML = '<span class="small text-muted">Bạn chưa có S/N thiết bị trong Tủ Bảo Hành. Vẫn có thể định giá bằng tên/ảnh bên dưới!</span>';
+                    } else {
+                        gBox.innerHTML = garage.map(function(g) {
+                            var snClean = String(g.serial_no || '').replace(/'/g, '');
+                            var pnClean = String(g.product_name || '').replace(/'/g, '');
+                            return '<button type="button" class="btn btn-outline-success btn-sm py-0 px-2 fw-bold" style="font-size:11px;" onclick="selectOwnGarageSerialForTradeIn(\'' + snClean + '\', \'' + pnClean + '\')">' +
+                                '🛡️ ' + snClean + ' (+12%)' +
+                            '</button>';
+                        }).join('');
+                    }
+                }
+
+                var evals = Array.isArray(data.evaluations) ? data.evaluations : [];
+                if (cntEl) cntEl.textContent = String(evals.length);
+                if (!tbody) return;
+                if (!evals.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Bạn chưa gửi hồ sơ định giá nào. Hãy thử định giá thiết bị ở cột bên trái ngay!</td></tr>';
+                    return;
+                }
+
+                var statusLabels = {
+                    'EVALUATED': 'Đã định giá AI',
+                    'ACCEPTED_ESCROW': 'Đã khóa Escrow',
+                    'APPROVED': 'Đã duyệt thu mua',
+                    'REJECTED': 'Từ chối'
+                };
+                tbody.innerHTML = evals.map(function(ev) {
+                    var st = String(ev.status || 'EVALUATED').toUpperCase();
+                    var bCls = st === 'ACCEPTED_ESCROW' ? 'bg-success' : (st === 'APPROVED' ? 'bg-info text-dark' : (st === 'REJECTED' ? 'bg-danger' : 'bg-warning text-dark'));
+                    var actHtml = (st === 'EVALUATED')
+                        ? '<button type="button" class="btn btn-nvidia btn-sm py-0 fw-bold" onclick="acceptTradeInEscrow(' + ev.id + ')">🔒 Chốt Escrow</button>'
+                        : '<span class="text-success fw-bold small">✔ Đã ghi nhận</span>';
+                    return '<tr>' +
+                        '<td class="fw-bold font-monospace">#' + ev.id + '</td>' +
+                        '<td><div class="fw-bold">' + (ev.model || ev.device_hint || '') + '</div><small class="text-muted">' + (ev.brand || '') + '</small></td>' +
+                        '<td><span class="badge bg-secondary">' + (ev.condition_grade || 'Grade A') + '</span></td>' +
+                        '<td class="fw-bold text-success">' + formatVnd(ev.final_payout_price) + '</td>' +
+                        '<td><span class="badge ' + bCls + '">' + (statusLabels[st] || st) + '</span>' + (ev.pickup_tracking_code ? ('<div class="font-monospace small text-info mt-1">' + ev.pickup_tracking_code + '</div>') : '') + '</td>' +
+                        '<td>' + actHtml + '</td>' +
+                    '</tr>';
+                }).join('');
+            } catch (e) {}
+        }
+        window.loadMyTradeInHistory = loadMyTradeInHistory;
+
+        function renderValuationResultCard(data) {
+            var resBox = document.getElementById('adminTestValuationResult');
+            if (!resBox || !data) return;
+            __tradeInLastEval = data;
+
+            var sims = Array.isArray(data.similar_products) ? data.similar_products : [];
+            var targetDiffHtml = '';
+            if (__tradeInUpgradeTarget && __tradeInUpgradeTarget.price > 0) {
+                var diffVal = Math.max(0, Number(__tradeInUpgradeTarget.price) - Number(data.final_payout_price || 0));
+                targetDiffHtml =
+                    '<div class="p-2 rounded-3 border border-info mb-3 small" style="background:rgba(14,165,233,0.12);">' +
+                        '🎯 <strong>Lên đời sản phẩm bạn đã chọn:</strong> ' + __tradeInUpgradeTarget.name +
+                        ' • Giá mới: <strong>' + formatVnd(__tradeInUpgradeTarget.price) + '</strong>' +
+                        ' ➔ <strong class="text-nvidia">Chỉ cần bù thêm: ' + formatVnd(diffVal) + '</strong> ' +
+                        '<a href="/services/product/product-detail.html?id=' + __tradeInUpgradeTarget.id + '" class="btn btn-outline-info btn-sm py-0 ms-1 fw-bold">Xem SP ➔</a>' +
+                    '</div>';
+            }
+
+            var simGridHtml = sims.length ? (
+                '<div class="mt-3 pt-3 border-top">' +
+                    '<div class="fw-bold small mb-2">🚀 Gợi ý lên đời thiết bị chính hãng (Đã trừ tiền thu cũ):</div>' +
+                    '<div class="row g-2">' +
+                        sims.slice(0, 4).map(function(sp) {
+                            return '<div class="col-sm-6">' +
+                                '<div class="p-2 rounded-3 border h-100 d-flex flex-column justify-content-between">' +
+                                    '<div class="fw-bold text-truncate" title="' + (sp.name || '') + '">' + (sp.name || '') + '</div>' +
+                                    '<div class="small text-muted">Giá mới: ' + formatVnd(sp.price) + '</div>' +
+                                    '<div class="d-flex justify-content-between align-items-center mt-1">' +
+                                        '<span class="fw-bold text-nvidia">Bù thêm: ' + formatVnd(sp.upgrade_diff_price) + '</span>' +
+                                        '<a href="/services/product/product-detail.html?id=' + sp.id + '" class="btn btn-outline-success btn-sm py-0 px-2">Lên đời</a>' +
+                                    '</div>' +
+                                '</div>' +
+                            '</div>';
+                        }).join('') +
+                    '</div>' +
+                '</div>'
+            ) : '';
+
+            var ctaHtml = data.preview_only
+                ? '<a href="/services/auth/auth.html?redirect=' + encodeURIComponent('/services/admin_dispute/trade-in-manager.html') + '" class="btn btn-warning text-dark w-100 fw-bold mt-3">🔑 Đăng Nhập Để Chốt Giá &amp; Khóa Tiền Bảo Lãnh Escrow</a>'
+                : '<button type="button" id="btnAcceptTradeInEscrow" class="btn btn-success w-100 fw-bold py-2 mt-3" onclick="acceptTradeInEscrow(' + Number(data.evaluation_id || 0) + ')">🔒 Chốt Thu Mua &amp; Khóa ' + formatVnd(data.final_payout_price) + ' Vào Túi Escrow + Gọi Shipper Thu Máy</button>';
+
+            resBox.innerHTML =
+                '<div class="p-3 rounded-4 border border-success" style="background:rgba(16,185,129,0.08);">' +
+                    '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">' +
+                        '<div class="fw-bold text-success fs-6">[' + (data.brand || 'Chính hãng') + '] ' + (data.model || '') + '</div>' +
+                        '<span class="badge ' + (data.verified_serial_bonus ? 'bg-success' : 'bg-info text-dark') + '">' + (data.condition_grade || 'Grade A') + '</span>' +
+                    '</div>' +
+                    '<div class="fw-semibold mb-1">' + (data.condition_label || '') + '</div>' +
+                    '<div class="text-muted mb-3">' + (data.defect_notes || '') + '</div>' +
+                    targetDiffHtml +
+                    '<div class="row g-2 text-center mb-2">' +
+                        '<div class="col-4"><div class="p-2 rounded border"><div class="text-muted" style="font-size:11px;">Giá Thị Trường</div><div class="fw-bold">' + formatVnd(data.market_new_price) + '</div></div></div>' +
+                        '<div class="col-4"><div class="p-2 rounded border"><div class="text-muted" style="font-size:11px;">Giá Thu Mua AI</div><div class="fw-bold text-info">' + formatVnd(data.suggested_trade_in_price) + '</div></div></div>' +
+                        '<div class="col-4"><div class="p-2 rounded border"><div class="text-muted" style="font-size:11px;">Trợ Giá ' + (data.verified_serial_bonus ? '+12% S/N' : 'Lên Đời') + '</div><div class="fw-bold text-warning">+' + formatVnd(data.escrow_bonus_subsidies) + '</div></div></div>' +
+                    '</div>' +
+                    '<div class="p-2 rounded-3 bg-success bg-opacity-25 text-center fw-bold fs-5 text-success">' +
+                        '💰 TỔNG NHẬN BẢO LÃNH ESCROW: ' + formatVnd(data.final_payout_price) +
+                    '</div>' +
+                    ctaHtml +
+                    simGridHtml +
+                '</div>';
+        }
+
+        async function acceptTradeInEscrow(evalId) {
+            try {
+                var res = await fetch('/api/mobile/ai-trade-in-accept', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ evaluation_id: Number(evalId || 0) })
+                });
+                var data = await res.json();
+                if (res.ok && data.ok) {
+                    if (typeof window.notifyToast === 'function') {
+                        window.notifyToast(data.message || 'Đã khóa tiền bảo lãnh Escrow thành công!', 'success');
+                    }
+                    loadMyTradeInHistory();
+                    var btn = document.getElementById('btnAcceptTradeInEscrow');
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.textContent = '✅ Đã Khóa Escrow • Mã vận đơn thu hồi: ' + (data.pickup_tracking_code || 'NX-TRADEIN');
+                    }
+                } else {
+                    if (typeof window.notifyToast === 'function') {
+                        window.notifyToast((data && data.error) || 'Vui lòng đăng nhập để chốt thu cũ!', 'warning');
+                    }
+                }
+            } catch (e) {}
+        }
+        window.acceptTradeInEscrow = acceptTradeInEscrow;
+
+        async function runAdminTestAiValuation() {
+            var hintInp = document.getElementById('adminTestDeviceHint');
+            var snInp = document.getElementById('tradeInSerialInput');
+            var condSel = document.getElementById('tradeInConditionSelect');
+            var resBox = document.getElementById('adminTestValuationResult');
+            var btn = document.getElementById('btnRunAiValuationNow');
+
+            var hint = (hintInp ? hintInp.value : '').trim();
+            var sn = (snInp ? snInp.value : '').trim();
+            var cond = (condSel ? condSel.value : 'like_new');
+            if (!hint && !sn && !__tradeInSelectedImageB64) {
+                if (typeof window.notifyToast === 'function') {
+                    window.notifyToast('Vui lòng nhập tên thiết bị, chọn S/N hoặc tải ảnh lên trước khi định giá!', 'warning');
+                }
+                return;
+            }
+
+            if (btn) btn.disabled = true;
+            if (resBox) resBox.innerHTML = '<div class="p-3 rounded-3 border text-info fw-bold">⏳ AI đang thẩm định ngoại hình, đối chiếu giá thị trường và tính thưởng S/N...</div>';
+            try {
+                var res = await fetch('/api/mobile/ai-trade-in-valuation', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        device_hint: hint || 'Card đồ họa RTX 4070 Super',
+                        serial_no: sn,
+                        condition_choice: cond,
+                        image_base64: __tradeInSelectedImageB64
+                    })
+                });
+                var data = await res.json();
+                if (res.ok && data.ok) {
+                    renderValuationResultCard(data);
+                    loadMyTradeInHistory();
+                } else if (resBox) {
+                    resBox.innerHTML = '<div class="alert alert-danger rounded-3">' + ((data && data.error) || 'Không thể định giá lúc này!') + '</div>';
+                }
+            } catch (e) {
+                if (resBox) resBox.innerHTML = '<div class="alert alert-danger rounded-3">Lỗi kết nối dịch vụ thẩm định!</div>';
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+        window.runAdminTestAiValuation = runAdminTestAiValuation;
 
         async function loadTradeInEvaluations() {
             var tbody = document.getElementById('tradeInEvaluationsTbody');
@@ -112,7 +547,7 @@
             if (!tbody) return;
 
             try {
-                var res = await fetch('/api/admin/trade-in-evaluations?status=' + encodeURIComponent(stFilter) + '&_t=' + Date.now());
+                var res = await fetch('/api/admin/trade-in-evaluations?status=' + encodeURIComponent(stFilter) + '&_t=' + Date.now(), { credentials: 'same-origin' });
                 var data = await res.json();
 
                 if (res.status === 401 || res.status === 403 || (data && (data.require_login || data.forbidden))) {
@@ -120,12 +555,12 @@
                         guardBox.classList.remove('d-none');
                         guardBox.innerHTML =
                             '<div class="alert alert-warning rounded-4 d-flex flex-wrap justify-content-between align-items-center gap-2">' +
-                                '<div><strong>🔒 Khu vực dành riêng cho Quản trị viên (Admin):</strong> ' + ((data && data.error) || 'Vui lòng đăng nhập bằng tài khoản Quản trị viên để xem và phê duyệt hồ sơ thu cũ đổi mới của khách hàng.') + '</div>' +
+                                '<div><strong>🔒 Khu vực dành riêng cho Quản trị viên (Admin):</strong> ' + ((data && data.error) || 'Vui lòng đăng nhập bằng tài khoản Admin để phê duyệt hồ sơ khách hàng.') + '</div>' +
                                 '<a href="/services/auth/auth.html?redirect=' + encodeURIComponent('/services/admin_dispute/trade-in-manager.html') + '" class="btn btn-nvidia btn-sm fw-bold">🔑 Đăng Nhập Quản Trị</a>' +
                             '</div>';
                     }
                     if (cntEl) cntEl.textContent = '0';
-                    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">🔒 Nội dung quản trị được bảo vệ — cần tài khoản Admin để xem danh sách hồ sơ khách hàng.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">🔒 Nội dung quản trị được bảo vệ — cần tài khoản Admin.</td></tr>';
                     return;
                 }
 
@@ -134,7 +569,7 @@
                 if (cntEl) cntEl.textContent = String(list.length);
 
                 if (!list.length) {
-                    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Hiện chưa có hồ sơ thu cũ đổi mới nào. Khách hàng có thể gửi ảnh thiết bị từ Ứng dụng Mobile hoặc bạn có thể thử định giá ở khung bên trái.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Chưa có hồ sơ thu cũ đổi mới nào khớp bộ lọc.</td></tr>';
                     return;
                 }
 
@@ -189,6 +624,7 @@
                 }
                 var res = await fetch('/api/admin/trade-in-evaluations', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
@@ -211,72 +647,25 @@
         }
         window.promptAdjustTradeInPrice = promptAdjustTradeInPrice;
 
-        function runAdminTestAiValuation() {
-            var hintInp = document.getElementById('adminTestDeviceHint');
-            var fileInp = document.getElementById('adminTestImageFile');
-            var resBox = document.getElementById('adminTestValuationResult');
-            var btn = document.getElementById('btnRunAiValuationNow');
-            var authUser = typeof window.getAuthUser === 'function' ? window.getAuthUser() : null;
-            if (!authUser) {
-                if (typeof window.openQuickAuthModal === 'function') {
-                    window.openQuickAuthModal('thẩm định thiết bị thu cũ đổi mới');
-                }
-                return;
-            }
-
-            var hint = (hintInp ? hintInp.value : '').trim();
-            var sendValuationRequest = async function(b64Str) {
-                if (btn) btn.disabled = true;
-                if (resBox) resBox.innerHTML = '<div class="text-info fw-bold">⏳ Đang phân tích hình ảnh và ước tính giá thu mua...</div>';
-                try {
-                    var res = await fetch('/api/mobile/ai-trade-in-valuation', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            user_id: authUser.id,
-                            username: authUser.username || authUser.full_name || 'member',
-                            device_hint: hint || 'Card đồ họa RTX 4070 Super',
-                            image_base64: b64Str
-                        })
-                    });
-                    var data = await res.json();
-                    if (res.ok && data.ok) {
-                        if (resBox) {
-                            resBox.innerHTML =
-                                '<div class="p-3 rounded-3 border border-success" style="background:rgba(16,185,129,0.12);">' +
-                                    '<div class="fw-bold text-success mb-1">[' + data.brand + '] ' + data.model + ' (' + data.condition_grade + ')</div>' +
-                                    '<div class="mb-1">' + data.condition_label + '</div>' +
-                                    '<div class="text-muted mb-2">' + data.defect_notes + '</div>' +
-                                    '<div>Giá thu mua đề xuất: <strong class="text-info">' + formatVnd(data.suggested_trade_in_price) + '</strong></div>' +
-                                    '<div>Trợ giá lên đời: <strong class="text-warning">+' + formatVnd(data.escrow_bonus_subsidies) + '</strong></div>' +
-                                    '<div>Tổng nhận dự kiến: <strong class="text-success fs-6">' + formatVnd(data.final_payout_price) + '</strong></div>' +
-                                '</div>';
-                        }
-                        loadTradeInEvaluations();
-                    } else {
-                        if (resBox) resBox.innerHTML = '<div class="text-danger">' + ((data && data.error) || 'Không thể định giá lúc này!') + '</div>';
-                    }
-                } catch (e) {
-                    if (resBox) resBox.innerHTML = '<div class="text-danger">Lỗi kết nối dịch vụ thẩm định!</div>';
-                } finally {
-                    if (btn) btn.disabled = false;
-                }
-            };
-
-            if (fileInp && fileInp.files && fileInp.files[0]) {
-                var reader = new FileReader();
-                reader.onload = function(ev) {
-                    sendValuationRequest(ev.target.result);
-                };
-                reader.readAsDataURL(fileInp.files[0]);
-            } else {
-                sendValuationRequest('');
-            }
-        }
-        window.runAdminTestAiValuation = runAdminTestAiValuation;
-
         document.addEventListener('DOMContentLoaded', function() {
-            loadTradeInEvaluations();
+            initTradeInDragDrop();
+            var qs = new URLSearchParams(window.location.search || '');
+            var qSn = qs.get('serial') || '';
+            var qDev = qs.get('device') || '';
+            var upPid = qs.get('upgrade_pid') || '';
+            var upName = qs.get('upgrade_name') || '';
+            var upPrice = Number(qs.get('upgrade_price') || 0);
+            if (qSn && document.getElementById('tradeInSerialInput')) document.getElementById('tradeInSerialInput').value = qSn;
+            if (qDev && document.getElementById('adminTestDeviceHint')) document.getElementById('adminTestDeviceHint').value = qDev;
+            if (upPid && upName) {
+                __tradeInUpgradeTarget = { id: upPid, name: upName, price: upPrice };
+                var b = document.getElementById('tradeInUpgradeTargetBanner');
+                if (b) {
+                    b.classList.remove('d-none');
+                    b.innerHTML = '🎯 <strong>Mục tiêu lên đời:</strong> ' + upName + (upPrice > 0 ? (' (' + formatVnd(upPrice) + ')') : '');
+                }
+            }
+            loadMyTradeInHistory();
         });
     </script>
 </body>

@@ -76,6 +76,12 @@ function applyCustomStoreVisualTheme(storeInfo, auditLogs) {
 
     const titleEl = document.getElementById('storeBannerTitle');
     if (titleEl) { titleEl.textContent = brandTitle; titleEl.style.color = accent; }
+    const codeEl = document.getElementById('storeShopCodeBadge');
+    const sCode = storeInfo.shop_code || ('NXS-' + String(__currentStoreSellerId || 1).padStart(4, '0'));
+    if (codeEl) {
+        codeEl.textContent = '🏷️ Mã Gian Hàng: ' + sCode;
+        codeEl.setAttribute('data-shop-code', sCode);
+    }
     const sloganEl = document.getElementById('storeBannerSlogan');
     if (sloganEl) sloganEl.textContent = brandSlogan;
 
@@ -123,6 +129,14 @@ function applyCustomStoreVisualTheme(storeInfo, auditLogs) {
         }
     }
 }
+
+function copyCurrentShopCode() {
+    var el = document.getElementById('storeShopCodeBadge');
+    var code = (el && el.getAttribute('data-shop-code')) || ('NXS-' + String(__currentStoreSellerId || 1).padStart(4, '0'));
+    try { navigator.clipboard.writeText(code); } catch (e) {}
+    if (typeof notifyToast === 'function') notifyToast('📋 Đã sao chép Mã Gian Hàng: ' + code, 'success');
+}
+window.copyCurrentShopCode = copyCurrentShopCode;
 
 async function verifyStorePolicyForBuyerOrder() {
     const oDate = document.getElementById('buyerVerifyOrderDate')?.value || '';

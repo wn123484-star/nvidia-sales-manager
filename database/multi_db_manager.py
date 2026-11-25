@@ -115,7 +115,7 @@ SERVICE_DB_SPECS = OrderedDict([
         "title": "Electronic Warranty 4-Block SHA-256 & AI Trade-In Service",
         "port": 8106,
         "db_filename": "06_warranty_aftersales.db",
-        "route_prefixes": ["/api/warranty", "/api/blockchain"],
+        "route_prefixes": ["/api/warranty", "/api/blockchain", "/api/trade-in"],
         "tables": [
             "user_hardware_garage", "warranty_service_bookings",
             "trade_in_evaluations",
@@ -146,7 +146,7 @@ SERVICE_DB_SPECS = OrderedDict([
             "system_settings", "ai_settings", "ai_logs",
             "security_shields_config", "security_blocked_ips",
             "security_intrusion_logs", "security_audit_logs",
-            "ecosystem_bot_config", "ecosystem_bot_logs",
+            "ecosystem_bot_config", "ecosystem_bot_logs", "bot_user_journeys",
             "qa_bug_matrix", "tester_telemetry_logs", "user_behavior_logs",
             "microservice_domain_events",
         ],

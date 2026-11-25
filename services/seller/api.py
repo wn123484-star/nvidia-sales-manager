@@ -1197,7 +1197,7 @@ def match_store_policy_by_order_date():
 def get_storefront_public_data(seller_id):
     ensure_store_customization_table()
     store_cust = query_db("SELECT * FROM store_customizations WHERE seller_id = ?", (seller_id,), one=True)
-    user_row = query_db("SELECT id, full_name, company_name, store_name, shop_tier FROM users WHERE id = ?", (seller_id,), one=True)
+    user_row = query_db("SELECT id, full_name, company_name, store_name, shop_tier, shop_code FROM users WHERE id = ?", (seller_id,), one=True)
     products = query_db("SELECT * FROM products WHERE seller_id = ? ORDER BY id DESC", (seller_id,))
     logs = query_db("SELECT * FROM store_customization_logs WHERE seller_id = ? ORDER BY version DESC, id DESC LIMIT 20", (seller_id,))
 
@@ -1205,6 +1205,7 @@ def get_storefront_public_data(seller_id):
     u = dict(user_row) if user_row else {}
 
     store_name = cust.get("store_name") or u.get("store_name") or u.get("company_name") or u.get("full_name") or f"Nvidia Partner Store #{seller_id}"
+    shop_code = (u.get("shop_code") or f"NXS-{int(seller_id):04d}").strip()
     slogan = cust.get("slogan") or "Gian hàng chính hãng phân phối linh kiện phần cứng cao cấp bảo hành 36 tháng."
     shop_tier = cust.get("shop_tier") or u.get("shop_tier") or "mall"
     theme_color = cust.get("theme_color") or "linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #15803d 100%)"
@@ -1213,6 +1214,7 @@ def get_storefront_public_data(seller_id):
         "ok": True,
         "store": {
             "id": seller_id,
+            "shop_code": shop_code,
             "store_name": store_name,
             "company_name": store_name,
             "slogan": slogan,
@@ -1233,5 +1235,34 @@ def get_storefront_public_data(seller_id):
         },
         "audit_logs": [dict(l) for l in (logs or [])],
         "products": products or []
+    }), 200
+
+
+@bp.route("/store-by-code/<string:shop_code>", methods=["GET"])
+def lookup_store_by_shop_code(shop_code):
+    code_norm = (shop_code or "").strip().upper()
+    row = query_db(
+        "SELECT id, full_name, company_name, store_name, shop_tier, shop_code FROM users WHERE UPPER(TRIM(COALESCE(shop_code, ''))) = ? LIMIT 1",
+        (code_norm,),
+        one=True,
+    )
+    if not row:
+        m = re.match(r"^NXS-(\d+)$", code_norm)
+        if m:
+            row = query_db(
+                "SELECT id, full_name, company_name, store_name, shop_tier, shop_code FROM users WHERE id = ? AND role IN ('seller', 'admin') LIMIT 1",
+                (int(m.group(1)),),
+                one=True,
+            )
+    if not row:
+        return jsonify({"ok": False, "error": f"Không tìm thấy gian hàng với mã [{code_norm}]!"}), 404
+    u = dict(row)
+    return jsonify({
+        "ok": True,
+        "seller_id": int(u["id"]),
+        "shop_code": u.get("shop_code") or f"NXS-{int(u['id']):04d}",
+        "store_name": u.get("store_name") or u.get("company_name") or u.get("full_name") or f"Gian hàng #{u['id']}",
+        "shop_tier": u.get("shop_tier") or "mall",
+        "store_url": f"/services/seller/store.html?seller_id={int(u['id'])}",
     }), 200
 

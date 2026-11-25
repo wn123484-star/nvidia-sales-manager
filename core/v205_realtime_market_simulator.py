@@ -95,7 +95,7 @@ BUYER_PERSONAS = [
 CATEGORY_CATALOG_TEMPLATES = {
     "gpu": {
         "label": "Card Đồ Họa (GPU) & Màn Hình",
-        "icon": "/assets/icons/default/cat_gpu.png",
+        "icon": "/api/settings/slot-icon/cat_gpu",
         "items": [
             ("Card Đồ Họa GeForce RTX 4070 Ti SUPER 16GB Triple-Fan", "NVIDIA", 23890000, "high_value_gpu", 2.9, 0),
             ("Card Đồ Họa GeForce RTX 4080 SUPER OC 16GB White", "ASUS ROG", 30990000, "high_value_gpu", 3.3, 0),
@@ -107,7 +107,7 @@ CATEGORY_CATALOG_TEMPLATES = {
     },
     "cpu": {
         "label": "Vi Xử Lý (CPU) & Laptop",
-        "icon": "/assets/icons/default/cat_cpu.png",
+        "icon": "/api/settings/slot-icon/cat_cpu",
         "items": [
             ("Vi Xử Lý Intel Core Ultra 7 265K 20 Nhân NPU AI", "Intel", 11290000, "standard", 0.5, 0),
             ("Vi Xử Lý AMD Ryzen 7 9800X3D 3D V-Cache Gaming", "AMD", 13290000, "standard", 0.5, 0),
@@ -118,7 +118,7 @@ CATEGORY_CATALOG_TEMPLATES = {
     },
     "mainboard": {
         "label": "Mainboard, Nguồn & Tản Nhiệt",
-        "icon": "/assets/icons/default/cat_mainboard.png",
+        "icon": "/api/settings/slot-icon/cat_mainboard",
         "items": [
             ("Bo Mạch Chủ Z890 WiFi 7 PCIe 5.0 DDR5 Chính Hãng", "MSI", 7690000, "fragile_tech", 2.1, 0),
             ("Bo Mạch Chủ B650M AORUS Elite AX Socket AM5", "GIGABYTE", 4590000, "fragile_tech", 1.8, 0),
@@ -129,7 +129,7 @@ CATEGORY_CATALOG_TEMPLATES = {
     },
     "ram": {
         "label": "RAM DDR5 & Lưu Trữ SSD",
-        "icon": "/assets/icons/default/cat_ram.png",
+        "icon": "/api/settings/slot-icon/cat_ram",
         "items": [
             ("Kit RAM DDR5 32GB (2x16GB) 6000MHz CL30 RGB", "Kingston", 3150000, "standard", 0.3, 0),
             ("Kit RAM DDR5 64GB (2x32GB) 6400MHz Workstation", "Corsair", 6990000, "standard", 0.4, 0),
@@ -139,7 +139,7 @@ CATEGORY_CATALOG_TEMPLATES = {
     },
     "keyboard": {
         "label": "Bàn Phím Cơ & Chuột Gaming",
-        "icon": "/assets/icons/default/cat_keyboard.png",
+        "icon": "/api/settings/slot-icon/cat_keyboard",
         "items": [
             ("Bàn Phím Cơ Nhôm CNC Không Dây Gasket Hotswap RGB", "Keychron", 2490000, "standard", 1.4, 0),
             ("Chuột Gaming Siêu Nhẹ 54g Cảm Biến Quang Học 8KHz", "Logitech G", 3190000, "standard", 0.4, 0),
@@ -149,7 +149,7 @@ CATEGORY_CATALOG_TEMPLATES = {
     },
     "headphones": {
         "label": "Tai Nghe ANC, Loa & Micro",
-        "icon": "/assets/icons/default/cat_headphones.png",
+        "icon": "/api/settings/slot-icon/cat_headphones",
         "items": [
             ("Tai Nghe Chống Ồn Chủ Động Wireless Hi-Res Pin 40h", "Sony", 6790000, "fragile_tech", 0.9, 0),
             ("Loa Bluetooth Phòng Làm Việc Âm Trầm Sâu 60W", "Marshall", 7290000, "fragile_tech", 4.6, 0),
@@ -158,7 +158,7 @@ CATEGORY_CATALOG_TEMPLATES = {
     },
     "home_living": {
         "label": "Điện Máy, Đèn Setup & Gia Dụng",
-        "icon": "/assets/icons/default/cat_home_living.png",
+        "icon": "/api/settings/slot-icon/cat_home_living",
         "items": [
             ("Tủ Lạnh Inverter Side-by-Side 615L Khử Khuẩn Ion", "Samsung", 22900000, "oversized_heavy", 86.0, 1),
             ("Máy Giặt Sấy AI Inverter 12kg Chống Nhăn Hơi Nước", "LG", 18900000, "oversized_heavy", 74.0, 1),
@@ -169,7 +169,7 @@ CATEGORY_CATALOG_TEMPLATES = {
     },
     "health_care": {
         "label": "Đồng Hồ Thể Thao & Sức Khỏe",
-        "icon": "/assets/icons/default/cat_health_care.png",
+        "icon": "/api/settings/slot-icon/cat_health_care",
         "items": [
             ("Đồng Hồ Thể Thao GPS Đa Băng Tần Pin 18 Ngày", "Garmin", 8990000, "standard", 0.4, 0),
             ("Ghế Công Thái Học Lưới Thoáng Khí Đỡ Lưng Đa Điểm", "Garmin", 6490000, "oversized_heavy", 26.5, 1),
@@ -178,7 +178,7 @@ CATEGORY_CATALOG_TEMPLATES = {
     },
     "fashion": {
         "label": "Balo Chống Sốc & Trạm Sạc GaN",
-        "icon": "/assets/icons/default/cat_fashion.png",
+        "icon": "/api/settings/slot-icon/cat_fashion",
         "items": [
             ("Balo Chống Sốc Laptop 16 inch Kháng Nước Đệm Góc 360", "Tomtoc", 1690000, "standard", 0.95, 0),
             ("Trạm Sạc Nhanh GaN 140W 4 Cổng USB-C Màn Hình Số", "Tomtoc", 1590000, "standard", 0.55, 0),
@@ -262,6 +262,41 @@ def ensure_v205_simulator_schema_and_clean_legacy(get_conn):
                     cur.execute(f"ALTER TABLE ecosystem_bot_config ADD COLUMN {col_name} {col_def}")
                 except Exception:
                     pass
+
+        try:
+            u_cols = {r[1] for r in cur.execute("PRAGMA table_info(users)").fetchall()}
+            if "shop_code" not in u_cols:
+                cur.execute("ALTER TABLE users ADD COLUMN shop_code TEXT DEFAULT ''")
+            cur.execute(
+                "UPDATE users SET shop_code = 'NXS-' || printf('%04d', id) "
+                "WHERE role IN ('seller', 'admin') AND (shop_code IS NULL OR TRIM(shop_code) = '')"
+            )
+        except Exception:
+            pass
+
+        try:
+            cur.execute(
+                """CREATE TABLE IF NOT EXISTS bot_user_journeys (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    buyer_id INTEGER NOT NULL,
+                    buyer_name TEXT DEFAULT '',
+                    persona_code TEXT DEFAULT '',
+                    persona_label TEXT DEFAULT '',
+                    chain_code TEXT NOT NULL,
+                    chain_label TEXT NOT NULL,
+                    current_step INTEGER DEFAULT 0,
+                    total_steps INTEGER DEFAULT 4,
+                    target_product_id INTEGER DEFAULT 0,
+                    target_order_id INTEGER DEFAULT 0,
+                    target_eval_id INTEGER DEFAULT 0,
+                    status TEXT DEFAULT 'active',
+                    last_detail TEXT DEFAULT '',
+                    created_at TEXT DEFAULT '',
+                    updated_at TEXT DEFAULT ''
+                )"""
+            )
+        except Exception:
+            pass
 
         try:
             bad_orders = cur.execute(
@@ -496,8 +531,8 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
 
         bot_seller_cnt = int(cur.execute("SELECT COUNT(*) FROM users WHERE is_bot_account = 1 AND role = 'seller'").fetchone()[0] or 0)
         bot_buyer_cnt = int(cur.execute("SELECT COUNT(*) FROM users WHERE is_bot_account = 1 AND role IN ('buyer', 'user')").fetchone()[0] or 0)
-        max_sellers = max(1, int(cfg.get("max_bot_sellers") or 12))
-        max_buyers = max(1, int(cfg.get("max_bot_buyers") or 25))
+        max_sellers = max(1, min(150, int(cfg.get("max_bot_sellers") or 20)))
+        max_buyers = max(1, min(500, int(cfg.get("max_bot_buyers") or 50)))
 
         def _pick_or_create_buyer(force_new: bool = False):
             persona = random.choice(BUYER_PERSONAS)
@@ -547,18 +582,19 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                 s_uname = f"shop_dt_{suffix}"
                 s_email = f"{s_uname}@partner.nexora.local"
                 store_title = f"{random.choice(REALISTIC_SHOP_NAMES)} CN{bot_seller_cnt + 1}"
+                s_code = f"NXS-S{bot_seller_cnt + 1:03d}{secrets.randbelow(89)+10}"
                 pw_h = _sha256_hex("BotPass@2026")
                 cur.execute(
                     """INSERT INTO users (
                         username, full_name, email, password, password_hash, role,
-                        store_name, company_name, phone, wallet_balance, coins,
+                        store_name, company_name, shop_code, phone, wallet_balance, coins,
                         shop_self_ship_enabled, shop_fleet_note, is_bot_account
-                    ) VALUES (?, ?, ?, 'BotPass@2026', ?, 'seller', ?, ?, '0982686868', 15000000, 60000, 1,
+                    ) VALUES (?, ?, ?, 'BotPass@2026', ?, 'seller', ?, ?, ?, '0982686868', 15000000, 60000, 1,
                               'Đội xe tải & kỹ thuật viên lắp đặt tận nơi của Gian hàng', 1)""",
-                    (s_uname, store_title, s_email, pw_h, store_title, store_title),
+                    (s_uname, store_title, s_email, pw_h, store_title, store_title, s_code),
                 )
                 seller_id = int(cur.lastrowid)
-                _log("seller_supply", "OPEN_NEW_STORE", f"🏪 Mở Gian hàng mới [{store_title}] & bật sẵn Đội xe giao lắp nội bộ cho hàng lớn.")
+                _log("seller_supply", "OPEN_NEW_STORE", f"🏪 Mở Gian hàng mới [{store_title}] (Mã: {s_code}) & bật sẵn Đội xe giao lắp nội bộ cho hàng lớn.")
             else:
                 rs = cur.execute("SELECT id, COALESCE(store_name, company_name, full_name) AS sn FROM users WHERE is_bot_account = 1 AND role = 'seller' ORDER BY RANDOM() LIMIT 1").fetchone()
                 if rs:
@@ -814,84 +850,103 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             )
 
         # --- FAMILY 6: 6-STAGE SHIPPER PIPELINE -> WARRANTY PASSPORT -> RMA -> VERIFIED 5-STAR REVIEW ---
-        def _act_logistics_warranty_review():
-            ord_row = cur.execute(
-                "SELECT id, buyer_id, customer_name, total_amount, status, COALESCE(logistics_stage, 'ESCROW_LOCKED') AS stg, shipper_name "
-                "FROM orders WHERE is_bot_order = 1 AND status IN ('pending', 'confirmed', 'shipping', 'delivered') ORDER BY RANDOM() LIMIT 1"
-            ).fetchone()
-            if not ord_row:
-                return
-            oid = int(ord_row["id"])
-            cur_stg = str(ord_row["stg"] or "ESCROW_LOCKED")
-            nxt = None
-            for _, src_stg, dst_status, dst_stg, desc_txt in LOGISTICS_PIPELINE:
-                if cur_stg == src_stg:
-                    nxt = (dst_status, dst_stg, desc_txt)
-                    break
-            if not nxt:
-                nxt = ("completed", "ESCROW_RELEASED", "✅ Giao hàng thành công & giải ngân Escrow về Ví Shop")
+        def _act_logistics_warranty_review(max_orders_step: int = 2, specific_oid: int = 0):
+            if specific_oid > 0:
+                ord_rows = cur.execute(
+                    "SELECT id, buyer_id, customer_name, total_amount, status, COALESCE(logistics_stage, 'ESCROW_LOCKED') AS stg, shipper_name "
+                    "FROM orders WHERE id = ? AND status != 'completed' LIMIT 1",
+                    (specific_oid,),
+                ).fetchall()
+            else:
+                ord_rows = cur.execute(
+                    """SELECT id, buyer_id, customer_name, total_amount, status, COALESCE(logistics_stage, 'ESCROW_LOCKED') AS stg, shipper_name
+                       FROM orders
+                       WHERE is_bot_order = 1 AND status IN ('pending', 'confirmed', 'shipping', 'delivered')
+                       ORDER BY CASE COALESCE(logistics_stage, 'ESCROW_LOCKED')
+                           WHEN 'OUT_FOR_DELIVERY' THEN 1
+                           WHEN 'IN_TRANSIT_HUB' THEN 2
+                           WHEN 'PACKED_AT_WAREHOUSE' THEN 3
+                           ELSE 4
+                       END, id ASC
+                       LIMIT ?""",
+                    (max(1, int(max_orders_step)),),
+                ).fetchall()
+            if not ord_rows:
+                return 0
+            completed_now = 0
+            for ord_row in ord_rows:
+                oid = int(ord_row["id"])
+                cur_stg = str(ord_row["stg"] or "ESCROW_LOCKED")
+                nxt = None
+                for _, src_stg, dst_status, dst_stg, desc_txt in LOGISTICS_PIPELINE:
+                    if cur_stg == src_stg:
+                        nxt = (dst_status, dst_stg, desc_txt)
+                        break
+                if not nxt:
+                    nxt = ("completed", "ESCROW_RELEASED", "✅ Giao hàng thành công & giải ngân Escrow về Ví Shop")
 
-            dst_status, dst_stg, desc_txt = nxt
-            cur.execute(
-                "UPDATE orders SET status = ?, logistics_stage = ?, escrow_status = ? WHERE id = ?",
-                (dst_status, dst_stg, "released" if dst_status == "completed" else "holding", oid),
-            )
+                dst_status, dst_stg, desc_txt = nxt
+                cur.execute(
+                    "UPDATE orders SET status = ?, logistics_stage = ?, escrow_status = ? WHERE id = ?",
+                    (dst_status, dst_stg, "released" if dst_status == "completed" else "holding", oid),
+                )
 
-            if dst_status != "completed":
-                _log("shipper_logistics", f"STAGE_{dst_stg}", f"🚚 Đơn #NVD-{oid} ({ord_row['shipper_name'] or 'NX Express'}): {desc_txt}.")
-                return
+                if dst_status != "completed":
+                    _log("shipper_logistics", f"STAGE_{dst_stg}", f"🚚 Đơn #NVD-{oid} ({ord_row['shipper_name'] or 'NX Express'}): {desc_txt}.")
+                    continue
 
-            oi = cur.execute(
-                "SELECT oi.product_id, oi.seller_id, oi.product_name_snapshot, p.brand, p.category "
-                "FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id WHERE oi.order_id = ? LIMIT 1",
-                (oid,),
-            ).fetchone()
-            if oi:
-                seller_uid = int(oi["seller_id"] or 2)
-                net_payout = round(float(ord_row["total_amount"] or 0) * 0.955)
-                cur.execute("UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?", (net_payout, seller_uid))
-                sn_code = f"NX-SN-2026-{oid:04d}{secrets.randbelow(899)+100}"
-                p_title = str(oi["product_name_snapshot"] or "Thiết bị chính hãng")
-                p_brand = str(oi["brand"] or "Nexora Official")
-                p_cat = str(oi["category"] or "gpu")
-                h_root = _sha256_hex(f"{sn_code}:{oid}:{ord_row['buyer_id']}:{now_str}")
-                try:
-                    cur.execute(
-                        """INSERT INTO user_hardware_garage (
-                            user_id, order_id, product_id, product_name, brand, category,
-                            serial_no, purchase_date, warranty_months, total_days, activated_ts, merkle_root_hash, status
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 36, 1080, ?, ?, 'ACTIVE')""",
-                        (int(ord_row["buyer_id"] or 1), oid, int(oi["product_id"] or 1), p_title, p_brand, p_cat, sn_code, now_str[:10], time.time(), h_root),
-                    )
-                except Exception:
-                    pass
-                try:
-                    stars = random.choice([5, 5, 5, 5, 4])
-                    cur.execute(
-                        """INSERT INTO product_reviews (product_id, user_name, rating, comment, created_at, quality_rating, warranty_rating, shipping_rating, service_rating)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                        (int(oi["product_id"] or 1), str(ord_row["customer_name"]), stars, random.choice(REALISTIC_REVIEWS), now_str, stars, 5, 5, 5),
-                    )
-                except Exception:
-                    pass
-                # Occasional scheduled hardware maintenance / installation booking (~22%)
-                rma_note = ""
-                if random.random() < 0.22:
+                completed_now += 1
+                oi = cur.execute(
+                    "SELECT oi.product_id, oi.seller_id, oi.product_name_snapshot, p.brand, p.category "
+                    "FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id WHERE oi.order_id = ? LIMIT 1",
+                    (oid,),
+                ).fetchone()
+                if oi:
+                    seller_uid = int(oi["seller_id"] or 2)
+                    net_payout = round(float(ord_row["total_amount"] or 0) * 0.955)
+                    cur.execute("UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?", (net_payout, seller_uid))
+                    sn_code = f"NX-SN-2026-{oid:04d}{secrets.randbelow(899)+100}"
+                    p_title = str(oi["product_name_snapshot"] or "Thiết bị chính hãng")
+                    p_brand = str(oi["brand"] or "Nexora Official")
+                    p_cat = str(oi["category"] or "gpu")
+                    h_root = _sha256_hex(f"{sn_code}:{oid}:{ord_row['buyer_id']}:{now_str}")
                     try:
-                        bk_code = f"RMA-{oid}-{secrets.randbelow(899)+100}"
                         cur.execute(
-                            """INSERT INTO warranty_service_bookings (booking_code, user_id, serial_no, service_type, schedule_time, address, note, status, created_at)
-                               VALUES (?, ?, ?, 'Vệ sinh & Kiểm tra kỹ thuật tận nơi 2H', ?, 'TP. Hồ Chí Minh', ?, 'scheduled', ?)""",
-                            (bk_code, int(ord_row["buyer_id"] or 1), sn_code, (now_dt + timedelta(days=3)).strftime("%Y-%m-%d 09:30"), p_title, now_str),
+                            """INSERT INTO user_hardware_garage (
+                                user_id, order_id, product_id, product_name, brand, category,
+                                serial_no, purchase_date, warranty_months, total_days, activated_ts, merkle_root_hash, status
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 36, 1080, ?, ?, 'ACTIVE')""",
+                            (int(ord_row["buyer_id"] or 1), oid, int(oi["product_id"] or 1), p_title, p_brand, p_cat, sn_code, now_str[:10], time.time(), h_root),
                         )
-                        rma_note = " + Đặt lịch bảo trì tận nơi"
                     except Exception:
                         pass
-                _log(
-                    "aftersales_warranty",
-                    "DELIVERED_WARRANTY_REVIEW",
-                    f"✅ Hoàn tất #NVD-{oid}: Giải ngân {int(net_payout):,}₫ • Cấp Hộ chiếu BH [{sn_code}] & Đánh giá 5★{rma_note}.",
-                )
+                    try:
+                        stars = random.choice([5, 5, 5, 5, 4])
+                        cur.execute(
+                            """INSERT INTO product_reviews (product_id, user_name, rating, comment, created_at, quality_rating, warranty_rating, shipping_rating, service_rating)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            (int(oi["product_id"] or 1), str(ord_row["customer_name"]), stars, random.choice(REALISTIC_REVIEWS), now_str, stars, 5, 5, 5),
+                        )
+                    except Exception:
+                        pass
+                    rma_note = ""
+                    if random.random() < 0.28:
+                        try:
+                            bk_code = f"RMA-{oid}-{secrets.randbelow(899)+100}"
+                            cur.execute(
+                                """INSERT INTO warranty_service_bookings (booking_code, user_id, serial_no, service_type, schedule_time, address, note, status, created_at)
+                                   VALUES (?, ?, ?, 'Vệ sinh & Kiểm tra kỹ thuật tận nơi 2H', ?, 'TP. Hồ Chí Minh', ?, 'scheduled', ?)""",
+                                (bk_code, int(ord_row["buyer_id"] or 1), sn_code, (now_dt + timedelta(days=3)).strftime("%Y-%m-%d 09:30"), p_title, now_str),
+                            )
+                            rma_note = " + Đặt lịch bảo trì tận nơi"
+                        except Exception:
+                            pass
+                    _log(
+                        "aftersales_warranty",
+                        "DELIVERED_WARRANTY_REVIEW",
+                        f"✅ Hoàn tất #NVD-{oid}: Giải ngân {int(net_payout):,}₫ • Cấp Hộ chiếu BH [{sn_code}] & Đánh giá {stars}★{rma_note}.",
+                    )
+            return completed_now
 
         # --- FAMILY 7: AUCTION ROBIN HOOD, AI TRADE-IN & RARE SLA ARBITRATION ---
         def _act_auction_tradein_and_arbitration(bt):
@@ -960,6 +1015,197 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                 except Exception:
                     pass
 
+        # --- FAMILY 8: STATEFUL MULTI-STEP USER BEHAVIOR CHAINS (CHUỖI HÀNH VI THỰC TẾ) ---
+        CHAIN_SPECS = [
+            ("CHAIN_PC_DEEP_BUY", "🖥️ Chuỗi Mua Sắm PC Chuyên Sâu", 6),
+            ("CHAIN_TRADEIN_UPGRADE", "♻️ Chuỗi Thu Cũ Đổi Mới Lên Đời (+12%)", 4),
+            ("CHAIN_ROBINHOOD_AUCTION", "🔨 Chuỗi Đấu Giá Bơm Quỹ Robin Hood", 4),
+            ("CHAIN_FARM_VOUCHER_SNIPE", "🌱 Chuỗi Nông Trại → Săn Voucher → Chốt Deal", 4),
+            ("CHAIN_AFTERSALES_RMA_SLA", "🛡️ Chuỗi Hậu Mãi S/N, Bảo Trì 2H & Trọng Tài", 4),
+            ("CHAIN_WINDOW_CART_RECOVER", "🛒 Chuỗi Cân Nhắc Giỏ Hàng → Hạ Giá → Chốt Đơn", 4),
+        ]
+
+        def _advance_or_start_behavior_chain(bt):
+            if not bt:
+                return
+            bid, bname, baddr, bphone, persona = bt
+            j_row = cur.execute(
+                "SELECT * FROM bot_user_journeys WHERE status = 'active' ORDER BY updated_at ASC LIMIT 1"
+            ).fetchone()
+            if j_row and random.random() < 0.72:
+                j = dict(j_row)
+                jid = int(j["id"])
+                j_uid = int(j["buyer_id"])
+                j_name = str(j["buyer_name"] or bname)
+                c_code = str(j["chain_code"])
+                c_label = str(j["chain_label"])
+                nxt_step = int(j["current_step"] or 0) + 1
+                tot_steps = int(j["total_steps"] or 4)
+                j_u_row = cur.execute(
+                    "SELECT id, full_name, COALESCE(shipping_address, address, 'TP. Hồ Chí Minh') AS addr, COALESCE(phone, '0912345678') AS ph FROM users WHERE id = ?",
+                    (j_uid,),
+                ).fetchone()
+                j_bt = (j_uid, str(j_u_row["full_name"]), str(j_u_row["addr"]), str(j_u_row["ph"]), persona) if j_u_row else bt
+            else:
+                c_code, c_label, tot_steps = random.choice(CHAIN_SPECS)
+                nxt_step = 1
+                j_bt = bt
+                j_uid, j_name = bid, bname
+                cur.execute(
+                    """INSERT INTO bot_user_journeys (
+                        buyer_id, buyer_name, persona_code, persona_label, chain_code, chain_label,
+                        current_step, total_steps, status, last_detail, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, 'active', 'Khởi động chuỗi hành vi', ?, ?)""",
+                    (j_uid, j_name, persona["code"], persona["label"], c_code, c_label, tot_steps, now_str, now_str),
+                )
+                jid = int(cur.lastrowid)
+                j = {"id": jid, "target_product_id": 0, "target_order_id": 0, "target_eval_id": 0}
+
+            step_desc = ""
+            if c_code == "CHAIN_PC_DEEP_BUY":
+                if nxt_step == 1:
+                    _act_browse_cart_and_chat(j_bt)
+                    step_desc = "Tìm kiếm & đối chiếu linh kiện PC phù hợp cấu hình"
+                elif nxt_step == 2:
+                    _act_gamification_farm(j_bt)
+                    step_desc = "Tích Xu điểm danh & lưu Voucher giảm giá vào Ví"
+                elif nxt_step == 3:
+                    _act_browse_cart_and_chat(j_bt)
+                    step_desc = "Nhắn Chat AI Shop hỏi bảo hành & cho vào Giỏ hàng"
+                elif nxt_step == 4:
+                    _act_checkout_order(j_bt)
+                    step_desc = "Quét VietQR khóa bảo lãnh Escrow & chọn Shipper chuẩn hạng"
+                elif nxt_step == 5:
+                    _act_logistics_warranty_review(max_orders_step=2)
+                    step_desc = "Theo dõi Shipper 6 chặng giao hỏa tốc NVX"
+                else:
+                    _act_logistics_warranty_review(max_orders_step=2)
+                    step_desc = "Nhận hàng thành công, kích hoạt Hộ chiếu S/N & đánh giá 5★"
+            elif c_code == "CHAIN_TRADEIN_UPGRADE":
+                if nxt_step == 1:
+                    old_devs = [
+                        ("RTX 3080 10GB Gaming OC (Có Hộ Chiếu S/N)", "NVIDIA", "gpu", 14500000, 9200000),
+                        ("Intel Core i7-13700K Box Chính Hãng", "Intel", "cpu", 9200000, 5800000),
+                        ("Laptop Gaming RTX 4060 16GB RAM", "ASUS", "laptop", 25500000, 15200000),
+                        ("Màn Hình OLED 27 inch 240Hz", "LG", "monitor", 16800000, 9900000),
+                    ]
+                    dn, db, dc, m_new, est_v = random.choice(old_devs)
+                    bonus12 = round((est_v * 0.12) / 50000) * 50000
+                    cur.execute(
+                        """INSERT INTO trade_in_evaluations (
+                            user_id, username, device_hint, brand, model, category,
+                            condition_grade, condition_label, market_new_price, suggested_trade_in_price,
+                            escrow_bonus_subsidies, final_payout_price, status, admin_note, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'Grade S+ (S/N)', 'Hồ sơ S/N Minh Bạch +12%', ?, ?, ?, ?, 'EVALUATED',
+                                  'Tự động định giá AI + thưởng 12% tài sản số.', ?, ?)""",
+                        (j_uid, j_name, dn, db, dn, dc, m_new, est_v, bonus12, est_v + bonus12, now_str, now_str),
+                    )
+                    ev_id = int(cur.lastrowid)
+                    cur.execute("UPDATE bot_user_journeys SET target_eval_id = ? WHERE id = ?", (ev_id, jid))
+                    step_desc = f"Gửi [{dn}] thẩm định Thu Cũ AI → định giá {int(est_v + bonus12):,}₫ (+12% S/N)"
+                    _log("trade_in_ai", "CHAIN_TRADEIN_VALUATION", f"♻️ [{j_name}] (Bước {nxt_step}/{tot_steps} {c_label}): {step_desc}.")
+                elif nxt_step == 2:
+                    ev_id = int(j.get("target_eval_id") or 0)
+                    pk_code = f"NX-TRADEIN-{int(time.time()) % 100000}-{ev_id or jid}"
+                    if ev_id > 0:
+                        cur.execute(
+                            "UPDATE trade_in_evaluations SET status = 'ACCEPTED_ESCROW', pickup_tracking_code = ?, updated_at = ? WHERE id = ?",
+                            (pk_code, now_str, ev_id),
+                        )
+                    step_desc = f"Chốt giá Thu Cũ, khóa tiền vào Túi Escrow & cấp mã Shipper thu máy [{pk_code}]"
+                    _log("trade_in_ai", "CHAIN_TRADEIN_ACCEPT", f"🔒 [{j_name}] (Bước {nxt_step}/{tot_steps} {c_label}): {step_desc}.")
+                elif nxt_step == 3:
+                    _act_checkout_order(j_bt)
+                    step_desc = "Dùng tiền Thu Cũ bù chênh lệch chốt đơn lên đời linh kiện mới"
+                else:
+                    _act_logistics_warranty_review(max_orders_step=2)
+                    step_desc = "Hoàn tất lên đời, giải ngân Escrow & kích hoạt S/N mới"
+            elif c_code == "CHAIN_ROBINHOOD_AUCTION":
+                if nxt_step == 1:
+                    cur.execute("UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + 30000000 WHERE id = ?", (j_uid,))
+                    step_desc = "Nạp 30.000.000₫ vào Ví Nexora Pay chuẩn bị ký quỹ 10% đấu giá"
+                    _log("robin_hood_auction", "CHAIN_AUCTION_TOPUP", f"💳 [{j_name}] (Bước {nxt_step}/{tot_steps} {c_label}): {step_desc}.")
+                elif nxt_step in (2, 3):
+                    _act_auction_tradein_and_arbitration(j_bt)
+                    step_desc = "Đặt cọc & cạnh tranh trả giá (+30s Anti-Sniping) bơm Quỹ Robin Hood"
+                else:
+                    _act_gamification_farm(j_bt)
+                    step_desc = "Quỹ Robin Hood tái phân phối Voucher cho khách Wishlist"
+            elif c_code == "CHAIN_FARM_VOUCHER_SNIPE":
+                if nxt_step in (1, 2):
+                    _act_gamification_farm(j_bt)
+                    step_desc = "Điểm danh chuỗi ngày, tưới Nông trại & quay Vòng quay nhận Xu/Voucher"
+                elif nxt_step == 3:
+                    _act_price_equilibrium_and_restock()
+                    step_desc = "Theo dõi biểu đồ Cung–Cầu chờ nhịp hạ giá Flash Drop"
+                else:
+                    _act_checkout_order(j_bt)
+                    step_desc = "Áp Voucher vừa săn chốt đơn tiết kiệm chi phí"
+            elif c_code == "CHAIN_AFTERSALES_RMA_SLA":
+                if nxt_step == 1:
+                    _act_logistics_warranty_review(max_orders_step=2)
+                    step_desc = "Kiểm tra Hộ chiếu Bảo hành điện tử 4 trạm SHA-256"
+                elif nxt_step == 2:
+                    sn_r = cur.execute("SELECT serial_no, product_name FROM user_hardware_garage ORDER BY RANDOM() LIMIT 1").fetchone()
+                    sn_val = sn_r["serial_no"] if sn_r else f"NX-SN-2026-{jid:05d}"
+                    bk_code = f"RMA-{jid}-{secrets.randbelow(899)+100}"
+                    try:
+                        cur.execute(
+                            """INSERT INTO warranty_service_bookings (booking_code, user_id, serial_no, service_type, schedule_time, address, note, status, created_at)
+                               VALUES (?, ?, ?, 'Vệ sinh tản nhiệt & kiểm tra kỹ thuật 2H tận nơi', ?, 'TP. Hồ Chí Minh', 'Đặt lịch từ chuỗi hậu mãi', 'CONFIRMED', ?)""",
+                            (bk_code, j_uid, sn_val, (now_dt + timedelta(days=2)).strftime("%Y-%m-%d 10:00"), now_str),
+                        )
+                    except Exception:
+                        pass
+                    step_desc = f"Đặt lịch bảo trì tận nơi 2H [{bk_code}] cho thiết bị S/N {sn_val}"
+                    _log("aftersales_warranty", "CHAIN_RMA_BOOKING", f"🔧 [{j_name}] (Bước {nxt_step}/{tot_steps} {c_label}): {step_desc}.")
+                elif nxt_step == 3:
+                    _act_browse_cart_and_chat(j_bt)
+                    step_desc = "Trao đổi trực tiếp với AI Gian hàng về linh kiện nâng cấp thêm"
+                else:
+                    if random.random() < 0.35:
+                        ord_d = cur.execute("SELECT id, total_amount FROM orders WHERE is_bot_order = 1 ORDER BY RANDOM() LIMIT 1").fetchone()
+                        if ord_d:
+                            try:
+                                cur.execute(
+                                    """INSERT INTO disputes (case_code, order_id, buyer_id, buyer_name, seller_id, reason, status, amount, refund_amount, sop_code, ai_suggestion, created_at)
+                                       VALUES (?, ?, ?, ?, 2, 'Kiểm tra móp vỏ hộp ngoài khi nhận hàng (SOP-01)', 'resolved', ?, 50000, 'SOP-01',
+                                               '⚖️ Trọng tài AI xác minh ảnh đồng kiểm SOP-01: Tự động cấp Voucher đền bù HOATOC50K.', ?)""",
+                                    (f"ARB-{ord_d['id']}-{secrets.randbelow(899)+100}", int(ord_d["id"]), j_uid, j_name, float(ord_d["total_amount"] or 0), now_str),
+                                )
+                            except Exception:
+                                pass
+                            step_desc = f"Đối chất SLA SOP-01 đơn #NVD-{ord_d['id']} → Trọng tài AI cấp HOATOC50K"
+                            _log("arbitration_ai", "CHAIN_SLA_ARBITRATION", f"⚖️ [{j_name}] (Bước {nxt_step}/{tot_steps} {c_label}): {step_desc}.")
+                    else:
+                        _act_logistics_warranty_review(max_orders_step=1)
+                        step_desc = "Hoàn tất bảo trì & xác nhận hài lòng 5★"
+            else:
+                # CHAIN_WINDOW_CART_RECOVER
+                if nxt_step == 1:
+                    _act_browse_cart_and_chat(j_bt)
+                    step_desc = "Lướt xem nhiều mẫu theo Persona & so sánh giá"
+                elif nxt_step == 2:
+                    _act_browse_cart_and_chat(j_bt)
+                    step_desc = "Thêm vào Giỏ hàng & tạm cân nhắc (đẩy chỉ số Cầu tăng)"
+                elif nxt_step == 3:
+                    _act_price_equilibrium_and_restock()
+                    step_desc = "Hệ thống Cung–Cầu kích hoạt hạ giá & gửi chuông Watchlist"
+                else:
+                    _act_checkout_order(j_bt)
+                    step_desc = "Khách quay lại giỏ hàng chốt đơn sau khi nhận báo giảm giá"
+
+            new_st = "completed" if nxt_step >= tot_steps else "active"
+            cur.execute(
+                "UPDATE bot_user_journeys SET current_step = ?, status = ?, last_detail = ?, updated_at = ? WHERE id = ?",
+                (min(nxt_step, tot_steps), new_st, step_desc[:240], now_str, jid),
+            )
+            _log(
+                "behavior_chain",
+                f"{c_code}_S{nxt_step}",
+                f"🔗 [{j_name}] • {c_label} (Bước {min(nxt_step, tot_steps)}/{tot_steps}{' — HOÀN TẤT' if new_st == 'completed' else ''}): {step_desc}.",
+            )
+
         if full_sweep:
             _act_supply_and_launch()
             bt = _pick_or_create_buyer(force_new=True)
@@ -967,28 +1213,33 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             _act_gamification_farm(bt)
             _act_browse_cart_and_chat(bt)
             _act_checkout_order(bt)
-            _act_logistics_warranty_review()
+            _act_logistics_warranty_review(max_orders_step=2)
             _act_auction_tradein_and_arbitration(bt)
+            _advance_or_start_behavior_chain(bt)
         else:
             bt = _pick_or_create_buyer(force_new=False)
-            weights = traffic["behavior_weights"]
-            families = ["supply", "price", "gamify", "browse", "checkout", "logistics", "auction_tradein"]
-            chosen = random.choices(families, weights=weights, k=1)[0]
-            if chosen == "supply":
-                _act_supply_and_launch()
-            elif chosen == "price":
-                _act_price_equilibrium_and_restock()
-            elif chosen == "gamify":
-                _act_gamification_farm(bt)
-            elif chosen == "browse":
-                _act_browse_cart_and_chat(bt)
-            elif chosen == "checkout":
-                _act_checkout_order(bt)
-            elif chosen == "logistics":
-                _act_logistics_warranty_review()
+            if bt and random.random() < 0.45:
+                _advance_or_start_behavior_chain(bt)
             else:
-                _act_auction_tradein_and_arbitration(bt)
+                weights = traffic["behavior_weights"]
+                families = ["supply", "price", "gamify", "browse", "checkout", "logistics", "auction_tradein"]
+                chosen = random.choices(families, weights=weights, k=1)[0]
+                if chosen == "supply":
+                    _act_supply_and_launch()
+                elif chosen == "price":
+                    _act_price_equilibrium_and_restock()
+                elif chosen == "gamify":
+                    _act_gamification_farm(bt)
+                elif chosen == "browse":
+                    _act_browse_cart_and_chat(bt)
+                elif chosen == "checkout":
+                    _act_checkout_order(bt)
+                elif chosen == "logistics":
+                    _act_logistics_warranty_review(max_orders_step=2)
+                else:
+                    _act_auction_tradein_and_arbitration(bt)
 
+        cur.execute("DELETE FROM bot_user_journeys WHERE id NOT IN (SELECT id FROM bot_user_journeys ORDER BY id DESC LIMIT 200)")
         cur.execute("DELETE FROM ecosystem_bot_logs WHERE id NOT IN (SELECT id FROM ecosystem_bot_logs ORDER BY id DESC LIMIT 500)")
         cur.execute("UPDATE ecosystem_bot_config SET total_ticks = ?, last_tick_at = ?, updated_at = ? WHERE id = 1", (tick_no, now_str, now_str))
         conn.commit()
@@ -1041,12 +1292,26 @@ def _build_v205_full_status(cur) -> dict:
 
     warranties_cnt = 0
     reviews_cnt = 0
+    tradein_cnt = 0
+    active_journeys = 0
+    completed_journeys = 0
+    recent_journeys = []
     try:
         warranties_cnt = int(cur.execute("SELECT COUNT(*) FROM user_hardware_garage WHERE serial_no LIKE 'NX-SN-2026-%'").fetchone()[0] or 0)
     except Exception:
         pass
     try:
         reviews_cnt = int(cur.execute("SELECT COUNT(*) FROM product_reviews").fetchone()[0] or 0)
+    except Exception:
+        pass
+    try:
+        tradein_cnt = int(cur.execute("SELECT COUNT(*) FROM trade_in_evaluations").fetchone()[0] or 0)
+    except Exception:
+        pass
+    try:
+        active_journeys = int(cur.execute("SELECT COUNT(*) FROM bot_user_journeys WHERE status = 'active'").fetchone()[0] or 0)
+        completed_journeys = int(cur.execute("SELECT COUNT(*) FROM bot_user_journeys WHERE status = 'completed'").fetchone()[0] or 0)
+        recent_journeys = [dict(r) for r in cur.execute("SELECT * FROM bot_user_journeys ORDER BY updated_at DESC, id DESC LIMIT 12").fetchall()]
     except Exception:
         pass
 
@@ -1062,8 +1327,9 @@ def _build_v205_full_status(cur) -> dict:
 
     return {
         "ok": True,
-        "engine": "NEXORA-REALTIME-24-7-MULTI-PERSONA-V20.6",
+        "engine": "NEXORA-REALTIME-24-7-CHAINS-500U-V20.7",
         "is_running_realtime": bool(enabled and _RUN_EVENT.is_set()),
+        "max_limits": {"buyers": 500, "sellers": 150},
         "config": {
             "enabled": enabled,
             "traffic_mode": t_mode,
@@ -1074,8 +1340,8 @@ def _build_v205_full_status(cur) -> dict:
             "auto_place_orders": bool(int(cfg.get("auto_place_orders") or 0)),
             "auto_auction_bids": bool(int(cfg.get("auto_auction_bids") or 0)),
             "auto_social_engagement": bool(int(cfg.get("auto_social_engagement") or 0)),
-            "max_bot_sellers": int(cfg.get("max_bot_sellers") or 12),
-            "max_bot_buyers": int(cfg.get("max_bot_buyers") or 25),
+            "max_bot_sellers": int(cfg.get("max_bot_sellers") or 20),
+            "max_bot_buyers": int(cfg.get("max_bot_buyers") or 50),
             "total_ticks": int(cfg.get("total_ticks") or 0),
             "last_tick_at": cfg.get("last_tick_at") or "",
             "updated_by": cfg.get("updated_by") or "admin",
@@ -1089,10 +1355,14 @@ def _build_v205_full_status(cur) -> dict:
             "in_transit_orders": in_transit_orders,
             "warranties_minted": warranties_cnt,
             "total_reviews": reviews_cnt,
+            "trade_in_count": tradein_cnt,
+            "active_journeys": active_journeys,
+            "completed_journeys": completed_journeys,
             "live_events_last_60s": _LIVE_EVENTS_PER_MIN if enabled else 0.0,
             "log_count": len(logs),
         },
         "personas": BUYER_PERSONAS,
+        "recent_journeys": recent_journeys,
         "behavior_breakdown": behavior_breakdown,
         "traffic_24_7": traffic,
         "supply_demand_matrix": sd_matrix,
@@ -1274,8 +1544,8 @@ def register_v205_realtime_market_simulator(app, get_conn):
         auto_orders = 1 if data.get("auto_place_orders", bool(curr.get("auto_place_orders", 1))) else 0
         auto_bids = 1 if data.get("auto_auction_bids", bool(curr.get("auto_auction_bids", 1))) else 0
         auto_social = 1 if data.get("auto_social_engagement", bool(curr.get("auto_social_engagement", 1))) else 0
-        max_s = max(1, min(80, int(data.get("max_bot_sellers", curr.get("max_bot_sellers") or 12))))
-        max_b = max(1, min(200, int(data.get("max_bot_buyers", curr.get("max_bot_buyers") or 25))))
+        max_s = max(1, min(150, int(data.get("max_bot_sellers", curr.get("max_bot_sellers") or 20))))
+        max_b = max(1, min(500, int(data.get("max_bot_buyers", curr.get("max_bot_buyers") or 50))))
         now_str = datetime.now(VN_TZ).strftime("%Y-%m-%d %H:%M:%S")
 
         cur.execute(
@@ -1381,6 +1651,10 @@ def register_v205_realtime_market_simulator(app, get_conn):
                     pass
             cur.execute(f"DELETE FROM users WHERE id IN ({ph_u}) AND is_bot_account = 1", tuple(bot_uids))
 
+        try:
+            cur.execute("DELETE FROM bot_user_journeys")
+        except Exception:
+            pass
         cur.execute("DELETE FROM ecosystem_bot_logs")
         cur.execute("UPDATE ecosystem_bot_config SET enabled = 0, total_ticks = 0, last_tick_at = '' WHERE id = 1")
         conn.commit()

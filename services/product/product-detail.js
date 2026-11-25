@@ -126,6 +126,7 @@ function renderProductDetailView(p, extraData) {
     var productTypeLabel = p.product_type || String(p.category || 'Công Nghệ').toUpperCase();
     var storeName = p.store_name || p.seller_name || (brandName + ' Official Flagship Mall');
     var sellerId = p.seller_id || 2;
+    var shopCode = p.shop_code || ('NXS-' + String(sellerId).padStart(4, '0'));
     var stockVal = (p.stock !== undefined && p.stock !== null) ? Number(p.stock) : 40;
     var soldVal = (p.sold_count !== undefined && p.sold_count !== null) ? Number(p.sold_count) : 64;
     var ratingVal = p.rating || '4.9';
@@ -238,8 +239,8 @@ function renderProductDetailView(p, extraData) {
                         '<div class="d-flex align-items-center gap-3">' +
                             '<img src="/assets/icons/icon.png" style="width:42px;height:42px;object-fit:contain;" class="rounded-circle bg-dark p-1 border border-success">' +
                             '<div>' +
-                                '<div class="fw-bold text-nvidia fs-6">' + storeName + ' <span class="badge bg-success ms-1" style="font-size:10px;">☑️ Đã Xác Thực</span></div>' +
-                                '<div class="small opacity-85">Đối tác Ủy quyền Chính hãng ' + brandName + ' • Phản hồi Chat 99%</div>' +
+                                '<div class="fw-bold text-nvidia fs-6">' + storeName + ' <span class="badge bg-dark border border-info font-monospace ms-1" style="font-size:10px;">🏷️ ' + shopCode + '</span> <span class="badge bg-success ms-1" style="font-size:10px;">☑️ Đã Xác Thực</span></div>' +
+                                '<div class="small opacity-85">Mã gian hàng: <strong class="font-monospace">' + shopCode + '</strong> • Đối tác Chính hãng ' + brandName + ' • Phản hồi Chat 99%</div>' +
                             '</div>' +
                         '</div>' +
                         '<div class="d-flex gap-2">' +
@@ -275,11 +276,14 @@ function renderProductDetailView(p, extraData) {
                         '<div class="col-sm-2 col-6">' +
                             '<button type="button" class="btn btn-outline-warning w-100 py-2 fw-bold" onclick="toggleWishlistFromDetail()">❤️ Lưu</button>' +
                         '</div>' +
-                        '<div class="col-12 mt-2">' +
-                            '<button type="button" id="btnCatInspectProductDetailColors" class="btn btn-outline-info btn-sm w-100 py-2 fw-bold" style="border-style:dashed;" onclick="inspectCurrentProductDetailColors()">' +
-                                '🎨 Mèo Đọc Màu &amp; Mô Tả Ngoại Hình Sản Phẩm (Hỗ Trợ Thị Giác / Mù Màu)' +
+                        '<div class="col-12 mt-2 d-flex flex-wrap gap-2">' +
+                            '<a href="/services/admin_dispute/trade-in-manager.html?upgrade_pid=' + p.id + '&upgrade_name=' + encodeURIComponent(p.name || '') + '&upgrade_price=' + priceNum + '" class="btn btn-success btn-sm fw-bold py-2 flex-fill">' +
+                                '♻️ Thu Cũ Đổi Mới Lên Đời SP Này (Trợ Giá +12% S/N)' +
+                            '</a>' +
+                            '<button type="button" id="btnCatInspectProductDetailColors" class="btn btn-outline-info btn-sm py-2 fw-bold flex-fill" style="border-style:dashed;" onclick="inspectCurrentProductDetailColors()">' +
+                                '🎨 Mèo Đọc Màu &amp; Mô Tả Ngoại Hình SP' +
                             '</button>' +
-                            '<div id="detailCatColorAccessibilityReportBox" class="mt-2 p-2 rounded-3 border border-info small d-none" style="background:rgba(15,23,42,0.88);color:#f8fafc;"></div>' +
+                            '<div id="detailCatColorAccessibilityReportBox" class="mt-2 p-2 rounded-3 border border-info small d-none w-100" style="background:rgba(15,23,42,0.88);color:#f8fafc;"></div>' +
                         '</div>' +
                     '</div>' +
                 '</div>' +

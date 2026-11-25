@@ -349,6 +349,7 @@ def register_v197_rbac_privacy_guards(app, deps):
         "admin_dispute.toggle_security_shield_pillar",
         "admin_dispute.seed_demo_disputes",
         "admin_dispute.update_ai_config",
+        "admin_dispute.get_qa_bug_matrix",
         "admin_dispute.toggle_qa_bug_matrix",
         "admin_dispute.handle_admin_json_files_sync",
         "admin_dispute.discover_available_ai_models",
@@ -358,6 +359,19 @@ def register_v197_rbac_privacy_guards(app, deps):
         "nexora_v18_publish_legal_terms_api",
         "tracking_service.admin_adjust_order_eta",
         "tracking_service.investigate_and_compensate_delay",
+        "settings_service.get_captured_server_logs",
+        "settings_service.export_server_logs_txt",
+        "settings_service.clear_captured_server_logs",
+        "settings_service.read_json_file_from_disk",
+        "settings_service.admin_toggle_event",
+        "settings_service.admin_save_single_event",
+        "admin_multi_events_controller",
+        "settings_service.admin_seed_events_json",
+        "settings_service.admin_test_send_otp_email",
+        "root_admin_test_send_otp_email",
+        "settings_service.save_cat_assistant_api_key",
+        "settings_service.preload_external_vendors_to_local",
+        "export_qa_1000_detailed_report",
     }
 
     def _guard_admin_only(orig_fn):
@@ -960,6 +974,134 @@ def register_v197_rbac_privacy_guards(app, deps):
         wrapped._v197_wrapped = True
         app.view_functions[target_ep] = wrapped
 
+    def _wrap_v207_remaining_rbac_leaks():
+        # 6A. POST-only Admin guard for public-read / admin-write catalog settings
+        post_admin_rules = {"/api/settings/smart-search-keywords", "/api/settings/brand-icons"}
+        for r in app.url_map.iter_rules():
+            if r.rule in post_admin_rules:
+                orig_fn = app.view_functions.get(r.endpoint)
+                if orig_fn and not getattr(orig_fn, "_v207_wrapped", False):
+                    def _make_post_adm(fn=orig_fn):
+                        @wraps(fn)
+                        def wrapped(*args, **kwargs):
+                            if request.method != "GET":
+                                conn = get_conn()
+                                u = _resolve_user(conn)
+                                conn.close()
+                                if not u:
+                                    return jsonify({"ok": False, "require_login": True, "error": "Cần đăng nhập Quản trị viên (Admin)!"}), 401
+                                if not _is_admin(u):
+                                    return jsonify({"ok": False, "forbidden": True, "error": "Chỉ Quản trị viên (Admin) mới được sửa cấu hình này!"}), 403
+                            return fn(*args, **kwargs)
+                        wrapped._v207_wrapped = True
+                        return wrapped
+                    app.view_functions[r.endpoint] = _make_post_adm()
+
+        # 6B. Strict Auth + Anti-IDOR for Profile, Account Settings, Wallet Topup & PIN
+        self_only_rules = {
+            "/api/settings/profile/<int:user_id>",
+            "/api/account/update-profile-and-settings",
+            "/api/account/update-settings",
+            "/api/settings/bank-wallet/topup",
+            "/api/settings/wallet/topup",
+            "/api/settings/bank-wallet/set-pin",
+        }
+        seen_eps = set()
+        for r in app.url_map.iter_rules():
+            if r.rule in self_only_rules and r.endpoint not in seen_eps:
+                seen_eps.add(r.endpoint)
+                orig_fn = app.view_functions.get(r.endpoint)
+                if orig_fn and not getattr(orig_fn, "_v207_wrapped", False):
+                    def _make_self_only(fn=orig_fn):
+                        @wraps(fn)
+                        def wrapped(*args, **kwargs):
+                            conn = get_conn()
+                            u = _resolve_user(conn)
+                            conn.close()
+                            if not u:
+                                return jsonify({"ok": False, "require_login": True, "error": "Vui lòng đăng nhập tài khoản để thực hiện thao tác này!"}), 401
+                            if not _is_admin(u):
+                                target_uid = kwargs.get("user_id")
+                                if target_uid is None:
+                                    body = request.get_json(silent=True) or {}
+                                    target_uid = body.get("user_id") or request.args.get("user_id")
+                                if target_uid is not None and str(target_uid).strip().isdigit() and int(target_uid) != int(u["id"]):
+                                    return jsonify({"ok": False, "forbidden": True, "error": "HTTP 403: Không được phép đọc hoặc chỉnh sửa tài khoản/ví của người dùng khác!"}), 403
+                            return fn(*args, **kwargs)
+                        wrapped._v207_wrapped = True
+                        return wrapped
+                    app.view_functions[r.endpoint] = _make_self_only()
+
+        # 6C. Strict PII protection on /api/order-tracking/waybill-detail
+        for r in app.url_map.iter_rules():
+            if r.rule == "/api/order-tracking/waybill-detail":
+                orig_wb = app.view_functions.get(r.endpoint)
+                if orig_wb and not getattr(orig_wb, "_v207_wrapped", False):
+                    @wraps(orig_wb)
+                    def wrapped_wb(*args, **kwargs):
+                        conn = get_conn()
+                        u = _resolve_user(conn)
+                        req_oid = str(request.args.get("order_id") or request.args.get("tracking_code") or "").strip()
+                        if not u and not req_oid:
+                            conn.close()
+                            return jsonify({"ok": False, "require_login": True, "error": "Vui lòng đăng nhập hoặc nhập chính xác mã vận đơn cần tra cứu!"}), 401
+                        if u and not (_is_admin(u) or _is_shipper(u)):
+                            req_uid = request.args.get("user_id")
+                            if req_uid and str(req_uid).isdigit() and int(req_uid) != int(u["id"]):
+                                conn.close()
+                                return jsonify({"ok": False, "forbidden": True, "error": "Không có quyền xem vận đơn của tài khoản khác!"}), 403
+                        resp = orig_wb(*args, **kwargs)
+                        resp_obj, code = (resp[0], resp[1]) if isinstance(resp, tuple) else (resp, 200)
+                        payload = resp_obj.get_json(silent=True)
+                        if not isinstance(payload, dict) or code >= 400:
+                            conn.close()
+                            return resp
+                        if _is_admin(u) or _is_shipper(u):
+                            conn.close()
+                            return resp
+                        ord_obj = payload.get("order") if isinstance(payload.get("order"), dict) else payload
+                        belongs = _order_belongs_to_user(conn, ord_obj, u) if u else False
+                        conn.close()
+                        if not belongs:
+                            if isinstance(payload.get("order"), dict):
+                                payload["order"] = _mask_order_dict_pii(payload["order"])
+                            else:
+                                payload = _mask_order_dict_pii(payload)
+                            return jsonify(payload), code
+                        return resp
+                    wrapped_wb._v207_wrapped = True
+                    app.view_functions[r.endpoint] = wrapped_wb
+
+        # 6D. Scope GET /api/admin-dispute/disputes so non-admins never see other users' disputes
+        for r in app.url_map.iter_rules():
+            if r.rule == "/api/admin-dispute/disputes":
+                orig_dp = app.view_functions.get(r.endpoint)
+                if orig_dp and not getattr(orig_dp, "_v207_wrapped", False):
+                    @wraps(orig_dp)
+                    def wrapped_dp(*args, **kwargs):
+                        conn = get_conn()
+                        u = _resolve_user(conn)
+                        conn.close()
+                        if not u:
+                            return jsonify({"ok": False, "require_login": True, "error": "Vui lòng đăng nhập để xem hồ sơ khiếu nại!"}), 401
+                        resp = orig_dp(*args, **kwargs)
+                        if _is_admin(u) or request.method != "GET":
+                            return resp
+                        resp_obj, code = (resp[0], resp[1]) if isinstance(resp, tuple) else (resp, 200)
+                        payload = resp_obj.get_json(silent=True)
+                        if isinstance(payload, dict) and isinstance(payload.get("disputes"), list):
+                            uid_i = int(u["id"])
+                            payload["disputes"] = [
+                                d for d in payload["disputes"]
+                                if int(d.get("buyer_id") or 0) == uid_i or int(d.get("seller_id") or 0) == uid_i
+                            ]
+                            payload["total"] = len(payload["disputes"])
+                            return jsonify(payload), code
+                        return resp
+                    wrapped_dp._v207_wrapped = True
+                    app.view_functions[r.endpoint] = wrapped_dp
+
     _wrap_bank_wallet_get()
     _wrap_guest_safe_user_endpoints()
     _wrap_seller_order_detail_privacy()
+    _wrap_v207_remaining_rbac_leaks()

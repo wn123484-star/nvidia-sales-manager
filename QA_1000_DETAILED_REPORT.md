@@ -1,10 +1,10 @@
-# BÁO CÁO KIỂM THỬ CHI TIẾT 1,574 TEST CASES TRUNG THỰC — NEXORA MALL V19.7 (`finnal`)
+# BÁO CÁO KIỂM THỬ CHI TIẾT 1,589 TEST CASES TRUNG THỰC — NEXORA MALL V19.7 (`finnal`)
 
-- **Thời điểm chạy**: `2026-11-25 23:09:57`
-- **Tổng số Test Cases thực thi**: **1,574** (Đạt: **1,574** • Lỗi: **0** • Tỉ lệ: **100.0%**)
-- **Backend 10 Bot Chi Tiết (`core/qa_1000_engine.py`)**: **1,240 / 1,240 PASS**
+- **Thời điểm chạy**: `2026-11-26 00:11:07`
+- **Tổng số Test Cases thực thi**: **1,589** (Đạt: **1,589** • Lỗi: **0** • Tỉ lệ: **100.0%**)
+- **Backend 10 Bot Chi Tiết (`core/qa_1000_engine.py`)**: **1,254 / 1,254 PASS**
 - **Google Chrome Headless Responsive (19 trang × 3 màn hình × 5 tiêu chí)**: **315 / 315 PASS**
-- **Chrome Interactive E2E**: **19 / 19 PASS**
+- **Chrome Interactive E2E**: **20 / 20 PASS**
 - **Full JSON chi tiết từng TC**: `qa_1000_latest_report.json` & `qa_honest_report.json` (tải `.CSV`/`.JSON` trực tiếp tại Admin Center → `/api/settings/qa-bot-audit/export?format=csv`).
 
 ## 1. Bảng Tổng Hợp Theo 12 Phân Hệ Bot Kiểm Thử
@@ -12,7 +12,7 @@
 | Phân Hệ (Suite) | Đội Bot Phụ Trách | Đạt (PASS) | Lỗi (FAIL) | Tổng TC |
 |---|---|---:|---:|---:|
 | `01_HTML_PAGES` | Bot 01 • Kiểm Toán Trang HTML, Vendor Local & Zero-CDN | **195** | 0 | 195 |
-| `02_UI_HANDLERS` | Bot 02 • Kiểm Toán Chi Tiết Từng Nút Bấm & Handler JS | **489** | 0 | 489 |
+| `02_UI_HANDLERS` | Bot 02 • Kiểm Toán Chi Tiết Từng Nút Bấm & Handler JS | **502** | 0 | 502 |
 | `03_RBAC_MATRIX` | Bot 03 • Ma Trận Phân Quyền RBAC (5 Vai Trò × 16 API) | **123** | 0 | 123 |
 | `04_ICON_PACKS` | Bot 04 • 5 Bộ Icon × 14 Vị Trí & Công Tắc Từng Icon | **84** | 0 | 84 |
 | `05_CAT_AI_ACCESSIBILITY` | Bot 05 • Trợ Lý Mèo AI (16 Style • 5 Mù Màu • 4 Cỡ Chữ • 5 Icon • Giọng Nói) | **36** | 0 | 36 |
@@ -21,16 +21,16 @@
 | `08_WAF_SECURITY` | Bot 08 • Kiểm Thử Tường Lửa WAF (SQLi • XSS • Path Traversal • Fuzzing) | **42** | 0 | 42 |
 | `09_DB_AI_LOGIC` | Bot 09 • Toàn Vẹn SQLite, AI Toàn Sàn, Quỹ Robin Hood & Hệ Sinh Thái Bot | **67** | 0 | 67 |
 | `10_ASSETS_BAT_SYNC` | Bot 10 • Thư Viện Local, PWA, Đồng Bộ Android & Trình Chạy .BAT | **31** | 0 | 31 |
-| `11_MICROSERVICES_8DB` | Bot 11 • Kiến Trúc 08 Microservices, 08 CSDL WAL Độc Lập & Event Bus | **113** | 0 | 113 |
+| `11_MICROSERVICES_8DB` | Bot 11 • Kiến Trúc 08 Microservices, 08 CSDL WAL Độc Lập & Event Bus | **114** | 0 | 114 |
 | `11_CHROME_RESPONSIVE` | Bot 11 • Chrome Headless Responsive (21 trang × 3 màn hình × 5 chỉ tiêu) | **315** | 0 | 315 |
-| `12_CHROME_INTERACTIVE_E2E` | Bot 12 • Chrome Interactive E2E (Bấm nút, F5, SSO, Shipper, Admin Bot) | **19** | 0 | 19 |
-| **TỔNG CỘNG** | **12 Bot Kiểm Thử Trung Thực Toàn Diện** | **1,574** | **0** | **1,574** |
+| `12_CHROME_INTERACTIVE_E2E` | Bot 12 • Chrome Interactive E2E (Bấm nút, F5, SSO, Shipper, Admin Bot) | **20** | 0 | 20 |
+| **TỔNG CỘNG** | **12 Bot Kiểm Thử Trung Thực Toàn Diện** | **1,589** | **0** | **1,589** |
 
 ## 2. Chi Tiết 15 Kịch Bản End-to-End API, .BAT & Bảo Mật
 
 | # | Kịch Bản Kiểm Thử | Kết Quả | Chi Tiết Thực Đo |
 |---:|---|---|---|
-| 1 | Built-in 13-Bot QA Squad 1,200+ Detailed Test Cases (/api/settings/qa-bot-audit) | **PASS** | `status=200, bots=13, passed=1240/1240, issues=0, ms=66141.0` |
+| 1 | Built-in 13-Bot QA Squad 1,200+ Detailed Test Cases (/api/settings/qa-bot-audit) | **PASS** | `status=200, bots=13, passed=1254/1254, issues=0, ms=51549.9` |
 | 2 | Reverse Auction (RFQ & Dutch) Removed | **PASS** | `rfq=410, dutch=410, std_auctions=3, dutch_len=0` |
 | 3 | Visual / Image Search API | **PASS** | `cat=gpu, color=Xanh lá NVIDIA / Lục bảo, matched=12` |
 | 4 | 5 Icon Packs & Per-Slot Switch (Default vs Custom) | **PASS** | `set=set_1, custom_served=True, default_pack_served=True, toggled_back=True` |
@@ -38,13 +38,14 @@
 | 6 | Admin Finance Policy & Robin Hood Voucher Issuance | **PASS** | `bad_sum=400, update=200, issue_voucher=200` |
 | 7 | Chat Persistence & Zero-Leak Isolation Across Users | **PASS** | `guest=401, b2_read_b1=403, b2_send_b1=403, b1_saved=True, b2_leaked=False` |
 | 8 | Mobile WebApp OTP Send & Verify (+20.000 Xu) | **PASS** | `send=200, code_len=6, verify=200, bonus=20000` |
-| 9 | WebApp -> Web Portal Signed SSO Handoff | **PASS** | `ticket=200, exchange=200, synced_uid=260` |
+| 9 | WebApp -> Web Portal Signed SSO Handoff | **PASS** | `ticket=200, exchange=200, synced_uid=480` |
 | 10 | Venv .bat Real cmd.exe & Live Flask Launch (RUN_NEXORA_WEB.bat) | **PASS** | `crlf=True, ascii=True, live=True (HTTP 200 on port 18099 via RUN_NEXORA_WEB.bat)` |
 | 11 | Strict OTP Forgot Password (No 888888 Backdoor + Single-Use) | **PASS** | `send=200, bd1=400, bd2=400, reset=200, reuse=400, new_login=200` |
 | 12 | Dual-Shipper (Shop Fleet + 4-Tier Partner) & Cargo Mandatory Enforcement | **PASS** | `heavy_mode=mandatory, std_mode=suggested, bad_chk=400, ok_chk=200, t1_blocked=N/A, t4_pod=200` |
 | 13 | AI Completeness (Store Chat Auto-Reply + PC Builder AI) | **PASS** | `store_chat_ai=True, pc_bottleneck=0.8%` |
 | 14 | Seller / IDOR / Arbitration RBAC Hardening | **PASS** | `sel_guest=401, sel_buyer=403, ord_spoof=403, idor=403, arb_buyer=403` |
-| 15 | Admin Ecosystem Bot (RBAC + ON/OFF + Run Tick + Safe Purge) | **PASS** | `g=401, b=403, tick_stats={'bot_buyers': 2, 'bot_orders': 1, 'bot_products': 2, 'bot_sellers': 2, 'completed_orders': 0, 'in_transit_orders': 1, 'live_events_last_60s': 5.0, 'log_count': 12, 'total_reviews': 0, 'warranties_minted': 59}, after_purge={'bot_buyers': 0, 'bot_orders': 0, 'bot_products': 0, 'bot_sellers': 0, 'completed_orders': 0, 'in_transit_orders': 0, 'live_events_last_60s': 0.0, 'log_count': 0, 'total_reviews': 0, 'warranties_minted': 59}` |
+| 15 | Admin Ecosystem Bot (RBAC + ON/OFF + Run Tick + Safe Purge) | **PASS** | `g=401, b=403, tick_stats={'active_journeys': 1, 'bot_buyers': 2, 'bot_orders': 1, 'bot_products': 1, 'bot_sellers': 1, 'completed_journeys': 0, 'completed_orders': 0, 'in_transit_orders': 1, 'live_events_last_60s': 5.0, 'log_count': 14, 'total_reviews': 0, 'trade_in_count': 4, 'warranties_minted': 73}, after_purge={'active_journeys': 0, 'bot_buyers': 0, 'bot_orders': 0, 'bot_products': 0, 'bot_sellers': 0, 'completed_journeys': 0, 'completed_orders': 0, 'in_transit_orders': 0, 'live_events_last_60s': 0.0, 'log_count': 0, 'total_reviews': 0, 'trade_in_count': 3, 'warranties_minted': 73}` |
+| 16 | V20.7 Remaining RBAC Leaks Closed + Trade-In Anti-IDOR + Shop Code + Max 500 Users | **PASS** | `rbac_clean=True([]), tradein_ok=True, shop_code=NXS-0032, cap500=500/150` |
 
 ## 3. Chi Tiết 10 Kịch Bản Tương Tác Trình Duyệt Thật (Chrome CDP E2E)
 
@@ -58,14 +59,15 @@
 | 6 | Settings 5 Icon Packs & 14 Per-Slot Toggle Switches | **PASS** | `{'cnt': 14, 'packs': 5, 'checkedAfter': True}` |
 | 7 | Chat Persists on F5 Reload & Zero-Leak After Logout | **PASS** | `persisted_on_reload=True, leaked_after_logout=False` |
 | 8 | V19.7 Warranty Page (Header/Footer Sync + Guest Zero-Leak + No Hash Clip + Friendly Copy) | **PASS** | `{'hasHdr': True, 'hasFtr': True, 'noOverlap': True, 'leakedSerialsToGuest': False, 'hasDevJargon': False, 'ownerMasked': True, 'hashNotClipped': True, 'noB2bText': True, 'ownerTxt': 'Khách hàng chính hãng (Đã ẩn để bảo mật)'}` |
-| 9 | Mobile WebApp OTP Send & In-App Web Gateway SSO Login Sync | **PASS** | `{'otpBannerOk': True, 'otpCodeLen': 6, 'webLoggedInUsername': 'qa_buyer_b_1795623069'}` |
-| 10 | Checkout Cargo-Class & Dual-Shipper Picker UI (Zero Hardcoded Demo PII) | **PASS** | `{'hasCard': True, 'badge': '📦 Hàng Tiêu Chuẩn (< 5kg)', 'enf': '💡 GỢI Ý: GỢI Ý CHỌN SHIPPER', 'optCards': 5, 'noHardcodedName': True}` |
-| 11 | Shipper Portal 4-Tier Operations UI | **PASS** | `{'prof': 'Điều Phối Tổng (Quản Trị Viên Nivida)', 'rulesCnt': 4, 'rowsCnt': 21}` |
+| 9 | Mobile WebApp OTP Send & In-App Web Gateway SSO Login Sync | **PASS** | `{'otpBannerOk': True, 'otpCodeLen': 6, 'webLoggedInUsername': 'qa_buyer_b_1795626722'}` |
+| 10 | Checkout Cargo-Class & Dual-Shipper Picker UI (Zero Hardcoded Demo PII) | **PASS** | `{'hasCard': True, 'badge': '💎 Hàng Giá Trị Cao / Niêm Phong Serial (>15 triệu)', 'enf': '🔒 BẮT BUỘC: BẮT BUỘC SHIPPER KÝ QUỸ / SHOP FLEET', 'optCards': 3, 'noHardcodedName': True}` |
+| 11 | Shipper Portal 4-Tier Operations UI | **PASS** | `{'prof': 'Điều Phối Tổng (Quản Trị Viên Nivida)', 'rulesCnt': 4, 'rowsCnt': 23}` |
 | 12 | Admin Ecosystem Bot UI + Shipper Tier Matrix | **PASS** | `{'hasBotSec': True, 'hasShipSec': True, 'shipRows': 5, 'ticksAfter': 1}` |
 | 13 | Admin Center 8-Microservices Topology Table & Live Event Bus Ping UI | **PASS** | `{'msRows': 8, 'evMsgOk': True}` |
-| 14 | Admin 24/7 Real-Time Supply-Demand Simulator (Start -> Live Stream -> Stop -> Resume) | **PASS** | `{'ticks1': 2, 'sdRows': 9, 'stoppedOk': True, 'resumedOk': True}` |
-| 15 | Admin 24-Hour Live Curve Bars (24h) & 6-Persona Multi-Behavior Diversity | **PASS** | `{'bars24': 24, 'personaCnt': 6, 'bhKeys': 9}` |
-| 16 | Cat Centered Behind FAB, Zero Close-Btn Overlap & 16-Theme Dropdown Contained Scroll | **PASS** | `{'overlapsClose': False, 'hitIsClose': True, 'closedNow': True, 'catBehindFab': True, 'catCenterDiff': 0, 'themeDropdownClean': True, 'themeDebug': {'menuBottom': 408, 'footBottom': 401, 'menuRight': 1314, 'winW': 1440, 'winH': 900, 'scrollOvY': 'auto', 'scrollH': 532, 'clientH': 298}}` |
-| 17 | Product Detail Page Excludes Market Price Chart & Technical Tags | **PASS** | `{'hasChartCanvas': False, 'hasChartHeading': False, 'hasRawFeatTag': False}` |
-| 18 | Waybill Invoice Prints Cleanly on Exactly 1 Single PDF Page (Zero Split, Zero RFQ Text) | **PASS** | `pdf_pages=1, hasWaybill=True, hasLegacyRfq=False` |
-| 19 | Standalone Microservice Process Boot & Dedicated WAL DB Health (:18106) | **PASS** | `db=06_warranty_aftersales.db, tables=3` |
+| 14 | Admin 24/7 Real-Time Supply-Demand Simulator (Start -> Live Stream -> Stop -> Resume) | **PASS** | `{'ticks1': 3, 'sdRows': 9, 'stoppedOk': True, 'resumedOk': True}` |
+| 15 | Admin 24-Hour Live Curve Bars (24h), Max 500 Users & Multi-Step Behavior Chains | **PASS** | `{'bars24': 24, 'maxBuyAttr': 500, 'jRows': 1, 'personaCnt': 6, 'bhKeys': 10, 'jCount': 1}` |
+| 16 | V20.7 Prominent Customer Trade-In AI Center & Storefront Shop Code Badge | **PASS** | `tradein={'hasCustPane': True, 'hasHdrLink': True, 'hasValuationPrice': True, 'hasEscrowBtn': True}, store={'shopCodeTxt': '🏷️ Mã Gian Hàng: NXS-0001'}` |
+| 17 | Cat Centered Behind FAB, Zero Close-Btn Overlap & 16-Theme Dropdown Contained Scroll | **PASS** | `{'overlapsClose': False, 'hitIsClose': True, 'closedNow': True, 'catBehindFab': True, 'catCenterDiff': 0, 'themeDropdownClean': True, 'themeDebug': {'menuBottom': 408, 'footBottom': 401, 'menuRight': 1314, 'winW': 1440, 'winH': 900, 'scrollOvY': 'auto', 'scrollH': 532, 'clientH': 298}}` |
+| 18 | Product Detail Page Excludes Market Price Chart & Technical Tags | **PASS** | `{'hasChartCanvas': False, 'hasChartHeading': False, 'hasRawFeatTag': False}` |
+| 19 | Waybill Invoice Prints Cleanly on Exactly 1 Single PDF Page (Zero Split, Zero RFQ Text) | **PASS** | `pdf_pages=1, hasWaybill=True, hasLegacyRfq=False` |
+| 20 | Standalone Microservice Process Boot & Dedicated WAL DB Health (:18106) | **PASS** | `db=06_warranty_aftersales.db, tables=3` |

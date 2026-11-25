@@ -561,6 +561,71 @@ def run_api_and_security_suite(report):
         f"g={r_bot_g.status_code}, b={r_bot_b.status_code}, tick_stats={tick_st}, after_purge={purge_st}"
     )
 
+    # 13. V20.7 Remaining RBAC Leaks Closed + Trade-In Ownership + Shop Code + Max 500 Users
+    rbac_probes = [
+        ("GET", "/api/settings/server-logs"),
+        ("POST", "/api/settings/admin/events/toggle"),
+        ("POST", "/api/settings/cat-assistant/save-key"),
+        ("GET", "/api/admin-dispute/qa-bug-matrix"),
+        ("GET", "/api/settings/json-file/events"),
+        ("POST", "/api/settings/vendor-preload"),
+        ("GET", "/api/settings/qa-bot-audit/export"),
+        ("GET", "/api/settings/profile/1"),
+    ]
+    rbac_all_blocked = True
+    rbac_details = []
+    for meth, path in rbac_probes:
+        rg = s_guest.request(meth, f"{BASE_URL}{path}", json={}, timeout=5)
+        rb = s_buyer1.request(meth, f"{BASE_URL}{path}", json={}, timeout=5)
+        if rg.status_code != 401 or rb.status_code != 403:
+            rbac_all_blocked = False
+            rbac_details.append(f"{path}(g={rg.status_code},b={rb.status_code})")
+    r_top_g = s_guest.post(f"{BASE_URL}/api/settings/bank-wallet/topup", json={"user_id": 1, "amount": 500000}, timeout=5)
+    r_top_b = s_buyer1.post(f"{BASE_URL}/api/settings/bank-wallet/topup", json={"user_id": 1, "amount": 500000}, timeout=5)
+    if r_top_g.status_code != 401 or r_top_b.status_code != 403:
+        rbac_all_blocked = False
+        rbac_details.append(f"topup(g={r_top_g.status_code},b={r_top_b.status_code})")
+
+    # Trade-in customer flow + anti-IDOR
+    r_ti_my_g = s_guest.get(f"{BASE_URL}/api/trade-in/my-evaluations", timeout=5)
+    r_ti_val = s_buyer1.post(f"{BASE_URL}/api/mobile/ai-trade-in-valuation", json={"device_hint": "RTX 3080 10GB", "condition_choice": "like_new"}, timeout=8)
+    ti_ev_id = int((r_ti_val.json() or {}).get("evaluation_id") or 0) if r_ti_val.ok else 0
+    r_ti_acc_g = s_guest.post(f"{BASE_URL}/api/mobile/ai-trade-in-accept", json={"user_id": 1, "evaluation_id": ti_ev_id}, timeout=5)
+    r_ti_acc_b2 = s_buyer2.post(f"{BASE_URL}/api/mobile/ai-trade-in-accept", json={"evaluation_id": ti_ev_id}, timeout=5)
+    r_ti_acc_b1 = s_buyer1.post(f"{BASE_URL}/api/mobile/ai-trade-in-accept", json={"evaluation_id": ti_ev_id}, timeout=5)
+    r_ti_my_b1 = s_buyer1.get(f"{BASE_URL}/api/trade-in/my-evaluations", timeout=5)
+    tradein_ok = (
+        r_ti_my_g.status_code == 401
+        and r_ti_val.status_code == 200 and ti_ev_id > 0
+        and r_ti_acc_g.status_code == 401
+        and r_ti_acc_b2.status_code == 403
+        and r_ti_acc_b1.status_code == 200 and bool((r_ti_acc_b1.json() or {}).get("pickup_tracking_code"))
+        and r_ti_my_b1.status_code == 200 and len((r_ti_my_b1.json() or {}).get("evaluations") or []) >= 1
+    )
+
+    # Shop code & Max 500 Users config
+    r_home_sc = requests.get(f"{BASE_URL}/api/home/products?limit=5", timeout=5).json()
+    first_sc = ((r_home_sc.get("stores") or [{}])[0]).get("shop_code") or ""
+    r_sc_lu = requests.get(f"{BASE_URL}/api/seller/store-by-code/{first_sc or 'NXS-0001'}", timeout=5)
+    r_cap500 = s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/config", json={"enabled": False, "max_bot_buyers": 500, "max_bot_sellers": 150}, timeout=5)
+    cap_cfg = (r_cap500.json() or {}).get("config") if r_cap500.ok else {}
+    # Restore sensible defaults cleanly
+    s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/config", json={"enabled": False, "max_bot_buyers": 50, "max_bot_sellers": 20}, timeout=5)
+
+    v207_api_ok = (
+        rbac_all_blocked
+        and tradein_ok
+        and first_sc.startswith("NXS-")
+        and r_sc_lu.status_code == 200
+        and int(cap_cfg.get("max_bot_buyers") or 0) == 500
+        and int(cap_cfg.get("max_bot_sellers") or 0) == 150
+    )
+    rec(
+        "V20.7 Remaining RBAC Leaks Closed + Trade-In Anti-IDOR + Shop Code + Max 500 Users",
+        v207_api_ok,
+        f"rbac_clean={rbac_all_blocked}({rbac_details}), tradein_ok={tradein_ok}, shop_code={first_sc}, cap500={cap_cfg.get('max_bot_buyers')}/{cap_cfg.get('max_bot_sellers')}"
+    )
+
     report["api_checks"] = checks
     return u1_name, u2_name, heavy_oid
 
@@ -1177,25 +1242,57 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             str(adm_rt_sim)
         )
 
-        # E2E-7B2: Admin 24-Hour Traffic Bar Chart & Multi-Persona Diverse Behaviors Check
+        # E2E-7B2: Admin 24-Hour Traffic Bar Chart, Max 500 Users & Stateful Multi-Step Behavior Chains
         adm_24h_div = cdp.eval_js("""
         (async () => {
             if (typeof window.triggerAdminEcosystemBotTick === 'function') {
                 await window.triggerAdminEcosystemBotTick();
             }
             const bars24 = document.querySelectorAll('#ecoBotHourlyCurveBars > div').length;
+            const maxBuyAttr = Number((document.getElementById('ecoBotMaxBuyers') || {}).max || 0);
+            const jRows = document.querySelectorAll('#adminEcoBotJourneysBody tr').length;
             const st = await (await fetch('/api/admin-dispute/ecosystem-bot/status', {credentials: 'same-origin'})).json();
             const personaCnt = (st.personas || []).length;
             const bhKeys = Object.keys(st.behavior_breakdown || {}).length;
+            const jCount = (st.recent_journeys || []).length;
             await fetch('/api/admin-dispute/ecosystem-bot/purge', {method: 'POST', credentials: 'same-origin'});
-            return {bars24, personaCnt, bhKeys};
+            return {bars24, maxBuyAttr, jRows, personaCnt, bhKeys, jCount};
         })()
         """)
         rec_e2e(
-            "Admin 24-Hour Live Curve Bars (24h) & 6-Persona Multi-Behavior Diversity",
-            isinstance(adm_24h_div, dict) and adm_24h_div.get("bars24") == 24 and adm_24h_div.get("personaCnt") >= 6 and adm_24h_div.get("bhKeys", 0) >= 4,
+            "Admin 24-Hour Live Curve Bars (24h), Max 500 Users & Multi-Step Behavior Chains",
+            isinstance(adm_24h_div, dict) and adm_24h_div.get("bars24") == 24 and adm_24h_div.get("maxBuyAttr") == 500 and adm_24h_div.get("personaCnt") >= 6 and adm_24h_div.get("bhKeys", 0) >= 4 and adm_24h_div.get("jCount", 0) >= 1,
             str(adm_24h_div)
         )
+
+        # E2E-7B3: Prominent Customer Trade-In UI & Storefront Shop Code (NXS-XXXX)
+        navigate_and_wait(f"{BASE_URL}/services/admin_dispute/trade-in-manager.html", 1440, 900, 1.2)
+        ti_ui = cdp.eval_js("""
+        (async () => {
+            const hasCustPane = Boolean(document.getElementById('tradeInCustomerPane') && !document.getElementById('tradeInCustomerPane').classList.contains('d-none'));
+            const hasHdrLink = Boolean(document.querySelector('a[href*="trade-in-manager.html"]'));
+            if (typeof pickTradeInSampleDevice === 'function') pickTradeInSampleDevice('RTX 3080 10GB Gaming OC');
+            if (typeof runAdminTestAiValuation === 'function') await runAdminTestAiValuation();
+            await new Promise(r => setTimeout(r, 400));
+            const resTxt = (document.getElementById('adminTestValuationResult') || {}).innerText || '';
+            return {hasCustPane, hasHdrLink, hasValuationPrice: resTxt.includes('TỔNG NHẬN') || resTxt.includes('₫'), hasEscrowBtn: Boolean(document.getElementById('btnAcceptTradeInEscrow'))};
+        })()
+        """)
+        navigate_and_wait(f"{BASE_URL}/services/seller/store.html?seller_id=1", 1440, 900, 1.1)
+        sc_ui = cdp.eval_js("""
+        (() => {
+            const badge = document.getElementById('storeShopCodeBadge');
+            return {shopCodeTxt: badge ? badge.textContent : ''};
+        })()
+        """)
+        rec_e2e(
+            "V20.7 Prominent Customer Trade-In AI Center & Storefront Shop Code Badge",
+            isinstance(ti_ui, dict) and ti_ui.get("hasCustPane") and ti_ui.get("hasHdrLink") and ti_ui.get("hasValuationPrice") and isinstance(sc_ui, dict) and "NXS-" in str(sc_ui.get("shopCodeTxt") or ""),
+            f"tradein={ti_ui}, store={sc_ui}"
+        )
+
+        # Navigate back to admin-center for Cat/Theme checks below
+        navigate_and_wait(f"{BASE_URL}/services/admin_dispute/admin-center.html", 1440, 900, 1.2)
 
         # E2E-7C: Cat Hitbox Never Blocks Chat Close Button (✕), Cat Tucked Centered Behind FAB, & Theme Dropdown Zero Overflow
         cat_close_ui = cdp.eval_js("""

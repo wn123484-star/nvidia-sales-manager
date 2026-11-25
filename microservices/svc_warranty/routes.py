@@ -207,22 +207,49 @@ def register_svc_warranty_routes(app):
         _ensure_nexora_v18_backend_schema(conn)
 
         user = None
-        try:
-            if "_resolve_authenticated_mobile_user" in globals():
-                user = _resolve_authenticated_mobile_user(conn, data)
-        except Exception:
-            user = None
+        if flask.session.get("user_id"):
+            try:
+                u_s = conn.execute("SELECT * FROM users WHERE id = ? LIMIT 1", (int(flask.session.get("user_id")),)).fetchone()
+                if u_s:
+                    user = dict(u_s)
+            except Exception:
+                user = None
+        if not user and (request.headers.get("Authorization") or request.headers.get("X-Nexora-Token")):
+            try:
+                if "_resolve_authenticated_mobile_user" in globals():
+                    user = _resolve_authenticated_mobile_user(conn, {})
+            except Exception:
+                user = None
 
-        uid = int((user.get("id") if user else None) or data.get("user_id") or 0)
-        uname = str((user.get("username") if user else None) or data.get("username") or "member").strip()
+        # Strict RBAC: never allow unauthenticated callers to forge another user's user_id
+        uid = int(user["id"]) if user else 0
+        uname = str((user.get("username") or user.get("full_name")) if user else "guest_preview").strip()
         device_hint = str(data.get("device_hint") or "").strip()
+        serial_no = str(data.get("serial_no") or "").strip().upper()
+        condition_choice = str(data.get("condition_choice") or "like_new").strip().lower()
         image_b64_raw = str(data.get("image_base64") or "").strip()
+
+        verified_sn_row = None
+        if serial_no:
+            try:
+                sn_q = conn.execute(
+                    "SELECT * FROM user_hardware_garage WHERE UPPER(TRIM(serial_no)) = ? LIMIT 1",
+                    (serial_no,)
+                ).fetchone()
+                if sn_q:
+                    sn_d = dict(sn_q)
+                    if uid > 0 and (int(sn_d.get("user_id") or 0) == uid or str((user or {}).get("role") or "").lower() == "admin"):
+                        verified_sn_row = sn_d
+                        if not device_hint:
+                            device_hint = str(sn_d.get("product_name") or "").strip()
+            except Exception:
+                verified_sn_row = None
 
         if not image_b64_raw and not device_hint:
             conn.close()
             return jsonify({
                 "ok": False,
-                "error": "Vui lòng cung cấp ảnh thiết bị hoặc thông tin gợi ý thiết bị cần định giá!"
+                "error": "Vui lòng cung cấp ảnh thiết bị, mã Serial S/N hoặc tên thiết bị cần định giá!"
             }), 400
 
         clean_b64 = image_b64_raw
@@ -341,18 +368,29 @@ def register_svc_warranty_routes(app):
             base_new_price = float((matched_prod.get("price") if matched_prod else 0) or 19500000)
             if base_new_price <= 0:
                 base_new_price = 19500000.0
-            sug_price = round((base_new_price * 0.76) / 50000.0) * 50000.0
-            bonus_sub = round((base_new_price * 0.03) / 50000.0) * 50000.0
-            if bonus_sub < 300000:
+            cond_map = {
+                "like_new": (0.78, "Grade S", "Đẹp 99% — Như mới, nguyên tem niêm phong", "Bề mặt linh kiện sạch sẽ, cổng kết nối sáng bóng, không vết trầy xước."),
+                "good": (0.70, "Grade A", "Đẹp 94% — Hoạt động ổn định, không móp méo", "Ngoại hình tốt, có dấu vết sử dụng nhẹ nhưng hiệu năng & tản nhiệt đạt chuẩn."),
+                "fair": (0.58, "Grade B", "Khá 85% — Trầy xước nhẹ vỏ ngoài", "Có vết xước nhỏ ở vỏ ngoài, bo mạch & quạt hoạt động bình thường."),
+            }
+            c_ratio, c_grade, c_label, c_note = cond_map.get(condition_choice, cond_map["like_new"])
+            sug_price = round((base_new_price * c_ratio) / 50000.0) * 50000.0
+            bonus_rate = 0.12 if verified_sn_row else 0.04
+            bonus_sub = round((sug_price * bonus_rate) / 50000.0) * 50000.0
+            if bonus_sub < 350000:
                 bonus_sub = 500000.0
+            if verified_sn_row:
+                c_grade = "Grade S+ (S/N Chính Hãng)"
+                c_label = f"Hộ chiếu S/N {serial_no} hợp lệ — Cộng thưởng +12% Tài Sản Số!"
+                c_note = f"Đã xác thực nguồn gốc chính ngạch trên chuỗi khối bảo hành Nexora ({serial_no}). " + c_note
 
             ai_parsed = {
-                "brand": str((matched_prod.get("brand") if matched_prod else "") or "ASUS ROG"),
+                "brand": str((verified_sn_row.get("brand") if verified_sn_row else "") or (matched_prod.get("brand") if matched_prod else "") or "ASUS ROG"),
                 "model": str(device_hint or (matched_prod.get("name") if matched_prod else "") or "RTX 4070 Super Strix 12GB"),
-                "category": str((matched_prod.get("category") if matched_prod else "") or "gpu").lower(),
-                "condition_grade": "Grade A",
-                "condition_label": "Đẹp 97% - Không móp méo, cổng kết nối sáng",
-                "defect_notes": "Bề mặt linh kiện sạch sẽ, khung tản nhiệt nguyên vẹn, tem ốc còn nguyên niêm phong.",
+                "category": str((verified_sn_row.get("category") if verified_sn_row else "") or (matched_prod.get("category") if matched_prod else "") or "gpu").lower(),
+                "condition_grade": c_grade,
+                "condition_label": c_label,
+                "defect_notes": c_note,
                 "market_new_price": int(base_new_price),
                 "suggested_trade_in_price": int(sug_price),
                 "escrow_bonus_subsidies": int(bonus_sub)
@@ -379,6 +417,10 @@ def register_svc_warranty_routes(app):
             escrow_bonus = int(float(ai_parsed.get("escrow_bonus_subsidies") or ai_parsed.get("escrow_bonus_ subsidies") or 500000))
         except Exception:
             escrow_bonus = 500000
+        if verified_sn_row:
+            min_sn_bonus = int(round((suggested_trade_in_price * 0.12) / 50000.0) * 50000)
+            if escrow_bonus < min_sn_bonus:
+                escrow_bonus = min_sn_bonus
 
         final_payout_price = suggested_trade_in_price + escrow_bonus
 
@@ -412,31 +454,35 @@ def register_svc_warranty_routes(app):
         now_s = time.strftime("%Y-%m-%d %H:%M:%S")
         eval_id = 0
         stored_b64 = image_b64_raw if len(image_b64_raw) <= 350000 else image_b64_raw[:350000]
-        try:
-            cur.execute(
-                """
-                INSERT INTO trade_in_evaluations (
-                    user_id, username, device_hint, image_base64, brand, model, category,
-                    condition_grade, condition_label, defect_notes, market_new_price,
-                    suggested_trade_in_price, escrow_bonus_subsidies, final_payout_price,
-                    similar_products_json, status, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EVALUATED', ?, ?)
-                """,
-                (
-                    uid, uname, device_hint, stored_b64, brand, model_name, category,
-                    condition_grade, condition_label, defect_notes, market_new_price,
-                    suggested_trade_in_price, escrow_bonus, final_payout_price,
-                    json.dumps(similar_products, ensure_ascii=False), now_s, now_s
+        if uid > 0:
+            try:
+                cur.execute(
+                    """
+                    INSERT INTO trade_in_evaluations (
+                        user_id, username, device_hint, image_base64, brand, model, category,
+                        condition_grade, condition_label, defect_notes, market_new_price,
+                        suggested_trade_in_price, escrow_bonus_subsidies, final_payout_price,
+                        similar_products_json, status, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EVALUATED', ?, ?)
+                    """,
+                    (
+                        uid, uname, (f"[{serial_no}] " + device_hint) if verified_sn_row else device_hint, stored_b64, brand, model_name, category,
+                        condition_grade, condition_label, defect_notes, market_new_price,
+                        suggested_trade_in_price, escrow_bonus, final_payout_price,
+                        json.dumps(similar_products, ensure_ascii=False), now_s, now_s
+                    )
                 )
-            )
-            eval_id = int(cur.lastrowid or 0)
-            conn.commit()
-        except Exception:
-            pass
+                eval_id = int(cur.lastrowid or 0)
+                conn.commit()
+            except Exception:
+                pass
         conn.close()
 
         return jsonify({
             "ok": True,
+            "preview_only": uid <= 0,
+            "verified_serial_bonus": bool(verified_sn_row),
+            "serial_no": serial_no if verified_sn_row else "",
             "evaluation_id": eval_id,
             "brand": brand,
             "model": model_name,
@@ -454,6 +500,72 @@ def register_svc_warranty_routes(app):
         }), 200
 
 
+    @app.route("/api/trade-in/my-evaluations", methods=["GET"])
+    def nexora_v207_my_trade_in_evaluations_api():
+        conn = _get_direct_sqlite_conn()
+        _ensure_nexora_v18_backend_schema(conn)
+        user = None
+        if flask.session.get("user_id"):
+            try:
+                u_r = conn.execute("SELECT * FROM users WHERE id = ? LIMIT 1", (int(flask.session.get("user_id")),)).fetchone()
+                if u_r:
+                    user = dict(u_r)
+            except Exception:
+                user = None
+        if not user and (request.headers.get("Authorization") or request.headers.get("X-Nexora-Token")):
+            try:
+                if "_resolve_authenticated_mobile_user" in globals():
+                    user = _resolve_authenticated_mobile_user(conn, {})
+            except Exception:
+                user = None
+
+        if not user:
+            conn.close()
+            return jsonify({
+                "ok": False,
+                "require_login": True,
+                "evaluations": [],
+                "garage_devices": [],
+                "error": "Vui lòng đăng nhập để xem lịch sử Thu Cũ Đổi Mới và danh sách thiết bị có Hộ chiếu Bảo hành S/N của bạn!"
+            }), 401
+
+        uid = int(user["id"])
+        cur = conn.cursor()
+        evals = []
+        try:
+            cur.execute("SELECT * FROM trade_in_evaluations WHERE user_id = ? ORDER BY id DESC LIMIT 40", (uid,))
+            for r in cur.fetchall():
+                d = dict(r)
+                try:
+                    d["similar_products"] = json.loads(d.get("similar_products_json") or "[]")
+                except Exception:
+                    d["similar_products"] = []
+                evals.append(d)
+        except Exception:
+            evals = []
+
+        garage = []
+        try:
+            cur.execute(
+                "SELECT id, serial_no, product_name, brand, category, purchase_date, warranty_months, status "
+                "FROM user_hardware_garage WHERE user_id = ? ORDER BY id DESC LIMIT 15",
+                (uid,)
+            )
+            garage = [dict(g) for g in cur.fetchall()]
+        except Exception:
+            garage = []
+
+        conn.close()
+        return jsonify({
+            "ok": True,
+            "user_id": uid,
+            "role": str(user.get("role") or "buyer").lower(),
+            "escrow_protection_bag": float(user.get("escrow_protection_bag") or 0),
+            "evaluations": evals,
+            "garage_devices": garage
+        }), 200
+
+
     @app.route("/api/mobile/ai-trade-in-accept", methods=["POST"])
     def nexora_v18_ai_trade_in_accept_api():
         data = request.get_json(silent=True) or {}
@@ -462,19 +574,19 @@ def register_svc_warranty_routes(app):
         cur = conn.cursor()
 
         user = None
-        try:
-            if "_resolve_authenticated_mobile_user" in globals():
-                user = _resolve_authenticated_mobile_user(conn, data)
-        except Exception:
-            user = None
-
-        if not user:
-            raw_uid = data.get("user_id") or flask.session.get("user_id")
-            if raw_uid and str(raw_uid).strip().isdigit() and int(raw_uid) > 0:
-                cur.execute("SELECT * FROM users WHERE id = ? LIMIT 1", (int(raw_uid),))
-                u_r = cur.fetchone()
+        if flask.session.get("user_id"):
+            try:
+                u_r = cur.execute("SELECT * FROM users WHERE id = ? LIMIT 1", (int(flask.session.get("user_id")),)).fetchone()
                 if u_r:
                     user = dict(u_r)
+            except Exception:
+                user = None
+        if not user and (request.headers.get("Authorization") or request.headers.get("X-Nexora-Token")):
+            try:
+                if "_resolve_authenticated_mobile_user" in globals():
+                    user = _resolve_authenticated_mobile_user(conn, {})
+            except Exception:
+                user = None
 
         if not user:
             conn.close()
@@ -485,6 +597,7 @@ def register_svc_warranty_routes(app):
             }), 401
 
         uid = int(user["id"])
+        is_adm = str(user.get("role") or "").strip().lower() == "admin"
         uname = str(user.get("username") or "")
         full_name = str(user.get("full_name") or uname)
         eval_id = int(data.get("evaluation_id") or 0)
@@ -493,6 +606,13 @@ def register_svc_warranty_routes(app):
         if eval_id > 0:
             cur.execute("SELECT * FROM trade_in_evaluations WHERE id = ? LIMIT 1", (eval_id,))
             eval_row = cur.fetchone()
+            if eval_row and (not is_adm) and int(eval_row["user_id"] or 0) not in (0, uid):
+                conn.close()
+                return jsonify({
+                    "ok": False,
+                    "forbidden": True,
+                    "error": "Bạn không có quyền chốt hồ sơ Thu Cũ Đổi Mới của tài khoản khác!"
+                }), 403
         if not eval_row:
             cur.execute(
                 "SELECT * FROM trade_in_evaluations WHERE user_id = ? ORDER BY id DESC LIMIT 1",
@@ -807,6 +927,7 @@ def register_svc_warranty_routes(app):
     @app.route("/services/admin/trade-in-manager.html", methods=["GET"])
     @app.route("/services/admin_dispute/trade-in-manager.html", methods=["GET"])
     @app.route("/trade-in-manager", methods=["GET"])
+    @app.route("/trade-in", methods=["GET"])
     def nexora_v18_serve_trade_in_manager_page():
         candidates = [
             os.path.join(BASE_DIR, "services", "admin_dispute", "trade-in-manager.html"),
