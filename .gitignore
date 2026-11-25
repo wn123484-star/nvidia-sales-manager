@@ -33,6 +33,9 @@ database/backups/
 database/*.db-wal
 database/*.db-shm
 database/*.db-journal
+database/microservices/*.db-wal
+database/microservices/*.db-shm
+database/microservices/*.db-journal
 
 # 5. Đảm bảo LUÔN GIỮ LẠI các tệp lõi bắt buộc để chạy Server
 !app.py

@@ -14,16 +14,18 @@ AUTO_SEEDED_SHOP_EMAILS = (
 )
 
 
-def get_db():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, timeout=25.0)
-    conn.row_factory = sqlite3.Row
-    try:
-        conn.execute("PRAGMA busy_timeout=15000")
-        conn.execute("PRAGMA journal_mode=WAL")
-    except Exception:
-        pass
-    return conn
+from database.multi_db_manager import (
+    get_federated_db,
+    get_isolated_service_db,
+    get_service_db_path,
+    SERVICE_DB_SPECS,
+)
+
+
+def get_db(service_id: str = None):
+    if service_id:
+        return get_isolated_service_db(service_id)
+    return get_federated_db()
 
 
 def ensure_columns(conn):

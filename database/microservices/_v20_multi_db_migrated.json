@@ -1,0 +1,293 @@
+{
+  "migrated_at": "2026-11-25 21:01:43",
+  "services": {
+    "svc_identity": [
+      {
+        "table": "account_security_otps",
+        "rows": 5
+      },
+      {
+        "table": "claimed_welcome_bonuses",
+        "rows": 288
+      },
+      {
+        "table": "legal_clause_history",
+        "rows": 0
+      },
+      {
+        "table": "legal_clauses",
+        "rows": 0
+      },
+      {
+        "table": "legal_email_logs",
+        "rows": 0
+      },
+      {
+        "table": "legal_terms_versions",
+        "rows": 0
+      },
+      {
+        "table": "legal_user_acceptances",
+        "rows": 0
+      },
+      {
+        "table": "mobile_smart_otp_sessions",
+        "rows": 0
+      },
+      {
+        "table": "user_addresses",
+        "rows": 0
+      },
+      {
+        "table": "users",
+        "rows": 105
+      }
+    ],
+    "svc_catalog": [
+      {
+        "table": "events",
+        "rows": 9
+      },
+      {
+        "table": "market_price_history",
+        "rows": 450
+      },
+      {
+        "table": "platform_events",
+        "rows": 3
+      },
+      {
+        "table": "product_media_gallery",
+        "rows": 0
+      },
+      {
+        "table": "product_policy_history",
+        "rows": 2
+      },
+      {
+        "table": "product_price_history",
+        "rows": 0
+      },
+      {
+        "table": "product_reviews",
+        "rows": 0
+      },
+      {
+        "table": "products",
+        "rows": 3000
+      },
+      {
+        "table": "search_suggestion_config",
+        "rows": 1
+      },
+      {
+        "table": "seasonal_events",
+        "rows": 9
+      },
+      {
+        "table": "seller_custom_seeds",
+        "rows": 0
+      },
+      {
+        "table": "user_favorites",
+        "rows": 0
+      },
+      {
+        "table": "user_price_watchlist",
+        "rows": 1
+      }
+    ],
+    "svc_orders": [
+      {
+        "table": "order_items",
+        "rows": 28
+      },
+      {
+        "table": "orders",
+        "rows": 18
+      },
+      {
+        "table": "shippers",
+        "rows": 5
+      },
+      {
+        "table": "user_cart_items",
+        "rows": 0
+      }
+    ],
+    "svc_payment": [
+      {
+        "table": "bank_transactions",
+        "rows": 34
+      },
+      {
+        "table": "platform_finance_policies",
+        "rows": 1
+      },
+      {
+        "table": "platform_fund_ledger",
+        "rows": 36
+      },
+      {
+        "table": "qr_payment_sessions",
+        "rows": 60
+      }
+    ],
+    "svc_engagement": [
+      {
+        "table": "auction_bids",
+        "rows": 13
+      },
+      {
+        "table": "auctions",
+        "rows": 6
+      },
+      {
+        "table": "farm_plots",
+        "rows": 0
+      },
+      {
+        "table": "farm_seed_inventory",
+        "rows": 0
+      },
+      {
+        "table": "reflex_arena_scores",
+        "rows": 4
+      },
+      {
+        "table": "rfq_quotes",
+        "rows": 8
+      },
+      {
+        "table": "rfq_requests",
+        "rows": 3
+      },
+      {
+        "table": "user_daily_checkins",
+        "rows": 3
+      },
+      {
+        "table": "user_farm_plots",
+        "rows": 2
+      },
+      {
+        "table": "user_missions",
+        "rows": 0
+      },
+      {
+        "table": "user_vouchers",
+        "rows": 0
+      },
+      {
+        "table": "vouchers",
+        "rows": 20
+      },
+      {
+        "table": "wheel_spin_history",
+        "rows": 0
+      }
+    ],
+    "svc_warranty": [
+      {
+        "table": "trade_in_evaluations",
+        "rows": 0
+      },
+      {
+        "table": "user_hardware_garage",
+        "rows": 20
+      },
+      {
+        "table": "warranty_service_bookings",
+        "rows": 0
+      }
+    ],
+    "svc_arbitration": [
+      {
+        "table": "cat_chat_history",
+        "rows": 64
+      },
+      {
+        "table": "dispute_messages",
+        "rows": 0
+      },
+      {
+        "table": "dispute_timeline_logs",
+        "rows": 12
+      },
+      {
+        "table": "dispute_workflows",
+        "rows": 0
+      },
+      {
+        "table": "disputes",
+        "rows": 4
+      },
+      {
+        "table": "mobile_user_notifications",
+        "rows": 59
+      },
+      {
+        "table": "store_chat_messages",
+        "rows": 77
+      },
+      {
+        "table": "store_chat_sessions",
+        "rows": 1
+      },
+      {
+        "table": "user_notifications",
+        "rows": 5
+      }
+    ],
+    "svc_admin_ops": [
+      {
+        "table": "ai_logs",
+        "rows": 0
+      },
+      {
+        "table": "ai_settings",
+        "rows": 1
+      },
+      {
+        "table": "ecosystem_bot_config",
+        "rows": 1
+      },
+      {
+        "table": "ecosystem_bot_logs",
+        "rows": 0
+      },
+      {
+        "table": "qa_bug_matrix",
+        "rows": 21
+      },
+      {
+        "table": "security_audit_logs",
+        "rows": 79
+      },
+      {
+        "table": "security_blocked_ips",
+        "rows": 0
+      },
+      {
+        "table": "security_intrusion_logs",
+        "rows": 0
+      },
+      {
+        "table": "security_shields_config",
+        "rows": 25
+      },
+      {
+        "table": "system_settings",
+        "rows": 2
+      },
+      {
+        "table": "tester_telemetry_logs",
+        "rows": 380
+      },
+      {
+        "table": "user_behavior_logs",
+        "rows": 0
+      }
+    ]
+  }
+}

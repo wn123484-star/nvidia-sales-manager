@@ -218,8 +218,8 @@ def run_api_and_security_suite(report):
     report["qa_1000_backend_passed"] = qa_passed
     report["qa_1000_backend_failed"] = qa_issues
     rec(
-        "Built-in 12-Bot QA Squad 1,000+ Detailed Test Cases (/api/settings/qa-bot-audit)",
-        r_qa.status_code == 200 and qa_total >= 1000 and qa_issues == 0 and qa_json.get("bots_deployed") == 12,
+        "Built-in 13-Bot QA Squad 1,200+ Detailed Test Cases (/api/settings/qa-bot-audit)",
+        r_qa.status_code == 200 and qa_total >= 1200 and qa_issues == 0 and int(qa_json.get("bots_deployed") or 0) >= 13,
         f"status={r_qa.status_code}, bots={qa_json.get('bots_deployed')}, passed={qa_passed}/{qa_total}, issues={qa_issues}, ms={qa_json.get('elapsed_ms')}"
     )
     if qa_issues > 0:
@@ -1106,6 +1106,58 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             str(adm_v195_ui)
         )
 
+        # E2E-7: Admin Center 8-Microservices & 8-SQLite-WAL Topology Live UI + Event Bus Ping
+        adm_v20_ms_ui = cdp.eval_js("""
+        (async () => {
+            for (let i = 0; i < 15; i++) {
+                if (document.querySelectorAll('#adminMicroservicesTableBody tr').length === 8) break;
+                await new Promise(r => setTimeout(r, 200));
+            }
+            const msRows = document.querySelectorAll('#adminMicroservicesTableBody tr').length;
+            const pingBtn = document.getElementById('btnPingMicroserviceEventBus');
+            if (pingBtn) pingBtn.click();
+            await new Promise(r => setTimeout(r, 700));
+            const evMsg = (document.getElementById('msEventBusStatusMsg') || {}).textContent || '';
+            return {msRows, evMsgOk: evMsg.includes('Event #') || evMsg.includes('08_admin_ops_security.db')};
+        })()
+        """)
+        rec_e2e(
+            "Admin Center 8-Microservices Topology Table & Live Event Bus Ping UI",
+            isinstance(adm_v20_ms_ui, dict) and adm_v20_ms_ui.get("msRows") == 8 and adm_v20_ms_ui.get("evMsgOk") is True,
+            str(adm_v20_ms_ui)
+        )
+
+        # E2E-8: Spawn Standalone Microservice Process (svc_warranty :18106) & Verify Dedicated DB Health
+        svc_proc = subprocess.Popen(
+            [sys.executable, "-m", "microservices.cluster_runner", "--service", "svc_warranty", "--port", "18106"],
+            cwd=BASE_DIR,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            standalone_ok = False
+            standalone_detail = "boot timeout"
+            for _ in range(30):
+                try:
+                    with urllib.request.urlopen("http://127.0.0.1:18106/health", timeout=1.0) as sh_r:
+                        sh_d = json.loads(sh_r.read().decode("utf-8"))
+                        standalone_ok = (
+                            sh_r.status == 200
+                            and sh_d.get("ok") is True
+                            and (sh_d.get("database") or {}).get("filename") == "06_warranty_aftersales.db"
+                        )
+                        standalone_detail = f"db={(sh_d.get('database') or {}).get('filename')}, tables={(sh_d.get('database') or {}).get('table_count')}"
+                        break
+                except Exception:
+                    time.sleep(0.25)
+            rec_e2e("Standalone Microservice Process Boot & Dedicated WAL DB Health (:18106)", standalone_ok, standalone_detail)
+        finally:
+            try:
+                svc_proc.terminate()
+                svc_proc.wait(timeout=3)
+            except Exception:
+                pass
+
         report["e2e_checks"] = e2e_checks
         cdp.close()
     finally:
@@ -1136,11 +1188,10 @@ def main():
         run_real_chrome_responsive_and_e2e(report, u1, u2)
     finally:
         server.shutdown()
-        # Clean up temporary QA test users & order so SQLite remains spotless
+        # Clean up temporary QA test users & order across all 8 Federated Microservice DBs
         try:
-            import sqlite3
-            db_path = os.path.join(BASE_DIR, "database", "nvidia_store.db")
-            c_clean = sqlite3.connect(db_path)
+            from database.multi_db_manager import get_federated_db
+            c_clean = get_federated_db()
             if heavy_oid:
                 c_clean.execute("DELETE FROM order_items WHERE order_id = ?", (heavy_oid,))
                 c_clean.execute("DELETE FROM orders WHERE id = ?", (heavy_oid,))

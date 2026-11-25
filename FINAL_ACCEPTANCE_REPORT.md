@@ -1,36 +1,29 @@
-# BÁO CÁO NGHIỆM THU TRUNG THỰC — NEXORA MALL V19.7 (`finnal`)
+# BÁO CÁO NGHIỆM THU TRUNG THỰC — NEXORA MALL V20.0 (`finnal` • 8-DB MICROSERVICES)
 
-> **Nguyên tắc Tester Trung Thực**: Không bỏ qua assertion, không mock kết quả trình duyệt, không che giấu lỗi. Toàn bộ **1.446 Test Cases chi tiết (`TC-0001` → `TC-1446`)** dưới đây được thực thi trực tiếp trên **Flask Server sống (`app.py`)**, **Windows `cmd.exe` chạy thật `RUN_NEXORA_WEB.bat`**, **SQLite WAL thật (`database/nvidia_store.db`)** và **Google Chrome Headless thật qua CDP** — lưu đầy đủ từng TC tại [`QA_1000_DETAILED_REPORT.md`](QA_1000_DETAILED_REPORT.md), [`qa_1000_latest_report.json`](qa_1000_latest_report.json) và [`qa_honest_report.json`](qa_honest_report.json).
+> **Nguyên tắc Tester Trung Thực**: Không bỏ qua assertion, không mock kết quả trình duyệt, không che giấu lỗi. Toàn bộ **1.563 Test Cases chi tiết (`TC-0001` → `TC-1563`)** dưới đây được thực thi trực tiếp trên **API Gateway tinh gọn (`app.py` — 136 dòng)**, **08 CSDL SQLite WAL vật lý độc lập (`database/microservices/01..08.db`)**, **Tiến trình Microservice độc lập (`microservices/cluster_runner.py`)**, **Windows `cmd.exe` chạy thật `RUN_NEXORA_WEB.bat` & `RUN_MICROSERVICES_CLUSTER.bat`** và **Google Chrome Headless thật qua CDP** — lưu đầy đủ từng TC tại [`QA_1000_DETAILED_REPORT.md`](QA_1000_DETAILED_REPORT.md), [`qa_1000_latest_report.json`](qa_1000_latest_report.json) và [`qa_honest_report.json`](qa_honest_report.json).
 
 ---
 
-## 1. Tổng Quan Kết Quả Kiểm Thử Trung Thực (1.446 Test Cases — 100.0% PASS)
+## 1. Tổng Quan Kết Quả Kiểm Thử Trung Thực (1.563 Test Cases — 100.0% PASS)
 
 | Bộ Kiểm Thử | Phạm Vi Kiểm Chứng Thực Tế | Kết Quả |
 |---|---|---|
-| **Đội Quân 10 Bot Backend Chi Tiết** (`core/qa_1000_engine.py`, `/api/settings/qa-bot-audit`) | 28 trang HTML & đồng bộ Header/Footer (`195 TC`), từng nút/handler JS (`483 TC`), Ma trận RBAC 5 vai trò × 23 API + 8 kiểm thử Zero-Leak Privacy (`123 TC`), 5 Bộ Icon × 14 vị trí + 14 công tắc (`84 TC`), Mèo AI 16 Style/5 CVD/4 Cỡ chữ/5 Icon (`36 TC`), OTP & SSO (`20 TC`), Shipper Kép & 4 Nhóm Hàng (`40 TC`), WAF SQLi/XSS/LFI (`42 TC`), Toàn vẹn SQLite/AI/Quỹ/Bot/Clean B2B (`65 TC`), Tài nguyên local/Android/RUN_NEXORA_WEB.bat (`31 TC`) | **1.119 / 1.119 PASS (0 lỗi)** |
-| **Chrome Headless Responsive & CSS Atomic Audit** | **21 trang** (gồm cả `warranty-check.html`, `trade-in-manager.html`, `legal-docs.html`) × **3 màn hình** (`Mobile 390×844`, `Tablet 768×1024`, `Desktop 1440×900`) × **5 chỉ tiêu độc lập** (Overflow `≤6px`, 0 JS Exception, 0 ảnh vỡ, 0 CDN ngoài, 0 lỗi HTTP) | **315 / 315 PASS (63/63 viewport-pages)** |
-| **Real Browser Interactive E2E** | 12 luồng tương tác thật trên Chrome (Header không chồng lấn & không khoảng trắng kép, Icon Mèo tròn `58×58px` & Mèo thu gọn tinh tế, Tìm kiếm Ảnh mặc định Kéo Thả + Tab Camera, Bảo hành Guest Zero-Leak & đồng bộ Header/Footer, F5 giữ Chat & Đăng xuất không rò rỉ, Mobile OTP & SSO iframe, Checkout Shipper không dữ liệu mẫu cứng, Shipper Portal & Admin Bot) | **12 / 12 PASS** |
-| **End-to-End API, Security & Khởi Chạy Thật `.bat`** | 15 kịch bản tổ hợp gồm cả chạy thật `cmd.exe /c RUN_NEXORA_WEB.bat` khởi động Flask phản hồi HTTP 200 | **15 / 15 PASS** |
-| **TỔNG CỘNG TOÀN HỆ THỐNG** | **12 Bot Kiểm Thử Trung Thực (Có Xuất `.CSV` / `.JSON` / `.MD`)** | **1.446 / 1.446 PASS (100.0%)** |
+| **Đội Quân 13 Bot Backend Chi Tiết** (`core/qa_1000_engine.py`, `/api/settings/qa-bot-audit`) | 28 trang HTML & đồng bộ Header/Footer (`195 TC`), từng nút/handler JS (`485 TC`), Ma trận RBAC 5 vai trò × 23 API + Zero-Leak Privacy (`123 TC`), 5 Bộ Icon × 14 vị trí + 14 công tắc (`84 TC`), Mèo AI 16 Style/5 CVD/4 Cỡ chữ/5 Icon (`36 TC`), OTP & SSO (`20 TC`), Shipper Kép & 4 Nhóm Hàng (`40 TC`), WAF SQLi/XSS/LFI (`42 TC`), Toàn vẹn SQLite/AI/Quỹ/Bot (`65 TC`), Tài nguyên local/Android/.bat (`31 TC`), **Kiến trúc 08 Microservices & Cô lập 08 CSDL WAL (`113 TC`)** | **1.234 / 1.234 PASS (0 lỗi)** |
+| **Chrome Headless Responsive & CSS Atomic Audit** | **21 trang** × **3 màn hình** (`Mobile 390×844`, `Tablet 768×1024`, `Desktop 1440×900`) × **5 chỉ tiêu độc lập** (Overflow `≤6px`, 0 JS Exception, 0 ảnh vỡ, 0 CDN ngoài, 0 lỗi HTTP) | **315 / 315 PASS (63/63 viewport-pages)** |
+| **Real Browser Interactive & Standalone Microservice E2E** | **14 luồng thực tế**: Header không chồng lấn, Icon Mèo tròn `58×58px` & thu gọn tinh tế, Tìm kiếm Ảnh Kéo Thả + Camera, Bảo hành Guest Zero-Leak, F5 giữ Chat & Đăng xuất không rò rỉ, Mobile OTP & SSO iframe, Checkout Shipper, Shipper Portal, Admin Bot, **Bảng Topology 8 Microservices & Event Bus Ping trực tiếp trên Admin Center**, **Khởi chạy tiến trình `svc_warranty` độc lập trên cổng riêng & kiểm tra `/health`** | **14 / 14 PASS** |
+| **End-to-End API, Security & Khởi Chạy Thật `.bat`** | 15 kịch bản tổ hợp gồm chạy thật `cmd.exe /c RUN_NEXORA_WEB.bat` & `RUN_MICROSERVICES_CLUSTER.bat` | **15 / 15 PASS** |
+| **TỔNG CỘNG TOÀN HỆ THỐNG** | **13 Bot Kiểm Thử Trung Thực (Xuất `.CSV` / `.JSON` / `.MD`)** | **1.563 / 1.563 PASS (100.0%)** |
 
 ---
 
-## 2. Các Lỗi Thực Tế Đã Phát Hiện & Vá Triệt Để Trong V19.7 (Phase 4)
+## 2. Dấu Mốc Kiến Trúc V20.0 — Mô-đun Hóa `app.py` & Đa Cơ Sở Dữ Liệu (Database-per-Service)
 
-1. **Lộ dữ liệu bảo hành & đơn hàng cho Khách chưa đăng nhập (CRITICAL)**:
-   - `/api/warranty/lookup` trước đây trả toàn bộ 12 mã Serial của người dùng khác (`user_id=187`, `user_id=1`) kèm tên chủ sở hữu và bản ghi cũ `[Đấu Thầu Doanh Nghiệp B2B]` cho Guest.
-   - `/api/tracking/lookup`, `/api/tracking/order-lifecycle`, `/api/seller/orders/<id>/detail` trước đây lộ 8 đơn hàng gần nhất (tên, SĐT, địa chỉ, thậm chí `buyer_wallet_balance`) cho Guest.
-   - `/api/settings/bank-wallet?user_id=13`, `/api/minigame/status?user_id=13`, `/api/minigame/farm?user_id=13`, `/api/mobile/notifications`, `/api/admin/trade-in-evaluations`, `/api/admin-dispute/overview`, `/api/admin-dispute/security-center`, `/api/admin-dispute/fraud-risk-radar` trước đây thiếu kiểm tra phiên/vai trò hoặc cho phép IDOR `?user_id=...`.
-   - **Đã vá triệt để** trong [`core/v197_rbac_privacy_guard.py`](core/v197_rbac_privacy_guard.py) + sửa lỗi thiếu cột `disputes.buyer_name` trong [`services/admin_dispute/api.py`](services/admin_dispute/api.py) + làm sạch toàn bộ nhãn cũ `[Đấu Thầu Doanh Nghiệp B2B]` trong SQLite.
-2. **Dữ liệu mẫu gắn cứng trong giao diện**:
-   - Đã gỡ toàn bộ `value="Nguyễn Văn Khách"`, `value="0988 777 666"`, `Số 1 Đại Cồ Việt...`, `Nguyễn Hưng`, `hungnguyendva@gmail.com`, `uid = 13` fallback và `quickDemoLoginAsRole` giả lập phiên trên `checkout.html`, `checkout.js`, `home.js`, `arbitration-court.html`, `arbitration-court.js`, `order-detail.html`, `product-detail.js`, `core/main.js`.
-3. **Lỗi CSS Header, Khoảng Trắng Spacer Kép & Thiếu Đồng Bộ Header/Footer**:
-   - Đã đồng bộ `#header-placeholder` + `#footer-placeholder` và 16 Theme sáng/tối lên `services/warranty/warranty-check.html`, `services/admin_dispute/trade-in-manager.html` và `services/legal/legal-docs.html`.
-   - Khử trùng lặp `#nxHeaderFixedSpacer` vs `#nvxHeaderStickySpacer`, gỡ nút trùng trên topbar, sửa nhãn `Lọc Theo Chủng Loại` hiển thị rõ nét ở cả nền Sáng & Tối, sửa lỗi cắt hộp mã xác thực trong `.nx-passport-3d-card`.
-4. **Nút Chat Popup Mèo & Hiệu Ứng Mèo Thu Gọn**:
-   - Thu gọn pill vàng lớn thành nút tròn `58×58px` vẽ icon mặt mèo SVG sắc nét (`#nvUnifiedHubToggleBtn`), mặc định thu gọn popup khi mở trang, ẩn badge khi bằng `0`; tinh chỉnh lại hình vẽ `TUCKED_BEHIND_CHAT` trong `core/cat_widget.js` gọn gàng, mềm mại, ôm sát viền tròn.
-5. **Tìm Kiếm Bằng Hình Ảnh (Mặc Định Kéo Thả + Bật Camera)**:
-   - Nâng cấp `openVisualImageSearchModal()` trong `core/v19_ux_accessibility.js`: mặc định mở tab **Kéo Thả / Chọn Ảnh** (có drag-over highlight + dán `Ctrl+V`), kèm tab **Bật Camera Chụp Ảnh** dùng `getUserMedia` trực tiếp, đổi camera trước/sau và tự giải phóng luồng camera khi đóng.
-6. **Chuẩn Hóa Từ Ngữ Thân Thiện & Chuyên Nghiệp**:
-   - Gỡ bỏ tên bảng/thuật ngữ kỹ thuật nội bộ (`user_hardware_garage`, `SQLite`, `HARDWARE PASSPORT`, `EVENT_20_11`, `AI_WORKSTATION_SUMMIT_2026`, `ACTIVE`, `[FEAT-...]`) khỏi giao diện người dùng cuối.
+1. **Bản Sao Lưu An Toàn Trước Khi Chuyển Đổi (GitHub Backup)**:
+   - Nhánh bảo lưu nguyên trạng Monolith V19.7: **`backup-v19.7-monolith`**
+   - Tag bất biến: **`v19.7-monolith-backup`** (commit `5bc3f85`)
+2. **Mô-đun Hóa Triệt Để `app.py` (`13.670` dòng → `136` dòng, giảm `99.0%`)**:
+   - Loại bỏ ~`1.200` dòng mã V18 bị nhân bản chồng lắp; bảo toàn **301 / 301 URL routes** tương thích ngược 100%.
+   - Phân tách sạch sẽ thành `microservices/common/*`, `microservices/shared_context.py`, `microservices/event_bus.py`, `microservices/gateway/api_gateway.py`, `microservices/cluster_runner.py` và 8 gói miền nghiệp vụ độc lập (`microservices/svc_identity` → `microservices/svc_admin_ops`).
+3. **Kiến Trúc 08 Cơ Sở Dữ Liệu SQLite WAL Độc Lập (`database/microservices/`)**:
+   - `01_identity_auth.db` (`:8101`), `02_catalog_market.db` (`:8102`), `03_orders_logistics.db` (`:8103`), `04_payment_finance.db` (`:8104`), `05_promotions_gamification.db` (`:8105`), `06_warranty_aftersales.db` (`:8106`), `07_support_arbitration.db` (`:8107`), `08_admin_ops_security.db` (`:8108`).
+   - `00_gateway_federation.db` chứa **0 bảng nghiệp vụ**; mỗi dịch vụ khi mở kết nối cô lập (`get_isolated_service_db`) hoàn toàn không đọc/ghi trực tiếp được bảng của dịch vụ khác, đồng thời Gateway hỗ trợ cả `unified` mode (`RUN_NEXORA_WEB.bat`) lẫn `cluster` HTTP Reverse-Proxy 9 tiến trình (`RUN_MICROSERVICES_CLUSTER.bat`).

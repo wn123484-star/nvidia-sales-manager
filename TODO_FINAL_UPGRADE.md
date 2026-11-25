@@ -124,3 +124,15 @@
   - Gỡ sạch tên/SĐT/địa chỉ/email mẫu gắn cứng (`Nguyễn Văn Khách`, `Nguyễn Hưng`, `0988 777 666`, `hungnguyendva@gmail.com`, `uid=13` fallback) và làm sạch nhãn cũ `[Đấu Thầu Doanh Nghiệp B2B]` trong CSDL.
 - [x] **Chuẩn hóa ngôn ngữ Tiếng Việt chuyên nghiệp, thân thiện người dùng**: Loại bỏ thuật ngữ lập trình/CSDL nội bộ (`user_hardware_garage`, `SQLite`, `HARDWARE PASSPORT`, `EVENT_20_11`, `AI_WORKSTATION_SUMMIT_2026`, `ACTIVE`, `[FEAT-...]`) khỏi giao diện khách hàng.
 - [x] **Nghiệm thu trung thực nâng lên 1.446 / 1.446 Test Cases PASS (100.0%)** (`1.119` Backend + `315` Chrome Responsive trên 21 trang × 3 màn hình + `12` Chrome E2E thật).
+
+---
+
+## 16. Chiến Dịch V20.0 (`finnal`) — Mô-đun Hóa `app.py` & Kiến Trúc 08 Microservices Đa Cơ Sở Dữ Liệu (8 SQLite WAL DBs)
+> Thiết kế & phân tích nghiệp vụ chi tiết tại [`MICROSERVICE_MULTI_DB_CAMPAIGN.md`](MICROSERVICE_MULTI_DB_CAMPAIGN.md).
+- [x] **Sao lưu an toàn bản Monolith lên GitHub trước khi tách**: Tạo nhánh **`backup-v19.7-monolith`** và tag **`v19.7-monolith-backup`** tại commit `5bc3f85`.
+- [x] **Phân hoạch triệt để 69 bảng SQL thành 08 CSDL SQLite WAL vật lý độc lập (`database/microservices/01..08.db`)**:
+  - `01_identity_auth.db` (`svc_identity :8101`), `02_catalog_market.db` (`svc_catalog :8102`), `03_orders_logistics.db` (`svc_orders :8103`), `04_payment_finance.db` (`svc_payment :8104`), `05_promotions_gamification.db` (`svc_engagement :8105`), `06_warranty_aftersales.db` (`svc_warranty :8106`), `07_support_arbitration.db` (`svc_arbitration :8107`), `08_admin_ops_security.db` (`svc_admin_ops :8108`).
+  - `00_gateway_federation.db` giữ **0 bảng nghiệp vụ**; hỗ trợ đồng thời kết nối cô lập từng dịch vụ (`get_isolated_service_db`) và kết nối liên hợp ACID (`get_federated_db`).
+- [x] **Mô-đun hóa `app.py` từ `13.670` dòng xuống còn `136` dòng** (`-99.0%`): tách thành `microservices/common/*`, `microservices/shared_context.py`, `microservices/event_bus.py`, `microservices/gateway/api_gateway.py`, `microservices/cluster_runner.py` và 8 gói `microservices/svc_*/` (`routes.py` + `service_app.py`), loại bỏ ~1.200 dòng mã nhân bản cũ, giữ nguyên **301 / 301 URL routes**.
+- [x] **Trình khởi chạy Cụm 9 Tiến Trình & Giám Sát Trực Tiếp Trên Admin Center**: Tạo [`RUN_MICROSERVICES_CLUSTER.bat`](RUN_MICROSERVICES_CLUSTER.bat) (thuần ASCII + CRLF), tích hợp API `/api/microservices/health`, `/api/microservices/topology`, `/api/microservices/event-bus/test` và bảng giám sát 8 CSDL trực quan trên `admin-center.html`.
+- [x] **Nghiệm thu trung thực nâng lên 1.563 / 1.563 Test Cases PASS (100.0%, 0 lỗi)** (`1.234` Backend 13-Bot + `315` Chrome Responsive + `14` Real Browser & Standalone Microservice E2E) và đẩy lên GitHub nhánh **`finnal`**.

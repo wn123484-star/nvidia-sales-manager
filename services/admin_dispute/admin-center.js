@@ -2867,9 +2867,94 @@ async function updateAdminShipperTier(shipperId) {
 window.updateAdminShipperTier = updateAdminShipperTier;
 
 document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(loadAdminMicroservicesTopology, 250);
     setTimeout(loadAdminEcosystemBotPanel, 350);
     setTimeout(loadAdminShippersTierPanel, 450);
 });
+
+async function loadAdminMicroservicesTopology() {
+    var tbody = document.getElementById('adminMicroservicesTableBody');
+    if (!tbody) return;
+    try {
+        var res = await fetch('/api/microservices/topology?_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) return;
+        var data = await res.json();
+        if (!data || !data.ok) return;
+
+        var modeBadge = document.getElementById('msGatewayModeBadge');
+        if (modeBadge) {
+            var m = String(data.gateway_mode || 'unified').toUpperCase();
+            modeBadge.textContent = 'GATEWAY: ' + m + ' • 8 WAL DBs';
+            modeBadge.className = m === 'CLUSTER' ? 'badge bg-warning text-dark' : 'badge bg-success';
+        }
+
+        var dbs = data.databases || [];
+        var totalTables = 0;
+        var totalRows = 0;
+        var totalKb = 0;
+        for (var i = 0; i < dbs.length; i++) {
+            totalTables += Number(dbs[i].table_count || 0);
+            totalRows += Number(dbs[i].total_rows || 0);
+            totalKb += Number(dbs[i].size_kb || 0);
+        }
+
+        var bar = document.getElementById('msSummaryBadgesBar');
+        if (bar) {
+            var evList = data.recent_domain_events || [];
+            bar.innerHTML =
+                '<span class="badge bg-success">✅ ' + dbs.length + '/8 Microservice DBs Khỏe Mạnh</span>' +
+                '<span class="badge bg-info text-dark">📊 Tổng: ' + totalTables + ' Bảng SQL • ' + totalRows.toLocaleString('vi-VN') + ' Bản ghi</span>' +
+                '<span class="badge bg-secondary">💾 Dung lượng 8 DB: ' + totalKb.toFixed(1) + ' KB</span>' +
+                '<span class="badge bg-primary">🛡️ 00_gateway_federation.db: ' + Number(data.gateway_business_tables_count || 0) + ' bảng nghiệp vụ (Cô lập 100%)</span>' +
+                '<span class="badge bg-warning text-dark">📡 Sự kiện Event Bus gần nhất: ' + evList.length + '</span>';
+        }
+
+        tbody.innerHTML = dbs.map(function(d) {
+            var okIntegrity = String(d.integrity || 'ok').toLowerCase() === 'ok';
+            var rawTbls = d.tables || [];
+            var sampleTables = rawTbls.slice(0, 4).map(function(t) { return typeof t === 'string' ? t : t.table; }).join(', ') + (rawTbls.length > 4 ? ', ...' : '');
+            var szKb = Number(d.size_kb != null ? d.size_kb : (d.db_size_kb || 0));
+            return '<tr>' +
+                '<td class="fw-bold text-nvidia font-monospace">' + d.service_id + ' <span class="badge bg-dark border">:' + d.port + '</span></td>' +
+                '<td><div class="fw-semibold">' + (d.title || '') + '</div><div class="text-muted" style="font-size:11px;">Bảng: ' + sampleTables + '</div></td>' +
+                '<td class="font-monospace small text-info">database/microservices/' + d.db_filename + '</td>' +
+                '<td><span class="badge ' + (okIntegrity ? 'bg-success' : 'bg-danger') + '">' + String(d.journal_mode || 'wal').toUpperCase() + ' • ' + (okIntegrity ? 'OK' : 'ERR') + '</span></td>' +
+                '<td class="fw-bold">' + Number(d.table_count || 0) + ' bảng <span class="text-muted fw-normal">(' + Number(d.total_rows || 0).toLocaleString('vi-VN') + ' dòng)</span></td>' +
+                '<td class="font-monospace">' + szKb.toFixed(1) + ' KB</td>' +
+            '</tr>';
+        }).join('');
+    } catch (e) {}
+}
+window.loadAdminMicroservicesTopology = loadAdminMicroservicesTopology;
+
+async function triggerMicroserviceEventBusPing() {
+    var msgEl = document.getElementById('msEventBusStatusMsg');
+    if (msgEl) {
+        msgEl.className = 'small fw-bold text-info mb-2';
+        msgEl.textContent = '⏳ Đang phát sự kiện kiểm tra liên thông Domain Event Bus qua 08 Microservices...';
+    }
+    try {
+        var res = await fetch('/api/microservices/event-bus/test', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ event_name: 'ADMIN_TOPOLOGY_HEALTH_PING', note: 'Kiểm tra trực tiếp từ Admin Center V20.0' })
+        });
+        var data = await res.json();
+        if (res.ok && data.ok) {
+            if (msgEl) {
+                msgEl.className = 'small fw-bold text-success mb-2';
+                msgEl.textContent = '✅ Event Bus hoạt động chuẩn! Đã ghi nhận Event #' + data.event_id + ' [' + data.event_name + '] vào 08_admin_ops_security.db.';
+            }
+            if (typeof notifyToast === 'function') notifyToast('📡 Event Bus Liên Dịch Vụ phản hồi thành công (Event #' + data.event_id + ')!', 'success');
+            loadAdminMicroservicesTopology();
+        } else if (msgEl) {
+            msgEl.className = 'small fw-bold text-danger mb-2';
+            msgEl.textContent = data.error || 'Không thể phát sự kiện Event Bus (cần đăng nhập Admin)!';
+        }
+    } catch (e) {}
+}
+window.triggerMicroserviceEventBusPing = triggerMicroserviceEventBusPing;
 
 
 /* V19.6: ĐỌC TỆP .JSON TỪ MÁY TÍNH VÀO TEXTAREA ADMIN */
