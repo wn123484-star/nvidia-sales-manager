@@ -59,7 +59,8 @@ else
   echo "[4/5] Keeping existing server database intact (pass --reset-db to reset DB)."
 fi
 
-echo "[5/5] Rebuilding and restarting Docker Compose web service..."
+echo "[5/5] Pruning stale Docker build cache and restarting Docker Compose web service..."
+docker builder prune -f >/dev/null 2>&1 || true
 if docker compose version >/dev/null 2>&1; then
   docker compose up -d --build
 else
