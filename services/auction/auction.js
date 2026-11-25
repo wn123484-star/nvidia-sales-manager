@@ -1,6 +1,7 @@
 /* [FEAT-AUC-007] Sàn Đấu Giá Ký Quỹ Robin Hood (+30s Anti-Sniping, Hoàn Cọc 10% Tức Thì & Liên Kết Quỹ Tài Trợ Voucher) | Trạng thái: PRODUCTION_DB_LINKED | Liên kết: /api/auctions/bid, /api/finance/public-robinhood-summary / auctions, auction_bids / auction.js */
 var __liveAuctionsCache = [];
 var __auctionTickerInterval = null;
+var __auctionLiveSyncInterval = null;
 
 function _formatAuctionVND(val) {
     if (typeof formatVND === 'function') return formatVND(val);
@@ -177,6 +178,14 @@ function startAuctionRealtimeTickers() {
             el.textContent = '⏱️ ' + _formatCountdownClock(rem);
         });
     }, 1000);
+
+    if (__auctionLiveSyncInterval) clearInterval(__auctionLiveSyncInterval);
+    __auctionLiveSyncInterval = setInterval(function () {
+        if (document.hidden) return;
+        var activeEl = document.activeElement;
+        if (activeEl && activeEl.id && activeEl.id.indexOf('bidInput_') === 0) return;
+        loadLiveDualAuctions();
+    }, 6000);
 }
 
 window.loadLiveDualAuctions = loadLiveDualAuctions;

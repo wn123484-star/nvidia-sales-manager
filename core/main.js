@@ -2832,7 +2832,6 @@ function renderGlobalHeaderAndFooter() {
     const userControlsHtml = user ? `
         ${streakAndNotifClusterHtml}
         <span class="badge bg-dark border border-warning text-warning py-1 px-2" style="font-size: 11px;" id="headerUserCoinsBadge">🪙 ${Number(user.coins || 25000).toLocaleString('vi-VN')} Xu</span>
-        ${isShipperOps ? `<a href="/services/order_tracking/shipper.html" class="btn btn-outline-info btn-sm py-1 px-2 fw-bold text-nowrap" style="font-size: 11.5px;">🚚 Shipper</a>` : ''}
         ${isAdmin ? `<a href="/services/admin_dispute/admin-center.html" class="btn btn-warning text-dark btn-sm py-1 px-2 fw-bold text-nowrap" style="font-size: 11.5px;">🛠️ Quản Trị</a>` : ''}
         <a href="/services/settings/settings.html" class="btn btn-outline-light btn-sm py-1 px-2 fw-semibold text-nowrap d-inline-flex align-items-center" style="font-size: 11.5px;">${avatarHtml}<span>${displayName}</span></a>
         <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 text-nowrap" style="font-size: 11px;" onclick="logoutUser()">Thoát</button>
@@ -2932,6 +2931,8 @@ function renderGlobalHeaderAndFooter() {
                                     <a href="/services/legal/terms.html" class="nv-topbar-dropdown-item">📜 Điều Khoản Bảo Lãnh Escrow</a>
                                 </div>
                             </div>
+
+                            <a href="/services/order_tracking/tracking.html" id="headerTopTrackingBtn" class="btn btn-info text-dark btn-sm py-0 px-2 fw-bold text-nowrap" style="font-size: 11.5px; border: 1px solid #38bdf8;" title="Tra cứu &amp; theo dõi lộ trình đơn hàng của bạn">📦 Đơn Hàng &amp; Tracking</a>
 
                             <a href="/services/cart_checkout/bank.html" id="headerBankBalanceBtn" data-nv-slot="nav_bank" class="btn btn-nvidia btn-sm py-0 px-2 fw-bold nv-bank-qr-nav-link text-nowrap" style="font-size: 11.5px;">🏦 Nexora Pay</a>
                         </div>

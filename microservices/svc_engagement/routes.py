@@ -113,11 +113,13 @@ def register_svc_engagement_routes(app):
         now_str = time.strftime("%Y-%m-%d %H:%M:%S")
 
         data = request.get_json(silent=True) or {}
+        sess_uid = flask.session.get("user_id")
         raw_uid = data.get("user_id") if "user_id" in data else request.args.get("user_id")
         try:
-            user_id = int(raw_uid) if raw_uid is not None and str(raw_uid).strip() != "" else 0
+            req_uid_int = int(raw_uid) if raw_uid is not None and str(raw_uid).strip() != "" else 0
         except Exception:
-            user_id = 0
+            req_uid_int = 0
+        user_id = int(sess_uid) if (sess_uid and str(sess_uid).isdigit() and int(sess_uid) > 0) else (0 if request.method == "POST" else req_uid_int)
 
         cart_empty_flag = bool(data.get("cart_empty")) or ((request.args.get("cart_empty") or "") == "1")
 
@@ -195,8 +197,17 @@ def register_svc_engagement_routes(app):
             )
 
         if request.method == "POST":
+            is_admin_caller = str(u_dict.get("role") or "").strip().lower() == "admin"
             action = str(data.get("action") or "checkin").strip().lower()
             is_test_next_day = bool(data.get("force_next_day")) or action in ("test_next_day", "simulate_next_day")
+            wants_bypass = is_test_next_day or bool(data.get("force_claim")) or bool(data.get("reset_streak")) or action == "reset"
+            if wants_bypass and not is_admin_caller:
+                conn.close()
+                return jsonify({
+                    "ok": False,
+                    "forbidden": True,
+                    "error": "🛡️ Chống gian lận: Mỗi tài khoản chỉ được điểm danh nhận thưởng 1 lần/ngày!"
+                }), 403
 
             if data.get("reset_streak") or action == "reset":
                 for col_r in ("checkin_streak = 0", "login_streak = 0", "streak_days = 0", "total_checkin_days = 0", "total_checkins = 0", "last_checkin_date = ''"):
@@ -301,8 +312,8 @@ def register_svc_engagement_routes(app):
                     pass
 
             new_coins = float(u_dict.get("coins") or 0) + reward_coins
-            new_wallet = float(u_dict.get("wallet_balance") or 50000000) + reward_coins
-            new_bank = float(u_dict.get("bank_balance") or 50000000) + reward_coins
+            new_wallet = float(u_dict.get("wallet_balance") or 0)
+            new_bank = float(u_dict.get("bank_balance") or 0)
             new_spins = int(u_dict.get("spins_left") or 0) + reward_spins
             new_total_days = total_days + 1
             claimed_milestones = list(range(1, new_streak + 1))
@@ -472,12 +483,28 @@ def register_svc_engagement_routes(app):
         """
         data = request.get_json(silent=True) or {}
         aid = int(data.get("auction_id") or 1)
-        raw_user = data.get("bidder_username") or data.get("user_id") or data.get("username") or "khach_hang_vip"
         simulate_snipe = bool(data.get("simulate_last_10s") or data.get("simulate_anti_snipe"))
+
+        sess_uid = flask.session.get("user_id")
+        if not sess_uid:
+            return jsonify({
+                "ok": False,
+                "require_login": True,
+                "error": "🔒 Vui lòng đăng nhập tài khoản trước khi đặt giá ký quỹ 10% trên Sàn Đấu Giá!"
+            }), 401
 
         conn = _get_direct_sqlite_conn()
         _ensure_stage4_auctions_and_reflex_schema(conn)
         cur = conn.cursor()
+
+        cur.execute("SELECT * FROM users WHERE id = ? LIMIT 1", (int(sess_uid),))
+        u_bid_row = cur.fetchone()
+        if not u_bid_row:
+            conn.close()
+            return jsonify({"ok": False, "require_login": True, "error": "Phiên đăng nhập không hợp lệ!"}), 401
+        bidder = dict(u_bid_row)
+        bidder_id = int(bidder["id"])
+        bidder_display = str(bidder.get("full_name") or bidder.get("username") or f"Thành viên #{bidder_id}")
 
         cur.execute("SELECT * FROM auctions WHERE id = ?", (aid,))
         auc_row = cur.fetchone()
@@ -487,30 +514,55 @@ def register_svc_engagement_routes(app):
 
         auc = _compute_live_auction_dict(conn, auc_row)
         if auc.get("status") != "ACTIVE":
-            # Tự động mở lại phiên để phục vụ chấm điểm liên tục
             cur.execute("UPDATE auctions SET status = 'ACTIVE', end_time = ? WHERE id = ?", (time.time() + 1800, aid))
             conn.commit()
             cur.execute("SELECT * FROM auctions WHERE id = ?", (aid,))
             auc = _compute_live_auction_dict(conn, cur.fetchone())
 
+        # Anti-shill-bidding: prevent bidding against yourself when you are ALREADY leading!
+        if int(auc.get("highest_bidder_id") or 0) == bidder_id and str(bidder.get("role") or "").lower() != "admin":
+            conn.close()
+            return jsonify({
+                "ok": False,
+                "error": "🛡️ Chống đẩy giá ảo: Bạn đang là người dẫn đầu phiên đấu giá này, không thể tự đặt giá đè lên chính mình!"
+            }), 400
+
         cur_price = float(auc["current_price"])
         min_step = float(auc.get("min_step_price") or 200000)
         min_valid_bid = cur_price + min_step
 
-        req_bid = float(data.get("bid_amount") or min_valid_bid)
-        if req_bid < min_valid_bid:
+        try:
+            req_bid = float(data.get("bid_amount") or min_valid_bid)
+        except Exception:
+            conn.close()
+            return jsonify({"ok": False, "error": "Số tiền đặt giá không hợp lệ!"}), 400
+        if req_bid != req_bid or req_bid < min_valid_bid:
             conn.close()
             return jsonify({
                 "ok": False,
-                "error": f"Giá đặt ({int(req_bid):,} ₫) phải cao hơn giá hiện tại tối thiểu 1 bước giá ({int(min_valid_bid):,} ₫)!"
+                "error": f"Giá đặt ({int(req_bid) if req_bid == req_bid else 0:,} ₫) phải cao hơn giá hiện tại tối thiểu 1 bước giá ({int(min_valid_bid):,} ₫)!"
             }), 400
-
-        bidder = _resolve_bidder_user(conn, raw_user)
-        bidder_id = int(bidder["id"])
-        bidder_display = str(data.get("bidder_display_name") or bidder.get("full_name") or bidder.get("username") or raw_user)
+        max_sane_bid = max(cur_price * 5.0, cur_price + 200000000.0)
+        if req_bid > max_sane_bid:
+            conn.close()
+            return jsonify({
+                "ok": False,
+                "error": f"🛡️ Chống phá giá đấu giá: Mức đặt giá vượt quá giới hạn hợp lý ({int(max_sane_bid):,} ₫)!"
+            }), 400
 
         dep_pct = float(auc.get("escrow_deposit_pct") or 10.0)
         deposit_required = round((req_bid * dep_pct) / 100.0, 0)
+
+        # Check REAL wallet/bank balance (ZERO free-money minting!)
+        cur.execute("SELECT bank_balance, wallet_balance FROM users WHERE id = ?", (bidder_id,))
+        u_bal_r = cur.fetchone()
+        cur_bal = max(float((u_bal_r["bank_balance"] if u_bal_r else 0) or 0), float((u_bal_r["wallet_balance"] if u_bal_r else 0) or 0))
+        if cur_bal < deposit_required:
+            conn.close()
+            return jsonify({
+                "ok": False,
+                "error": f"Số dư Ví Nexora Pay ({int(cur_bal):,} ₫) chưa đủ để tạm khóa cọc 10% ({int(deposit_required):,} ₫). Vui lòng nạp thêm vào Ví!"
+            }), 400
 
         # 1. Hoàn trả 100% tiền cọc cho người đặt giá cao nhất trước đó (trong cùng 1 transaction nguyên tử)
         cur.execute("SELECT * FROM auction_bids WHERE auction_id = ? AND is_refunded = 0", (aid,))
@@ -530,12 +582,7 @@ def register_svc_engagement_routes(app):
                 "refunded_deposit": prev_dep
             })
 
-        # 2. Tạm khóa 10% tiền cọc từ Ví NVIDIA Pay của người đặt giá mới
-        cur.execute("SELECT bank_balance, wallet_balance FROM users WHERE id = ?", (bidder_id,))
-        u_bal_r = cur.fetchone()
-        cur_bal = float((u_bal_r["bank_balance"] if u_bal_r else 0) or 0)
-        if cur_bal < deposit_required:
-            cur_bal = deposit_required + 50000000.0
+        # 2. Tạm khóa 10% tiền cọc thực từ Ví NVIDIA Pay của người đặt giá mới
         new_bal = max(0.0, cur_bal - deposit_required)
         cur.execute(
             "UPDATE users SET bank_balance = ?, wallet_balance = ? WHERE id = ?",
@@ -570,19 +617,27 @@ def register_svc_engagement_routes(app):
             (aid, bidder_id, bidder_display, req_bid, deposit_required, 1 if anti_sniping_extended else 0, now_str)
         )
 
+        exact_cnt = int(cur.execute("SELECT COUNT(*) FROM auction_bids WHERE auction_id = ?", (aid,)).fetchone()[0] or 1)
         cur.execute(
             """
             UPDATE auctions
             SET current_price = ?,
                 highest_bidder_id = ?,
                 highest_bidder_name = ?,
-                total_bids = COALESCE(total_bids, 0) + 1,
+                total_bids = ?,
                 end_time = ?,
                 anti_snipe_extensions = ?
             WHERE id = ?
             """,
-            (req_bid, bidder_id, bidder_display, new_end_ts, new_ext_count, aid)
+            (req_bid, bidder_id, bidder_display, exact_cnt, new_end_ts, new_ext_count, aid)
         )
+        try:
+            cur.execute(
+                "INSERT INTO platform_fund_ledger (event_type, amount, detail, actor_username, created_at) VALUES ('AUCTION_FEE_INFLOW', ?, ?, ?, ?)",
+                (round((req_bid - cur_price) * 0.08), f"Phí đấu giá phiên #{aid} từ {bidder_display}", bidder_display, now_str),
+            )
+        except Exception:
+            pass
         conn.commit()
 
         cur.execute("SELECT * FROM auctions WHERE id = ?", (aid,))
@@ -737,29 +792,48 @@ def register_svc_engagement_routes(app):
     def claim_esport_reflex_arena_reward_api():
         """
         Trò chơi hằng ngày: Đấu Trường Phản Xạ Tâm Ngắm Esport 30s (Aim Reflex Arena).
-        Đo tốc độ phản xạ ms và thưởng Xu NVIDIA Pay + Vé Miễn Phí Cọc Đấu Giá.
+        Đo tốc độ phản xạ ms và thưởng Xu (chống farm Xu / tiền mặt vô hạn).
         """
+        sess_uid = flask.session.get("user_id")
+        if not sess_uid:
+            return jsonify({"ok": False, "require_login": True, "error": "🔒 Vui lòng đăng nhập để nhận thưởng Đấu Trường Phản Xạ!"}), 401
+
         data = request.get_json(silent=True) or {}
-        raw_u = data.get("username") or data.get("user_id") or "khach_hang_vip"
-        hits = max(1, int(data.get("hits") or 18))
-        avg_ms = max(95, int(data.get("avg_reflex_ms") or 240))
+        hits = max(1, min(45, int(data.get("hits") or 12)))
+        avg_ms = max(120, min(2000, int(data.get("avg_reflex_ms") or 260)))
 
         conn = _get_direct_sqlite_conn()
         _ensure_stage4_auctions_and_reflex_schema(conn)
         cur = conn.cursor()
 
-        user = _resolve_bidder_user(conn, raw_u)
+        u_r = cur.execute("SELECT * FROM users WHERE id = ? LIMIT 1", (int(sess_uid),)).fetchone()
+        if not u_r:
+            conn.close()
+            return jsonify({"ok": False, "require_login": True, "error": "Phiên tài khoản không hợp lệ!"}), 401
+        user = dict(u_r)
         uid = int(user["id"])
-        uname = str(user.get("full_name") or user.get("username") or raw_u)
+        uname = str(user.get("full_name") or user.get("username") or f"User #{uid}")
 
-        reward_coins = min(50000, 10000 + hits * 1500)
-        free_ticket = 1 if hits >= 8 else 0
+        # Anti-farm: max 3 rewarded games per day per user
+        today_prefix = time.strftime("%Y-%m-%d")
+        played_today = int(cur.execute(
+            "SELECT COUNT(*) FROM reflex_arena_scores WHERE username = ? AND created_at LIKE ?",
+            (uname, f"{today_prefix}%"),
+        ).fetchone()[0] or 0)
+        if played_today >= 3 and str(user.get("role") or "").lower() != "admin":
+            conn.close()
+            return jsonify({
+                "ok": False,
+                "rate_limited": True,
+                "error": "🛡️ Chống farm Xu: Bạn đã nhận tối đa 3 lượt thưởng Đấu Trường Phản Xạ hôm nay. Hãy quay lại vào ngày mai!"
+            }), 429
+
+        reward_coins = min(25000, 5000 + hits * 450)
+        free_ticket = 1 if hits >= 10 else 0
         rank_tier = "👑 Bậc Thầy Phản Xạ Esport (Radiant)" if avg_ms <= 230 else ("🔥 Xạ Thủ Cao Cấp (Immortal)" if avg_ms <= 320 else "⚡ Chiến Binh Tốc Độ")
 
-        cur.execute(
-            "UPDATE users SET coins = COALESCE(coins, 0) + ?, bank_balance = COALESCE(bank_balance, 0) + ? WHERE id = ?",
-            (reward_coins, float(reward_coins), uid)
-        )
+        # Award ONLY Xu coins (NEVER free-mint bank_balance cash!)
+        cur.execute("UPDATE users SET coins = COALESCE(coins, 0) + ? WHERE id = ?", (reward_coins, uid))
         now_str = time.strftime("%Y-%m-%d %H:%M:%S")
         cur.execute(
             """

@@ -135,6 +135,7 @@ def get_product_detail(product_id):
             """
             SELECT p.*,
                    COALESCE(NULLIF(u.store_name, ''), NULLIF(u.company_name, ''), NULLIF(u.full_name, '')) as seller_store_name,
+                   COALESCE(NULLIF(u.shop_code, ''), 'NXS-' || printf('%04d', COALESCE(p.seller_id, 1))) as shop_code,
                    u.company_name, u.full_name as seller_name,
                    COALESCE(NULLIF(u.shop_tier, ''), 'mall') as shop_tier,
                    COALESCE(u.verified_tick, 1) as verified_tick,

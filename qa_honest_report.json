@@ -1,10 +1,10 @@
 {
-  "timestamp": "2026-11-26 00:11:07",
+  "timestamp": "2026-11-26 00:50:39",
   "api_checks": [
     {
       "name": "Built-in 13-Bot QA Squad 1,200+ Detailed Test Cases (/api/settings/qa-bot-audit)",
       "passed": true,
-      "detail": "status=200, bots=13, passed=1254/1254, issues=0, ms=51549.9"
+      "detail": "status=200, bots=13, passed=1254/1254, issues=0, ms=61118.0"
     },
     {
       "name": "Reverse Auction (RFQ & Dutch) Removed",
@@ -44,7 +44,7 @@
     {
       "name": "WebApp -> Web Portal Signed SSO Handoff",
       "passed": true,
-      "detail": "ticket=200, exchange=200, synced_uid=480"
+      "detail": "ticket=200, exchange=200, synced_uid=515"
     },
     {
       "name": "Venv .bat Real cmd.exe & Live Flask Launch (RUN_NEXORA_WEB.bat)",
@@ -74,12 +74,17 @@
     {
       "name": "Admin Ecosystem Bot (RBAC + ON/OFF + Run Tick + Safe Purge)",
       "passed": true,
-      "detail": "g=401, b=403, tick_stats={'active_journeys': 1, 'bot_buyers': 2, 'bot_orders': 1, 'bot_products': 1, 'bot_sellers': 1, 'completed_journeys': 0, 'completed_orders': 0, 'in_transit_orders': 1, 'live_events_last_60s': 5.0, 'log_count': 14, 'total_reviews': 0, 'trade_in_count': 4, 'warranties_minted': 73}, after_purge={'active_journeys': 0, 'bot_buyers': 0, 'bot_orders': 0, 'bot_products': 0, 'bot_sellers': 0, 'completed_journeys': 0, 'completed_orders': 0, 'in_transit_orders': 0, 'live_events_last_60s': 0.0, 'log_count': 0, 'total_reviews': 0, 'trade_in_count': 3, 'warranties_minted': 73}"
+      "detail": "g=401, b=403, tick_stats={'active_journeys': 1, 'bot_buyers': 2, 'bot_orders': 1, 'bot_products': 1, 'bot_sellers': 1, 'completed_journeys': 0, 'completed_orders': 0, 'in_transit_orders': 1, 'live_events_last_60s': 6.0, 'log_count': 15, 'total_reviews': 0, 'trade_in_count': 6, 'warranties_minted': 80}, after_purge={'active_journeys': 0, 'bot_buyers': 0, 'bot_orders': 0, 'bot_products': 0, 'bot_sellers': 0, 'completed_journeys': 0, 'completed_orders': 0, 'in_transit_orders': 0, 'live_events_last_60s': 0.0, 'log_count': 0, 'total_reviews': 0, 'trade_in_count': 6, 'warranties_minted': 80}"
     },
     {
       "name": "V20.7 Remaining RBAC Leaks Closed + Trade-In Anti-IDOR + Shop Code + Max 500 Users",
       "passed": true,
       "detail": "rbac_clean=True([]), tradein_ok=True, shop_code=NXS-0032, cap500=500/150"
+    },
+    {
+      "name": "V20.8 Auction Bot Sync + Anti-Spam/Rate-Limit/Anti-Exploit Defense",
+      "passed": true,
+      "detail": "ledger_ok=True, bot_bid=11->12, chk_403=403, ref_401=401, auc_401=401, top=400/400, qty=400, xss=400, spam429=429, shield=401/403/200"
     }
   ],
   "responsive_checks": [
@@ -88,7 +93,7 @@
       "viewport": "Mobile-390x844",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 31,
+      "visible_buttons": 99,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -99,7 +104,7 @@
       "viewport": "Tablet-768x1024",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 31,
+      "visible_buttons": 99,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -110,6 +115,391 @@
       "viewport": "Desktop-1440x900",
       "passed": true,
       "overflow_px": 0,
+      "visible_buttons": 99,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/product/product-detail.html?id=1",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/product/product-detail.html?id=1",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/product/product-detail.html?id=1",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/auction/auction.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 26,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/auction/auction.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 26,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/auction/auction.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 26,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/market_tracker/price-tracker.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 25,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/market_tracker/price-tracker.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 25,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/market_tracker/price-tracker.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 25,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/settings/settings.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 64,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/settings/settings.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 64,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/settings/settings.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 64,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/vouchers_deals/vouchers.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 42,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/vouchers_deals/vouchers.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 42,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/vouchers_deals/vouchers.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 42,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/minigame/farm.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/minigame/farm.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/minigame/farm.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/minigame/minigame.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/minigame/minigame.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/minigame/minigame.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/pc_builder/pc-builder.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 20,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/pc_builder/pc-builder.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 20,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/pc_builder/pc-builder.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 20,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/cart_checkout/cart.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 21,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/cart_checkout/cart.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 21,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/cart_checkout/cart.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 21,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/cart_checkout/checkout.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 25,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/cart_checkout/checkout.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 25,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/cart_checkout/checkout.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 25,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/cart_checkout/bank.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 35,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/cart_checkout/bank.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 35,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/cart_checkout/bank.html",
+      "viewport": "Desktop-1440x900",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 35,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/order_tracking/tracking.html",
+      "viewport": "Mobile-390x844",
+      "passed": true,
+      "overflow_px": 0,
+      "visible_buttons": 29,
+      "js_exceptions": [],
+      "failed_reqs": [],
+      "cdn_hits": [],
+      "broken_imgs": []
+    },
+    {
+      "page": "/services/order_tracking/tracking.html",
+      "viewport": "Tablet-768x1024",
+      "passed": true,
+      "overflow_px": 0,
       "visible_buttons": 31,
       "js_exceptions": [],
       "failed_reqs": [],
@@ -117,391 +507,6 @@
       "broken_imgs": []
     },
     {
-      "page": "/services/product/product-detail.html?id=1",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 17,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/product/product-detail.html?id=1",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 17,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/product/product-detail.html?id=1",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 17,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/auction/auction.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 20,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/auction/auction.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 20,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/auction/auction.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 20,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/market_tracker/price-tracker.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 25,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/market_tracker/price-tracker.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 25,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/market_tracker/price-tracker.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 25,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/settings/settings.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 63,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/settings/settings.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 63,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/settings/settings.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 63,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/vouchers_deals/vouchers.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 22,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/vouchers_deals/vouchers.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 22,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/vouchers_deals/vouchers.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 22,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/minigame/farm.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 28,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/minigame/farm.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 28,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/minigame/farm.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 28,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/minigame/minigame.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 26,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/minigame/minigame.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 26,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/minigame/minigame.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 26,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/pc_builder/pc-builder.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 20,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/pc_builder/pc-builder.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 20,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/pc_builder/pc-builder.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 20,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/cart_checkout/cart.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 21,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/cart_checkout/cart.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 21,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/cart_checkout/cart.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 21,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/cart_checkout/checkout.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 25,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/cart_checkout/checkout.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 25,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/cart_checkout/checkout.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 25,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/cart_checkout/bank.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 35,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/cart_checkout/bank.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 35,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/cart_checkout/bank.html",
-      "viewport": "Desktop-1440x900",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 35,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/order_tracking/tracking.html",
-      "viewport": "Mobile-390x844",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 28,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
-      "page": "/services/order_tracking/tracking.html",
-      "viewport": "Tablet-768x1024",
-      "passed": true,
-      "overflow_px": 0,
-      "visible_buttons": 30,
-      "js_exceptions": [],
-      "failed_reqs": [],
-      "cdn_hits": [],
-      "broken_imgs": []
-    },
-    {
       "page": "/services/order_tracking/tracking.html",
       "viewport": "Desktop-1440x900",
       "passed": true,
@@ -517,7 +522,7 @@
       "viewport": "Mobile-390x844",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 62,
+      "visible_buttons": 68,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -528,7 +533,7 @@
       "viewport": "Tablet-768x1024",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 62,
+      "visible_buttons": 68,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -539,7 +544,7 @@
       "viewport": "Desktop-1440x900",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 62,
+      "visible_buttons": 68,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -550,7 +555,7 @@
       "viewport": "Mobile-390x844",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 32,
+      "visible_buttons": 34,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -561,7 +566,7 @@
       "viewport": "Tablet-768x1024",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 32,
+      "visible_buttons": 34,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -682,7 +687,7 @@
       "viewport": "Mobile-390x844",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 176,
+      "visible_buttons": 63,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -693,7 +698,7 @@
       "viewport": "Tablet-768x1024",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 181,
+      "visible_buttons": 63,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -704,7 +709,7 @@
       "viewport": "Desktop-1440x900",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 181,
+      "visible_buttons": 63,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -748,7 +753,7 @@
       "viewport": "Mobile-390x844",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 36,
+      "visible_buttons": 37,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -759,7 +764,7 @@
       "viewport": "Tablet-768x1024",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 36,
+      "visible_buttons": 37,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -770,7 +775,7 @@
       "viewport": "Desktop-1440x900",
       "passed": true,
       "overflow_px": 0,
-      "visible_buttons": 36,
+      "visible_buttons": 37,
       "js_exceptions": [],
       "failed_reqs": [],
       "cdn_hits": [],
@@ -786,7 +791,7 @@
     {
       "name": "V19.7 Header Non-Overlap & Compact Circular Cat FAB + Refined Tucked Cat",
       "passed": true,
-      "detail": "{'hdrBot': 126, 'firstTop': 135, 'gapPx': 9, 'noOverlap': True, 'fabW': 58, 'fabH': 58, 'fabCompact': True, 'fabSvg': True, 'noDupWarrantyBtn': True, 'catTuckedState': 'TUCKED_BEHIND_CHAT'}"
+      "detail": "{'hdrBot': 126, 'firstTop': 139, 'gapPx': 13, 'noOverlap': True, 'fabW': 58, 'fabH': 58, 'fabCompact': True, 'fabSvg': True, 'noDupWarrantyBtn': True, 'catTuckedState': 'TUCKED_BEHIND_CHAT'}"
     },
     {
       "name": "V19.7 Visual Image Search (Default Drag-Drop + Camera Tab + Results)",
@@ -821,17 +826,17 @@
     {
       "name": "Mobile WebApp OTP Send & In-App Web Gateway SSO Login Sync",
       "passed": true,
-      "detail": "{'otpBannerOk': True, 'otpCodeLen': 6, 'webLoggedInUsername': 'qa_buyer_b_1795626722'}"
+      "detail": "{'otpBannerOk': True, 'otpCodeLen': 6, 'webLoggedInUsername': 'qa_buyer_b_1795629106'}"
     },
     {
       "name": "Checkout Cargo-Class & Dual-Shipper Picker UI (Zero Hardcoded Demo PII)",
       "passed": true,
-      "detail": "{'hasCard': True, 'badge': '💎 Hàng Giá Trị Cao / Niêm Phong Serial (>15 triệu)', 'enf': '🔒 BẮT BUỘC: BẮT BUỘC SHIPPER KÝ QUỸ / SHOP FLEET', 'optCards': 3, 'noHardcodedName': True}"
+      "detail": "{'hasCard': True, 'badge': '📦 Hàng Tiêu Chuẩn (< 5kg)', 'enf': '💡 GỢI Ý: GỢI Ý CHỌN SHIPPER', 'optCards': 5, 'noHardcodedName': True}"
     },
     {
       "name": "Shipper Portal 4-Tier Operations UI",
       "passed": true,
-      "detail": "{'prof': 'Điều Phối Tổng (Quản Trị Viên Nivida)', 'rulesCnt': 4, 'rowsCnt': 23}"
+      "detail": "{'prof': 'Điều Phối Tổng (Quản Trị Viên Nivida)', 'rulesCnt': 4, 'rowsCnt': 26}"
     },
     {
       "name": "Admin Ecosystem Bot UI + Shipper Tier Matrix",
@@ -846,17 +851,22 @@
     {
       "name": "Admin 24/7 Real-Time Supply-Demand Simulator (Start -> Live Stream -> Stop -> Resume)",
       "passed": true,
-      "detail": "{'ticks1': 3, 'sdRows': 9, 'stoppedOk': True, 'resumedOk': True}"
+      "detail": "{'ticks1': 2, 'sdRows': 9, 'stoppedOk': True, 'resumedOk': True}"
     },
     {
       "name": "Admin 24-Hour Live Curve Bars (24h), Max 500 Users & Multi-Step Behavior Chains",
       "passed": true,
-      "detail": "{'bars24': 24, 'maxBuyAttr': 500, 'jRows': 1, 'personaCnt': 6, 'bhKeys': 10, 'jCount': 1}"
+      "detail": "{'bars24': 24, 'maxBuyAttr': 500, 'jRows': 1, 'personaCnt': 6, 'bhKeys': 11, 'jCount': 1}"
     },
     {
       "name": "V20.7 Prominent Customer Trade-In AI Center & Storefront Shop Code Badge",
       "passed": true,
       "detail": "tradein={'hasCustPane': True, 'hasHdrLink': True, 'hasValuationPrice': True, 'hasEscrowBtn': True}, store={'shopCodeTxt': '🏷️ Mã Gian Hàng: NXS-0001'}"
+    },
+    {
+      "name": "V20.8 Header Top-Row Tracking + Tucked Shipper & Zero Auction Ledger Desync",
+      "passed": true,
+      "detail": "{'trkInTop': True, 'shipperInMain': False, 'shipperInDropdown': True, 'auctionCards': 3, 'desyncedCards': 0}"
     },
     {
       "name": "Cat Centered Behind FAB, Zero Close-Btn Overlap & 16-Theme Dropdown Contained Scroll",
@@ -4128,7 +4138,7 @@
       "target": "Chrome CDP E2E",
       "title": "V19.7 Header Non-Overlap & Compact Circular Cat FAB + Refined Tucked Cat",
       "expected": "Interactive browser assertion PASS",
-      "actual": "{'hdrBot': 126, 'firstTop': 135, 'gapPx': 9, 'noOverlap': True, 'fabW': 58, 'fabH': 58, 'fabCompact': True, 'fabSvg': True, 'noDupWarrantyBtn': True, 'catTuckedState': 'TUCKED_BEHIND_CHAT'}",
+      "actual": "{'hdrBot': 126, 'firstTop': 139, 'gapPx': 13, 'noOverlap': True, 'fabW': 58, 'fabH': 58, 'fabCompact': True, 'fabSvg': True, 'noDupWarrantyBtn': True, 'catTuckedState': 'TUCKED_BEHIND_CHAT'}",
       "status": "PASS",
       "passed": true
     },
@@ -4198,7 +4208,7 @@
       "target": "Chrome CDP E2E",
       "title": "Mobile WebApp OTP Send & In-App Web Gateway SSO Login Sync",
       "expected": "Interactive browser assertion PASS",
-      "actual": "{'otpBannerOk': True, 'otpCodeLen': 6, 'webLoggedInUsername': 'qa_buyer_b_1795626722'}",
+      "actual": "{'otpBannerOk': True, 'otpCodeLen': 6, 'webLoggedInUsername': 'qa_buyer_b_1795629106'}",
       "status": "PASS",
       "passed": true
     },
@@ -4208,7 +4218,7 @@
       "target": "Chrome CDP E2E",
       "title": "Checkout Cargo-Class & Dual-Shipper Picker UI (Zero Hardcoded Demo PII)",
       "expected": "Interactive browser assertion PASS",
-      "actual": "{'hasCard': True, 'badge': '💎 Hàng Giá Trị Cao / Niêm Phong Serial (>15 triệu)', 'enf': '🔒 BẮT BUỘC: BẮT BUỘC SHIPPER KÝ QUỸ / SHOP FLEET', 'optCards': 3, 'noHardcodedName': True}",
+      "actual": "{'hasCard': True, 'badge': '📦 Hàng Tiêu Chuẩn (< 5kg)', 'enf': '💡 GỢI Ý: GỢI Ý CHỌN SHIPPER', 'optCards': 5, 'noHardcodedName': True}",
       "status": "PASS",
       "passed": true
     },
@@ -4218,7 +4228,7 @@
       "target": "Chrome CDP E2E",
       "title": "Shipper Portal 4-Tier Operations UI",
       "expected": "Interactive browser assertion PASS",
-      "actual": "{'prof': 'Điều Phối Tổng (Quản Trị Viên Nivida)', 'rulesCnt': 4, 'rowsCnt': 23}",
+      "actual": "{'prof': 'Điều Phối Tổng (Quản Trị Viên Nivida)', 'rulesCnt': 4, 'rowsCnt': 26}",
       "status": "PASS",
       "passed": true
     },
@@ -4248,7 +4258,7 @@
       "target": "Chrome CDP E2E",
       "title": "Admin 24/7 Real-Time Supply-Demand Simulator (Start -> Live Stream -> Stop -> Resume)",
       "expected": "Interactive browser assertion PASS",
-      "actual": "{'ticks1': 3, 'sdRows': 9, 'stoppedOk': True, 'resumedOk': True}",
+      "actual": "{'ticks1': 2, 'sdRows': 9, 'stoppedOk': True, 'resumedOk': True}",
       "status": "PASS",
       "passed": true
     },
@@ -4258,7 +4268,7 @@
       "target": "Chrome CDP E2E",
       "title": "Admin 24-Hour Live Curve Bars (24h), Max 500 Users & Multi-Step Behavior Chains",
       "expected": "Interactive browser assertion PASS",
-      "actual": "{'bars24': 24, 'maxBuyAttr': 500, 'jRows': 1, 'personaCnt': 6, 'bhKeys': 10, 'jCount': 1}",
+      "actual": "{'bars24': 24, 'maxBuyAttr': 500, 'jRows': 1, 'personaCnt': 6, 'bhKeys': 11, 'jCount': 1}",
       "status": "PASS",
       "passed": true
     },
@@ -4276,6 +4286,16 @@
       "tc_id": "TC-1586",
       "suite": "12_CHROME_INTERACTIVE_E2E",
       "target": "Chrome CDP E2E",
+      "title": "V20.8 Header Top-Row Tracking + Tucked Shipper & Zero Auction Ledger Desync",
+      "expected": "Interactive browser assertion PASS",
+      "actual": "{'trkInTop': True, 'shipperInMain': False, 'shipperInDropdown': True, 'auctionCards': 3, 'desyncedCards': 0}",
+      "status": "PASS",
+      "passed": true
+    },
+    {
+      "tc_id": "TC-1587",
+      "suite": "12_CHROME_INTERACTIVE_E2E",
+      "target": "Chrome CDP E2E",
       "title": "Cat Centered Behind FAB, Zero Close-Btn Overlap & 16-Theme Dropdown Contained Scroll",
       "expected": "Interactive browser assertion PASS",
       "actual": "{'overlapsClose': False, 'hitIsClose': True, 'closedNow': True, 'catBehindFab': True, 'catCenterDiff': 0, 'themeDropdownClean': True, 'themeDebug': {'menuBottom': 408, 'footBottom': 401, 'menuRight': 1314, 'winW': 1440, 'winH': 900, 'scrollOvY': 'auto', 'scrollH': 532, 'clientH': 298}}",
@@ -4283,7 +4303,7 @@
       "passed": true
     },
     {
-      "tc_id": "TC-1587",
+      "tc_id": "TC-1588",
       "suite": "12_CHROME_INTERACTIVE_E2E",
       "target": "Chrome CDP E2E",
       "title": "Product Detail Page Excludes Market Price Chart & Technical Tags",
@@ -4293,7 +4313,7 @@
       "passed": true
     },
     {
-      "tc_id": "TC-1588",
+      "tc_id": "TC-1589",
       "suite": "12_CHROME_INTERACTIVE_E2E",
       "target": "Chrome CDP E2E",
       "title": "Waybill Invoice Prints Cleanly on Exactly 1 Single PDF Page (Zero Split, Zero RFQ Text)",
@@ -4303,7 +4323,7 @@
       "passed": true
     },
     {
-      "tc_id": "TC-1589",
+      "tc_id": "TC-1590",
       "suite": "12_CHROME_INTERACTIVE_E2E",
       "target": "Chrome CDP E2E",
       "title": "Standalone Microservice Process Boot & Dedicated WAL DB Health (:18106)",
@@ -4314,20 +4334,20 @@
     }
   ],
   "summary": {
-    "grand_total_test_cases": 1589,
-    "grand_passed_test_cases": 1589,
+    "grand_total_test_cases": 1590,
+    "grand_passed_test_cases": 1590,
     "grand_failed_test_cases": 0,
     "grand_pass_rate_pct": 100.0,
     "qa_1000_backend_passed": 1254,
     "qa_1000_backend_total": 1254,
-    "api_passed": 16,
-    "api_total": 16,
+    "api_passed": 17,
+    "api_total": 17,
     "responsive_passed": 63,
     "responsive_total": 63,
-    "browser_atomic_passed": 335,
-    "browser_atomic_total": 335,
-    "e2e_passed": 20,
-    "e2e_total": 20,
+    "browser_atomic_passed": 336,
+    "browser_atomic_total": 336,
+    "e2e_passed": 21,
+    "e2e_total": 21,
     "all_passed": true
   }
 }

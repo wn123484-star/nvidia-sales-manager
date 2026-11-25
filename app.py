@@ -99,6 +99,7 @@ def create_gateway_app() -> Flask:
     from core.v195_shipper_bot_otp import register_v195_upgrades
     from core.v205_realtime_market_simulator import register_v205_realtime_market_simulator
     from core.v197_rbac_privacy_guard import register_v197_rbac_privacy_guards
+    from core.v208_anti_spam_abuse_guard import register_v208_anti_spam_abuse_guard
     from core.qa_1000_engine import register_qa_1000_routes
 
     register_v19_finnal_upgrades(gateway_app, {
@@ -123,6 +124,7 @@ def create_gateway_app() -> Flask:
         "get_conn": _get_direct_sqlite_conn,
         "resolve_mobile_user": _resolve_authenticated_mobile_user,
     })
+    register_v208_anti_spam_abuse_guard(gateway_app, _get_direct_sqlite_conn)
     register_qa_1000_routes(gateway_app, _get_direct_sqlite_conn, BASE_DIR)
     return gateway_app
 

@@ -575,9 +575,17 @@ window.addOrUpdateWatchlistItem = addOrUpdateWatchlistItem;
 window.removeWatchlistItem = removeWatchlistItem;
 window.simulateMarketFlashDropDemo = simulateMarketFlashDropDemo;
 
+var __vnTechLiveSyncTimer = null;
 document.addEventListener('DOMContentLoaded', function () {
     var params = new URLSearchParams(window.location.search);
     var initPid = Number(params.get('product_id') || params.get('id') || 1);
     bindChartHoverInspector();
     loadVnTechMarketOverview(initPid);
+    if (__vnTechLiveSyncTimer) clearInterval(__vnTechLiveSyncTimer);
+    __vnTechLiveSyncTimer = setInterval(function () {
+        if (document.hidden) return;
+        var act = document.activeElement;
+        if (act && (act.id === 'watchTargetPriceInput' || act.id === 'vnTechProductSelect')) return;
+        loadVnTechMarketOverview(__vnTechCurrentProductId || initPid);
+    }, 10000);
 });

@@ -626,6 +626,55 @@ def run_api_and_security_suite(report):
         f"rbac_clean={rbac_all_blocked}({rbac_details}), tradein_ok={tradein_ok}, shop_code={first_sc}, cap500={cap_cfg.get('max_bot_buyers')}/{cap_cfg.get('max_bot_sellers')}"
     )
 
+    # 14. V20.8 Cross-Site Bot Sync (Auction Ledger Consistency) + Anti-Spam & Anti-Exploit Shield
+    r_auc_before = requests.get(f"{BASE_URL}/api/auctions/list", timeout=5).json()
+    std_aucs = r_auc_before.get("standard_auctions") or []
+    auc_ledger_consistent = bool(std_aucs) and all(
+        (int(a.get("total_bids") or 0) == 0 or len(a.get("bids") or []) >= 1) for a in std_aucs
+    )
+    sum_bids_before = sum(int(a.get("total_bids") or 0) for a in std_aucs)
+    s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/run-tick", timeout=10)
+    r_auc_after = requests.get(f"{BASE_URL}/api/auctions/list", timeout=5).json()
+    sum_bids_after = sum(int(a.get("total_bids") or 0) for a in (r_auc_after.get("standard_auctions") or []))
+    bot_bid_synced = sum_bids_after > sum_bids_before
+    s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/purge", timeout=10)
+
+    # Anti-Exploit & Anti-Spam proofs
+    r_chk_exploit = s_buyer1.post(f"{BASE_URL}/api/settings/daily-checkin", json={"force_next_day": True}, timeout=5)
+    r_ref_g = s_guest.post(f"{BASE_URL}/api/minigame/reflex-arena/claim", json={"hits": 999}, timeout=5)
+    r_auc_g = s_guest.post(f"{BASE_URL}/api/auctions/bid", json={"auction_id": 1, "bid_amount": 99999999}, timeout=5)
+    r_top_neg = s_buyer1.post(f"{BASE_URL}/api/settings/bank-wallet/topup", json={"amount": -50000}, timeout=5)
+    r_top_huge = s_buyer1.post(f"{BASE_URL}/api/settings/bank-wallet/topup", json={"amount": 999999999}, timeout=5)
+    r_neg_qty = s_buyer1.post(f"{BASE_URL}/api/payment/qr-session/create", json={"amount": 500000, "items": [{"product_id": 1, "quantity": -5}]}, timeout=5)
+    r_xss_chat = s_buyer1.post(f"{BASE_URL}/api/admin-dispute/store-chat/send", json={"session_id": b1_sid, "message": "<script>alert(1)</script>"}, timeout=5)
+    # Trigger duplicate spam block (3 identical rapid messages -> 429)
+    dup_payload = {"session_id": b1_sid, "message": "SPAM_FLOOD_TEST_208"}
+    s_buyer1.post(f"{BASE_URL}/api/admin-dispute/store-chat/send", json=dup_payload, timeout=5)
+    s_buyer1.post(f"{BASE_URL}/api/admin-dispute/store-chat/send", json=dup_payload, timeout=5)
+    r_dup_spam = s_buyer1.post(f"{BASE_URL}/api/admin-dispute/store-chat/send", json=dup_payload, timeout=5)
+    r_as_g = s_guest.get(f"{BASE_URL}/api/admin-dispute/anti-spam/status", timeout=5)
+    r_as_b = s_buyer1.get(f"{BASE_URL}/api/admin-dispute/anti-spam/status", timeout=5)
+    r_as_a = s_admin.get(f"{BASE_URL}/api/admin-dispute/anti-spam/status", timeout=5)
+
+    v208_ok = (
+        auc_ledger_consistent
+        and bot_bid_synced
+        and r_chk_exploit.status_code == 403
+        and r_ref_g.status_code == 401
+        and r_auc_g.status_code == 401
+        and r_top_neg.status_code == 400
+        and r_top_huge.status_code == 400
+        and r_neg_qty.status_code == 400
+        and r_xss_chat.status_code == 400
+        and r_dup_spam.status_code == 429
+        and r_as_g.status_code == 401 and r_as_b.status_code == 403 and r_as_a.status_code == 200
+    )
+    rec(
+        "V20.8 Auction Bot Sync + Anti-Spam/Rate-Limit/Anti-Exploit Defense",
+        v208_ok,
+        f"ledger_ok={auc_ledger_consistent}, bot_bid={sum_bids_before}->{sum_bids_after}, chk_403={r_chk_exploit.status_code}, ref_401={r_ref_g.status_code}, auc_401={r_auc_g.status_code}, top={r_top_neg.status_code}/{r_top_huge.status_code}, qty={r_neg_qty.status_code}, xss={r_xss_chat.status_code}, spam429={r_dup_spam.status_code}, shield={r_as_g.status_code}/{r_as_b.status_code}/{r_as_a.status_code}"
+    )
+
     report["api_checks"] = checks
     return u1_name, u2_name, heavy_oid
 
@@ -1289,6 +1338,32 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             "V20.7 Prominent Customer Trade-In AI Center & Storefront Shop Code Badge",
             isinstance(ti_ui, dict) and ti_ui.get("hasCustPane") and ti_ui.get("hasHdrLink") and ti_ui.get("hasValuationPrice") and isinstance(sc_ui, dict) and "NXS-" in str(sc_ui.get("shopCodeTxt") or ""),
             f"tradein={ti_ui}, store={sc_ui}"
+        )
+
+        # E2E-7B4: V20.8 Header Layout (Shipper Tucked in Dropdown + Top-Row Tracking) & Auction Ledger Sync
+        navigate_and_wait(f"{BASE_URL}/services/auction/auction.html", 1440, 900, 1.3)
+        v208_ui = cdp.eval_js("""
+        (() => {
+            const topRow = document.querySelector('.nv-header-top-row');
+            const mainRow = document.querySelector('.nv-header-main-row');
+            const trkBtn = document.getElementById('headerTopTrackingBtn');
+            const trkInTop = Boolean(topRow && trkBtn && topRow.contains(trkBtn));
+            const shipperInMain = Boolean(mainRow && mainRow.querySelector('a[href*="shipper.html"]'));
+            const shipperInDropdown = Boolean(topRow && topRow.querySelector('.nv-topbar-dropdown-menu a[href*="shipper.html"]'));
+            const cards = Array.from(document.querySelectorAll('.auction-card-live'));
+            const desyncedCards = cards.filter(c => {
+                const t = c.innerText || '';
+                const m = t.match(/\\((\\d+)\\s*lượt đặt\\)/);
+                const cnt = m ? Number(m[1]) : 0;
+                return cnt > 0 && t.includes('Hãy là người đặt giá đầu tiên');
+            }).length;
+            return {trkInTop, shipperInMain, shipperInDropdown, auctionCards: cards.length, desyncedCards};
+        })()
+        """)
+        rec_e2e(
+            "V20.8 Header Top-Row Tracking + Tucked Shipper & Zero Auction Ledger Desync",
+            isinstance(v208_ui, dict) and v208_ui.get("trkInTop") and (not v208_ui.get("shipperInMain")) and v208_ui.get("shipperInDropdown") and v208_ui.get("auctionCards", 0) >= 3 and v208_ui.get("desyncedCards") == 0,
+            str(v208_ui)
         )
 
         # Navigate back to admin-center for Cat/Theme checks below

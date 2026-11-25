@@ -299,6 +299,49 @@ def ensure_v205_simulator_schema_and_clean_legacy(get_conn):
             pass
 
         try:
+            # Reconcile standard ACTIVE auctions with auction_bids ledger so cards NEVER desync!
+            now_s_init = datetime.now(VN_TZ).strftime("%Y-%m-%d %H:%M:%S")
+            now_ts_init = time.time()
+            std_aucs = cur.execute(
+                "SELECT id, title, current_price, highest_bidder_id, highest_bidder_name, total_bids, end_time "
+                "FROM auctions WHERE COALESCE(auction_type, 'standard') = 'standard' AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'"
+            ).fetchall()
+            for a_row in std_aucs:
+                aid = int(a_row["id"])
+                b_cnt = int(cur.execute("SELECT COUNT(*) FROM auction_bids WHERE auction_id = ?", (aid,)).fetchone()[0] or 0)
+                if b_cnt == 0 and float(a_row["current_price"] or 0) > 0 and str(a_row["highest_bidder_name"] or "").strip():
+                    cur.execute(
+                        """INSERT INTO auction_bids (auction_id, bidder_id, bidder_name, bid_amount, deposit_locked, is_refunded, anti_snipe_triggered, bid_time)
+                           VALUES (?, ?, ?, ?, ?, 0, 0, ?)""",
+                        (
+                            aid,
+                            int(a_row["highest_bidder_id"] or 1),
+                            str(a_row["highest_bidder_name"]).strip(),
+                            float(a_row["current_price"]),
+                            round(float(a_row["current_price"]) * 0.1),
+                            now_s_init,
+                        ),
+                    )
+                    b_cnt = 1
+                if b_cnt > 0:
+                    top_b = cur.execute(
+                        "SELECT id, bidder_id, bidder_name, bid_amount FROM auction_bids WHERE auction_id = ? ORDER BY bid_amount DESC, id DESC LIMIT 1",
+                        (aid,),
+                    ).fetchone()
+                    if top_b:
+                        cur.execute("UPDATE auction_bids SET is_refunded = 1 WHERE auction_id = ? AND id != ?", (aid, int(top_b["id"])))
+                        cur.execute("UPDATE auction_bids SET is_refunded = 0 WHERE id = ?", (int(top_b["id"]),))
+                        new_end = float(a_row["end_time"] or 0)
+                        if new_end < now_ts_init + 900:
+                            new_end = now_ts_init + 3600
+                        cur.execute(
+                            "UPDATE auctions SET current_price = ?, highest_bidder_id = ?, highest_bidder_name = ?, total_bids = ?, end_time = ? WHERE id = ?",
+                            (float(top_b["bid_amount"]), int(top_b["bidder_id"] or 1), str(top_b["bidder_name"]), b_cnt, new_end, aid),
+                        )
+        except Exception:
+            pass
+
+        try:
             bad_orders = cur.execute(
                 "SELECT id, shipping_address FROM orders WHERE shipping_address LIKE '%Đấu Thầu%' OR shipping_address LIKE '%RFQ%'"
             ).fetchall()
@@ -740,6 +783,10 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             pid = int(prod["id"])
             kw = random.choice(REALISTIC_SEARCH_KEYWORDS)
             try:
+                cur.execute("UPDATE products SET views = COALESCE(views, 120) + 1 WHERE id = ?", (pid,))
+            except Exception:
+                pass
+            try:
                 cur.execute(
                     "INSERT INTO user_behavior_logs (user_id, action_type, category_tag, item_ref, created_at) VALUES (?, 'search_view', ?, ?, ?)",
                     (bid, str(prod["category"] or pref_cat), f"{pid}:{kw}", now_str),
@@ -833,7 +880,10 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                 "INSERT INTO order_items (order_id, product_id, seller_id, quantity, unit_price, product_name_snapshot) VALUES (?, ?, ?, ?, ?, ?)",
                 (oid, int(prod["id"]), int(prod["seller_id"] or 2), qty, float(prod["price"] or 0), prod["name"]),
             )
-            cur.execute("UPDATE products SET stock = MAX(0, COALESCE(stock, 1) - ?) WHERE id = ?", (qty, int(prod["id"])))
+            cur.execute(
+                "UPDATE products SET stock = MAX(0, COALESCE(stock, 1) - ?), sold_count = COALESCE(sold_count, 0) + ? WHERE id = ?",
+                (qty, qty, int(prod["id"])),
+            )
             cur.execute("DELETE FROM user_cart_items WHERE user_id = ? AND product_id = ?", (bid, int(prod["id"])))
             try:
                 cur.execute(
@@ -909,14 +959,23 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                     p_title = str(oi["product_name_snapshot"] or "Thiết bị chính hãng")
                     p_brand = str(oi["brand"] or "Nexora Official")
                     p_cat = str(oi["category"] or "gpu")
-                    h_root = _sha256_hex(f"{sn_code}:{oid}:{ord_row['buyer_id']}:{now_str}")
+                    h1 = _sha256_hex(f"1|FACTORY_ORIGIN|{sn_code}|{p_brand}")
+                    h2 = _sha256_hex(f"2|WAREHOUSE_QA|{sn_code}|{h1}")
+                    h3 = _sha256_hex(f"3|ESCROW_SOP01|{sn_code}|{oid}|{h2}")
+                    h4 = _sha256_hex(f"4|WARRANTY_36M|{sn_code}|{ord_row['buyer_id']}|{now_str}|{h3}")
+                    chain_blocks = [
+                        {"block_index": 1, "stage_code": "FACTORY_ORIGIN", "title": "Block #1: Xuất Xưởng & Cấp Serial Chính Ngạch", "summary": f"Nhà máy {p_brand} cấp mã S/N [{sn_code}] cho [{p_title[:56]}]", "previous_hash": "0" * 64, "block_hash": h1, "short_hash": f"0x{h1[:8]}...{h1[-6:]}"},
+                        {"block_index": 2, "stage_code": "WAREHOUSE_QA", "title": "Block #2: Kiểm Định 12 Bước Kho Tổng Nexora", "summary": "Vượt qua kiểm tra nhiệt độ, xung nhịp & niêm phong tem QR SOP-01", "previous_hash": h1, "block_hash": h2, "short_hash": f"0x{h2[:8]}...{h2[-6:]}"},
+                        {"block_index": 3, "stage_code": "ESCROW_SOP01", "title": "Block #3: Khóa Quỹ Bảo Lãnh Thanh Toán Escrow", "summary": f"Bảo chứng 100% giá trị giao dịch cho đơn #NVD-{oid}", "previous_hash": h2, "block_hash": h3, "short_hash": f"0x{h3[:8]}...{h3[-6:]}"},
+                        {"block_index": 4, "stage_code": "WARRANTY_36M", "title": "Block #4: Kích Hoạt Bảo Hành Điện Tử 36 Tháng 1 Đổi 1", "summary": f"Bảo hành số toàn diện cho S/N [{sn_code}] trên chuỗi khối Nexora", "previous_hash": h3, "block_hash": h4, "short_hash": f"0x{h4[:8]}...{h4[-6:]}"},
+                    ]
                     try:
                         cur.execute(
                             """INSERT INTO user_hardware_garage (
                                 user_id, order_id, product_id, product_name, brand, category,
-                                serial_no, purchase_date, warranty_months, total_days, activated_ts, merkle_root_hash, status
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 36, 1080, ?, ?, 'ACTIVE')""",
-                            (int(ord_row["buyer_id"] or 1), oid, int(oi["product_id"] or 1), p_title, p_brand, p_cat, sn_code, now_str[:10], time.time(), h_root),
+                                serial_no, purchase_date, warranty_months, total_days, activated_ts, merkle_root_hash, chain_json, status
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 36, 1080, ?, ?, ?, 'ACTIVE')""",
+                            (int(ord_row["buyer_id"] or 1), oid, int(oi["product_id"] or 1), p_title, p_brand, p_cat, sn_code, now_str[:10], time.time(), h4, json.dumps(chain_blocks, ensure_ascii=False)),
                         )
                     except Exception:
                         pass
@@ -927,6 +986,9 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                             (int(oi["product_id"] or 1), str(ord_row["customer_name"]), stars, random.choice(REALISTIC_REVIEWS), now_str, stars, 5, 5, 5),
                         )
+                        avg_r = cur.execute("SELECT ROUND(AVG(rating), 1) FROM product_reviews WHERE product_id = ?", (int(oi["product_id"] or 1),)).fetchone()
+                        if avg_r and avg_r[0]:
+                            cur.execute("UPDATE products SET rating = ? WHERE id = ?", (float(avg_r[0]), int(oi["product_id"] or 1)))
                     except Exception:
                         pass
                     rma_note = ""
@@ -955,31 +1017,62 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             bid, bname, _, _, persona = bt
             roll = random.random()
             if (full_sweep or roll < 0.62) and int(cfg.get("auto_auction_bids") or 0) == 1:
-                au = cur.execute("SELECT id, title, current_price, min_step_price FROM auctions WHERE status = 'active' ORDER BY RANDOM() LIMIT 1").fetchone()
-                if au:
-                    step_amt = max(50000.0, float(au["min_step_price"] or 100000))
-                    next_bid = float(au["current_price"] or 2000000) + step_amt
+                au = cur.execute(
+                    "SELECT id, title, current_price, min_step_price, highest_bidder_id, end_time, COALESCE(anti_snipe_extensions, 0) AS exts "
+                    "FROM auctions WHERE UPPER(COALESCE(status, '')) = 'ACTIVE' AND COALESCE(auction_type, 'standard') = 'standard' "
+                    "AND COALESCE(highest_bidder_id, 0) != ? ORDER BY RANDOM() LIMIT 1",
+                    (bid,),
+                ).fetchone()
+                if not au:
+                    au = cur.execute(
+                        "SELECT id, title, current_price, min_step_price, highest_bidder_id, end_time, COALESCE(anti_snipe_extensions, 0) AS exts "
+                        "FROM auctions WHERE UPPER(COALESCE(status, '')) = 'ACTIVE' AND COALESCE(auction_type, 'standard') = 'standard' ORDER BY RANDOM() LIMIT 1"
+                    ).fetchone()
+                if au and int(au["highest_bidder_id"] or 0) != bid:
+                    aid = int(au["id"])
+                    step_amt = max(100000.0, float(au["min_step_price"] or 200000))
+                    next_bid = float(au["current_price"] or 5000000) + step_amt
+                    dep_locked = round(next_bid * 0.1)
+                    now_ts_b = time.time()
+                    end_ts_b = float(au["end_time"] or (now_ts_b + 3600))
+                    if end_ts_b < now_ts_b + 60:
+                        end_ts_b = now_ts_b + 3600
+                    snipe_trig = 1 if (end_ts_b - now_ts_b) <= 30 else 0
+                    new_exts = int(au["exts"] or 0) + (1 if snipe_trig else 0)
+                    if snipe_trig:
+                        end_ts_b += 30.0
+                    # Refund all prior active bids cleanly so Auction Ledger shows 100% accurate refund badges!
+                    prev_bids = cur.execute(
+                        "SELECT id, bidder_id, deposit_locked FROM auction_bids WHERE auction_id = ? AND COALESCE(is_refunded, 0) = 0",
+                        (aid,),
+                    ).fetchall()
+                    for pb in prev_bids:
+                        if int(pb["bidder_id"] or 0) > 0 and float(pb["deposit_locked"] or 0) > 0:
+                            cur.execute(
+                                "UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ?, bank_balance = COALESCE(bank_balance, 0) + ? WHERE id = ?",
+                                (float(pb["deposit_locked"]), float(pb["deposit_locked"]), int(pb["bidder_id"])),
+                            )
+                        cur.execute("UPDATE auction_bids SET is_refunded = 1 WHERE id = ?", (int(pb["id"]),))
                     cur.execute(
-                        "UPDATE auctions SET current_price = ?, highest_bidder_id = ?, highest_bidder_name = ?, total_bids = COALESCE(total_bids, 0) + 1 WHERE id = ?",
-                        (next_bid, bid, bname, int(au["id"])),
+                        """INSERT INTO auction_bids (auction_id, bidder_id, bidder_name, bid_amount, deposit_locked, is_refunded, anti_snipe_triggered, bid_time)
+                           VALUES (?, ?, ?, ?, ?, 0, ?, ?)""",
+                        (aid, bid, bname, next_bid, dep_locked, snipe_trig, now_str),
                     )
-                    try:
-                        cur.execute(
-                            "INSERT INTO auction_bids (auction_id, bidder_id, bidder_name, bid_amount, deposit_locked, bid_time) VALUES (?, ?, ?, ?, ?, ?)",
-                            (int(au["id"]), bid, bname, next_bid, round(next_bid * 0.1), now_str),
-                        )
-                    except Exception:
-                        pass
+                    exact_bid_cnt = int(cur.execute("SELECT COUNT(*) FROM auction_bids WHERE auction_id = ?", (aid,)).fetchone()[0] or 1)
+                    cur.execute(
+                        "UPDATE auctions SET current_price = ?, highest_bidder_id = ?, highest_bidder_name = ?, total_bids = ?, end_time = ?, anti_snipe_extensions = ? WHERE id = ?",
+                        (next_bid, bid, bname, exact_bid_cnt, end_ts_b, new_exts, aid),
+                    )
                     fee_inc = round(step_amt * 0.08)
                     try:
                         cur.execute(
                             """INSERT INTO platform_fund_ledger (event_type, amount, detail, actor_username, created_at)
                                VALUES ('AUCTION_FEE_INFLOW', ?, ?, ?, ?)""",
-                            (fee_inc, f"Phí đấu giá phiên #{au['id']} → Quỹ Robin Hood tài trợ Wishlist", bname, now_str),
+                            (fee_inc, f"Phí đấu giá phiên #{aid} → Quỹ Robin Hood tài trợ Wishlist", bname, now_str),
                         )
                     except Exception:
                         pass
-                    _log("robin_hood_auction", "ROBIN_HOOD_AUCTION_BID", f"🔨 [{bname}] trả giá {int(next_bid):,}₫ cho phiên #{au['id']} [{str(au['title'])[:34]}] → bơm Quỹ Robin Hood.")
+                    _log("robin_hood_auction", "ROBIN_HOOD_AUCTION_BID", f"🔨 [{bname}] trả giá {int(next_bid):,}₫ cho phiên #{aid} [{str(au['title'])[:34]}] (hoàn cọc người cũ & bơm Quỹ Robin Hood).")
             if (not full_sweep) and roll >= 0.62 and roll < 0.86:
                 old_devices = [
                     ("RTX 3080 10GB Gaming OC", "NVIDIA", "gpu", 14500000, 8900000),
@@ -994,7 +1087,7 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                             user_id, username, device_hint, brand, model, category,
                             condition_grade, condition_label, market_new_price, suggested_trade_in_price,
                             escrow_bonus_subsidies, final_payout_price, status, admin_note, created_at, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, 'A+', 'Hồ sơ S/N Minh Bạch +12%', ?, ?, 500000, ?, 'evaluated',
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'Grade A+', 'Hồ sơ S/N Minh Bạch +12%', ?, ?, 500000, ?, 'EVALUATED',
                                   'Định giá tự động ưu đãi +12% cho thiết bị có Hộ chiếu Bảo hành điện tử.', ?, ?)""",
                         (bid, bname, dev_name, dev_brand, dev_name, dev_cat, mkt_new, est_val, est_val + 500000, now_str, now_str),
                     )
@@ -1650,6 +1743,30 @@ def register_v205_realtime_market_simulator(app, get_conn):
                 except Exception:
                     pass
             cur.execute(f"DELETE FROM users WHERE id IN ({ph_u}) AND is_bot_account = 1", tuple(bot_uids))
+
+        # Reconcile auction header state with remaining real auction_bids after bot purge
+        try:
+            for a_row in cur.execute("SELECT id, start_price FROM auctions WHERE COALESCE(auction_type, 'standard') = 'standard'").fetchall():
+                aid = int(a_row["id"])
+                cnt_r = int(cur.execute("SELECT COUNT(*) FROM auction_bids WHERE auction_id = ?", (aid,)).fetchone()[0] or 0)
+                top_r = cur.execute(
+                    "SELECT id, bidder_id, bidder_name, bid_amount FROM auction_bids WHERE auction_id = ? ORDER BY bid_amount DESC, id DESC LIMIT 1",
+                    (aid,),
+                ).fetchone()
+                if top_r:
+                    cur.execute("UPDATE auction_bids SET is_refunded = 1 WHERE auction_id = ? AND id != ?", (aid, int(top_r["id"])))
+                    cur.execute("UPDATE auction_bids SET is_refunded = 0 WHERE id = ?", (int(top_r["id"]),))
+                    cur.execute(
+                        "UPDATE auctions SET current_price = ?, highest_bidder_id = ?, highest_bidder_name = ?, total_bids = ? WHERE id = ?",
+                        (float(top_r["bid_amount"]), int(top_r["bidder_id"] or 1), str(top_r["bidder_name"]), cnt_r, aid),
+                    )
+                else:
+                    cur.execute(
+                        "UPDATE auctions SET current_price = COALESCE(start_price, current_price), highest_bidder_id = 0, highest_bidder_name = '', total_bids = 0 WHERE id = ?",
+                        (aid,),
+                    )
+        except Exception:
+            pass
 
         try:
             cur.execute("DELETE FROM bot_user_journeys")
