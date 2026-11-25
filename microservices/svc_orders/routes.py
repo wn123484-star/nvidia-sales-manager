@@ -57,14 +57,35 @@ def register_svc_orders_routes(app):
     @app.route("/api/tracking/advance-stage", methods=["POST"])
     def advance_nvx_order_logistics_stage_api():
         """
-        Chuyển nhanh trạng thái vận đơn (phục vụ vận hành & thanh công cụ Demo trên tracking.html).
+        Chuyển trạng thái vận đơn (Chỉ Quản trị viên / Gian hàng / Shipper;
+        hoặc chính chủ đơn COD vừa tạo chuyển sang SELLER_PACKING).
         """
+        sess_uid = session.get("user_id")
+        if not sess_uid:
+            return jsonify({"ok": False, "require_login": True, "error": "Cần đăng nhập để cập nhật trạng thái vận đơn!"}), 401
+
         data = request.get_json(silent=True) or {}
         q = data.get("order_id") or data.get("id") or data.get("code") or ""
         target_stage = str(data.get("target_stage") or "").strip().upper()
 
         cur_info = _build_nvx_order_lifecycle_payload(q)
         oid = int(cur_info["order_id"])
+
+        conn_chk = _get_direct_sqlite_conn()
+        u_chk = conn_chk.execute("SELECT role FROM users WHERE id = ? LIMIT 1", (int(sess_uid),)).fetchone()
+        o_chk = conn_chk.execute("SELECT buyer_id, logistics_stage FROM orders WHERE id = ? LIMIT 1", (oid,)).fetchone()
+        conn_chk.close()
+
+        u_role = str(u_chk["role"] or "buyer").strip().lower() if u_chk else "buyer"
+        is_owner_cod = (
+            o_chk is not None
+            and int(o_chk["buyer_id"] or 0) == int(sess_uid)
+            and target_stage == "SELLER_PACKING"
+            and str(o_chk["logistics_stage"] or "").upper() in ("", "AWAITING_PAYMENT", "ESCROW_LOCKED")
+        )
+        if u_role not in ("admin", "seller", "shipper") and not is_owner_cod:
+            return jsonify({"ok": False, "forbidden": True, "error": "HTTP 403: Chỉ Quản trị viên hoặc Đơn vị vận chuyển mới có quyền chuyển nhanh trạng thái giao hàng!"}), 403
+
         ordered_keys = ["AWAITING_PAYMENT", "ESCROW_LOCKED", "SELLER_PACKING", "NVX_IN_TRANSIT", "DELIVERED_INSPECTING", "COMPLETED"]
 
         if not target_stage or target_stage == "NEXT":

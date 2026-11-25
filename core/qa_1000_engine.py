@@ -914,7 +914,7 @@ def run_comprehensive_1000_qa_audit(app, get_conn, base_dir: str):
         st_j1 = r_rt_start.get_json(silent=True) or {}
         r_rt_stop = c_admin.post("/api/admin-dispute/ecosystem-bot/stop")
         st_j2 = r_rt_stop.get_json(silent=True) or {}
-        r_rt_resume = c_admin.post("/api/admin-dispute/ecosystem-bot/start", json={"traffic_mode": "auto_24_7", "speed_multiplier": 2.0})
+        r_rt_resume = c_admin.post("/api/admin-dispute/ecosystem-bot/start", json={"traffic_mode": "auto_24_7", "speed_multiplier": 1.0})
         st_j3 = r_rt_resume.get_json(silent=True) or {}
         c_admin.post("/api/admin-dispute/ecosystem-bot/purge")
         add_tc("09_DB_AI_LOGIC", bot9, "/api/admin-dispute/ecosystem-bot/start-stop",

@@ -344,18 +344,18 @@ def register_svc_catalog_routes(app):
         avg_loss_14 = losses_14 / period_14
         rsi_14_val = 32.8 if avg_loss_14 == 0 else round(100.0 - (100.0 / (1.0 + (avg_gain_14 / avg_loss_14))), 1)
         if rsi_14_val < 35.0:
-            quant_signal_str = "RSI < 35: VÙNG MUA TỐT (QUÁ BÁN)"
+            quant_signal_str = "Vùng giá tốt — Nên cân nhắc mua"
         elif rsi_14_val > 70.0:
-            quant_signal_str = "RSI > 70: QUÁ MUA (CHỜ ĐIỀU CHỈNH)"
+            quant_signal_str = "Sức mua đang nóng — Nên đặt báo giá"
         else:
-            quant_signal_str = "VÙNG TÍCH LŨY HỢP LÝ — SẴN SÀNG GOM HÀNG"
+            quant_signal_str = "Biến động ổn định — Phù hợp tích lũy"
 
         latest_candle = enriched_history[-1]
         cur_nv_price = float(selected_prod.get("price") or latest_candle["close_price"])
         latest_candle["close_price"] = cur_nv_price
         vn_avg_now = float(latest_candle["vn_market_avg_price"])
-        if vn_avg_now <= cur_nv_price:
-            vn_avg_now = round((cur_nv_price * 1.075) / 10000.0) * 10000.0
+        if vn_avg_now <= cur_nv_price or vn_avg_now > cur_nv_price * 1.45:
+            vn_avg_now = round((cur_nv_price * 1.078) / 10000.0) * 10000.0
             latest_candle["vn_market_avg_price"] = vn_avg_now
 
         low_30d = min(float(x["low_price"]) for x in enriched_history)
@@ -370,25 +370,78 @@ def register_svc_catalog_routes(app):
                 "signal": "STRONG_BUY",
                 "badge_text": "🟢 VÙNG GIÁ ĐÁY 30 NGÀY — NÊN MUA NGAY",
                 "color": "#22c55e",
-                "summary": f"Giá tại Nexora Mall đang thấp hơn trung bình 30 ngày (MA30: {int(ma30_now):,} ₫) và rẻ hơn thị trường Việt Nam {int(saving_amt):,} ₫ (-{saving_pct}%). Đây là vùng giá tối ưu để chốt đơn hoặc gom hàng.",
+                "summary": f"Giá tại Nexora Mall đang thấp hơn mức trung bình 30 ngày ({int(ma30_now):,} ₫) và tiết kiệm {int(saving_amt):,} ₫ (-{saving_pct}%) so với mặt bằng thị trường Việt Nam. Thời điểm rất tốt để đặt mua.",
                 "suggested_target_price": max(100000.0, round((cur_nv_price * 0.95) / 10000.0) * 10000.0)
             }
         elif cur_nv_price <= ma7_now * 1.015:
             ai_rec = {
                 "signal": "ACCUMULATE",
-                "badge_text": "🟡 VÙNG TÍCH LŨY ỔN ĐỊNH — CANH NHỊP FLASH DROP",
+                "badge_text": "🟡 MỨC GIÁ ỔN ĐỊNH — CANH NHỊP ƯU ĐÃI",
                 "color": "#eab308",
-                "summary": f"Giá đang đi ngang quanh đường MA7 ({int(ma7_now):,} ₫), vẫn tiết kiệm {int(saving_amt):,} ₫ (-{saving_pct}%) so với mặt bằng chung tại VN. Khuyến nghị gắn Theo Dõi Giá để nhận báo động ngay khi có nhịp Flash Sale.",
+                "summary": f"Giá đang dao động ổn định quanh trung bình 7 ngày ({int(ma7_now):,} ₫), tiết kiệm {int(saving_amt):,} ₫ (-{saving_pct}%) so với thị trường chung. Bạn có thể lưu mốc báo giá để nhận thông báo ngay khi giảm sâu hơn.",
                 "suggested_target_price": max(100000.0, round((cur_nv_price * 0.93) / 10000.0) * 10000.0)
             }
         else:
             ai_rec = {
                 "signal": "WAIT_DROP",
-                "badge_text": "🟠 ĐANG CAO HƠN TRUNG BÌNH 30 NGÀY — ĐẶT BÁO ĐỘNG GIÁ",
+                "badge_text": "🟠 GIÁ ĐANG CAO HƠN TRUNG BÌNH 30 NGÀY — NÊN THEO DÕI",
                 "color": "#f97316",
-                "summary": f"Giá hiện tại đang nhỉnh hơn đường MA30 ({int(ma30_now):,} ₫). Hãy bấm [🔔 Gắn Theo Dõi & Đặt Giá Mục Tiêu] ở mức ~{int(round((ma30_now * 0.96)/10000.0)*10000):,} ₫ để hệ thống tự báo động khi giảm giá.",
+                "summary": f"Giá hiện cao hơn mức trung bình 30 ngày ({int(ma30_now):,} ₫). Hãy đặt mốc báo giá quanh mức ~{int(round((ma30_now * 0.96)/10000.0)*10000):,} ₫ để hệ thống tự thông báo khi giá hạ nhiệt.",
                 "suggested_target_price": max(100000.0, round((ma30_now * 0.96) / 10000.0) * 10000.0)
             }
+
+        # Dynamic VN-TECH INDEX computed live from real product movements & Bot 24/7 Supply-Demand engine (Vietnam UTC+7)
+        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+        vn_now = _dt.now(_tz(_td(hours=7)))
+        avg_chg_30d = round(sum(float(x.get("change_30d_pct") or 0) for x in movers_list) / max(1, len(movers_list)), 2)
+        day_changes = []
+        for x in movers_list:
+            p_c = float(x.get("price") or 0)
+            v_c = float(x.get("vn_market_avg_price") or p_c)
+            if v_c > 0:
+                day_changes.append(((p_c - v_c) / v_c) * 100.0)
+        avg_vs_vn = round(sum(day_changes) / max(1, len(day_changes)), 2) if day_changes else -6.8
+        base_idx = 1300.0
+        live_idx_pts = round(base_idx * (1.0 + (avg_chg_30d / 100.0)), 2)
+        live_chg_pts = round(live_idx_pts - base_idx, 2)
+        if avg_chg_30d < -1.5:
+            live_sentiment = f"Mặt bằng giá công nghệ đang giảm nhẹ ({avg_chg_30d:+.2f}%) và rẻ hơn thị trường trung bình {abs(avg_vs_vn):.1f}% — Thời điểm thuận lợi để chọn mua."
+        elif avg_chg_30d > 1.5:
+            live_sentiment = f"Nhu cầu linh kiện đang tăng nhiệt ({avg_chg_30d:+.2f}%) theo nhịp cung – cầu thực tế — Khuyến nghị đặt báo giá để đón nhịp ưu đãi."
+        else:
+            live_sentiment = f"Thị trường linh kiện công nghệ đang cân bằng ({avg_chg_30d:+.2f}%), giá trên Nexora Mall tiết kiệm trung bình {abs(avg_vs_vn):.1f}% so với đại lý."
+
+        # Verify Admin role strictly from server session (never trust frontend flags!)
+        sess_uid = session.get("user_id")
+        is_admin_viewer = False
+        if sess_uid:
+            try:
+                u_role_r = cur.execute("SELECT role FROM users WHERE id = ? LIMIT 1", (int(sess_uid),)).fetchone()
+                is_admin_viewer = bool(u_role_r and str(u_role_r["role"] or "").strip().lower() == "admin")
+            except Exception:
+                is_admin_viewer = False
+
+        # Live Bot 24/7 market pulse (real price adjustments & supply-demand updates)
+        bot_running_live = False
+        bot_price_ticks = []
+        try:
+            bc_r = cur.execute("SELECT enabled, last_tick_at, total_ticks FROM ecosystem_bot_config WHERE id = 1").fetchone()
+            if bc_r:
+                bot_running_live = bool(int(bc_r["enabled"] or 0) == 1)
+            bot_price_ticks = [
+                {
+                    "action": str(r["action"] or ""),
+                    "detail": str(r["detail"] or ""),
+                    "created_at": str(r["created_at"] or "")
+                }
+                for r in cur.execute(
+                    "SELECT action, detail, created_at FROM ecosystem_bot_logs "
+                    "WHERE bot_type IN ('price_equilibrium', 'catalog_supply', 'supply_restock', 'order_escrow') "
+                    "ORDER BY id DESC LIMIT 6"
+                ).fetchall()
+            ]
+        except Exception:
+            pass
 
         watchlist_data = _build_watchlist_payload_for_user(conn, user_key)
         conn.close()
@@ -399,14 +452,23 @@ def register_svc_catalog_routes(app):
 
         return jsonify({
             "ok": True,
+            "is_admin": is_admin_viewer,
             "vn_tech_index": {
-                "index_code": "VN-TECH HARDWARE INDEX",
-                "index_points": 1284.65,
-                "change_points": -16.40,
-                "change_pct": -1.26,
+                "index_code": "CHỈ SỐ GIÁ CÔNG NGHỆ VN",
+                "index_points": live_idx_pts,
+                "change_points": live_chg_pts,
+                "change_pct": avg_chg_30d,
+                "avg_saving_vs_vn_pct": abs(avg_vs_vn),
                 "total_volume_24h": sum(x["volume_24h"] for x in movers_list) * 14,
-                "market_sentiment": "Thị trường linh kiện GPU & PC AI Việt Nam đang điều chỉnh giảm nhẹ (-1.26%) — Thời điểm vàng để bắt đáy phần cứng chính hãng.",
-                "updated_at": time.strftime("%d/%m/%Y %H:%M:%S")
+                "market_sentiment": live_sentiment,
+                "updated_at": vn_now.strftime("%d/%m/%Y %H:%M:%S"),
+                "today_vn": vn_now.strftime("%Y-%m-%d")
+            },
+            "bot_market_pulse": {
+                "bot_running": bot_running_live,
+                "vn_time": vn_now.strftime("%H:%M:%S"),
+                "vn_date": vn_now.strftime("%d/%m/%Y"),
+                "recent_ticks": bot_price_ticks
             },
             "selected_product": {
                 "id": int(selected_prod["id"]),
@@ -542,19 +604,27 @@ def register_svc_catalog_routes(app):
     @app.route("/api/market-tracker/simulate-flash-drop", methods=["POST"])
     def simulate_market_flash_drop_alert_api():
         """
-        Giả lập biến động giảm giá thị trường (Demo trực tiếp trên lớp):
-        Hạ giá sản phẩm chạm/thấp hơn target_price -> Tự động bật is_triggered = 1
+        Điều phối biến động giảm giá thị trường (CHỈ DÀNH CHO QUẢN TRỊ VIÊN - ADMIN ONLY):
+        Hạ giá sản phẩm trong biên độ an toàn -> Tự động bật is_triggered = 1
         và đẩy thông báo báo động đỏ lên Chuông thông báo (🔔) trên Header!
         """
-        data = request.get_json(silent=True) or {}
-        raw_u = data.get("user_id") or data.get("username") or "khach_hang_vip"
-        user_key = _resolve_normalized_watch_user_key(raw_u)
-        pid = int(data.get("product_id") or 0)
-        drop_pct = float(data.get("drop_percent") or 15.0)
+        sess_uid = session.get("user_id")
+        if not sess_uid:
+            return jsonify({"ok": False, "require_login": True, "error": "Cần đăng nhập Quản trị viên để điều phối biến động thị trường!"}), 401
 
         conn = _get_direct_sqlite_conn()
         _ensure_stage3_market_tracker_schema(conn)
         cur = conn.cursor()
+        u_chk = cur.execute("SELECT role FROM users WHERE id = ? LIMIT 1", (int(sess_uid),)).fetchone()
+        if not u_chk or str(u_chk["role"] or "").strip().lower() != "admin":
+            conn.close()
+            return jsonify({"ok": False, "forbidden": True, "error": "HTTP 403: Chỉ Quản trị viên mới có quyền biểu diễn điều phối biến động giá!"}), 403
+
+        data = request.get_json(silent=True) or {}
+        raw_u = data.get("user_id") or data.get("username") or str(sess_uid)
+        user_key = _resolve_normalized_watch_user_key(raw_u)
+        pid = int(data.get("product_id") or 0)
+        drop_pct = float(data.get("drop_percent") or 8.0)
 
         # Nếu chưa truyền product_id -> Ưu tiên lấy sản phẩm đầu tiên trong Watchlist của user
         if pid <= 0:
@@ -571,18 +641,25 @@ def register_svc_catalog_routes(app):
 
         prod = dict(p_row)
         old_price = float(prod.get("price") or 15000000)
+        anchor_price = float(prod.get("old_price") or old_price)
+        if anchor_price < old_price:
+            anchor_price = old_price
         prod_name = str(prod.get("name") or f"Sản phẩm #{pid}")
 
-        # Kiểm tra xem user có đặt target_price cho sản phẩm này chưa; nếu chưa thì tự động gắn vào watchlist để Demo mượt mà
+        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+        vn_now = _dt.now(_tz(_td(hours=7)))
+        now_str = vn_now.strftime("%Y-%m-%d %H:%M:%S")
+        today_str = vn_now.strftime("%Y-%m-%d")
+
         cur.execute(
             "SELECT id, target_price FROM user_price_watchlist WHERE LOWER(user_id) = LOWER(?) AND product_id = ?",
             (user_key, pid)
         )
         w_row = cur.fetchone()
         if w_row:
-            target_p = float(w_row["target_price"] or round(old_price * 0.92, 0))
+            target_p = float(w_row["target_price"] or round(old_price * 0.94, 0))
         else:
-            target_p = max(100000.0, round((old_price * 0.92) / 10000.0) * 10000.0)
+            target_p = max(100000.0, round((old_price * 0.94) / 10000.0) * 10000.0)
             cur.execute("SELECT COUNT(*) AS cnt FROM user_price_watchlist WHERE LOWER(user_id) = LOWER(?)", (user_key,))
             if int((cur.fetchone() or {"cnt": 0})["cnt"] or 0) < WATCHLIST_MAX_QUOTA:
                 cur.execute(
@@ -590,31 +667,35 @@ def register_svc_catalog_routes(app):
                     INSERT OR REPLACE INTO user_price_watchlist (user_id, product_id, target_price, initial_price, is_triggered, created_at)
                     VALUES (?, ?, ?, ?, 0, ?)
                     """,
-                    (user_key, pid, target_p, old_price, time.strftime("%Y-%m-%d %H:%M:%S"))
+                    (user_key, pid, target_p, old_price, now_str)
                 )
 
-        # Tính giá mới sau cú sập giá Flash Drop: Đảm bảo luôn <= target_price để kích hoạt báo động đỏ ngay lập tức
-        candidate_by_pct = round((old_price * (1.0 - max(5.0, min(45.0, drop_pct)) / 100.0)) / 10000.0) * 10000.0
-        new_price = max(100000.0, min(candidate_by_pct, target_p - 50000.0 if target_p > 150000 else target_p))
+        # Biên độ giảm thực tế (4%..15%, giữ sàn tối thiểu >= 72% giá gốc để giá không bị sập phi lý)
+        safe_floor = max(100000.0, round((anchor_price * 0.72) / 10000.0) * 10000.0)
+        candidate_by_pct = round((old_price * (1.0 - max(4.0, min(15.0, drop_pct)) / 100.0)) / 10000.0) * 10000.0
+        target_hit = max(safe_floor, target_p - 50000.0 if target_p > 150000 else target_p)
+        new_price = max(safe_floor, min(candidate_by_pct, target_hit))
+        if new_price >= old_price:
+            new_price = max(100000.0, round((old_price * 0.96) / 10000.0) * 10000.0)
         actual_drop_amt = max(0.0, old_price - new_price)
         actual_drop_pct = round((actual_drop_amt / old_price) * 100.0, 1) if old_price > 0 else drop_pct
 
-        # Cập nhật giá sản phẩm & nến ngày hôm nay trong market_price_history
         cur.execute(
             "UPDATE products SET old_price = CASE WHEN COALESCE(old_price, 0) < ? THEN ? ELSE old_price END, price = ? WHERE id = ?",
             (old_price, old_price, new_price, pid)
         )
+        prod["price"] = new_price
         _ensure_30day_price_history_for_product(conn, prod)
-        cur.execute("SELECT id, low_price FROM market_price_history WHERE product_id = ? ORDER BY date_str DESC LIMIT 1", (pid,))
+        cur.execute("SELECT id, low_price, high_price, volume FROM market_price_history WHERE product_id = ? AND date_str = ? LIMIT 1", (pid, today_str))
         last_h = cur.fetchone()
         if last_h:
             new_low = min(float(last_h["low_price"] or new_price), new_price)
+            new_high = max(float(last_h["high_price"] or old_price), old_price)
             cur.execute(
-                "UPDATE market_price_history SET close_price = ?, low_price = ? WHERE id = ?",
-                (new_price, new_low, int(last_h["id"]))
+                "UPDATE market_price_history SET close_price = ?, low_price = ?, high_price = ?, volume = COALESCE(volume, 30) + 12 WHERE id = ?",
+                (new_price, new_low, new_high, int(last_h["id"]))
             )
 
-        now_str = time.strftime("%Y-%m-%d %H:%M:%S")
         cur.execute(
             """
             UPDATE user_price_watchlist
@@ -624,10 +705,10 @@ def register_svc_catalog_routes(app):
             (now_str, pid, new_price)
         )
 
-        alert_title = f"🚨 BÁO ĐỘNG GIÁ MỤC TIÊU: {prod_name[:42]} giảm sâu -{actual_drop_pct}%!"
+        alert_title = f"🚨 BÁO ĐỘNG GIÁ MỤC TIÊU: {prod_name[:42]} giảm -{actual_drop_pct}%!"
         alert_msg = (
-            f"Giá tại Nexora Mall vừa lao dốc từ {int(old_price):,} ₫ xuống chỉ còn {int(new_price):,} ₫ "
-            f"(Thấp hơn mốc kỳ vọng {int(target_p):,} ₫ của bạn). Chốt đơn ngay trước khi hết hàng!"
+            f"Giá tại Nexora Mall vừa điều chỉnh từ {int(old_price):,} ₫ xuống còn {int(new_price):,} ₫ "
+            f"(Chạm mốc kỳ vọng {int(target_p):,} ₫ của bạn). Mua ngay trước khi hết ưu đãi!"
         )
         link_url = f"/services/product/product-detail.html?id={pid}"
 
@@ -662,7 +743,7 @@ def register_svc_catalog_routes(app):
                 "created_at": now_str
             },
             "watchlist_summary": watchlist_payload,
-            "message": f"🚨 BÁO ĐỘNG ĐỎ: [{prod_name}] đã giảm mạnh -{actual_drop_pct}% xuống {int(new_price):,} ₫ (Chạm mốc mục tiêu {int(target_p):,} ₫)! Đã đẩy thông báo lên Chuông 🔔 Header!"
+            "message": f"🚨 Đã điều chỉnh nhịp giá [{prod_name}] giảm -{actual_drop_pct}% xuống {int(new_price):,} ₫ và kích hoạt chuông báo giá!"
         }), 200
 
 

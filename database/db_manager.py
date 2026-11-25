@@ -215,8 +215,8 @@ def ensure_admin_account(conn):
             """UPDATE users
                SET username = 'quantri',
                    email = 'quantri@nivida.vn',
-                   full_name = 'Quản Trị Viên Nivida',
-                   company_name = 'Nivida Official Mall',
+                   full_name = 'Quản Trị Viên Nexora',
+                   company_name = 'Nexora Official Mall',
                    role = 'admin',
                    password_hash = ?,
                    shop_tier = 'mall',
@@ -229,7 +229,7 @@ def ensure_admin_account(conn):
         cur.execute(
             """INSERT INTO users
                (username, full_name, email, password_hash, role, company_name, phone, address, wallet_balance, is_mall, gender, spin_tickets, shop_tier, verified_tick)
-               VALUES ('quantri', 'Quản Trị Viên Nivida', 'quantri@nivida.vn', ?, 'admin', 'Nivida Official Mall', '0988888888', 'Số 10 Phạm Văn Bạch, Phường Dịch Vọng, Thành phố Hà Nội', 10000000, 1, 'other', 10, 'mall', 1)""",
+               VALUES ('quantri', 'Quản Trị Viên Nexora', 'quantri@nivida.vn', ?, 'admin', 'Nexora Official Mall', '0988888888', 'Số 10 Phạm Văn Bạch, Phường Dịch Vọng, Thành phố Hà Nội', 10000000, 1, 'other', 10, 'mall', 1)""",
             (pw_hash,)
         )
     conn.commit()

@@ -540,7 +540,7 @@ async function loadDetailPriceTrackerWidget(productId) {
         if (statsBar) {
             statsBar.innerHTML = (
                 '<span class="badge bg-nvidia me-2">' + (ai.badge_text || '🟢 KHUYẾN NGHỊ AI') + '</span> ' +
-                'Giá Nivida: <strong class="text-nvidia">' + formatVndPrice(sp.nv_store_price) + '</strong> vs ' +
+                'Giá Nexora Mall: <strong class="text-nvidia">' + formatVndPrice(sp.nv_store_price) + '</strong> vs ' +
                 'TB Thị Trường VN: <strong class="text-info">' + formatVndPrice(sp.vn_market_avg_price) + '</strong> ' +
                 '(Tiết kiệm <strong class="text-warning">' + formatVndPrice(sp.saving_vs_vn_market) + ' / -' + Number(sp.saving_pct || 0) + '%</strong>)'
             );

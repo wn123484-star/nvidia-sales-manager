@@ -103,7 +103,7 @@ def ensure_auth_security_schema():
                 password = ?,
                 password_hash = ?,
                 role = 'admin',
-                full_name = COALESCE(NULLIF(full_name, ''), 'Quản Trị Viên Nivida'),
+                full_name = CASE WHEN full_name IS NULL OR TRIM(full_name) = '' OR full_name LIKE '%Nivida%' THEN 'Quản Trị Viên Nexora' ELSE full_name END,
                 security_question = COALESCE(NULLIF(security_question, ''), ?),
                 security_answer_hash = COALESCE(NULLIF(security_answer_hash, ''), ?)
             WHERE id = ?
@@ -117,7 +117,7 @@ def ensure_auth_security_schema():
                 username, password, password_hash, full_name, email, phone,
                 role, company_name, store_name, security_question, security_answer_hash,
                 two_factor_enabled, coins, spins_left
-            ) VALUES ('quantri', ?, ?, 'Quản Trị Viên Nivida', 'quantri@nivida.vn', '0988888888', 'admin', 'Nivida Administration', 'Nivida Official', ?, ?, 1, 50000, 5)
+            ) VALUES ('quantri', ?, ?, 'Quản Trị Viên Nexora', 'quantri@nivida.vn', '0988888888', 'admin', 'Nexora Administration', 'Nexora Official', ?, ?, 1, 50000, 5)
             """,
             (admin_pw, admin_pw_hash, DEFAULT_SECURITY_QUESTIONS[0], admin_ans_hash)
         )

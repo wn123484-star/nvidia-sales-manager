@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_db, query_db, execute_db
 
 bp = Blueprint("compare_service", __name__)
@@ -257,13 +257,17 @@ def update_wishlist_alert_settings():
 @bp.route("/wishlist-simulate-drop", methods=["POST"])
 def simulate_wishlist_price_drop():
     ensure_compare_sql_tables()
-    data = request.get_json(silent=True) or {}
-    user_id = data.get("user_id")
-    product_id = data.get("product_id")
-    drop_pct = max(5, min(50, int(data.get("drop_pct", 15) or 15)))
+    sess_uid = session.get("user_id")
+    if not sess_uid:
+        return jsonify({"error": "Cần đăng nhập Quản trị viên để chạy mô phỏng giảm giá"}), 401
+    u_row = query_db("SELECT role FROM users WHERE id = ? LIMIT 1", (int(sess_uid),), one=True)
+    if not u_row or str(u_row.get("role") or "").strip().lower() != "admin":
+        return jsonify({"error": "HTTP 403: Chỉ Quản trị viên mới được phép điều phối giảm giá mô phỏng"}), 403
 
-    if not user_id or not str(user_id).isdigit():
-        return jsonify({"error": "Vui lòng đăng nhập"}), 401
+    data = request.get_json(silent=True) or {}
+    user_id = data.get("user_id") or sess_uid
+    product_id = data.get("product_id")
+    drop_pct = max(4, min(15, int(data.get("drop_pct", 10) or 10)))
     uid = int(user_id)
 
     if product_id:
@@ -404,7 +408,7 @@ def get_comparable_products():
 
     all_rows = query_db(
         """SELECT p.*,
-                  COALESCE(u.company_name, u.full_name, 'Nivida Official Store') as company_name,
+                  COALESCE(u.company_name, u.full_name, 'Nexora Official Store') as company_name,
                   COALESCE(u.shop_tier, 'normal') as shop_tier,
                   COALESCE(u.verified_tick, 0) as verified_tick,
                   COALESCE(p.unit, 'Chiếc') as unit,

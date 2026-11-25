@@ -2703,7 +2703,11 @@ function renderAdminEcosystemBotPanel(data) {
     }
 
     if (tr.regime_label) setTxt('ecoBotTrafficRegimeBadge', tr.regime_label + ' • Tải ' + (tr.load_factor || 1) + 'x');
-    if (tr.slot_description) setTxt('ecoBotTrafficDescText', 'Giờ VN ' + (tr.vn_time || '') + ' — ' + tr.slot_description);
+    if (tr.slot_description) setTxt('ecoBotTrafficDescText', 'Giờ VN ' + (tr.vn_time || '') + ' (' + (tr.vn_date || '') + ') — ' + tr.slot_description);
+    var resetClockBtn = document.getElementById('btnEcoBotResetRealClock');
+    if (resetClockBtn) {
+        resetClockBtn.classList.toggle('d-none', (cfg.traffic_mode || 'auto_24_7') === 'auto_24_7');
+    }
     setTxt('ecoBotOnlineVisitorsBadge', '👥 Khách online: ~' + Number(tr.online_visitors_est || 0).toLocaleString('vi-VN'));
     setTxt('ecoBotTargetRateBadge', '⚡ Lưu lượng: ~' + (tr.target_events_per_min || 0) + ' sự kiện/phút');
 
@@ -2712,10 +2716,13 @@ function renderAdminEcosystemBotPanel(data) {
         curveBox.innerHTML = tr.hourly_curve_24h.map(function(h) {
             var pctH = Math.max(12, Math.min(100, Math.round((Number(h.load_factor || 0.2) / 2.0) * 100)));
             var barColor = h.tier === 'peak' ? '#10b981' : (h.tier === 'busy' ? '#f59e0b' : (h.tier === 'low' ? '#64748b' : '#38bdf8'));
-            var activeStyle = h.is_current_hour ? 'box-shadow:0 0 10px ' + barColor + ';border:1.5px solid #ffffff;' : 'opacity:0.78;';
-            return '<div class="flex-fill d-flex flex-column align-items-center justify-content-end h-100" title="' + h.hour + ' (' + h.load_factor + 'x • ~' + h.estimated_visitors + ' khách) — ' + (h.label || '') + '">' +
+            var activeStyle = h.is_current_hour
+                ? 'box-shadow:0 0 10px ' + barColor + ';border:2px solid #ffffff;'
+                : (h.is_real_vn_hour ? 'border:1.5px dashed #facc15;opacity:0.95;' : 'opacity:0.74;');
+            var realTag = h.is_real_vn_hour ? ' [Giờ Thực Tế VN]' : '';
+            return '<div class="flex-fill d-flex flex-column align-items-center justify-content-end h-100" title="' + h.hour + realTag + ' (' + h.load_factor + 'x • ~' + h.estimated_visitors + ' khách) — ' + (h.label || '') + '">' +
                 '<div style="width:100%;height:' + pctH + '%;min-height:6px;background:' + barColor + ';border-radius:3px 3px 1px 1px;' + activeStyle + '"></div>' +
-                '<span style="font-size:8.5px;line-height:1;margin-top:2px;font-weight:' + (h.is_current_hour ? '800' : '400') + ';">' + (Number(h.hour_num) % 3 === 0 || h.is_current_hour ? h.hour_num : '') + '</span>' +
+                '<span style="font-size:8.5px;line-height:1;margin-top:2px;font-weight:' + (h.is_current_hour || h.is_real_vn_hour ? '800' : '400') + ';color:' + (h.is_current_hour ? '#ffffff' : (h.is_real_vn_hour ? '#facc15' : '')) + ';">' + (Number(h.hour_num) % 3 === 0 || h.is_current_hour || h.is_real_vn_hour ? h.hour_num : '') + '</span>' +
             '</div>';
         }).join('');
     }
@@ -2731,11 +2738,12 @@ function renderAdminEcosystemBotPanel(data) {
             ['buyer_demand', '🛒 Xem/Giỏ'],
             ['chat_ai', '💬 Chat AI'],
             ['order_escrow', '🧾 Đơn Escrow'],
+            ['order_cancel', '↩️ Hủy Đơn'],
             ['shipper_logistics', '🚚 Shipper 6 Chặng'],
             ['aftersales_warranty', '🛡️ BH & Review'],
             ['robin_hood_auction', '🔨 Đấu Giá'],
             ['trade_in_ai', '♻️ Thu Cũ'],
-            ['arbitration_ai', '⚖️ Trọng Tài']
+            ['arbitration_ai', '⚖️ Khiếu Nại/TT']
         ];
         bhBar.innerHTML = pillMap.filter(function(p) { return Number(bb[p[0]] || 0) > 0; }).map(function(p) {
             return '<span class="badge bg-dark border border-secondary">' + p[1] + ': ' + bb[p[0]] + '</span>';
@@ -2758,12 +2766,14 @@ function renderAdminEcosystemBotPanel(data) {
     setTxt('ecoBotStatProducts', st.bot_products || 0);
     setTxt('ecoBotStatOrders', st.bot_orders || 0);
     setTxt('ecoBotStatCompleted', st.completed_orders || 0);
+    setTxt('ecoBotStatCancelled', st.cancelled_orders || 0);
     setTxt('ecoBotStatWarranties', st.warranties_minted || 0);
     setTxt('ecoBotStatReviews', st.total_reviews || 0);
+    setTxt('ecoBotStatDisputes', Number(st.open_disputes || 0) + Number(st.resolved_disputes || 0));
     setTxt('ecoBotStatTicks', cfg.total_ticks || 0);
     setTxt(
         'ecoBotJourneysSummaryBadge',
-        'Đang chạy: ' + (st.active_journeys || 0) + ' • Hoàn tất: ' + (st.completed_journeys || 0) + ' • Hồ sơ Thu cũ: ' + (st.trade_in_count || 0)
+        'Đang chạy: ' + (st.active_journeys || 0) + ' • Hoàn tất: ' + (st.completed_journeys || 0) + ' • Thu cũ: ' + (st.trade_in_count || 0) + ' • Tranh chấp mở: ' + (st.open_disputes || 0)
     );
 
     var jBody = document.getElementById('adminEcoBotJourneysBody');
@@ -2874,6 +2884,13 @@ async function stopRealtimeMarketplaceBot() {
     } catch (e) {}
 }
 window.stopRealtimeMarketplaceBot = stopRealtimeMarketplaceBot;
+
+function resetAdminBotToRealClock() {
+    var sel = document.getElementById('ecoBotTrafficMode');
+    if (sel) sel.value = 'auto_24_7';
+    saveAdminEcosystemBotConfig();
+}
+window.resetAdminBotToRealClock = resetAdminBotToRealClock;
 
 function toggleRealtimeBotSwitch(checkedVal) {
     if (checkedVal) startRealtimeMarketplaceBot();

@@ -584,6 +584,13 @@ async function submitReturnRefundFlow(stepMode) {
 window.submitReturnRefundFlow = submitReturnRefundFlow;
 
 document.addEventListener('DOMContentLoaded', function() {
+    var adminBar = document.getElementById('trackingAdminDemoPanel');
+    if (adminBar) {
+        var u = typeof getAuthUser === 'function' ? getAuthUser() : null;
+        var role = String((u && u.role) || '').trim().toLowerCase();
+        var canControl = (role === 'admin' || role === 'shipper' || role === 'seller');
+        adminBar.classList.toggle('d-none', !canControl);
+    }
     var initQ = getInitialTrackingQuery();
     var inp = document.getElementById('trackingInput');
     if (inp && initQ) inp.value = initQ;

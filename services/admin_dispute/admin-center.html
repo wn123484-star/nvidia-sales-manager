@@ -263,8 +263,11 @@
                 <!-- Thanh trạng thái Khung giờ Đông/Vắng 24/7 & Biểu đồ 24 khung giờ trực quan -->
                 <div class="p-2 rounded-3 border mb-3 small" style="background:rgba(14,165,233,0.07);border-color:rgba(56,189,248,0.35)!important;">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                        <div>
-                            <span class="badge bg-primary me-1" id="ecoBotTrafficRegimeBadge">🌤️ Tự động 24/7</span>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="badge bg-primary" id="ecoBotTrafficRegimeBadge">🌤️ Theo Giờ Thực Tế VN (24/7)</span>
+                            <button type="button" id="btnEcoBotResetRealClock" class="btn btn-outline-info btn-sm py-0 px-2 fw-bold d-none" style="font-size:11px;" onclick="resetAdminBotToRealClock()">
+                                🕒 Về Giờ Thực Tế VN
+                            </button>
                             <strong id="ecoBotTrafficDescText">Tự động điều tiết mật độ khách Đông / Vắng theo 24 khung giờ Việt Nam (UTC+7)</strong>
                         </div>
                         <div class="d-flex flex-wrap gap-2">
@@ -272,7 +275,7 @@
                             <span class="badge bg-dark border text-warning" id="ecoBotTargetRateBadge">⚡ Tốc độ: -- sự kiện/phút</span>
                         </div>
                     </div>
-                    <div id="ecoBotHourlyCurveBars" class="d-flex align-items-end gap-1 pt-2 px-1" style="height:64px;border-top:1px dashed rgba(148,163,184,0.28);" title="Biểu đồ lưu lượng khách theo 24 khung giờ (00h -> 23h)"></div>
+                    <div id="ecoBotHourlyCurveBars" class="d-flex align-items-end gap-1 pt-2 px-1" style="height:64px;border-top:1px dashed rgba(148,163,184,0.28);" title="Biểu đồ lưu lượng khách theo 24 khung giờ Việt Nam (00h -> 23h)"></div>
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-1" style="font-size:10.5px;">
                         <span class="text-muted">00h–05h: 🌙 Ít khách đêm • 06h–10h: 🌤️ Khởi động • 11h–13h: ⚡ Cao điểm trưa • 19h–22h: 🔥 Giờ Vàng đỉnh điểm</span>
                         <div id="ecoBotBehaviorBreakdownBar" class="d-flex flex-wrap gap-1"></div>
@@ -287,51 +290,51 @@
                         <div class="p-2 rounded border h-100"><div class="small text-muted">Khách Mua Mới</div><div class="fs-5 fw-bold text-info" id="ecoBotStatBuyers">0</div></div>
                     </div>
                     <div class="col-6 col-md-2">
-                        <div class="p-2 rounded border h-100"><div class="small text-muted">SP Mới Tung Ra</div><div class="fs-5 fw-bold text-nvidia" id="ecoBotStatProducts">0</div></div>
+                        <div class="p-2 rounded border h-100"><div class="small text-muted">SP Mới Lên Kệ</div><div class="fs-5 fw-bold text-nvidia" id="ecoBotStatProducts">0</div></div>
                     </div>
                     <div class="col-6 col-md-2">
-                        <div class="p-2 rounded border h-100"><div class="small text-muted">Đơn Hàng &amp; Giao Xong</div><div class="fs-5 fw-bold text-success"><span id="ecoBotStatOrders">0</span> <small class="text-muted fw-normal" style="font-size:11px;">(✔<span id="ecoBotStatCompleted">0</span>)</small></div></div>
+                        <div class="p-2 rounded border h-100"><div class="small text-muted">Đơn (Xong / Hủy)</div><div class="fs-6 fw-bold text-success"><span id="ecoBotStatOrders">0</span> <small class="text-muted fw-normal" style="font-size:11px;">(✔<span id="ecoBotStatCompleted">0</span> • ↩<span id="ecoBotStatCancelled">0</span>)</small></div></div>
                     </div>
                     <div class="col-6 col-md-2">
-                        <div class="p-2 rounded border h-100"><div class="small text-muted">Bảo Hành &amp; Review</div><div class="fs-6 fw-bold text-primary"><span id="ecoBotStatWarranties">0</span> S/N • <span id="ecoBotStatReviews">0</span>★</div></div>
+                        <div class="p-2 rounded border h-100"><div class="small text-muted">BH, Review &amp; KN</div><div class="fs-6 fw-bold text-primary"><span id="ecoBotStatWarranties">0</span> BH • <span id="ecoBotStatReviews">0</span>★ • <span id="ecoBotStatDisputes">0</span> KN</div></div>
                     </div>
                     <div class="col-6 col-md-2">
-                        <div class="p-2 rounded border h-100"><div class="small text-muted">Tổng Sự Kiện Live</div><div class="fs-5 fw-bold" id="ecoBotStatTicks">0</div></div>
+                        <div class="p-2 rounded border h-100"><div class="small text-muted">Tổng Hoạt Động</div><div class="fs-5 fw-bold" id="ecoBotStatTicks">0</div></div>
                     </div>
                 </div>
 
                 <div class="row g-2 align-items-end small mb-3">
                     <div class="col-6 col-md-3">
-                        <label class="form-label fw-bold mb-1">Mô hình Lưu lượng Khách 24/7</label>
+                        <label class="form-label fw-bold mb-1">Chế Độ Khung Giờ 24/7</label>
                         <select id="ecoBotTrafficMode" class="form-select form-select-sm fw-bold" onchange="saveAdminEcosystemBotConfig()">
-                            <option value="auto_24_7">🕒 Tự động 24/7 (Giờ VN: Đông/Vắng + Cuối tuần)</option>
-                            <option value="cycle_24h_fast">⏩ Tua nhanh trọn vòng 24 giờ (1 phút = 1 giờ ảo)</option>
-                            <option value="peak_rush">🔥 Cao điểm Giờ Vàng (Đông khách 20h–23h)</option>
-                            <option value="normal_day">☀️ Giờ Hành chính (Ổn định ban ngày)</option>
-                            <option value="late_night">🌙 Đêm khuya &amp; Rạng sáng (Ít khách 00h–05h)</option>
+                            <option value="auto_24_7" selected>🕒 Tự động theo Giờ Thực Tế VN (24/7)</option>
+                            <option value="cycle_24h_fast">⏩ Tua nhanh trọn vòng 24 giờ (1 phút = 1 giờ)</option>
+                            <option value="peak_rush">🔥 Mô phỏng Giờ Vàng Đông Khách (21:00)</option>
+                            <option value="normal_day">☀️ Mô phỏng Giờ Hành Chính (10:00)</option>
+                            <option value="late_night">🌙 Mô phỏng Đêm Khuya Ít Khách (02:00)</option>
                         </select>
                     </div>
                     <div class="col-6 col-md-2">
-                        <label class="form-label fw-bold mb-1">Cường độ Real-Time</label>
+                        <label class="form-label fw-bold mb-1">Tốc Độ Vận Hành</label>
                         <select id="ecoBotSpeedMultiplier" class="form-select form-select-sm fw-bold" onchange="saveAdminEcosystemBotConfig()">
                             <option value="0.5">0.5x (Nhẹ nhàng)</option>
-                            <option value="1" selected>1.0x (Chuẩn Server 24/7)</option>
+                            <option value="1" selected>1.0x (Chuẩn 24/7)</option>
                             <option value="2.5">2.5x (Sôi động nhanh)</option>
-                            <option value="4">4.0x (Tua nhanh kiểm thử)</option>
+                            <option value="4">4.0x (Tua nhanh)</option>
                         </select>
                         <input type="hidden" id="ecoBotIntervalSec" value="15">
                     </div>
                     <div class="col-6 col-md-1">
-                        <label class="form-label fw-bold mb-1" title="Tối đa 150 Gian hàng mô phỏng">Max Shop</label>
+                        <label class="form-label fw-bold mb-1" title="Tối đa 150 Gian hàng">Giới Hạn Shop</label>
                         <input type="number" id="ecoBotMaxSellers" class="form-control form-control-sm" value="20" min="1" max="150">
                     </div>
                     <div class="col-6 col-md-1">
-                        <label class="form-label fw-bold mb-1" title="Hỗ trợ tới 500 Người dùng mô phỏng">Max User</label>
+                        <label class="form-label fw-bold mb-1" title="Tối đa 500 Khách hàng">Giới Hạn Khách</label>
                         <input type="number" id="ecoBotMaxBuyers" class="form-control form-control-sm" value="50" min="1" max="500">
                     </div>
                     <div class="col-12 col-md-5 d-flex flex-wrap gap-2 justify-content-md-end">
                         <button type="button" class="btn btn-nvidia btn-sm fw-bold" onclick="saveAdminEcosystemBotConfig()">💾 Lưu Cấu Hình</button>
-                        <button type="button" id="btnEcoBotRunTick" class="btn btn-warning text-dark btn-sm fw-bold" onclick="triggerAdminEcosystemBotTick()">⚡ Bơm 1 Đợt Đủ Chu Trình</button>
+                        <button type="button" id="btnEcoBotRunTick" class="btn btn-warning text-dark btn-sm fw-bold" onclick="triggerAdminEcosystemBotTick()">⚡ Chạy 1 Đợt Đầy Đủ</button>
                         <button type="button" id="btnEcoBotPurge" class="btn btn-outline-danger btn-sm fw-bold" onclick="purgeAdminEcosystemBotData()">🧹 Dọn Dữ Liệu Bot</button>
                     </div>
                 </div>
@@ -377,7 +380,7 @@
                     </div>
                     <div class="col-12">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
-                            <span class="small fw-bold text-success">🔗 Chuỗi Hành Vi Khách Hàng Đa Bước Đang Chạy Thực Tế (6 Kịch Bản Liên Hoàn — Max 500 User)</span>
+                            <span class="small fw-bold text-success">🔗 Chuỗi Hành Vi Khách Hàng Đa Bước (8 Kịch Bản Liên Hoàn — Gồm Hủy Đơn &amp; Khiếu Nại Trọng Tài — Tối đa 500 Khách)</span>
                             <span class="badge bg-dark border border-success" id="ecoBotJourneysSummaryBadge">Đang chạy: 0 • Hoàn tất: 0 • Thu cũ: 0</span>
                         </div>
                         <div class="table-responsive border rounded" style="max-height:190px;overflow-y:auto;">

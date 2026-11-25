@@ -697,64 +697,145 @@ def _resolve_normalized_watch_user_key(raw_user):
 
 
 def _ensure_30day_price_history_for_product(conn, product_row):
+    from datetime import datetime as _dt, date as _date, timedelta as _td, timezone as _tz
+    vn_tz = _tz(_td(hours=7))
+    today = _dt.now(vn_tz).date()
+    today_str = today.strftime("%Y-%m-%d")
+
     cur = conn.cursor()
     pid = int(product_row["id"])
     cur_price = float(product_row.get("price") or 12500000)
     if cur_price <= 0:
         cur_price = 12500000.0
 
-    cur.execute("SELECT COUNT(*) AS cnt FROM market_price_history WHERE product_id = ?", (pid,))
-    cnt = int((cur.fetchone() or {"cnt": 0})["cnt"] or 0)
-    if cnt >= 30:
-        cur.execute("SELECT * FROM market_price_history WHERE product_id = ? ORDER BY date_str ASC LIMIT 30", (pid,))
-        return [dict(r) for r in cur.fetchall()]
+    # Clean up any legacy non-ISO date_str rows (e.g. '11-25 23:09') that break chronological sorting
+    try:
+        cur.execute(
+            "DELETE FROM market_price_history WHERE product_id = ? AND (LENGTH(date_str) != 10 OR date_str NOT LIKE '____-__-__')",
+            (pid,)
+        )
+    except Exception:
+        pass
 
-    import datetime
-    today = datetime.date.today()
-    rng = random.Random(pid * 9973 + 2026)
-
-    # Khởi tạo giá cách đây 30 ngày cao hơn khoảng 6% - 14% so với hiện tại để tạo sóng chứng khoán tự nhiên
-    start_multiplier = 1.04 + (pid % 7) * 0.015
-    running_close = round((cur_price * start_multiplier) / 10000.0) * 10000.0
-
-    rows_to_insert = []
-    for day_offset in range(29, -1, -1):
-        d_obj = today - datetime.timedelta(days=day_offset)
-        d_str = d_obj.strftime("%Y-%m-%d")
-
-        if day_offset == 0:
-            open_p = running_close
-            close_p = cur_price
-        else:
-            open_p = running_close
-            drift_target = cur_price + (running_close - cur_price) * (day_offset / 30.0)
-            pct_swing = rng.uniform(-0.028, 0.024)
-            raw_close = drift_target * (1.0 + pct_swing)
-            close_p = max(100000.0, round(raw_close / 10000.0) * 10000.0)
-
-        wiggle_up = max(open_p, close_p) * (1.0 + rng.uniform(0.006, 0.022))
-        wiggle_dn = min(open_p, close_p) * (1.0 - rng.uniform(0.005, 0.019))
-        high_p = round(wiggle_up / 10000.0) * 10000.0
-        low_p = max(50000.0, round(wiggle_dn / 10000.0) * 10000.0)
-
-        # Giá trung bình thị trường Việt Nam thường cao hơn Giá ưu đãi tại Nivida Store từ 4.5% đến 11%
-        vn_avg_p = round((close_p * (1.055 + rng.uniform(0.01, 0.055))) / 10000.0) * 10000.0
-        vol = int(rng.randint(18, 165))
-        running_close = close_p
-
-        rows_to_insert.append((pid, d_str, open_p, high_p, low_p, close_p, vn_avg_p, vol))
-
-    cur.executemany(
-        """
-        INSERT OR REPLACE INTO market_price_history (
-            product_id, date_str, open_price, high_price, low_price, close_price, vn_market_avg_price, volume
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        rows_to_insert
+    cur.execute(
+        "SELECT * FROM market_price_history WHERE product_id = ? ORDER BY date_str DESC LIMIT 30",
+        (pid,)
     )
-    conn.commit()
-    cur.execute("SELECT * FROM market_price_history WHERE product_id = ? ORDER BY date_str ASC LIMIT 30", (pid,))
-    return [dict(r) for r in cur.fetchall()]
+    existing_desc = [dict(r) for r in cur.fetchall()]
+    existing = list(reversed(existing_desc))
+
+    # Validate scale consistency & freshness; regenerate if empty, <15 sessions, or severely out-of-scale
+    needs_regen = len(existing) < 15
+    if not needs_regen:
+        last_r = existing[-1]
+        last_close = float(last_r.get("close_price") or 0)
+        last_vn = float(last_r.get("vn_market_avg_price") or 0)
+        if last_close <= 0 or abs(last_close - cur_price) / max(cur_price, 1.0) > 0.42:
+            needs_regen = True
+        elif last_vn > cur_price * 1.48 or last_vn < cur_price * 0.78:
+            needs_regen = True
+
+    rng = random.Random(pid * 9973 + int(today.strftime("%Y%m")))
+
+    if needs_regen:
+        cur.execute("DELETE FROM market_price_history WHERE product_id = ?", (pid,))
+        start_multiplier = 1.03 + (pid % 7) * 0.012
+        running_close = round((cur_price * start_multiplier) / 10000.0) * 10000.0
+        rows_to_insert = []
+        for day_offset in range(29, -1, -1):
+            d_obj = today - _td(days=day_offset)
+            d_str = d_obj.strftime("%Y-%m-%d")
+            if day_offset == 0:
+                open_p = running_close
+                close_p = cur_price
+            else:
+                open_p = running_close
+                drift_target = cur_price + (running_close - cur_price) * (day_offset / 30.0)
+                pct_swing = rng.uniform(-0.024, 0.022)
+                raw_close = drift_target * (1.0 + pct_swing)
+                close_p = max(100000.0, round(raw_close / 10000.0) * 10000.0)
+
+            wiggle_up = max(open_p, close_p) * (1.0 + rng.uniform(0.005, 0.018))
+            wiggle_dn = min(open_p, close_p) * (1.0 - rng.uniform(0.004, 0.016))
+            high_p = round(wiggle_up / 10000.0) * 10000.0
+            low_p = max(50000.0, round(wiggle_dn / 10000.0) * 10000.0)
+            vn_avg_p = round((close_p * (1.055 + rng.uniform(0.012, 0.052))) / 10000.0) * 10000.0
+            vol = int(rng.randint(22, 165))
+            running_close = close_p
+            rows_to_insert.append((pid, d_str, open_p, high_p, low_p, close_p, vn_avg_p, vol))
+
+        cur.executemany(
+            """
+            INSERT OR REPLACE INTO market_price_history (
+                product_id, date_str, open_price, high_price, low_price, close_price, vn_market_avg_price, volume
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            rows_to_insert
+        )
+        conn.commit()
+    else:
+        # Roll forward smoothly if the latest candle is older than today (VN UTC+7)
+        last_r = existing[-1]
+        try:
+            last_date = _date.fromisoformat(str(last_r["date_str"]))
+        except Exception:
+            last_date = today - _td(days=1)
+
+        if last_date < today:
+            gap_days = min(30, (today - last_date).days)
+            running_close = float(last_r.get("close_price") or cur_price)
+            add_rows = []
+            for step_i in range(1, gap_days + 1):
+                d_obj = last_date + _td(days=step_i)
+                if d_obj > today:
+                    break
+                d_str = d_obj.strftime("%Y-%m-%d")
+                open_p = running_close
+                if d_obj == today:
+                    close_p = cur_price
+                else:
+                    ratio = step_i / max(1, gap_days)
+                    raw_c = (running_close + (cur_price - running_close) * ratio) * (1.0 + rng.uniform(-0.016, 0.015))
+                    close_p = max(100000.0, round(raw_c / 10000.0) * 10000.0)
+                high_p = round(max(open_p, close_p) * (1.0 + rng.uniform(0.004, 0.014)) / 10000.0) * 10000.0
+                low_p = max(50000.0, round(min(open_p, close_p) * (1.0 - rng.uniform(0.004, 0.012)) / 10000.0) * 10000.0)
+                vn_avg_p = round((close_p * (1.06 + rng.uniform(0.01, 0.045))) / 10000.0) * 10000.0
+                vol = int(rng.randint(25, 140))
+                running_close = close_p
+                add_rows.append((pid, d_str, open_p, high_p, low_p, close_p, vn_avg_p, vol))
+            if add_rows:
+                cur.executemany(
+                    """
+                    INSERT OR REPLACE INTO market_price_history (
+                        product_id, date_str, open_price, high_price, low_price, close_price, vn_market_avg_price, volume
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    add_rows
+                )
+                conn.commit()
+        else:
+            # Today's candle already exists -> sync live close/high/low with current product price
+            new_high = max(float(last_r.get("high_price") or cur_price), cur_price)
+            new_low = min(float(last_r.get("low_price") or cur_price), cur_price)
+            vn_avg_cur = float(last_r.get("vn_market_avg_price") or round(cur_price * 1.075, -4))
+            if vn_avg_cur <= cur_price * 1.015 or vn_avg_cur > cur_price * 1.38:
+                vn_avg_cur = round((cur_price * 1.078) / 10000.0) * 10000.0
+            if (
+                abs(float(last_r.get("close_price") or 0) - cur_price) >= 1.0
+                or abs(float(last_r.get("vn_market_avg_price") or 0) - vn_avg_cur) >= 1.0
+            ):
+                cur.execute(
+                    "UPDATE market_price_history SET close_price = ?, high_price = ?, low_price = ?, vn_market_avg_price = ? WHERE id = ?",
+                    (cur_price, new_high, new_low, vn_avg_cur, int(last_r["id"]))
+                )
+                conn.commit()
+
+    cur.execute(
+        "SELECT * FROM market_price_history WHERE product_id = ? ORDER BY date_str DESC LIMIT 30",
+        (pid,)
+    )
+    rows_latest = list(reversed([dict(r) for r in cur.fetchall()]))
+    return rows_latest
 
 
 def _build_watchlist_payload_for_user(conn, user_key):

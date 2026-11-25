@@ -675,6 +675,62 @@ def run_api_and_security_suite(report):
         f"ledger_ok={auc_ledger_consistent}, bot_bid={sum_bids_before}->{sum_bids_after}, chk_403={r_chk_exploit.status_code}, ref_401={r_ref_g.status_code}, auc_401={r_auc_g.status_code}, top={r_top_neg.status_code}/{r_top_huge.status_code}, qty={r_neg_qty.status_code}, xss={r_xss_chat.status_code}, spam429={r_dup_spam.status_code}, shield={r_as_g.status_code}/{r_as_b.status_code}/{r_as_a.status_code}"
     )
 
+    # 15. V20.9 Real-Time VN Clock, Dynamic Live Price Tracker, Admin-Only Demo RBAC, Cancel/Dispute Bot & Full-Site Pulse
+    r_bot_def = s_admin.get(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/status", timeout=6).json()
+    tr_def = r_bot_def.get("traffic_24_7") or {}
+    clock_real_ok = (
+        tr_def.get("traffic_mode") == "auto_24_7"
+        and tr_def.get("vn_hour") == tr_def.get("real_vn_hour")
+        and tr_def.get("is_manual_override") is False
+    )
+
+    r_mt_g = s_guest.get(f"{BASE_URL}/api/market-tracker/overview?product_id=1", timeout=6).json()
+    r_mt_b = s_buyer1.get(f"{BASE_URL}/api/market-tracker/overview?product_id=1", timeout=6).json()
+    r_mt_a = s_admin.get(f"{BASE_URL}/api/market-tracker/overview?product_id=1", timeout=6).json()
+    today_vn = (r_mt_a.get("vn_tech_index") or {}).get("today_vn") or ""
+    hist_a = r_mt_a.get("history") or []
+    latest_date_ok = bool(today_vn and hist_a and str(hist_a[-1].get("date_str")) == today_vn)
+    admin_flag_ok = (r_mt_g.get("is_admin") is False) and (r_mt_b.get("is_admin") is False) and (r_mt_a.get("is_admin") is True)
+
+    r_sim_g = s_guest.post(f"{BASE_URL}/api/market-tracker/simulate-flash-drop", json={"product_id": 1}, timeout=6)
+    r_sim_b = s_buyer1.post(f"{BASE_URL}/api/market-tracker/simulate-flash-drop", json={"product_id": 1}, timeout=6)
+    r_wsim_g = s_guest.post(f"{BASE_URL}/api/compare/wishlist-simulate-drop", json={"product_id": 1}, timeout=6)
+    r_wsim_b = s_buyer1.post(f"{BASE_URL}/api/compare/wishlist-simulate-drop", json={"product_id": 1}, timeout=6)
+    r_adv_g = s_guest.post(f"{BASE_URL}/api/tracking/advance-stage", json={"order_id": 1, "target_stage": "COMPLETED"}, timeout=6)
+    r_adv_b = s_buyer1.post(f"{BASE_URL}/api/tracking/advance-stage", json={"order_id": 1, "target_stage": "COMPLETED"}, timeout=6)
+    demo_rbac_ok = (
+        r_sim_g.status_code == 401 and r_sim_b.status_code == 403
+        and r_wsim_g.status_code == 401 and r_wsim_b.status_code == 403
+        and r_adv_g.status_code == 401 and r_adv_b.status_code == 403
+    )
+
+    # Trigger 2 full sweeps -> verify real reviews, cancellations/disputes, and public live-market-pulse
+    s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/run-tick", timeout=10)
+    r_sw2 = s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/run-tick", timeout=10).json()
+    sw_stats = r_sw2.get("stats") or {}
+    bot_diverse_ok = (
+        int(sw_stats.get("total_reviews") or 0) >= 1
+        and (int(sw_stats.get("cancelled_orders") or 0) >= 1 or int(sw_stats.get("open_disputes") or 0) + int(sw_stats.get("resolved_disputes") or 0) >= 1)
+    )
+    r_pulse = s_guest.get(f"{BASE_URL}/api/home/live-market-pulse", timeout=6)
+    pulse_j = r_pulse.json() if r_pulse.ok else {}
+    pulse_txt = json.dumps(pulse_j, ensure_ascii=False)
+    pulse_ok = (
+        r_pulse.status_code == 200
+        and pulse_j.get("ok") is True
+        and len(pulse_j.get("events") or []) >= 3
+        and "@member.nexora.local" not in pulse_txt
+        and "password" not in pulse_txt.lower()
+    )
+    s_admin.post(f"{BASE_URL}/api/admin-dispute/ecosystem-bot/purge", timeout=10)
+
+    v209_api_ok = clock_real_ok and latest_date_ok and admin_flag_ok and demo_rbac_ok and bot_diverse_ok and pulse_ok
+    rec(
+        "V20.9 Real VN Clock + Dynamic Live Price Tracker + Admin-Only Demo RBAC + Diverse Bot & Full-Site Pulse",
+        v209_api_ok,
+        f"clock_real={clock_real_ok}(h={tr_def.get('vn_hour')}/{tr_def.get('real_vn_hour')}), today={today_vn}(ok={latest_date_ok}), admin_flag={admin_flag_ok}, demo_rbac={demo_rbac_ok}, diverse={bot_diverse_ok}(rev={sw_stats.get('total_reviews')},can={sw_stats.get('cancelled_orders')},disp={sw_stats.get('open_disputes')}/{sw_stats.get('resolved_disputes')}), pulse={pulse_ok}"
+    )
+
     report["api_checks"] = checks
     return u1_name, u2_name, heavy_oid
 
@@ -1364,6 +1420,71 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             "V20.8 Header Top-Row Tracking + Tucked Shipper & Zero Auction Ledger Desync",
             isinstance(v208_ui, dict) and v208_ui.get("trkInTop") and (not v208_ui.get("shipperInMain")) and v208_ui.get("shipperInDropdown") and v208_ui.get("auctionCards", 0) >= 3 and v208_ui.get("desyncedCards") == 0,
             str(v208_ui)
+        )
+
+        # E2E-7B5: V20.9 Price Tracker Real-Time Date + Admin-Only Demo Visibility + Home Live Pulse
+        navigate_and_wait(f"{BASE_URL}/services/market_tracker/price-tracker.html", 1440, 900, 1.3)
+        v209_adm_mt = cdp.eval_js("""
+        (() => {
+            const topBtn = document.getElementById('btnAdminMarketSimTop');
+            const watchBtn = document.getElementById('btnAdminMarketSimWatch');
+            const bodyTxt = document.body.innerText || '';
+            const hasNividaTypo = bodyTxt.includes('Giá Nivida') || bodyTxt.includes('Quản Trị Viên Nivida');
+            const updTxt = (document.getElementById('vnTechUpdatedAtBadge') || {}).textContent || '';
+            return {
+                adminTopVisible: Boolean(topBtn && !topBtn.classList.contains('d-none')),
+                adminWatchVisible: Boolean(watchBtn && !watchBtn.classList.contains('d-none')),
+                hasNividaTypo,
+                hasUpdatedVn: updTxt.includes('Cập nhật (VN):')
+            };
+        })()
+        """)
+        navigate_and_wait(f"{BASE_URL}/services/home/index.html", 1440, 900, 1.3)
+        v209_home_pulse = cdp.eval_js("""
+        (() => {
+            const strip = document.getElementById('homeLiveMarketPulseStrip');
+            const items = document.querySelectorAll('#homePulseEventsList a').length;
+            return {pulseVisible: Boolean(strip && !strip.classList.contains('d-none')), items};
+        })()
+        """)
+        # Check Guest view: Demo controls MUST be 100% hidden on Price Tracker, Tracking & Minigame!
+        cdp.eval_js("(async () => { await fetch('/api/auth/logout', {method:'POST', credentials:'same-origin'}); localStorage.removeItem('nvidia_user'); localStorage.removeItem('auth_user'); })()")
+        navigate_and_wait(f"{BASE_URL}/services/market_tracker/price-tracker.html", 1440, 900, 1.2)
+        v209_guest_mt = cdp.eval_js("""
+        (() => {
+            const topBtn = document.getElementById('btnAdminMarketSimTop');
+            const watchBtn = document.getElementById('btnAdminMarketSimWatch');
+            return {
+                guestTopHidden: Boolean(!topBtn || topBtn.classList.contains('d-none')),
+                guestWatchHidden: Boolean(!watchBtn || watchBtn.classList.contains('d-none'))
+            };
+        })()
+        """)
+        navigate_and_wait(f"{BASE_URL}/services/order_tracking/tracking.html", 1440, 900, 1.0)
+        v209_guest_trk = cdp.eval_js("Boolean(document.getElementById('trackingAdminDemoPanel') && document.getElementById('trackingAdminDemoPanel').classList.contains('d-none'))")
+        navigate_and_wait(f"{BASE_URL}/services/minigame/minigame.html", 1440, 900, 1.0)
+        v209_guest_mg = cdp.eval_js("Boolean(document.getElementById('btnAdminReflexDemoFast') && document.getElementById('btnAdminReflexDemoFast').classList.contains('d-none'))")
+        # Log admin back in for remaining Admin Center checks below
+        cdp.eval_js("""
+        (async () => {
+            const r = await fetch('/api/mobile/auth-login', {
+                method: 'POST', credentials: 'include',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({action: 'login', identifier: 'quantri@nivida.vn', password: 'Nivida@2026'})
+            });
+            const d = await r.json();
+            if (d && d.user_profile && typeof setAuthUser === 'function') setAuthUser(d.user_profile);
+            else if (d && d.user_profile) localStorage.setItem('nvidia_user', JSON.stringify(d.user_profile));
+            return Boolean(d && d.ok);
+        })()
+        """)
+        rec_e2e(
+            "V20.9 Price Tracker Real-Time Polish + Admin-Only Demo Visibility + Home Live Pulse",
+            isinstance(v209_adm_mt, dict) and v209_adm_mt.get("adminTopVisible") and (not v209_adm_mt.get("hasNividaTypo")) and v209_adm_mt.get("hasUpdatedVn")
+            and isinstance(v209_home_pulse, dict) and v209_home_pulse.get("pulseVisible") and v209_home_pulse.get("items", 0) >= 2
+            and isinstance(v209_guest_mt, dict) and v209_guest_mt.get("guestTopHidden") and v209_guest_mt.get("guestWatchHidden")
+            and v209_guest_trk is True and v209_guest_mg is True,
+            f"adm_mt={v209_adm_mt}, pulse={v209_home_pulse}, guest_mt={v209_guest_mt}, guest_trk_hidden={v209_guest_trk}, guest_mg_hidden={v209_guest_mg}"
         )
 
         # Navigate back to admin-center for Cat/Theme checks below

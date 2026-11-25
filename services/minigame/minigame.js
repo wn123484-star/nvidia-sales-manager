@@ -471,6 +471,11 @@ async function finishAndClaimReflexArenaReward() {
 }
 
 function instantClaimReflexRewardDemo() {
+    var u = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    if (!u || String(u.role || '').toLowerCase() !== 'admin') {
+        if (typeof notifyToast === 'function') notifyToast('Chỉ Quản trị viên mới có thể dùng thao tác chốt điểm nhanh!', 'warning');
+        return;
+    }
     __reflexHits = 24;
     __reflexTimesMs = [195, 210, 225, 205];
     var hBadge = document.getElementById('reflexHitsBadge');
@@ -480,6 +485,15 @@ function instantClaimReflexRewardDemo() {
     finishAndClaimReflexArenaReward();
 }
 window.instantClaimReflexRewardDemo = instantClaimReflexRewardDemo;
+
+document.addEventListener('DOMContentLoaded', function () {
+    var demoBtn = document.getElementById('btnAdminReflexDemoFast');
+    if (demoBtn) {
+        var u = typeof getAuthUser === 'function' ? getAuthUser() : null;
+        var isAdmin = Boolean(u && String(u.role || '').toLowerCase() === 'admin');
+        demoBtn.classList.toggle('d-none', !isAdmin);
+    }
+});
 
 function renderReflexLeaderboard(list) {
     var box = document.getElementById('reflexLeaderboardList');

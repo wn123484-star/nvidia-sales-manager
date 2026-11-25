@@ -67,12 +67,12 @@
             </div>
         </div>
 
-        <!-- THANH ĐIỀU KHIỂN CHUYỂN NHANH TRẠNG THÁI GIAO HÀNG (DEMO) -->
-        <div class="nv-adaptive-card p-3 rounded-4 border border-warning border-opacity-50 mb-4 shadow-sm" style="background: rgba(245, 158, 11, 0.07);">
+        <!-- THANH ĐIỀU PHỐI TRẠNG THÁI GIAO HÀNG (CHỈ HIỂN THỊ VỚI QUẢN TRỊ VIÊN / VẬN CHUYỂN) -->
+        <div id="trackingAdminDemoPanel" class="nv-adaptive-card p-3 rounded-4 border border-warning border-opacity-50 mb-4 shadow-sm d-none" style="background: rgba(245, 158, 11, 0.07);">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <div>
-                    <span class="badge bg-warning text-dark fw-bold me-1">⚡ CHUYỂN NHANH TRẠNG THÁI GIAO HÀNG (DEMO)</span>
-                    <span class="small text-light">Bấm vào từng mốc bên dưới để mô phỏng tức thì 6 bước hành trình NX Express &amp; mở quyền Đồng kiểm / Hoàn tiền 100%:</span>
+                    <span class="badge bg-warning text-dark fw-bold me-1">⚡ ĐIỀU PHỐI TRẠNG THÁI GIAO HÀNG (QUẢN TRỊ / VẬN CHUYỂN)</span>
+                    <span class="small text-light">Cập nhật nhanh 6 mốc hành trình NX Express &amp; mở đồng kiểm 24h cho vận đơn đang xem:</span>
                 </div>
                 <button type="button" class="btn btn-warning text-dark btn-sm fw-bold px-3" onclick="advanceOrderLogisticsStage('NEXT')">
                     ⏭️ Chuyển Tới Bước Kế Tiếp
@@ -81,9 +81,9 @@
             <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-outline-light btn-sm py-1 px-2" onclick="advanceOrderLogisticsStage('AWAITING_PAYMENT')">1. Chờ Quét QR</button>
                 <button type="button" class="btn btn-outline-info btn-sm py-1 px-2" onclick="advanceOrderLogisticsStage('ESCROW_LOCKED')">2. Khóa Quỹ Escrow</button>
-                <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" onclick="advanceOrderLogisticsStage('SELLER_PACKING')">3. Shop Đóng Gói SOP-01</button>
-                <button type="button" class="btn btn-outline-success btn-sm py-1 px-2" onclick="advanceOrderLogisticsStage('NVX_IN_TRANSIT')">4. Đang Giao NVX 2H</button>
-                <button type="button" class="btn btn-nvidia btn-sm fw-bold py-1 px-3" onclick="advanceOrderLogisticsStage('DELIVERED_INSPECTING')">5. Đã Giao &amp; Mở Đồng Kiểm 24h (Test Nhận / Hoàn Đơn)</button>
+                <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" onclick="advanceOrderLogisticsStage('SELLER_PACKING')">3. Shop Đóng Gói</button>
+                <button type="button" class="btn btn-outline-success btn-sm py-1 px-2" onclick="advanceOrderLogisticsStage('NVX_IN_TRANSIT')">4. Đang Giao 2H</button>
+                <button type="button" class="btn btn-nvidia btn-sm fw-bold py-1 px-3" onclick="advanceOrderLogisticsStage('DELIVERED_INSPECTING')">5. Đã Giao &amp; Mở Đồng Kiểm 24h</button>
                 <button type="button" class="btn btn-outline-success btn-sm py-1 px-2" onclick="advanceOrderLogisticsStage('COMPLETED')">6. Hoàn Tất Giải Ngân</button>
             </div>
         </div>

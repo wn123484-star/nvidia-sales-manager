@@ -2,9 +2,18 @@
 var __vnTechCurrentProductId = 1;
 var __vnTechChartMode = 'candlestick';
 var __vnTechOverviewData = null;
+var __vnTechIsAdmin = false;
+
+function _syncAdminOnlyMarketControls(isAdminFlag) {
+    __vnTechIsAdmin = Boolean(isAdminFlag);
+    var topBtn = document.getElementById('btnAdminMarketSimTop');
+    var watchBtn = document.getElementById('btnAdminMarketSimWatch');
+    if (topBtn) topBtn.classList.toggle('d-none', !__vnTechIsAdmin);
+    if (watchBtn) watchBtn.classList.toggle('d-none', !__vnTechIsAdmin);
+}
 
 function _computeQuantIndicatorsClientFallback(hist) {
-    if (!Array.isArray(hist) || !hist.length) return { ema7: 0, bb_upper: 0, bb_middle: 0, bb_lower: 0, rsi14: 48.5, signal_badge: '🟢 VÙNG MUA TỐT (ACCUMULATE)' };
+    if (!Array.isArray(hist) || !hist.length) return { ema7: 0, bb_upper: 0, bb_middle: 0, bb_lower: 0, rsi14: 48.5, signal_badge: 'Vùng giá tốt — Nên cân nhắc mua' };
     var closes = hist.map(function(d) { return Number(d.close_price || 0); });
     var k = 2 / (7 + 1);
     var ema = closes[0] || 0;
@@ -66,23 +75,49 @@ async function loadVnTechMarketOverview(productId) {
 
     try {
         var res = await fetch('/api/market-tracker/overview?product_id=' + encodeURIComponent(pid) + '&user_id=' + encodeURIComponent(userKey) + '&_t=' + Date.now(), {
+            credentials: 'same-origin',
             cache: 'no-store'
         });
         var data = await res.json();
         if (!data || !data.ok) return;
         __vnTechOverviewData = data;
+        _syncAdminOnlyMarketControls(Boolean(data.is_admin));
 
-        // 1. Render băng điện tử VN-TECH INDEX
+        // 1. Render băng điện tử Chỉ số Giá Công Nghệ VN (Đồng bộ trực tiếp theo Bot 24/7 & Giờ VN)
         var idx = data.vn_tech_index || {};
         var idxBadge = document.getElementById('vnTechIndexPointsBadge');
         if (idxBadge) {
-            var sign = Number(idx.change_pct || 0) >= 0 ? '+' : '';
-            idxBadge.textContent = Number(idx.index_points || 1284.65).toLocaleString('en-US') + ' điểm (' + sign + Number(idx.change_pct || -1.26) + '%)';
+            var chgPct = Number(idx.change_pct || 0);
+            var sign = chgPct >= 0 ? '+' : '';
+            idxBadge.textContent = Number(idx.index_points || 1300).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' điểm (' + sign + chgPct.toFixed(2) + '%)';
         }
         var updBadge = document.getElementById('vnTechUpdatedAtBadge');
-        if (updBadge) updBadge.textContent = 'Cập nhật: ' + (idx.updated_at || new Date().toLocaleTimeString('vi-VN'));
+        if (updBadge) updBadge.textContent = 'Cập nhật (VN): ' + (idx.updated_at || new Date().toLocaleTimeString('vi-VN'));
         var sentEl = document.getElementById('vnTechSentimentText');
         if (sentEl && idx.market_sentiment) sentEl.textContent = idx.market_sentiment;
+
+        var pulse = data.bot_market_pulse || {};
+        var liveBadge = document.getElementById('vnTechLiveBotBadge');
+        if (liveBadge) {
+            liveBadge.classList.toggle('d-none', !pulse.bot_running);
+        }
+        var pulseStrip = document.getElementById('vnTechBotPulseStrip');
+        if (pulseStrip) {
+            var ticks = Array.isArray(pulse.recent_ticks) ? pulse.recent_ticks : [];
+            if (ticks.length) {
+                pulseStrip.classList.remove('d-none');
+                pulseStrip.innerHTML =
+                    '<span class="badge ' + (pulse.bot_running ? 'bg-success' : 'bg-secondary') + '">📡 Nhịp Thị Trường ' + (pulse.vn_time || '') + '</span>' +
+                    ticks.slice(0, 3).map(function (t) {
+                        var hm = String(t.created_at || '').slice(11, 16);
+                        return '<span class="text-light opacity-90 text-truncate" style="max-width:340px;" title="' + String(t.detail || '').replace(/"/g, '&quot;') + '">' +
+                            '<span class="text-warning me-1">[' + hm + ']</span>' + String(t.detail || '') +
+                        '</span>';
+                    }).join('<span class="text-secondary">•</span>');
+            } else {
+                pulseStrip.classList.add('d-none');
+            }
+        }
 
         // 2. Render Select sản phẩm
         var selEl = document.getElementById('vnTechProductSelect');
@@ -105,12 +140,12 @@ async function loadVnTechMarketOverview(productId) {
         var lhEl = document.getElementById('statLowHigh30d');
         if (lhEl) lhEl.textContent = _formatTrackerVND(sp.low_30d) + ' / ' + _formatTrackerVND(sp.high_30d);
         var maEl = document.getElementById('statMa7Ma30');
-        if (maEl) maEl.textContent = 'MA7: ' + _formatTrackerVND(sp.ma7) + ' • MA30: ' + _formatTrackerVND(sp.ma30);
+        if (maEl) maEl.textContent = 'TB 7N: ' + _formatTrackerVND(sp.ma7) + ' • 30N: ' + _formatTrackerVND(sp.ma30);
 
         var goBtn = document.getElementById('btnGoToSelectedProduct');
         if (goBtn) goBtn.href = '/services/product/product-detail.html?id=' + sp.id;
         var titleEl = document.getElementById('chartSelectedProductTitle');
-        if (titleEl) titleEl.textContent = '📊 Lịch sử giá 30 phiên: ' + (sp.name || '');
+        if (titleEl) titleEl.textContent = '📊 Biến động giá 30 ngày: ' + (sp.name || '');
 
         var wfLabel = document.getElementById('watchFormProductLabel');
         if (wfLabel) wfLabel.textContent = 'Sản phẩm đang chọn: #' + sp.id + ' — ' + (sp.name || '');
@@ -118,7 +153,7 @@ async function loadVnTechMarketOverview(productId) {
         var ai = data.ai_recommendation || {};
         var aiBadge = document.getElementById('aiSignalBadge');
         if (aiBadge) {
-            aiBadge.textContent = ai.badge_text || '🟢 KHUYẾN NGHỊ AI';
+            aiBadge.textContent = ai.badge_text || '🟢 GỢI Ý THỜI ĐIỂM MUA SẮM';
             aiBadge.style.backgroundColor = ai.color || '#22c55e';
             aiBadge.style.color = '#061108';
         }
@@ -133,14 +168,14 @@ async function loadVnTechMarketOverview(productId) {
             targetInp.setAttribute('data-for-pid', String(sp.id));
         }
 
-        // 3b. Render Chỉ Báo Định Lượng (EMA-7, Bollinger Bands, RSI-14)
+        // 3b. Render Chỉ Báo Xu Hướng Giá
         var quantCalc = _computeQuantIndicatorsClientFallback(data.history || []);
         var serverQuant = data.quant_indicators || {};
         var ema7Val = Number(serverQuant.ema7 || quantCalc.ema7 || sp.ma7 || 0);
         var bbUpVal = Number((serverQuant.bollinger_bands && serverQuant.bollinger_bands.upper) || quantCalc.bb_upper || 0);
         var bbLowVal = Number((serverQuant.bollinger_bands && serverQuant.bollinger_bands.lower) || quantCalc.bb_lower || 0);
-        var rsiVal = Number(serverQuant.rsi_14 || quantCalc.rsi14 || 32.8);
-        var quantSigText = serverQuant.quant_signal || quantCalc.signal_badge || '🟢 RSI < 35: VÙNG MUA TỐT';
+        var rsiVal = Number(serverQuant.rsi_14 || quantCalc.rsi14 || 38.0);
+        var quantSigText = serverQuant.quant_signal || quantCalc.signal_badge || 'Vùng giá tốt — Nên cân nhắc mua';
 
         var elEma = document.getElementById('quantEma7Value');
         if (elEma) elEma.textContent = _formatTrackerVND(ema7Val);
@@ -152,7 +187,7 @@ async function loadVnTechMarketOverview(productId) {
         if (elRsi) elRsi.textContent = rsiVal + ' / 100';
         var elRsiSig = document.getElementById('quantRsiSignalBadge');
         if (elRsiSig) {
-            elRsiSig.textContent = '📊 RSI(14): ' + rsiVal + ' — ' + quantSigText;
+            elRsiSig.textContent = '📊 Xu hướng: ' + quantSigText;
             elRsiSig.className = rsiVal < 35 ? 'badge bg-success fw-bold' : (rsiVal > 70 ? 'badge bg-danger fw-bold' : 'badge bg-info text-dark fw-bold');
         }
 
@@ -214,7 +249,7 @@ function renderWatchlistPanel(wData) {
 
     var qBadge = document.getElementById('watchlistQuotaBadge');
     if (qBadge) {
-        qBadge.textContent = 'Quota: ' + used + '/' + maxQ + ' vật phẩm';
+        qBadge.textContent = 'Đang theo dõi: ' + used + '/' + maxQ;
         qBadge.className = used >= maxQ ? 'badge bg-danger fw-bold' : 'badge bg-warning text-dark fw-bold';
     }
 
@@ -224,7 +259,7 @@ function renderWatchlistPanel(wData) {
     if (!items.length) {
         box.innerHTML = (
             '<div class="p-3 rounded-3 border text-center text-muted small">' +
-                'Bạn chưa gắn theo dõi vật phẩm nào (0/' + maxQ + '). Hãy chọn sản phẩm và bấm <strong>🔔 Gắn Theo Dõi & Đặt Giá Mục Tiêu</strong>!' +
+                'Bạn chưa theo dõi sản phẩm nào (0/' + maxQ + '). Hãy chọn sản phẩm và bấm <strong>🔔 Lưu Mốc Báo Giá</strong>!' +
             '</div>'
         );
         return;
@@ -233,10 +268,13 @@ function renderWatchlistPanel(wData) {
     box.innerHTML = items.map(function (item) {
         var trigClass = item.is_triggered ? 'vntech-watchlist-card triggered-red-alert p-3' : 'vntech-watchlist-card p-3';
         var badgeClass = item.is_triggered ? 'badge bg-danger fw-bold mb-1' : 'badge bg-secondary mb-1';
+        var adminSimBtn = __vnTechIsAdmin
+            ? ('<button type="button" class="btn btn-outline-danger btn-sm py-1" onclick="simulateMarketFlashDropDemo(' + item.product_id + ')" title="Điều phối giảm giá (Chỉ Quản trị viên)">⚡ Giảm Giá (QT)</button>')
+            : '';
         return (
             '<div class="' + trigClass + '">' +
                 '<div class="d-flex justify-content-between align-items-start gap-2">' +
-                    '<span class="' + badgeClass + '">' + (item.status_badge || '🔔 Đang canh giá') + '</span>' +
+                    '<span class="' + badgeClass + '">' + (item.status_badge || '🔔 Đang theo dõi giá') + '</span>' +
                     '<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="removeWatchlistItem(' + item.product_id + ')" title="Gỡ khỏi danh sách">' +
                         '✕' +
                     '</button>' +
@@ -250,11 +288,9 @@ function renderWatchlistPanel(wData) {
                 '</div>' +
                 '<div class="d-flex gap-2">' +
                     '<a href="/services/product/product-detail.html?id=' + item.product_id + '" class="btn btn-nvidia btn-sm fw-bold flex-grow-1 py-1">' +
-                        (item.is_triggered ? '⚡ MUA NGAY GIÁ ĐÁY' : '🔍 Xem Sản Phẩm') +
+                        (item.is_triggered ? '⚡ MUA NGAY GIÁ TỐT' : '🔍 Xem Sản Phẩm') +
                     '</a>' +
-                    '<button type="button" class="btn btn-outline-danger btn-sm py-1" onclick="simulateMarketFlashDropDemo(' + item.product_id + ')" title="Giả lập sập giá sản phẩm này">' +
-                        '📉 Hạ Giá Demo' +
-                    '</button>' +
+                    adminSimBtn +
                 '</div>' +
             '</div>'
         );
@@ -452,10 +488,10 @@ function bindChartHoverInspector() {
             var c = hist[idx];
             infoBar.innerHTML = (
                 '📅 <strong>' + c.date_str + '</strong> | ' +
-                'Open: <strong>' + _formatTrackerVND(c.open_price) + '</strong> • ' +
-                'High: <strong class="text-success">' + _formatTrackerVND(c.high_price) + '</strong> • ' +
-                'Low: <strong class="text-danger">' + _formatTrackerVND(c.low_price) + '</strong> • ' +
-                'Giá Nivida: <strong class="text-nvidia">' + _formatTrackerVND(c.close_price) + '</strong> • ' +
+                'Mở phiên: <strong>' + _formatTrackerVND(c.open_price) + '</strong> • ' +
+                'Cao nhất: <strong class="text-success">' + _formatTrackerVND(c.high_price) + '</strong> • ' +
+                'Thấp nhất: <strong class="text-danger">' + _formatTrackerVND(c.low_price) + '</strong> • ' +
+                'Giá Nexora Mall: <strong class="text-nvidia">' + _formatTrackerVND(c.close_price) + '</strong> • ' +
                 'TB Thị Trường VN: <strong class="text-info">' + _formatTrackerVND(c.vn_market_avg_price) + '</strong>'
             );
         }
@@ -542,29 +578,36 @@ async function removeWatchlistItem(productId) {
 }
 
 async function simulateMarketFlashDropDemo(optionalProductId) {
+    if (!__vnTechIsAdmin) {
+        if (typeof notifyToast === 'function') notifyToast('Chỉ Quản trị viên mới có quyền điều phối nhịp giá thị trường!', 'warning');
+        return;
+    }
     var pid = Number(optionalProductId || __vnTechCurrentProductId || 1);
     var userKey = _getTrackerCurrentUserKey();
 
     try {
         var res = await fetch('/api/market-tracker/simulate-flash-drop', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 user_id: userKey,
                 product_id: pid,
-                drop_percent: 16
+                drop_percent: 8
             })
         });
         var data = await res.json();
-        if (data && data.ok) {
-            if (typeof notifyToast === 'function') {
-                notifyToast(data.message || '🚨 Báo động giảm giá chạm mốc mục tiêu!', 'danger');
-            }
-            if (typeof window.refreshGlobalPriceAlertBell === 'function') {
-                window.refreshGlobalPriceAlertBell(true);
-            }
-            await loadVnTechMarketOverview(pid);
+        if (!res.ok || !data || !data.ok) {
+            if (typeof notifyToast === 'function') notifyToast((data && data.error) || 'Không có quyền thực hiện thao tác này!', 'warning');
+            return;
         }
+        if (typeof notifyToast === 'function') {
+            notifyToast(data.message || '🚨 Đã kích hoạt báo động giảm giá chạm mốc mục tiêu!', 'danger');
+        }
+        if (typeof window.refreshGlobalPriceAlertBell === 'function') {
+            window.refreshGlobalPriceAlertBell(true);
+        }
+        await loadVnTechMarketOverview(pid);
     } catch (e) {}
 }
 
@@ -587,5 +630,5 @@ document.addEventListener('DOMContentLoaded', function () {
         var act = document.activeElement;
         if (act && (act.id === 'watchTargetPriceInput' || act.id === 'vnTechProductSelect')) return;
         loadVnTechMarketOverview(__vnTechCurrentProductId || initPid);
-    }, 10000);
+    }, 6000);
 });

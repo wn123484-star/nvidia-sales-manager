@@ -414,13 +414,17 @@ def _compute_circadian_traffic_state(traffic_mode: str = "auto_24_7", speed_mult
             "load_factor": f_h,
             "tier": t_h,
             "is_current_hour": (h == active_hour),
+            "is_real_vn_hour": (h == now_vn.hour),
             "estimated_visitors": int(round(210 * f_h * weekend_mult)),
             "label": desc_h,
         })
 
     return {
         "vn_time": now_vn.strftime("%H:%M:%S"),
+        "vn_date": now_vn.strftime("%d/%m/%Y"),
         "vn_hour": active_hour,
+        "real_vn_hour": now_vn.hour,
+        "is_manual_override": (mode not in ("auto_24_7", "cycle_24h_fast")),
         "is_weekend": is_weekend,
         "traffic_mode": mode,
         "speed_multiplier": spd,
@@ -527,16 +531,36 @@ def analyze_market_supply_demand(cur, load_factor: float = 1.0) -> list:
 
 
 def _record_ohlc_candle(cur, product_id: int, open_p: float, close_p: float):
+    """Upsert today's Vietnam ISO date (YYYY-MM-DD) candle so Price Tracker updates LIVE without corrupting sorting."""
     try:
-        high_p = round(max(open_p, close_p) * 1.008)
-        low_p = round(min(open_p, close_p) * 0.992)
-        vn_avg = round(close_p * 1.06)
-        date_str = datetime.now(VN_TZ).strftime("%m-%d %H:%M")
+        today_iso = datetime.now(VN_TZ).strftime("%Y-%m-%d")
         cur.execute(
-            """INSERT INTO market_price_history (product_id, date_str, open_price, high_price, low_price, close_price, vn_market_avg_price, volume)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (product_id, date_str, open_p, high_p, low_p, close_p, vn_avg, random.randint(15, 110)),
+            "DELETE FROM market_price_history WHERE product_id = ? AND (LENGTH(date_str) != 10 OR date_str NOT LIKE '____-__-__')",
+            (product_id,),
         )
+        existing = cur.execute(
+            "SELECT id, open_price, high_price, low_price, volume FROM market_price_history WHERE product_id = ? AND date_str = ? LIMIT 1",
+            (product_id, today_iso),
+        ).fetchone()
+        vn_avg = round((close_p * 1.078) / 10000.0) * 10000.0
+        vol_add = random.randint(4, 18)
+        if existing:
+            cur_open = float(existing["open_price"] or open_p)
+            high_p = max(float(existing["high_price"] or open_p), open_p, close_p)
+            low_p = min(float(existing["low_price"] or open_p), open_p, close_p)
+            new_vol = int(existing["volume"] or 30) + vol_add
+            cur.execute(
+                "UPDATE market_price_history SET open_price = ?, high_price = ?, low_price = ?, close_price = ?, vn_market_avg_price = ?, volume = ? WHERE id = ?",
+                (cur_open, high_p, low_p, close_p, vn_avg, new_vol, int(existing["id"])),
+            )
+        else:
+            high_p = round((max(open_p, close_p) * 1.008) / 10000.0) * 10000.0
+            low_p = max(50000.0, round((min(open_p, close_p) * 0.992) / 10000.0) * 10000.0)
+            cur.execute(
+                """INSERT INTO market_price_history (product_id, date_str, open_price, high_price, low_price, close_price, vn_market_avg_price, volume)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (product_id, today_iso, open_p, high_p, low_p, close_p, vn_avg, random.randint(25, 110)),
+            )
     except Exception:
         pass
 
@@ -679,7 +703,7 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                 f"🆕 [{store_title}] tung SP mới #{new_pid} [{pname}] vào ngành [{cat_tpl['label']}] (Cầu/Cung={ds_r}x • Kho={init_stock} • {int(launch_price):,}₫).",
             )
 
-        # --- FAMILY 2: SUPPLY-DEMAND PRICE EQUILIBRIUM, RESTOCK & ROBIN HOOD SUBSIDY ---
+        # --- FAMILY 2: SUPPLY-DEMAND PRICE EQUILIBRIUM, RESTOCK & REAL-TIME TRACKER SYNC ---
         def _act_price_equilibrium_and_restock():
             if not sd_matrix:
                 return
@@ -694,42 +718,60 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
 
             imbalanced = [m for m in sd_matrix if m["state_code"] != "BALANCED"]
             target_m = random.choice(imbalanced) if imbalanced else random.choice(sd_matrix)
-            p_row = cur.execute(
-                "SELECT id, name, price, old_price, stock FROM products WHERE LOWER(COALESCE(category, '')) = ? ORDER BY RANDOM() LIMIT 1",
-                (target_m["category"],),
-            ).fetchone()
+            # 60% update flagship tracked products (id <= 20) so Price Tracker chart moves LIVE in real time!
+            if random.random() < 0.60:
+                p_row = cur.execute(
+                    "SELECT id, name, price, old_price, stock FROM products WHERE id <= 20 ORDER BY RANDOM() LIMIT 1"
+                ).fetchone()
+            else:
+                p_row = cur.execute(
+                    "SELECT id, name, price, old_price, stock FROM products WHERE LOWER(COALESCE(category, '')) = ? ORDER BY RANDOM() LIMIT 1",
+                    (target_m["category"],),
+                ).fetchone()
             if p_row:
                 pid = int(p_row["id"])
                 old_p = float(p_row["price"] or 1000000)
-                if target_m["state_code"] == "SCARCITY_SURGE":
-                    pct = random.uniform(0.012, 0.032)
-                    ref_cap = max(old_p * 1.04, float(p_row["old_price"] or old_p * 1.12))
-                    new_p = min(round((old_p * (1.0 + pct)) / 10000) * 10000, round(ref_cap / 10000) * 10000)
-                    if new_p > old_p:
-                        cur.execute("UPDATE products SET price = ? WHERE id = ?", (new_p, pid))
-                        _record_ohlc_candle(cur, pid, old_p, new_p)
-                        _log("price_equilibrium", "PRICE_UP_SCARCITY", f"📈 Cung–Cầu (Cầu/Cung={target_m['ds_ratio']}x): [{p_row['name'][:42]}] nhích +{pct*100:.1f}% ({int(old_p):,}₫ → {int(new_p):,}₫).")
+                anchor_p = float(p_row["old_price"] or old_p)
+                if anchor_p < old_p * 0.85 or anchor_p > old_p * 1.45:
+                    anchor_p = round((old_p * 1.08) / 10000.0) * 10000.0
+                floor_p = max(180000.0, round((anchor_p * 0.82) / 10000.0) * 10000.0)
+                ceil_p = round((anchor_p * 1.06) / 10000.0) * 10000.0
+
+                # Natural bidirectional supply-demand movement with mean reversion inside corridor
+                go_up = (target_m["state_code"] == "SCARCITY_SURGE" or old_p <= floor_p * 1.03) and (old_p < ceil_p * 0.98)
+                if target_m["state_code"] == "BALANCED" and old_p > floor_p * 1.03 and old_p < ceil_p * 0.98:
+                    go_up = random.random() < 0.48
+
+                if go_up:
+                    pct = random.uniform(0.008, 0.026)
+                    new_p = min(ceil_p, round((old_p * (1.0 + pct)) / 10000.0) * 10000.0)
+                    if new_p <= old_p:
+                        new_p = old_p + 10000.0
+                    cur.execute("UPDATE products SET price = ? WHERE id = ?", (new_p, pid))
+                    _record_ohlc_candle(cur, pid, old_p, new_p)
+                    _log("price_equilibrium", "PRICE_UP_SCARCITY", f"📈 Cung–Cầu (Cầu/Cung={target_m['ds_ratio']}x): [{p_row['name'][:42]}] tăng +{pct*100:.1f}% ({int(old_p):,}₫ → {int(new_p):,}₫).")
                 else:
-                    pct = random.uniform(0.022, 0.055)
-                    new_p = max(180000, round((old_p * (1.0 - pct)) / 10000) * 10000)
-                    if new_p < old_p:
-                        cur.execute("UPDATE products SET price = ?, is_flash_sale = 1 WHERE id = ?", (new_p, pid))
-                        _record_ohlc_candle(cur, pid, old_p, new_p)
-                        alert_cnt = 0
-                        try:
-                            for w in cur.execute("SELECT id, user_id, target_price FROM user_price_watchlist WHERE product_id = ?", (pid,)).fetchall():
-                                if new_p <= float(w["target_price"] or new_p):
-                                    cur.execute("UPDATE user_price_watchlist SET is_triggered = 1, triggered_at = ? WHERE id = ?", (now_str, w["id"]))
-                                    alert_cnt += 1
-                                    if w["user_id"]:
-                                        cur.execute(
-                                            """INSERT INTO user_notifications (user_id, product_id, notif_type, title, message, discount_pct, link_url, is_read, created_at, alert_type)
-                                               VALUES (?, ?, 'price_drop', ?, ?, ?, ?, 0, ?, 'PRICE_DROP')""",
-                                            (int(w["user_id"]), pid, f"📉 Hạ giá chạm mốc: {p_row['name'][:36]}", f"Giá vừa giảm xuống {int(new_p):,}₫!", round(pct*100, 1), f"/services/product/product-detail.html?id={pid}", now_str),
-                                        )
-                        except Exception:
-                            pass
-                        _log("price_equilibrium", "PRICE_DOWN_FLASH_DROP", f"📉 Cung–Cầu kích cầu (-{pct*100:.1f}%): [{p_row['name'][:40]}] còn {int(new_p):,}₫ (bắn {alert_cnt} báo động Watchlist).")
+                    pct = random.uniform(0.010, 0.032)
+                    new_p = max(floor_p, round((old_p * (1.0 - pct)) / 10000.0) * 10000.0)
+                    if new_p >= old_p:
+                        new_p = max(floor_p, old_p - 10000.0)
+                    cur.execute("UPDATE products SET price = ?, is_flash_sale = 1 WHERE id = ?", (new_p, pid))
+                    _record_ohlc_candle(cur, pid, old_p, new_p)
+                    alert_cnt = 0
+                    try:
+                        for w in cur.execute("SELECT id, user_id, target_price FROM user_price_watchlist WHERE product_id = ?", (pid,)).fetchall():
+                            if new_p <= float(w["target_price"] or new_p):
+                                cur.execute("UPDATE user_price_watchlist SET is_triggered = 1, triggered_at = ? WHERE id = ?", (now_str, w["id"]))
+                                alert_cnt += 1
+                                if w["user_id"]:
+                                    cur.execute(
+                                        """INSERT INTO user_notifications (user_id, product_id, notif_type, title, message, discount_pct, link_url, is_read, created_at, alert_type)
+                                           VALUES (?, ?, 'price_drop', ?, ?, ?, ?, 0, ?, 'PRICE_DROP')""",
+                                        (str(w["user_id"]), pid, f"📉 Hạ giá chạm mốc: {p_row['name'][:36]}", f"Giá vừa giảm xuống {int(new_p):,}₫!", round(pct*100, 1), f"/services/product/product-detail.html?id={pid}", now_str),
+                                    )
+                    except Exception:
+                        pass
+                    _log("price_equilibrium", "PRICE_DOWN_FLASH_DROP", f"📉 Cung–Cầu kích cầu (-{pct*100:.1f}%): [{p_row['name'][:40]}] còn {int(new_p):,}₫ (bắn {alert_cnt} báo động giá).")
 
         # --- FAMILY 3: GAMIFICATION (CHECKIN STREAK, FARM TREE, LUCKY WHEEL, VOUCHER HUNT) ---
         def _act_gamification_farm(bt):
@@ -1010,13 +1052,136 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                     )
             return completed_now
 
-        # --- FAMILY 7: AUCTION ROBIN HOOD, AI TRADE-IN & RARE SLA ARBITRATION ---
+        # --- FAMILY 6B: REALISTIC BUYER ORDER CANCELLATION (REFUND ESCROW + RESTOCK) ---
+        CANCEL_REASONS = [
+            "Đổi ý muốn nâng cấp lên phiên bản cấu hình cao hơn",
+            "Chọn nhầm phiên bản màu sắc, hủy đơn để đặt lại",
+            "Muốn áp thêm mã ưu đãi vừa săn được từ Nông Trại",
+            "Thay đổi địa chỉ nhận hàng sang cơ quan vào cuối tuần",
+        ]
+
+        def _act_order_cancellation():
+            cand = cur.execute(
+                """SELECT id, buyer_id, customer_name, total_amount
+                   FROM orders
+                   WHERE is_bot_order = 1
+                     AND status IN ('pending', 'confirmed', 'processing')
+                     AND COALESCE(logistics_stage, 'ESCROW_LOCKED') IN ('AWAITING_PAYMENT', 'ESCROW_LOCKED', 'PACKED_AT_WAREHOUSE')
+                   ORDER BY RANDOM() LIMIT 1"""
+            ).fetchone()
+            if not cand:
+                return False
+            oid_c = int(cand["id"])
+            uid_c = int(cand["buyer_id"] or 0)
+            tot_c = float(cand["total_amount"] or 0)
+            reason_c = random.choice(CANCEL_REASONS)
+            cur.execute(
+                """UPDATE orders
+                   SET status = 'cancelled', logistics_stage = 'CANCELLED', escrow_status = 'refunded',
+                       return_reason = ?, refunded_amount = ?
+                   WHERE id = ?""",
+                (reason_c, tot_c, oid_c),
+            )
+            for oi_c in cur.execute("SELECT product_id, quantity FROM order_items WHERE order_id = ?", (oid_c,)).fetchall():
+                cur.execute(
+                    "UPDATE products SET stock = COALESCE(stock, 0) + ?, sold_count = MAX(0, COALESCE(sold_count, 0) - ?) WHERE id = ?",
+                    (int(oi_c["quantity"] or 1), int(oi_c["quantity"] or 1), int(oi_c["product_id"])),
+                )
+            if uid_c > 0 and tot_c > 0:
+                cur.execute("UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?", (tot_c, uid_c))
+                try:
+                    cur.execute(
+                        """INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note, created_at)
+                           VALUES (?, ?, 'ESCROW_REFUND', ?, 0, ?, ?)""",
+                        (uid_c, f"REFUND-{oid_c}-{secrets.randbelow(899)+100}", tot_c, f"Hoàn tiền 100% hủy đơn #NVD-{oid_c}: {reason_c}", now_str),
+                    )
+                except Exception:
+                    pass
+            _log("order_cancel", "ORDER_CANCELLED_BY_BUYER", f"↩️ [{cand['customer_name']}] hủy đơn #NVD-{oid_c} ({reason_c}) → hoàn {int(tot_c):,}₫ về Ví & cộng lại tồn kho.")
+            return True
+
+        # --- FAMILY 6C: MULTI-STAGE REALISTIC DISPUTES & 3-PARTY ARBITRATION ---
+        DISPUTE_SCENARIOS = [
+            ("Vỏ hộp bị móp góc nhẹ khi vận chuyển — yêu cầu kiểm định đồng kiểm", "SOP-01", 50000, "Tặng mã bồi hoàn 50.000₫ & giữ nguyên bảo hành chính hãng 36 tháng"),
+            ("Thiếu dây cáp nguồn phụ kiện đi kèm trong hộp sản phẩm", "SOP-02", 150000, "Gian hàng gửi bù phụ kiện hỏa tốc miễn phí + hoàn 150.000₫ thiện chí"),
+            ("Màn hình xuất hiện 2 điểm ảnh bất thường khi kiểm tra mở hộp", "SOP-03", 0, "Chấp thuận đổi mới 1-đổi-1 ngay trong 24h, phong tỏa Escrow đến khi giao máy mới"),
+            ("Gian hàng giao nhầm phiên bản màu sắc so với phân loại đã đặt", "SOP-02", 200000, "Hỗ trợ thu hồi đổi đúng màu miễn phí vận chuyển + tặng mã ưu đãi 200.000₫"),
+            ("Giao hàng trễ cam kết hỏa tốc 2H do thời tiết — yêu cầu đối chiếu SLA", "SOP-04", 50000, "Tự động kích hoạt cam kết giao trễ: bồi hoàn ngay 50.000₫ vào Ví khách hàng"),
+            ("Thiết bị phát tiếng quạt tản nhiệt bất thường khi chạy tải nặng", "SOP-05", 0, "Cử kỹ thuật viên kiểm tra tận nơi 2H và kích hoạt đổi mới nếu lỗi phần cứng"),
+        ]
+
+        def _act_dispute_lifecycle(bt):
+            # Progress existing open/investigating disputes first so Arbitration Court feels genuinely alive!
+            existing_d = cur.execute(
+                "SELECT id, case_code, order_id, buyer_id, buyer_name, seller_name, status, amount, refund_amount, reason "
+                "FROM disputes WHERE LOWER(COALESCE(status, '')) IN ('open', 'pending', 'investigating') ORDER BY id ASC LIMIT 1"
+            ).fetchone()
+            if existing_d and random.random() < 0.65:
+                did = int(existing_d["id"])
+                d_st = str(existing_d["status"] or "open").lower()
+                if d_st in ("open", "pending"):
+                    s_resp = "Gian hàng đã trích xuất video đóng gói & biên bản kiểm tra Serial Number tại kho, sẵn sàng hỗ trợ đổi mới hoặc hoàn phí thiện chí theo SOP."
+                    cur.execute(
+                        "UPDATE disputes SET status = 'investigating', workflow_step = 2, seller_response = ?, seller_evidence = 'Video đóng gói SOP-01 + Phiếu cân nặng bưu cục' WHERE id = ?",
+                        (s_resp, did),
+                    )
+                    _log("arbitration_ai", "DISPUTE_SELLER_REPLIED", f"🗣️ Gian hàng [{existing_d['seller_name'] or 'Đối tác Mall'}] đã gửi bằng chứng đối chất cho hồ sơ #{existing_d['case_code']} (Đơn #NVD-{existing_d['order_id']}).")
+                else:
+                    ref_v = float(existing_d["refund_amount"] or 50000)
+                    res_act = f"Phán quyết Trọng tài: Hoàn {int(ref_v):,}₫ vào Ví khách & giải ngân phần còn lại cho Gian hàng." if ref_v > 0 else "Phán quyết Trọng tài: Gian hàng đổi mới 1-đổi-1 miễn phí vận chuyển 2 chiều."
+                    cur.execute(
+                        "UPDATE disputes SET status = 'resolved', workflow_step = 4, resolution_action = ?, admin_note = ? WHERE id = ?",
+                        (res_act, f"Đã phân xử minh bạch lúc {now_str}", did),
+                    )
+                    if ref_v > 0 and int(existing_d["buyer_id"] or 0) > 0:
+                        cur.execute("UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?", (ref_v, int(existing_d["buyer_id"])))
+                    cur.execute("UPDATE orders SET escrow_status = 'released' WHERE id = ?", (int(existing_d["order_id"] or 0),))
+                    _log("arbitration_ai", "DISPUTE_ARBITRATION_RESOLVED", f"⚖️ Hội đồng Trọng tài chốt phán quyết hồ sơ #{existing_d['case_code']} (Đơn #NVD-{existing_d['order_id']}): {res_act}")
+                return True
+
+            if not bt:
+                return False
+            bid_d, bname_d, _, _, _ = bt
+            ord_d = cur.execute(
+                """SELECT o.id, o.total_amount, o.buyer_id, o.customer_name,
+                          COALESCE(oi.seller_id, 2) AS sid,
+                          COALESCE(u.store_name, u.company_name, 'Gian hàng Chính hãng') AS sname
+                   FROM orders o
+                   LEFT JOIN order_items oi ON oi.order_id = o.id
+                   LEFT JOIN users u ON u.id = oi.seller_id
+                   WHERE o.is_bot_order = 1
+                     AND o.status IN ('shipping', 'delivered', 'completed')
+                     AND o.id NOT IN (SELECT COALESCE(order_id, 0) FROM disputes WHERE LOWER(COALESCE(status, '')) NOT IN ('resolved', 'closed'))
+                   ORDER BY RANDOM() LIMIT 1"""
+            ).fetchone()
+            if not ord_d:
+                return False
+            d_reason, d_sop, d_ref, d_sugg = random.choice(DISPUTE_SCENARIOS)
+            c_code = f"ARB-{now_dt.strftime('%m%d')}-{ord_d['id']}-{secrets.randbelow(89)+10}"
+            use_uid = int(ord_d["buyer_id"] or bid_d)
+            use_uname = str(ord_d["customer_name"] or bname_d)
+            cur.execute(
+                """INSERT INTO disputes (
+                    case_code, order_id, buyer_id, buyer_name, seller_id, seller_name,
+                    reason, description, status, workflow_step, amount, refund_amount,
+                    sop_code, buyer_evidence, ai_score, ai_level, ai_suggestion, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, ?, ?, ?, 'Ảnh mở hộp đồng kiểm + mã vận đơn QR SOP-01', 86, 'MEDIUM', ?, ?)""",
+                (
+                    c_code, int(ord_d["id"]), use_uid, use_uname, int(ord_d["sid"] or 2), str(ord_d["sname"]),
+                    d_reason, d_reason, float(ord_d["total_amount"] or 0), float(d_ref), d_sop, d_sugg, now_str,
+                ),
+            )
+            cur.execute("UPDATE orders SET escrow_status = 'disputed' WHERE id = ?", (int(ord_d["id"]),))
+            _log("arbitration_ai", "DISPUTE_OPENED_BY_BUYER", f"🚨 [{use_uname}] mở hồ sơ khiếu nại #{c_code} cho đơn #NVD-{ord_d['id']} ({d_reason}) → phong tỏa Escrow chờ đối chất.")
+            return True
+
+        # --- FAMILY 7: AUCTION ROBIN HOOD, AI TRADE-IN, ORDER CANCEL & ARBITRATION ---
         def _act_auction_tradein_and_arbitration(bt):
             if not bt:
                 return
             bid, bname, _, _, persona = bt
             roll = random.random()
-            if (full_sweep or roll < 0.62) and int(cfg.get("auto_auction_bids") or 0) == 1:
+            if (full_sweep or roll < 0.45) and int(cfg.get("auto_auction_bids") or 0) == 1:
                 au = cur.execute(
                     "SELECT id, title, current_price, min_step_price, highest_bidder_id, end_time, COALESCE(anti_snipe_extensions, 0) AS exts "
                     "FROM auctions WHERE UPPER(COALESCE(status, '')) = 'ACTIVE' AND COALESCE(auction_type, 'standard') = 'standard' "
@@ -1041,7 +1206,6 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                     new_exts = int(au["exts"] or 0) + (1 if snipe_trig else 0)
                     if snipe_trig:
                         end_ts_b += 30.0
-                    # Refund all prior active bids cleanly so Auction Ledger shows 100% accurate refund badges!
                     prev_bids = cur.execute(
                         "SELECT id, bidder_id, deposit_locked FROM auction_bids WHERE auction_id = ? AND COALESCE(is_refunded, 0) = 0",
                         (aid,),
@@ -1073,7 +1237,7 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                     except Exception:
                         pass
                     _log("robin_hood_auction", "ROBIN_HOOD_AUCTION_BID", f"🔨 [{bname}] trả giá {int(next_bid):,}₫ cho phiên #{aid} [{str(au['title'])[:34]}] (hoàn cọc người cũ & bơm Quỹ Robin Hood).")
-            if (not full_sweep) and roll >= 0.62 and roll < 0.86:
+            if (not full_sweep) and roll >= 0.45 and roll < 0.67:
                 old_devices = [
                     ("RTX 3080 10GB Gaming OC", "NVIDIA", "gpu", 14500000, 8900000),
                     ("Intel Core i7-13700K Box Chính Hãng", "Intel", "cpu", 9200000, 5600000),
@@ -1094,28 +1258,22 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                     _log("trade_in_ai", "AI_TRADE_IN_EVAL", f"♻️ [{bname}] gửi [{dev_name}] thẩm định Thu cũ Đổi mới AI → định giá thu mua {int(est_val + 500000):,}₫.")
                 except Exception:
                     pass
-            elif (not full_sweep) and roll >= 0.86:
-                try:
-                    ord_d = cur.execute("SELECT id, total_amount FROM orders WHERE is_bot_order = 1 ORDER BY RANDOM() LIMIT 1").fetchone()
-                    if ord_d:
-                        cur.execute(
-                            """INSERT INTO disputes (case_code, order_id, buyer_id, buyer_name, seller_id, reason, status, amount, refund_amount, sop_code, ai_suggestion, created_at)
-                               VALUES (?, ?, ?, ?, 2, 'Hộp ngoài móp nhẹ khi vận chuyển — yêu cầu kiểm tra đồng kiểm SOP-01', 'resolved', ?, 50000, 'SOP-01',
-                                       '⚖️ Trọng tài AI đối chiếu ảnh đồng kiểm SOP-01: Sản phẩm nguyên vẹn, tự động cấp Voucher đền bù HOATOC50K cho khách.', ?)""",
-                            (f"ARB-{ord_d['id']}-{secrets.randbelow(899)+100}", int(ord_d["id"]), bid, bname, float(ord_d["total_amount"] or 0), now_str),
-                        )
-                        _log("arbitration_ai", "ARBITRATION_DISPUTE_AI", f"⚖️ Phát sinh kiểm tra SLA đơn #NVD-{ord_d['id']} → Trọng tài AI đối chiếu SOP-01 & giải quyết tự động trong 1 chạm.")
-                except Exception:
-                    pass
+            elif (not full_sweep) and roll >= 0.67 and roll < 0.84:
+                if not _act_order_cancellation():
+                    _act_dispute_lifecycle(bt)
+            elif (not full_sweep) and roll >= 0.84:
+                _act_dispute_lifecycle(bt)
 
-        # --- FAMILY 8: STATEFUL MULTI-STEP USER BEHAVIOR CHAINS (CHUỖI HÀNH VI THỰC TẾ) ---
+        # --- FAMILY 8: STATEFUL MULTI-STEP USER BEHAVIOR CHAINS (8 KỊCH BẢN LIÊN HOÀN) ---
         CHAIN_SPECS = [
             ("CHAIN_PC_DEEP_BUY", "🖥️ Chuỗi Mua Sắm PC Chuyên Sâu", 6),
             ("CHAIN_TRADEIN_UPGRADE", "♻️ Chuỗi Thu Cũ Đổi Mới Lên Đời (+12%)", 4),
             ("CHAIN_ROBINHOOD_AUCTION", "🔨 Chuỗi Đấu Giá Bơm Quỹ Robin Hood", 4),
             ("CHAIN_FARM_VOUCHER_SNIPE", "🌱 Chuỗi Nông Trại → Săn Voucher → Chốt Deal", 4),
-            ("CHAIN_AFTERSALES_RMA_SLA", "🛡️ Chuỗi Hậu Mãi S/N, Bảo Trì 2H & Trọng Tài", 4),
+            ("CHAIN_AFTERSALES_RMA_SLA", "🛡️ Chuỗi Hậu Mãi S/N & Bảo Trì 2H", 4),
             ("CHAIN_WINDOW_CART_RECOVER", "🛒 Chuỗi Cân Nhắc Giỏ Hàng → Hạ Giá → Chốt Đơn", 4),
+            ("CHAIN_ORDER_CANCEL_REORDER", "↩️ Chuỗi Đặt Đơn → Hủy Đổi Cấu Hình → Đặt Lại Dùng Mã", 4),
+            ("CHAIN_DISPUTE_ARBITRATION", "⚖️ Chuỗi Nhận Hàng → Khiếu Nại Đối Chất → Trọng Tài Phân Xử", 4),
         ]
 
         def _advance_or_start_behavior_chain(bt):
@@ -1273,17 +1431,43 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                     else:
                         _act_logistics_warranty_review(max_orders_step=1)
                         step_desc = "Hoàn tất bảo trì & xác nhận hài lòng 5★"
+            elif c_code == "CHAIN_ORDER_CANCEL_REORDER":
+                if nxt_step == 1:
+                    _act_checkout_order(j_bt)
+                    step_desc = "Đặt đơn hàng mới và khóa bảo lãnh Escrow"
+                elif nxt_step == 2:
+                    _act_order_cancellation()
+                    step_desc = "Hủy đơn trước khi giao để đổi cấu hình — nhận hoàn tiền 100% về Ví"
+                elif nxt_step == 3:
+                    _act_gamification_farm(j_bt)
+                    step_desc = "Săn thêm mã ưu đãi giảm giá trước khi đặt lại"
+                else:
+                    _act_checkout_order(j_bt)
+                    step_desc = "Đặt lại đơn cấu hình mới thành công với mã giảm giá"
+            elif c_code == "CHAIN_DISPUTE_ARBITRATION":
+                if nxt_step == 1:
+                    _act_logistics_warranty_review(max_orders_step=3)
+                    step_desc = "Nhận kiện hàng và tiến hành mở hộp đồng kiểm"
+                elif nxt_step == 2:
+                    _act_dispute_lifecycle(j_bt)
+                    step_desc = "Gửi hồ sơ khiếu nại kèm ảnh đồng kiểm & phong tỏa Escrow"
+                elif nxt_step == 3:
+                    _act_dispute_lifecycle(j_bt)
+                    step_desc = "Gian hàng cung cấp bằng chứng đóng gói đối chất 3 bên"
+                else:
+                    _act_dispute_lifecycle(j_bt)
+                    step_desc = "Hội đồng Trọng tài phân xử minh bạch & hoàn tất giải ngân"
             else:
                 # CHAIN_WINDOW_CART_RECOVER
                 if nxt_step == 1:
                     _act_browse_cart_and_chat(j_bt)
-                    step_desc = "Lướt xem nhiều mẫu theo Persona & so sánh giá"
+                    step_desc = "Lướt xem nhiều mẫu & so sánh mức giá giữa các gian hàng"
                 elif nxt_step == 2:
                     _act_browse_cart_and_chat(j_bt)
-                    step_desc = "Thêm vào Giỏ hàng & tạm cân nhắc (đẩy chỉ số Cầu tăng)"
+                    step_desc = "Thêm vào Giỏ hàng & bật theo dõi biến động giá"
                 elif nxt_step == 3:
                     _act_price_equilibrium_and_restock()
-                    step_desc = "Hệ thống Cung–Cầu kích hoạt hạ giá & gửi chuông Watchlist"
+                    step_desc = "Cung–Cầu điều chỉnh giảm giá & gửi chuông báo giá"
                 else:
                     _act_checkout_order(j_bt)
                     step_desc = "Khách quay lại giỏ hàng chốt đơn sau khi nhận báo giảm giá"
@@ -1306,12 +1490,16 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             _act_gamification_farm(bt)
             _act_browse_cart_and_chat(bt)
             _act_checkout_order(bt)
+            # Advance existing orders multiple stages so full_sweep completes deliveries & posts real 5★ reviews!
+            _act_logistics_warranty_review(max_orders_step=3)
             _act_logistics_warranty_review(max_orders_step=2)
+            _act_order_cancellation()
+            _act_dispute_lifecycle(bt)
             _act_auction_tradein_and_arbitration(bt)
             _advance_or_start_behavior_chain(bt)
         else:
             bt = _pick_or_create_buyer(force_new=False)
-            if bt and random.random() < 0.45:
+            if bt and random.random() < 0.42:
                 _advance_or_start_behavior_chain(bt)
             else:
                 weights = traffic["behavior_weights"]
@@ -1328,7 +1516,7 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                 elif chosen == "checkout":
                     _act_checkout_order(bt)
                 elif chosen == "logistics":
-                    _act_logistics_warranty_review(max_orders_step=2)
+                    _act_logistics_warranty_review(max_orders_step=3)
                 else:
                     _act_auction_tradein_and_arbitration(bt)
 
@@ -1381,7 +1569,15 @@ def _build_v205_full_status(cur) -> dict:
     bot_products = int(cur.execute("SELECT COUNT(*) FROM products WHERE is_bot_product = 1").fetchone()[0] or 0)
     bot_orders = int(cur.execute("SELECT COUNT(*) FROM orders WHERE is_bot_order = 1").fetchone()[0] or 0)
     completed_orders = int(cur.execute("SELECT COUNT(*) FROM orders WHERE is_bot_order = 1 AND status = 'completed'").fetchone()[0] or 0)
+    cancelled_orders = int(cur.execute("SELECT COUNT(*) FROM orders WHERE is_bot_order = 1 AND status = 'cancelled'").fetchone()[0] or 0)
     in_transit_orders = int(cur.execute("SELECT COUNT(*) FROM orders WHERE is_bot_order = 1 AND status IN ('confirmed', 'shipping')").fetchone()[0] or 0)
+    open_disputes = 0
+    resolved_disputes = 0
+    try:
+        open_disputes = int(cur.execute("SELECT COUNT(*) FROM disputes WHERE LOWER(COALESCE(status, '')) IN ('open', 'pending', 'investigating')").fetchone()[0] or 0)
+        resolved_disputes = int(cur.execute("SELECT COUNT(*) FROM disputes WHERE LOWER(COALESCE(status, '')) = 'resolved'").fetchone()[0] or 0)
+    except Exception:
+        pass
 
     warranties_cnt = 0
     reviews_cnt = 0
@@ -1420,7 +1616,7 @@ def _build_v205_full_status(cur) -> dict:
 
     return {
         "ok": True,
-        "engine": "NEXORA-REALTIME-24-7-CHAINS-500U-V20.7",
+        "engine": "NEXORA-REALTIME-24-7-FULLSITE-V20.9",
         "is_running_realtime": bool(enabled and _RUN_EVENT.is_set()),
         "max_limits": {"buyers": 500, "sellers": 150},
         "config": {
@@ -1445,7 +1641,10 @@ def _build_v205_full_status(cur) -> dict:
             "bot_products": bot_products,
             "bot_orders": bot_orders,
             "completed_orders": completed_orders,
+            "cancelled_orders": cancelled_orders,
             "in_transit_orders": in_transit_orders,
+            "open_disputes": open_disputes,
+            "resolved_disputes": resolved_disputes,
             "warranties_minted": warranties_cnt,
             "total_reviews": reviews_cnt,
             "trade_in_count": tradein_cnt,
@@ -1773,7 +1972,9 @@ def register_v205_realtime_market_simulator(app, get_conn):
         except Exception:
             pass
         cur.execute("DELETE FROM ecosystem_bot_logs")
-        cur.execute("UPDATE ecosystem_bot_config SET enabled = 0, total_ticks = 0, last_tick_at = '' WHERE id = 1")
+        cur.execute(
+            "UPDATE ecosystem_bot_config SET enabled = 0, traffic_mode = 'auto_24_7', speed_multiplier = 1.0, total_ticks = 0, last_tick_at = '' WHERE id = 1"
+        )
         conn.commit()
         payload = _build_v205_full_status(cur)
         conn.close()
@@ -1781,7 +1982,119 @@ def register_v205_realtime_market_simulator(app, get_conn):
         payload["message"] = f"🧹 Đã dừng & dọn sạch {len(bot_uids)} tài khoản Bot, {len(bot_pids)} SP mới & {len(bot_oids)} đơn hàng Bot (bảo toàn 100% dữ liệu gốc)!"
         return jsonify(payload), 200
 
-    # Replace legacy v195 view functions in-place so ALL ecosystem-bot URLs route 100% to V20.6!
+    @app.route("/api/home/live-market-pulse", methods=["GET"])
+    def v209_public_live_market_pulse():
+        """
+        Public privacy-safe real-time marketplace pulse powered by REAL DB tables across the 8 microservices.
+        Zero PII exposed (names masked as 'Trần Minh H.', no emails/phones/addresses/balances).
+        Makes real marketplace & 24/7 bot activity visibly alive across Home, Price Tracker, Auction & Storefront!
+        """
+        def _mask_name(raw_n: str) -> str:
+            parts = [p for p in str(raw_n or "Khách hàng").strip().split() if p]
+            if len(parts) <= 1:
+                return parts[0] if parts else "Khách hàng"
+            return " ".join(parts[:-1]) + " " + parts[-1][0] + "."
+
+        conn = get_conn()
+        cur = conn.cursor()
+        try:
+            cfg = dict(cur.execute("SELECT enabled, COALESCE(traffic_mode, 'auto_24_7') AS tm, COALESCE(speed_multiplier, 1.0) AS sp FROM ecosystem_bot_config WHERE id = 1").fetchone() or {})
+            tr = _compute_circadian_traffic_state(cfg.get("tm") or "auto_24_7", float(cfg.get("sp") or 1.0))
+
+            total_products = int(cur.execute("SELECT COUNT(*) FROM products").fetchone()[0] or 0)
+            total_shops = int(cur.execute("SELECT COUNT(*) FROM users WHERE role IN ('seller', 'admin')").fetchone()[0] or 0)
+            total_reviews = int(cur.execute("SELECT COUNT(*) FROM product_reviews").fetchone()[0] or 0)
+            total_orders = int(cur.execute("SELECT COUNT(*) FROM orders").fetchone()[0] or 0)
+            total_bids = int(cur.execute("SELECT COUNT(*) FROM auction_bids").fetchone()[0] or 0)
+
+            events = []
+            # 1. Recent real orders / deliveries / cancellations
+            for r in cur.execute(
+                """SELECT o.id, o.customer_name, o.status, o.total_amount, o.created_at,
+                          oi.product_id, oi.product_name_snapshot
+                   FROM orders o
+                   LEFT JOIN order_items oi ON oi.order_id = o.id
+                   ORDER BY o.id DESC LIMIT 5"""
+            ).fetchall():
+                st_l = str(r["status"] or "").lower()
+                pname = str(r["product_name_snapshot"] or f"Đơn hàng #{r['id']}")[:44]
+                pid_l = int(r["product_id"] or 1)
+                if st_l == "cancelled":
+                    icon, verb = "↩️", "vừa hủy & đổi cấu hình đơn"
+                elif st_l == "completed":
+                    icon, verb = "✅", "vừa nhận hàng & kích hoạt BH"
+                else:
+                    icon, verb = "🛍️", "vừa đặt mua"
+                events.append({
+                    "kind": "order",
+                    "icon": icon,
+                    "text": f"{_mask_name(r['customer_name'])} {verb} {pname}",
+                    "link": f"/services/product/product-detail.html?id={pid_l}",
+                    "time": str(r["created_at"] or "")[11:16] or tr["vn_time"][:5],
+                })
+
+            # 2. Recent real 4★-5★ reviews
+            for r in cur.execute(
+                """SELECT r.product_id, r.user_name, r.rating, r.created_at, p.name AS pname
+                   FROM product_reviews r
+                   LEFT JOIN products p ON p.id = r.product_id
+                   ORDER BY r.id DESC LIMIT 3"""
+            ).fetchall():
+                events.append({
+                    "kind": "review",
+                    "icon": "⭐",
+                    "text": f"{_mask_name(r['user_name'])} đánh giá {int(r['rating'] or 5)}★ cho {str(r['pname'] or 'sản phẩm')[:40]}",
+                    "link": f"/services/product/product-detail.html?id={int(r['product_id'] or 1)}",
+                    "time": str(r["created_at"] or "")[11:16] or tr["vn_time"][:5],
+                })
+
+            # 3. Recent auction bids
+            for r in cur.execute(
+                """SELECT b.auction_id, b.bidder_name, b.bid_amount, b.bid_time, a.title
+                   FROM auction_bids b
+                   LEFT JOIN auctions a ON a.id = b.auction_id
+                   ORDER BY b.id DESC LIMIT 3"""
+            ).fetchall():
+                events.append({
+                    "kind": "auction",
+                    "icon": "🔨",
+                    "text": f"{_mask_name(r['bidder_name'])} vừa trả {int(float(r['bid_amount'] or 0)):,}₫ phiên {str(r['title'] or '')[:34]}",
+                    "link": "/services/auction/auction.html",
+                    "time": str(r["bid_time"] or "")[11:16] or tr["vn_time"][:5],
+                })
+
+            # 4. Recent price adjustments & new product launches
+            for r in cur.execute(
+                """SELECT id, name, price, is_bot_product FROM products
+                   WHERE is_bot_product = 1 ORDER BY id DESC LIMIT 2"""
+            ).fetchall():
+                events.append({
+                    "kind": "new_product",
+                    "icon": "🆕",
+                    "text": f"Sản phẩm mới lên kệ: {str(r['name'])[:42]} ({int(float(r['price'] or 0)):,}₫)",
+                    "link": f"/services/product/product-detail.html?id={int(r['id'])}",
+                    "time": tr["vn_time"][:5],
+                })
+
+            return jsonify({
+                "ok": True,
+                "bot_running": bool(int(cfg.get("enabled") or 0) == 1),
+                "vn_time": tr["vn_time"],
+                "vn_date": tr["vn_date"],
+                "online_visitors_est": tr["online_visitors_est"],
+                "stats": {
+                    "total_products": total_products,
+                    "total_shops": total_shops,
+                    "total_reviews": total_reviews,
+                    "total_orders": total_orders,
+                    "total_bids": total_bids,
+                },
+                "events": events[:10],
+            }), 200
+        finally:
+            conn.close()
+
+    # Replace legacy v195 view functions in-place so ALL ecosystem-bot URLs route 100% to V20.9!
     _override_map = {
         "/api/admin-dispute/ecosystem-bot/status": ("GET", v205_ecosystem_bot_status),
         "/api/admin-dispute/ecosystem-bot/config": ("POST", v205_ecosystem_bot_config),

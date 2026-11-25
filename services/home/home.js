@@ -439,6 +439,48 @@ function triggerAiCatCatchVisibleProduct(preferredKeyword = '') {
 }
 window.triggerAiCatCatchVisibleProduct = triggerAiCatCatchVisibleProduct;
 
+let __homePulseTimer = null;
+async function loadHomeLiveMarketPulse() {
+    const strip = document.getElementById('homeLiveMarketPulseStrip');
+    const statsEl = document.getElementById('homePulseStatsSummary');
+    const listEl = document.getElementById('homePulseEventsList');
+    const badgeEl = document.getElementById('homePulseLiveBadge');
+    if (!strip || !listEl) return;
+
+    try {
+        const res = await fetch('/api/home/live-market-pulse?_t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !data.ok) return;
+
+        const st = data.stats || {};
+        const events = Array.isArray(data.events) ? data.events : [];
+        strip.classList.remove('d-none');
+
+        if (badgeEl) {
+            badgeEl.className = 'badge fw-bold ' + (data.bot_running ? 'bg-success' : 'bg-info text-dark');
+            badgeEl.textContent = (data.bot_running ? '🟢 Đang Sôi Động ' : '📡 Hoạt Động Sàn ') + (data.vn_time || '');
+        }
+        if (statsEl) {
+            statsEl.innerHTML =
+                `👥 <strong>~${Number(data.online_visitors_est || 45).toLocaleString('vi-VN')}</strong> đang xem • ` +
+                `🏪 <strong>${Number(st.total_shops || 101).toLocaleString('vi-VN')}</strong> gian hàng • ` +
+                `📦 <strong>${Number(st.total_products || 3000).toLocaleString('vi-VN')}</strong> SP • ` +
+                `⭐ <strong>${Number(st.total_reviews || 0).toLocaleString('vi-VN')}</strong> đánh giá • ` +
+                `🔨 <strong>${Number(st.total_bids || 0).toLocaleString('vi-VN')}</strong> lượt đấu giá`;
+        }
+        if (events.length) {
+            listEl.innerHTML = events.slice(0, 4).map(ev => {
+                const safeText = String(ev.text || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const safeLink = String(ev.link || '/services/home/index.html');
+                return `<a href="${safeLink}" class="badge bg-dark border border-secondary text-light text-decoration-none py-1 px-2 text-truncate" style="max-width:340px;" title="${safeText}">` +
+                    `${ev.icon || '⚡'} <span class="text-warning">[${ev.time || '--:--'}]</span> ${safeText}</a>`;
+            }).join('');
+        }
+    } catch (e) {}
+}
+window.loadHomeLiveMarketPulse = loadHomeLiveMarketPulse;
+
 document.addEventListener('DOMContentLoaded', () => {
     syncUrlParamsToFilters();
     if (typeof window.applyProductGridDensity === 'function') {
@@ -448,4 +490,10 @@ document.addEventListener('DOMContentLoaded', () => {
     renderFeaturedStoresStrip();
     loadHomeVouchersStrip();
     loadProducts();
+    loadHomeLiveMarketPulse();
+    if (__homePulseTimer) clearInterval(__homePulseTimer);
+    __homePulseTimer = setInterval(() => {
+        if (document.hidden) return;
+        loadHomeLiveMarketPulse();
+    }, 12000);
 });
