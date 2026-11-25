@@ -1140,6 +1140,9 @@
             const rawMsg = String(message || '').trim();
             const low = rawMsg.toLowerCase();
             this.hideBubbleImmediate();
+            if (rawMsg && typeof window.appendCatChatHistoryEntry === 'function') {
+                window.appendCatChatHistoryEntry('user', rawMsg, 'USER_CMD', false);
+            }
 
             /* [FEAT-CAT-002.6] Lệnh Cất Mèo Đi / Mèo Trốn Đi / Cho Mèo Ngủ */
             if (low.includes('cất mèo') || low.includes('cat meo') || low.includes('mèo trốn đi') || low.includes('meo tron di') || low.includes('cho mèo ngủ') || low.includes('trốn sau chat')) {
@@ -1218,14 +1221,17 @@
             }
             if (low.includes('giao diện tối') || low.includes('nền tối')) {
                 await this.performMagicThemeToggle('dark');
+                if (typeof window.appendCatChatHistoryEntry === 'function') window.appendCatChatHistoryEntry('cat', '🌙 Đã chuyển sang giao diện Tối dịu mắt!', 'SET_THEME', true);
                 return;
             }
             if (low.includes('giao diện sáng') || low.includes('nền sáng')) {
                 await this.performMagicThemeToggle('light');
+                if (typeof window.appendCatChatHistoryEntry === 'function') window.appendCatChatHistoryEntry('cat', '☀️ Đã chuyển sang giao diện Sáng thanh lịch!', 'SET_THEME', true);
                 return;
             }
-            if (low.includes('sáng tối') || low.includes('đổi giao diện') || low.includes('hô biến')) {
+            if (low === 'sáng tối' || low === 'đổi giao diện' || low === 'hô biến') {
                 await this.performMagicThemeToggle(null);
+                if (typeof window.appendCatChatHistoryEntry === 'function') window.appendCatChatHistoryEntry('cat', '✨ Đã chuyển chế độ Sáng/Tối!', 'SET_THEME', true);
                 return;
             }
 
@@ -1235,6 +1241,7 @@
             try {
                 const res = await fetch('/api/settings/cat-assistant/command', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         message: rawMsg,
@@ -1253,6 +1260,14 @@
             const act = data.action_type || 'CHAT_REPLY';
             const st = data.cat_state || 'sit_paw_wave_hi';
             const ex = data.cat_expr || 'uwu';
+            const replyTxt = data.bubble_text || '🐾 Meow~ Mèo đã thực hiện xong!';
+
+            if (typeof window.appendCatChatHistoryEntry === 'function') {
+                window.appendCatChatHistoryEntry('cat', replyTxt, act, false);
+            }
+            if (typeof window.speakColorFastVi === 'function' && localStorage.getItem('nvx_cat_tts_enabled') !== '0' && (act === 'SET_SKIN_PRESET' || act === 'SET_FONT_SCALE' || act === 'SET_ICON_SET' || act === 'ENABLE_COLORBLIND_HOVER_ASSIST')) {
+                window.speakColorFastVi(replyTxt.replace(/[^\p{L}\p{N}\s,.:%+-]/gu, ' '), true);
+            }
 
             if (act === 'TUCK_CAT_BEHIND_CHAT') {
                 await this.tuckCatBehindChat();
@@ -1268,10 +1283,15 @@
                 if (typeof window.toggleHoverColorInspector === 'function') {
                     window.toggleHoverColorInspector(true, true);
                 }
-                if (typeof window.openColorblindPreviewModal === 'function') {
-                    window.openColorblindPreviewModal();
+                this.showBubble(replyTxt, 4500);
+                return;
+            }
+
+            if (act === 'DISABLE_COLORBLIND_HOVER_ASSIST') {
+                if (typeof window.toggleHoverColorInspector === 'function') {
+                    window.toggleHoverColorInspector(false, true);
                 }
-                this.showBubble(data.bubble_text || '🐾 Mèo đã bật chế độ Hỗ Trợ Nhìn Màu & Báo Màu Khi Trỏ Chuột 2 Giây cho bạn rồi nhé!', 4500);
+                this.showBubble(replyTxt, 3000);
                 return;
             }
 
@@ -1280,9 +1300,72 @@
                 return;
             }
 
-            if (act === 'SET_THEME' || act === 'SET_SKIN_PRESET') {
+            if (act === 'SET_SKIN_PRESET' && data.skin_key) {
+                if (typeof window.applyNvidiaVisualSkin === 'function') {
+                    window.applyNvidiaVisualSkin(data.skin_key);
+                }
+                this.setCatState('ai_magic_cape_spin', 3.5, 'starry_hyped_grin', true);
+                this.spawnDomMagicSparklesAt(this.softBody.x, this.softBody.y);
+                this.showBubble(replyTxt, 3500);
+                return;
+            }
+
+            if (act === 'CYCLE_SKIN_PRESET') {
+                if (typeof window.cycleNextNexoraTheme === 'function') {
+                    window.cycleNextNexoraTheme();
+                }
+                this.setCatState('ai_magic_cape_spin', 3.5, 'starry_hyped_grin', true);
+                this.spawnDomMagicSparklesAt(this.softBody.x, this.softBody.y);
+                this.showBubble(replyTxt, 3500);
+                return;
+            }
+
+            if (act === 'SET_THEME') {
                 const mode = data.theme_mode || (String(data.skin_key || '').includes('light') ? 'light' : 'dark');
-                await this.performMagicThemeToggle(mode);
+                if (data.skin_key && typeof window.applyNvidiaVisualSkin === 'function') {
+                    window.applyNvidiaVisualSkin(data.skin_key);
+                } else {
+                    await this.performMagicThemeToggle(mode);
+                }
+                this.showBubble(replyTxt, 3200);
+                return;
+            }
+
+            if (act === 'SET_FONT_SCALE') {
+                const fScale = data.font_scale || 'large';
+                if (typeof window.applyGlobalFontScale === 'function') {
+                    window.applyGlobalFontScale(fScale, true);
+                }
+                if (typeof window.selectSettingsFontScale === 'function') {
+                    window.selectSettingsFontScale(fScale, true);
+                }
+                this.setCatState('ai_magic_cape_spin', 3.0, 'starry_hyped_grin', true);
+                this.showBubble(replyTxt, 3500);
+                return;
+            }
+
+            if (act === 'SET_ICON_SET') {
+                if (typeof window.cycleOrSetNexoraIconPack === 'function') {
+                    await window.cycleOrSetNexoraIconPack(data.icon_set || 'next');
+                }
+                this.setCatState('ai_magic_cape_spin', 3.0, 'lovestruck_sparkle', true);
+                this.showBubble(replyTxt, 3500);
+                return;
+            }
+
+            if (act === 'OPEN_IMAGE_SEARCH') {
+                if (typeof window.openVisualImageSearchModal === 'function') {
+                    window.openVisualImageSearchModal();
+                }
+                this.showBubble(replyTxt, 3200);
+                return;
+            }
+
+            if (act === 'OPEN_HOTKEYS_GUIDE') {
+                if (typeof window.openAccessibilityHotkeysModal === 'function') {
+                    window.openAccessibilityHotkeysModal();
+                }
+                this.showBubble(replyTxt, 3200);
                 return;
             }
 

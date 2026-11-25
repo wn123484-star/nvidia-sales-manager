@@ -304,17 +304,21 @@ def process_cat_assistant_command(data):
                         "groq_used": False
                     }
 
-        # 1B. LỆNH ĐỔI 12 BỘ GIAO DIỆN ĐA LỨA TUỔI (MULTI-GENERATIONAL SKINS)
+        # 1B. LỆNH ĐỔI 16 BỘ GIAO DIỆN ĐA LỨA TUỔI & PHONG CÁCH (MULTI-GENERATIONAL SKINS)
         skin_rules = [
+            ("cyberpunk_neon", ["cyberpunk", "neon", "tim neon", "tuong lai"], "Cyberpunk Neon Pulse (Tối Neon Hiện Đại)"),
+            ("matcha_zen_light", ["matcha", "tra xanh", "zen", "xanh tra"], "Matcha Zen Light (Sáng Trà Xanh Dịu Mắt)"),
+            ("sunset_coral_warm", ["hoang hon", "sunset", "san ho", "coral", "cam am"], "Sunset Coral Studio (Ấm Áp San Hô)"),
+            ("royal_indigo_pro", ["hoang gia", "royal", "indigo", "xanh tim"], "Royal Indigo Executive (Xanh Hoàng Gia VIP)"),
             ("executive_light", ["thanh lich", "executive", "pearl", "mac dinh sang"], "Sáng Thanh Lịch (Executive Pearl Light)"),
             ("swiss_finance", ["thuy si", "swiss", "tai chinh"], "Tài Chính Thụy Sĩ (Swiss Banking Light)"),
-            ("apple_cupertino", ["apple", "cupertino", "minimal"], "Apple Cupertino Minimal"),
+            ("apple_cupertino", ["apple", "cupertino", "minimal", "toi gian"], "Apple Cupertino Minimal"),
             ("muji_warm_paper", ["muji", "giay am", "warm paper", "doc sach"], "Giấy Ấm Muji (Warm Paper)"),
             ("nordic_snow", ["bac au", "nordic", "tuyet"], "Tuyết Bắc Âu (Nordic Snow)"),
             ("oxford_academic", ["oxford", "han lam", "academic"], "Hàn Lâm Oxford (Academic Light)"),
             ("bloomberg_terminal", ["bloomberg", "chung khoan", "terminal"], "Chứng Khoán Bloomberg (Dark)"),
             ("obsidian_luxury", ["obsidian", "vang kim", "luxury", "vip"], "Đen Tuyền Vàng Kim (Obsidian Luxury)"),
-            ("emerald_tech", ["ngoc luc bao", "emerald", "cyber"], "Công Nghệ Ngọc Lục Bảo (Emerald Tech)"),
+            ("emerald_tech", ["ngoc luc bao", "emerald", "matrix"], "Công Nghệ Ngọc Lục Bảo (Emerald Tech)"),
             ("ocean_breeze", ["dai duong", "ocean", "breeze"], "Đại Dương Sâu (Deep Ocean)"),
             ("kyoto_autumn", ["kyoto", "mua thu", "autumn"], "Thu Kyoto (Kyoto Autumn)"),
             ("tet_festival", ["tet", "le hoi", "xuan"], "Lễ Hội Tết (Lunar Festival)")
@@ -330,6 +334,101 @@ def process_cat_assistant_command(data):
                     "bubble_text": f"✨ Hô thần chú: Biến hình không gian! Mèo đã chuyển giao diện sang [{skin_label}] cho bạn rồi nha! 🎨✨",
                     "groq_used": False
                 }
+
+        # 1B-2. LỆNH ĐỔI GIAO DIỆN NGẪU NHIÊN / KẾ TIẾP
+        if any(k in msg_norm for k in ["doi giao dien khac", "doi kieu giao dien", "doi style", "doi tong mau", "giao dien moi", "doi mau web"]):
+            return {
+                "action_type": "CYCLE_SKIN_PRESET",
+                "cat_state": "ai_magic_cape_spin",
+                "cat_expr": "starry_hyped_grin",
+                "particle": "sparkle",
+                "bubble_text": "✨ Hô thần chú: Chuyển tông màu mới tức thì! Bạn thích phong cách giao diện mới này không? 🎨🐾",
+                "groq_used": False
+            }
+
+        # 1B-3. LỆNH THAY ĐỔI CỠ CHỮ (TĂNG / GIẢM / RẤT LỚN / NHỎ / MẶC ĐỊNH)
+        if any(k in msg_norm for k in ["co chu", "font", "chu to", "chu lon", "chu nho", "phong to chu", "thu nho chu"]):
+            font_mode = "normal"
+            font_lbl = "Tiêu chuẩn (16px - 100%)"
+            if any(k in msg_norm for k in ["rat lon", "rat to", "cuc to", "to nhat", "xlarge", "120"]):
+                font_mode = "xlarge"
+                font_lbl = "Rất lớn (19px - 120%)"
+            elif any(k in msg_norm for k in ["tang", "to len", "lon len", "chu to", "chu lon", "phong to", "large", "110"]):
+                font_mode = "large"
+                font_lbl = "Chữ lớn dễ đọc (17.5px - 110%)"
+            elif any(k in msg_norm for k in ["giam", "nho lai", "chu nho", "thu nho", "small", "92"]):
+                font_mode = "small"
+                font_lbl = "Nhỏ gọn (14px - 92%)"
+            return {
+                "action_type": "SET_FONT_SCALE",
+                "font_scale": font_mode,
+                "cat_state": "ai_magic_cape_spin",
+                "cat_expr": "starry_hyped_grin",
+                "particle": "sparkle",
+                "bubble_text": f"✨ Hô thần chú: Điều chỉnh thị lực! Mèo đã đổi cỡ chữ toàn sàn sang [{font_lbl}] cho bạn ngay! 🔤🐾",
+                "groq_used": False
+            }
+
+        # 1B-4. LỆNH ĐỔI BỘ ICON (5 BỘ ICON: default, set_1..set_4)
+        if any(k in msg_norm for k in ["bo icon", "doi icon", "icon khac", "icon neon", "icon vang", "icon toi gian", "icon pastel", "icon mac dinh"]):
+            target_set = "next"
+            set_lbl = "Bộ Icon kế tiếp"
+            if any(k in msg_norm for k in ["mac dinh", "default", "goc"]):
+                target_set = "default"
+                set_lbl = "Bộ Mặc Định (Nexora Emerald SVG)"
+            elif any(k in msg_norm for k in ["so 1", "bo 1", "set 1", "set_1", "neon", "cyber"]):
+                target_set = "set_1"
+                set_lbl = "Bộ Icon #1 (Cyber Neon Pulse)"
+            elif any(k in msg_norm for k in ["so 2", "bo 2", "set 2", "set_2", "toi gian", "minimal"]):
+                target_set = "set_2"
+                set_lbl = "Bộ Icon #2 (Minimalist Geometric)"
+            elif any(k in msg_norm for k in ["so 3", "bo 3", "set 3", "set_3", "vang", "gold", "luxury"]):
+                target_set = "set_3"
+                set_lbl = "Bộ Icon #3 (Luxury Obsidian Gold)"
+            elif any(k in msg_norm for k in ["so 4", "bo 4", "set 4", "set_4", "pastel", "matcha"]):
+                target_set = "set_4"
+                set_lbl = "Bộ Icon #4 (Pastel Matcha Soft)"
+            return {
+                "action_type": "SET_ICON_SET",
+                "icon_set": target_set,
+                "cat_state": "ai_magic_cape_spin",
+                "cat_expr": "lovestruck_sparkle",
+                "particle": "sparkle",
+                "bubble_text": f"✨ Hô thần chú: Biến hóa biểu tượng! Mèo đã đổi toàn bộ 14 vị trí sang [{set_lbl}] cho bạn rồi nha! 🖼️✨",
+                "groq_used": False
+            }
+
+        # 1B-5. LỆNH MỞ TÌM KIẾM HÌNH ẢNH / BẢNG PHÍM TẮT / TẮT ĐỌC MÀU
+        if any(k in msg_norm for k in ["tim bang hinh anh", "tim hinh anh", "tim anh", "quet anh", "image search"]):
+            return {
+                "action_type": "OPEN_IMAGE_SEARCH",
+                "cat_state": "ai_eureka_lightbulb_perk",
+                "cat_expr": "starry_hyped_grin",
+                "particle": "sparkle",
+                "bubble_text": "📷 Hô thần chú: Mèo đã mở khung Tìm Kiếm Bằng Hình Ảnh! Bạn tải ảnh hoặc dán ảnh sản phẩm vào nhé!",
+                "groq_used": False
+            }
+
+        if any(k in msg_norm for k in ["phim tat", "hotkey", "tro nang khuyet tat", "kho go chu"]):
+            return {
+                "action_type": "OPEN_HOTKEYS_GUIDE",
+                "cat_state": "sit_paw_wave_hi",
+                "cat_expr": "lovestruck_sparkle",
+                "particle": "star",
+                "bubble_text": "⌨️ Mèo đã mở Bảng Phím Tắt Đơn Giản & Thanh Truy Cập 1 Chạm giúp bạn thao tác không cần gõ phím!",
+                "groq_used": False
+            }
+
+        if any(k in msg_norm for k in ["tat bao mau", "tat doc mau", "dung doc mau"]):
+            return {
+                "action_type": "DISABLE_COLORBLIND_HOVER_ASSIST",
+                "enable_hover_color_inspector": False,
+                "cat_state": "sit_paw_wave_hi",
+                "cat_expr": "uwu",
+                "particle": "sparkle",
+                "bubble_text": "🐾 Mèo đã tắt chế độ đọc màu nhanh dưới con trỏ chuột rồi nhé!",
+                "groq_used": False
+            }
 
         # 1C. LỆNH BẬT NỀN TỐI / NỀN SÁNG
         if any(k in msg_norm for k in ["giao dien toi", "che do toi", "dark mode", "nen toi", "mau toi", "ban dem", "tat den"]):
@@ -383,8 +482,8 @@ def process_cat_assistant_command(data):
             }
 
         for nav_kws, nav_url, nav_label in [
-            (["dau gia", "san dau gia", "auction"], "/services/auction/auction.html", "Sàn Đấu Giá Kép"),
-            (["dau thau", "rfq", "bao gia"], "/services/rfq/rfq.html", "Sàn Đấu Thầu Ngược RFQ"),
+            (["dau gia", "san dau gia", "auction", "robin hood"], "/services/auction/auction.html", "Sàn Đấu Giá Ký Quỹ Robin Hood"),
+            (["bao hanh", "ho chieu", "serial", "warranty"], "/services/warranty/warranty-check.html", "Hộ Chiếu Bảo Hành Số"),
             (["gia thi truong", "theo doi gia", "lich su gia", "market"], "/services/market_tracker/price-tracker.html", "Theo Dõi Giá Thị Trường VN"),
             (["build pc", "lap pc", "cau hinh pc"], "/services/pc_builder/pc-builder.html", "Trạm Build PC AI"),
             (["ngan hang", "nexora pay", "vi tien", "bank", "quet qr"], "/services/cart_checkout/bank.html", "Ngân Hàng Số Nexora Pay"),

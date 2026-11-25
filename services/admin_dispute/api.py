@@ -1098,31 +1098,70 @@ def toggle_qa_bug_matrix():
     return get_qa_bug_matrix()
 
 
+def _resolve_store_chat_auth_user(cursor):
+    """Lấy user đang đăng nhập từ Flask session để phân quyền tuyệt đối cho Chat Gian Hàng."""
+    from flask import session as flask_session
+    uid = flask_session.get("user_id")
+    if not uid:
+        return None
+    cursor.execute("SELECT id, username, full_name, role, store_name FROM users WHERE id = ? LIMIT 1", (int(uid),))
+    row = cursor.fetchone()
+    return dict(row) if row else None
+
+
+def _is_chat_admin(u):
+    if not u:
+        return False
+    return str(u.get("role") or "").lower() == "admin" or str(u.get("username") or "").lower() in ("admin", "quantri", "superadmin")
+
+
 @bp.route("/store-chat/sessions", methods=["GET"])
 def list_store_chat_sessions():
     ensure_admin_dispute_tables()
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT COUNT(*) FROM store_chat_sessions")
-    if int(cursor.fetchone()[0] or 0) == 0:
+    try:
+        cursor.execute("ALTER TABLE store_chat_sessions ADD COLUMN seller_store_name TEXT DEFAULT 'ASUS ROG Official Mall'")
+        conn.commit()
+    except Exception:
+        pass
+    u = _resolve_store_chat_auth_user(cursor)
+    if not u:
+        conn.close()
+        return jsonify({"ok": False, "require_login": True, "sessions": [], "error": "Vui lòng đăng nhập để xem lịch sử chat bảo mật!"}), 401
+
+    uid = int(u["id"])
+    uname = str(u.get("full_name") or u.get("username") or f"Thành viên #{uid}")
+    is_adm = _is_chat_admin(u)
+    is_seller = str(u.get("role") or "").lower() == "seller"
+
+    if is_adm:
+        cursor.execute("SELECT * FROM store_chat_sessions ORDER BY id DESC")
+        sessions = [dict(r) for r in cursor.fetchall()]
+    elif is_seller:
+        cursor.execute("SELECT * FROM store_chat_sessions WHERE seller_id = ? OR buyer_id = ? ORDER BY id DESC", (uid, uid))
+        sessions = [dict(r) for r in cursor.fetchall()]
+    else:
+        cursor.execute("SELECT * FROM store_chat_sessions WHERE buyer_id = ? ORDER BY id DESC", (uid,))
+        sessions = [dict(r) for r in cursor.fetchall()]
+
+    # Nếu user mới chưa có phiên chat riêng nào -> tạo 1 phiên tư vấn riêng cho chính tài khoản đó (KHÔNG lộ phiên của người khác)
+    if not sessions:
         cursor.execute(
-            "INSERT INTO store_chat_sessions (buyer_id, buyer_name, seller_id, seller_store_name, chat_mode) VALUES (1, 'Nguyễn Văn Khách', 1, 'ASUS ROG Official Mall', 'ai')"
+            "INSERT INTO store_chat_sessions (buyer_id, buyer_name, seller_id, seller_store_name, chat_mode) VALUES (?, ?, 2, 'ASUS ROG Official Mall', 'ai')",
+            (uid, uname)
         )
         sid = cursor.lastrowid
         cursor.execute(
-            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message) VALUES (?, 'buyer', 'Nguyễn Văn Khách', 'Shop ơi card RTX 4070 Super còn sẵn hàng giao nhanh NVX không ạ?')",
-            (sid,)
-        )
-        cursor.execute(
-            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message) VALUES (?, 'seller', '🤖 Trợ Lý AI Gian Hàng', 'Chào bạn! Sản phẩm đang sẵn kho chính hãng, bảo hành 36 tháng và miễn phí giao nhanh NVX 2H ạ!')",
-            (sid,)
+            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message) VALUES (?, 'seller', '🤖 Trợ Lý AI Gian Hàng', ?)",
+            (sid, f"Xin chào {uname}! Đây là phòng chat bảo mật riêng của bạn với ASUS ROG Official Mall. Bạn cần tư vấn sản phẩm nào ạ?")
         )
         conn.commit()
+        cursor.execute("SELECT * FROM store_chat_sessions WHERE id = ?", (sid,))
+        sessions = [dict(r) for r in cursor.fetchall()]
 
-    cursor.execute("SELECT * FROM store_chat_sessions ORDER BY id DESC")
-    sessions = [dict(r) for r in cursor.fetchall()]
     conn.close()
-    return jsonify({"ok": True, "sessions": sessions}), 200
+    return jsonify({"ok": True, "user_id": uid, "sessions": sessions}), 200
 
 
 @bp.route("/store-chat/session/<int:session_id>", methods=["GET"])
@@ -1130,12 +1169,24 @@ def get_store_chat_session_detail(session_id):
     ensure_admin_dispute_tables()
     conn = get_db()
     cursor = conn.cursor()
+    u = _resolve_store_chat_auth_user(cursor)
+    if not u:
+        conn.close()
+        return jsonify({"ok": False, "require_login": True, "error": "Vui lòng đăng nhập để xem tin nhắn!"}), 401
+
+    uid = int(u["id"])
     cursor.execute("SELECT * FROM store_chat_sessions WHERE id = ?", (session_id,))
     s_row = cursor.fetchone()
     if not s_row:
-        cursor.execute("SELECT * FROM store_chat_sessions ORDER BY id ASC LIMIT 1")
-        s_row = cursor.fetchone()
-    sess_dict = dict(s_row) if s_row else {"id": session_id, "buyer_name": "Khách hàng", "seller_store_name": "Shop", "chat_mode": "ai"}
+        conn.close()
+        return jsonify({"ok": False, "error": "Không tìm thấy phiên trò chuyện!"}), 404
+
+    sess_dict = dict(s_row)
+    is_owner = (int(sess_dict.get("buyer_id") or 0) == uid) or (int(sess_dict.get("seller_id") or 0) == uid)
+    if not (_is_chat_admin(u) or is_owner):
+        conn.close()
+        return jsonify({"ok": False, "forbidden": True, "error": "HTTP 403: Bạn không có quyền xem phòng chat của tài khoản khác!"}), 403
+
     cursor.execute("SELECT * FROM store_chat_messages WHERE session_id = ? ORDER BY id ASC", (sess_dict["id"],))
     msgs = [dict(r) for r in cursor.fetchall()]
     conn.close()
@@ -1145,10 +1196,26 @@ def get_store_chat_session_detail(session_id):
 @bp.route("/store-chat/session/<int:session_id>/mode", methods=["PUT", "POST"])
 def switch_store_chat_mode(session_id):
     ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    mode = (data.get("chat_mode") or "human").strip()
     conn = get_db()
     cursor = conn.cursor()
+    u = _resolve_store_chat_auth_user(cursor)
+    if not u:
+        conn.close()
+        return jsonify({"ok": False, "require_login": True, "error": "Vui lòng đăng nhập!"}), 401
+
+    cursor.execute("SELECT * FROM store_chat_sessions WHERE id = ?", (session_id,))
+    s_row = cursor.fetchone()
+    if not s_row:
+        conn.close()
+        return jsonify({"ok": False, "error": "Không tìm thấy phiên chat!"}), 404
+    sess_dict = dict(s_row)
+    uid = int(u["id"])
+    if not (_is_chat_admin(u) or int(sess_dict.get("buyer_id") or 0) == uid or int(sess_dict.get("seller_id") or 0) == uid):
+        conn.close()
+        return jsonify({"ok": False, "forbidden": True, "error": "HTTP 403: Không có quyền thay đổi chế độ phiên chat này!"}), 403
+
+    data = request.get_json(silent=True) or {}
+    mode = "human" if str(data.get("chat_mode") or "human").strip().lower() == "human" else "ai"
     cursor.execute("UPDATE store_chat_sessions SET chat_mode = ? WHERE id = ?", (mode, session_id))
     conn.commit()
     conn.close()
@@ -1159,22 +1226,43 @@ def switch_store_chat_mode(session_id):
 @bp.route("/store-chat/send", methods=["POST"])
 def send_store_chat_message():
     ensure_admin_dispute_tables()
-    data = request.get_json(silent=True) or {}
-    session_id = int(data.get("session_id") or 1)
-    sender_name = (data.get("seller_name") or data.get("sender_name") or "Chủ Gian Hàng").strip()
-    sender_role = (data.get("sender_role") or "seller").strip()
-    msg = (data.get("message") or "").strip()
-    if not msg:
-        return jsonify({"error": "Tin nhắn trống"}), 400
     conn = get_db()
     cursor = conn.cursor()
+    u = _resolve_store_chat_auth_user(cursor)
+    if not u:
+        conn.close()
+        return jsonify({"ok": False, "require_login": True, "error": "Vui lòng đăng nhập để gửi tin nhắn!"}), 401
+
+    data = request.get_json(silent=True) or {}
+    session_id = int(data.get("session_id") or 0)
+    msg = (data.get("message") or "").strip()
+    if not msg:
+        conn.close()
+        return jsonify({"error": "Tin nhắn trống"}), 400
+
+    cursor.execute("SELECT * FROM store_chat_sessions WHERE id = ?", (session_id,))
+    s_row = cursor.fetchone()
+    if not s_row:
+        conn.close()
+        return jsonify({"ok": False, "error": "Không tìm thấy phiên chat!"}), 404
+    sess_dict = dict(s_row)
+    uid = int(u["id"])
+    is_adm = _is_chat_admin(u)
+    is_buyer_owner = int(sess_dict.get("buyer_id") or 0) == uid
+    is_seller_owner = int(sess_dict.get("seller_id") or 0) == uid
+    if not (is_adm or is_buyer_owner or is_seller_owner):
+        conn.close()
+        return jsonify({"ok": False, "forbidden": True, "error": "HTTP 403: Không được phép gửi tin vào phiên chat của người khác!"}), 403
+
+    sender_role = "seller" if (is_seller_owner or (is_adm and str(data.get("sender_role") or "") == "seller")) else "buyer"
+    sender_name = str(u.get("store_name") if sender_role == "seller" and u.get("store_name") else (u.get("full_name") or u.get("username") or "Thành viên"))
     cursor.execute(
         "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message) VALUES (?, ?, ?, ?)",
-        (session_id, sender_role, sender_name, msg)
+        (session_id, sender_role, sender_name, msg[:1000])
     )
     conn.commit()
     conn.close()
-    return jsonify({"ok": True}), 200
+    return jsonify({"ok": True, "session_id": session_id, "sender_role": sender_role}), 200
 
 
 @bp.route("/json-files", methods=["GET", "POST"])

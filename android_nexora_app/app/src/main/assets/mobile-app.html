@@ -8,9 +8,9 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/png" href="/assets/icons/default/brand_logo.png">
     <link rel="apple-touch-icon" href="/assets/icons/pwa/icon-192x192.png">
-    <link rel="stylesheet" href="mobile-app.css">
-    <script src="qrcode.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <link rel="stylesheet" href="/services/mobile/mobile-app.css">
+    <script src="/assets/vendor/qrcode.min.js"></script>
+    <script src="/assets/vendor/jsQR.min.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="nx-mobile-body" data-nx-theme="emerald_fintech_light">
@@ -49,7 +49,7 @@
 
                 <div class="nx-brand-strip">
                     <div class="nx-brand-left" style="cursor:pointer;" onclick="openHeaderAccountOrProfileCenter()">
-                        <img src="brand_logo.png" onerror="this.onerror=null;this.src='/assets/icons/icon.png';" alt="N" id="brandLogoImg" class="nx-crest-avatar">
+                        <img src="/assets/icons/default/brand_logo.png" onerror="this.onerror=null;this.src='/assets/icons/icon.png';" alt="N" id="brandLogoImg" class="nx-crest-avatar">
                         <div>
                             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                 <span style="font-size:0.7rem;opacity:0.92;font-weight:700;">NEXORA SUPER-APP &amp; WEB GATEWAY V17</span>
@@ -224,12 +224,12 @@
                                 </div>
                                 <div class="nx-service-name">Thanh toán hộ QR</div>
                             </div>
-                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/auction/auction.html', 'Sàn Đấu Giá Kép Nexora')">
+                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/auction/auction.html', 'Sàn Đấu Giá Ký Quỹ Robin Hood')">
                                 <span class="nx-hot-tag">Web</span>
                                 <div class="nx-service-icon-box">
                                     <canvas class="nx-canvas-icon" data-nx-icon="dual_auction" width="96" height="96"></canvas>
                                 </div>
-                                <div class="nx-service-name">Sàn Đấu Giá Kép</div>
+                                <div class="nx-service-name">Đấu Giá Robin Hood</div>
                             </div>
                             <div class="nx-service-cell" onclick="openInAppWebGateway('/services/market_tracker/price-tracker.html', 'Biểu Đồ Nến Giá Linh Kiện VN-Tech')">
                                 <div class="nx-service-icon-box">
@@ -244,14 +244,14 @@
                                 </div>
                                 <div class="nx-service-name">Tủ Thiết Bị Số</div>
                             </div>
-                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/minigame/lucky-wheel.html', 'Vòng Quay &amp; Mini-Game Săn Xu (Web Thật)')">
+                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/minigame/minigame.html', 'Vòng Quay &amp; Mini-Game Săn Xu (Web Thật)')">
                                 <span class="nx-hot-tag">Game</span>
                                 <div class="nx-service-icon-box">
                                     <canvas class="nx-canvas-icon" data-nx-icon="nav_minigame" width="96" height="96"></canvas>
                                 </div>
                                 <div class="nx-service-name">Vòng Quay &amp; Aim</div>
                             </div>
-                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/farm/farm.html', 'Nông Trại Cây Tiền Nexora Farm (Web Thật)')">
+                            <div class="nx-service-cell" onclick="openInAppWebGateway('/services/minigame/farm.html', 'Nông Trại Cây Tiền Nexora Farm (Web Thật)')">
                                 <span class="nx-hot-tag">Farm</span>
                                 <div class="nx-service-icon-box">
                                     <canvas class="nx-canvas-icon" data-nx-icon="daily_fire" width="96" height="96"></canvas>
@@ -285,8 +285,8 @@
 
                     <section class="nx-section-card nx-bento-full" id="nxAuctionSection">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                            <div style="font-weight:800;font-size:0.88rem;">Sàn Đấu Giá Kép Thời Gian Thực (SQLite Live)</div>
-                            <button type="button" class="nx-eye-btn" style="color:var(--nx-primary);font-weight:800;" onclick="openInAppWebGateway('/services/auction/auction.html', 'Sàn Đấu Giá Kép Nexora')">
+                            <div style="font-weight:800;font-size:0.88rem;">Sàn Đấu Giá Ký Quỹ Robin Hood (SQLite Live)</div>
+                            <button type="button" class="nx-eye-btn" style="color:var(--nx-primary);font-weight:800;" onclick="openInAppWebGateway('/services/auction/auction.html', 'Sàn Đấu Giá Ký Quỹ Robin Hood')">
                                 Mở Cổng Đấu Giá &gt;
                             </button>
                         </div>
@@ -443,13 +443,13 @@
                             <button type="button" class="nx-eye-btn" onclick="window.onNexoraDeviceShake()">Lắc Máy Nhận Lì Xì</button>
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-                            <button type="button" style="padding:11px 6px;border:none;border-radius:12px;background:var(--nx-primary);color:#fff;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="openInAppWebGateway('/services/minigame/lucky-wheel.html', 'Vòng Quay &amp; Mini-Game Săn Xu (Web Thật)')">
+                            <button type="button" style="padding:11px 6px;border:none;border-radius:12px;background:var(--nx-primary);color:#fff;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="openInAppWebGateway('/services/minigame/minigame.html', 'Vòng Quay &amp; Mini-Game Săn Xu (Web Thật)')">
                                 Vòng Quay &amp; Aim
                             </button>
-                            <button type="button" style="padding:11px 6px;border:none;border-radius:12px;background:#0ea5e9;color:#fff;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="openInAppWebGateway('/services/farm/farm.html', 'Nông Trại Cây Tiền Nexora Farm (Web Thật)')">
+                            <button type="button" style="padding:11px 6px;border:none;border-radius:12px;background:#0ea5e9;color:#fff;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="openInAppWebGateway('/services/minigame/farm.html', 'Nông Trại Cây Tiền Nexora Farm (Web Thật)')">
                                 Nông Trại Cây Tiền
                             </button>
-                            <button type="button" style="padding:11px 6px;border:none;border-radius:12px;background:#f59e0b;color:#052e16;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="openInAppWebGateway('/services/voucher/voucher.html', 'Kho Siêu Voucher &amp; Săn Mã Giảm Giá')">
+                            <button type="button" style="padding:11px 6px;border:none;border-radius:12px;background:#f59e0b;color:#052e16;font-weight:800;font-size:0.75rem;cursor:pointer;" onclick="openInAppWebGateway('/services/vouchers_deals/vouchers.html', 'Kho Siêu Voucher &amp; Săn Mã Giảm Giá')">
                                 Kho Siêu Voucher
                             </button>
                         </div>
@@ -914,6 +914,7 @@
                         Yêu cầu xác minh lại (Khi muốn đổi Mật khẩu / Mã PIN mới)
                     </button>
                 </div>
+                <div id="nxMobileOtpStatusBanner" style="display:none;padding:8px 10px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid #10b981;color:var(--nx-text);font-size:0.74rem;font-weight:700;margin-bottom:8px;"></div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
                     <input type="text" id="nxOtpCodeInput" maxlength="6" placeholder="Mã OTP 6 số..." style="padding:9px 10px;border-radius:10px;border:1px solid var(--nx-border);background:var(--nx-surface);color:var(--nx-text);font-weight:800;text-align:center;">
                     <input type="password" id="nxOtpNewPinInput" maxlength="6" placeholder="Mã PIN ví mới (6 số)" style="padding:9px 10px;border-radius:10px;border:1px solid var(--nx-border);background:var(--nx-surface);color:var(--nx-text);">
@@ -989,6 +990,6 @@
     </div>
 
     <div id="nxFallbacksHiddenRegistry" style="display:none;"></div>
-    <script src="mobile-app.js"></script>
+    <script src="/services/mobile/mobile-app.js"></script>
 </body>
 </html>

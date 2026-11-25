@@ -1,9 +1,14 @@
-const CACHE_NAME = 'nexora-mobile-pwa-v17-banking-qr';
+const CACHE_NAME = 'nexora-mobile-pwa-v19-finnal-local';
 const CORE_ASSETS = [
     '/services/mobile/mobile-app.html',
     '/services/mobile/mobile-app.css',
     '/services/mobile/mobile-app.js',
+    '/assets/vendor/bootstrap.min.css',
+    '/assets/vendor/bootstrap.bundle.min.js',
     '/assets/vendor/qrcode.min.js',
+    '/assets/vendor/jsQR.min.js',
+    '/assets/vendor/JsBarcode.all.min.js',
+    '/assets/vendor/chart.umd.min.js',
     '/assets/icons/default/brand_logo.png',
     '/assets/icons/pwa/icon-192x192.png',
     '/manifest.json'

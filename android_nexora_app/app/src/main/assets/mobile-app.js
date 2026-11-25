@@ -33,14 +33,14 @@ const NX_CVD_MODES = [
 
 const NX_WEB_PORTAL_ITEMS = [
     { title: 'Toàn Sàn Nexora Mall', desc: 'Siêu thị linh kiện AI & GPU chính ngạch', url: '/services/home/index.html', icon: 'web_portal_globe', badge: 'MALL' },
-    { title: 'Vòng Quay & Mini-Game Săn Xu (Web Thật)', desc: 'Vòng quay may mắn & Bắn tâm phản xạ Esport trên Web', url: '/services/minigame/lucky-wheel.html', icon: 'nav_minigame', badge: 'GAME' },
-    { title: 'Nông Trại Cây Tiền Nexora Farm (Web Thật)', desc: 'Tưới nước, chăm cây & thu hoạch Xu thật trên Web', url: '/services/farm/farm.html', icon: 'daily_fire', badge: 'FARM' },
-    { title: 'Kho Siêu Voucher & Săn Mã Giảm Giá', desc: 'Lưu mã giảm giá phần cứng & miễn phí bảo lãnh Escrow', url: '/services/voucher/voucher.html', icon: 'receive_qr', badge: 'DEAL' },
-    { title: 'Sàn Đấu Giá Kép (Ký Quỹ 10% & Đấu Giá Ngược)', desc: 'Đấu giá truyền thống Anti-Sniping & Đấu giá ngược giảm giá', url: '/services/auction/auction.html', icon: 'dual_auction', badge: 'HOT' },
+    { title: 'Vòng Quay & Mini-Game Săn Xu (Web Thật)', desc: 'Vòng quay may mắn & Bắn tâm phản xạ Esport trên Web', url: '/services/minigame/minigame.html', icon: 'nav_minigame', badge: 'GAME' },
+    { title: 'Nông Trại Cây Tiền Nexora Farm (Web Thật)', desc: 'Tưới nước, chăm cây & thu hoạch Xu thật trên Web', url: '/services/minigame/farm.html', icon: 'daily_fire', badge: 'FARM' },
+    { title: 'Kho Siêu Voucher & Quỹ Robin Hood', desc: 'Lưu mã giảm giá phần cứng & Voucher tài trợ từ Đấu giá', url: '/services/vouchers_deals/vouchers.html', icon: 'receive_qr', badge: 'DEAL' },
+    { title: 'Sàn Đấu Giá Ký Quỹ Robin Hood', desc: 'Đấu giá truyền thống cọc 10% Anti-Sniping • Tài trợ Wishlist', url: '/services/auction/auction.html', icon: 'dual_auction', badge: 'HOT' },
     { title: 'Biểu Đồ Nến Giá Linh Kiện VN-Tech', desc: 'Phân tích nến 30 phiên & Đặt báo động canh giá', url: '/services/market_tracker/price-tracker.html', icon: 'market_chart', badge: 'LIVE' },
-    { title: 'Đấu Thầu Ngược Doanh Nghiệp (RFQ B2B)', desc: 'Doanh nghiệp đăng yêu cầu - Gian hàng chào giá cạnh tranh', url: '/services/rfq/rfq.html', icon: 'reverse_rfq', badge: 'B2B' },
+    { title: 'Hộ Chiếu Bảo Hành Số 4-Block SHA-256', desc: 'Tra cứu mã vạch Serial & Lịch sử RMA định danh số', url: '/services/warranty/warranty-check.html', icon: 'blockchain_cube', badge: 'SHA256' },
     { title: 'Tra Cứu Vận Đơn Radar GPS & Đồng Kiểm 24H', desc: 'Hành trình GPS thời gian thực & Bảo lãnh Escrow SOP-01', url: '/services/order_tracking/tracking.html', icon: 'radar_truck', badge: 'GPS' },
-    { title: 'Trạm Build PC AI & Kiểm Tra Xung Đột', desc: 'Tự động kiểm tra tương thích socket, RAM & công suất PSU', url: '/services/build_pc/build-pc.html', icon: 'hardware_garage', badge: 'AI' },
+    { title: 'Trạm Build PC AI & Kiểm Tra Xung Đột', desc: 'Tự động kiểm tra tương thích socket, RAM & công suất PSU', url: '/services/pc_builder/pc-builder.html', icon: 'hardware_garage', badge: 'AI' },
     { title: 'Cổng Ví & Ngân Hàng Liên Kết', desc: 'Cổng thanh toán QR 2 bước, chuyển khoản hộ & đối soát', url: '/services/cart_checkout/bank.html', icon: 'utility_wallet', badge: 'PAY' }
 ];
 
@@ -1950,20 +1950,42 @@ function unlockOtpForPasswordChange() {
 async function sendMobileSecurityOtp() {
     if (!requireMobileLoginForAction('gửi mã OTP bảo mật')) return;
     const emailInp = document.getElementById('nxOtpEmailInput');
-    const email = (emailInp ? emailInp.value : (__nxState.authUser.email || '')).trim();
+    const banner = document.getElementById('nxMobileOtpStatusBanner');
+    const email = (emailInp ? emailInp.value : ((__nxState.authUser && __nxState.authUser.email) || '')).trim();
     try {
         const res = await fetch(nxApiUrl('/api/account/send-security-otp'), {
             method: 'POST',
+            credentials: 'include',
             headers: nxAuthHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ email, purpose: 'security_verify' })
+            body: JSON.stringify({
+                user_id: (__nxState.authUser && __nxState.authUser.id) || 0,
+                email,
+                purpose: 'security_verify'
+            })
         });
         const data = await res.json();
-        nxToast(data.message || data.error || 'Đã gửi mã OTP!');
+        const msg = data.message || data.error || 'Đã gửi mã OTP!';
+        nxToast(msg);
+        if (banner) {
+            banner.style.display = 'block';
+            banner.style.borderColor = res.ok && data.ok ? '#10b981' : '#ef4444';
+            banner.innerHTML = (res.ok && data.ok)
+                ? `✅ ${msg}` + (data.demo_otp_hint ? ` <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:8px;background:#059669;color:#fff;font-family:monospace;">OTP: ${data.demo_otp_hint}</span>` : '')
+                : `❌ ${msg}`;
+        }
+        if (data.email && emailInp && !emailInp.value) {
+            emailInp.value = data.email;
+        }
         if (data.demo_otp_hint) {
             const otpInp = document.getElementById('nxOtpCodeInput');
             if (otpInp && !otpInp.value) otpInp.value = data.demo_otp_hint;
         }
     } catch (e) {
+        if (banner) {
+            banner.style.display = 'block';
+            banner.style.borderColor = '#ef4444';
+            banner.textContent = '❌ Không thể kết nối dịch vụ gửi OTP!';
+        }
         nxToast('Không thể kết nối dịch vụ gửi OTP!');
     }
 }
@@ -1978,13 +2000,26 @@ async function verifyMobileOtpAndSaveSecurity() {
     try {
         const res = await fetch(nxApiUrl('/api/account/verify-otp-and-change-password'), {
             method: 'POST',
+            credentials: 'include',
             headers: nxAuthHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ email, otp_code, new_password, new_wallet_pin })
+            body: JSON.stringify({
+                user_id: (__nxState.authUser && __nxState.authUser.id) || 0,
+                email,
+                otp_code,
+                new_password,
+                new_wallet_pin
+            })
         });
         const data = await res.json();
+        const banner = document.getElementById('nxMobileOtpStatusBanner');
         if (res.ok && data.ok) {
             __nxState.emailVerified = true;
             updateOtpSendButtonLockState(true);
+            if (banner) {
+                banner.style.display = 'block';
+                banner.style.borderColor = '#10b981';
+                banner.textContent = '✅ ' + (data.message || 'Xác minh OTP thành công!');
+            }
             nxToast(data.message || 'Xác minh OTP thành công!');
             if (data.reward_coins_added > 0) {
                 speakBalanceChangeByAiSoundbox('Nexora Pay thông báo: Cộng 20 nghìn xu thưởng xác thực bảo mật OTP thành công!');
@@ -1992,6 +2027,11 @@ async function verifyMobileOtpAndSaveSecurity() {
             }
             await syncMobileBridge();
         } else {
+            if (banner) {
+                banner.style.display = 'block';
+                banner.style.borderColor = '#ef4444';
+                banner.textContent = '❌ ' + (data.error || 'Mã OTP không hợp lệ!');
+            }
             nxToast(data.error || 'Mã OTP không hợp lệ!');
         }
     } catch (e) {
@@ -2003,13 +2043,25 @@ function persistAuthenticatedUserAcrossStorage(userProfile) {
     if (!userProfile) return;
     __nxState.authUser = userProfile;
     __nxState.isLoggedIn = true;
+    __nxState.isAdmin = Boolean(userProfile.role === 'admin' || userProfile.is_admin);
+    __nxState.userRole = __nxState.isAdmin ? 'admin' : (userProfile.role || 'buyer');
     __nxState.previewAsNormalUser = false;
     __nxState.emailVerified = Boolean(userProfile.email_verified);
-    const serialized = JSON.stringify(userProfile);
+    const normalizedProfile = Object.assign({}, userProfile, {
+        id: Number(userProfile.id || userProfile.user_id || 0),
+        user_id: Number(userProfile.id || userProfile.user_id || 0),
+        role: __nxState.isAdmin ? 'admin' : (userProfile.role === 'seller' ? 'seller' : 'buyer'),
+        authenticated: true
+    });
+    const serialized = JSON.stringify(normalizedProfile);
+    sessionStorage.removeItem('nx_explicit_logged_out');
+    localStorage.setItem('nvx_explicit_login', '1');
+    localStorage.setItem('nvidia_user', serialized);
     localStorage.setItem('nexora_mobile_auth_user', serialized);
     localStorage.setItem('auth_user', serialized);
     localStorage.setItem('nvx_current_user', serialized);
     localStorage.setItem('user_info', serialized);
+    localStorage.setItem('nvx_auth_sync_ts', String(Date.now()));
 }
 
 function requireMobileLoginForAction(actionLabel = 'thực hiện chức năng này') {
@@ -2149,6 +2201,7 @@ async function submitMobileAuthForm(mode = 'login') {
     try {
         const res = await fetch(nxApiUrl('/api/mobile/auth-login'), {
             method: 'POST',
+            credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: mode, identifier, username: identifier, password, full_name: fullName })
         });
@@ -2330,7 +2383,10 @@ async function submitGoogleOAuthDirect(email, fullName, googleSub, credentialJwt
 
 async function logoutMobileAccount() {
     try {
-        await fetch(nxApiUrl('/api/mobile/auth-logout'), { method: 'POST', headers: nxAuthHeaders() });
+        await fetch(nxApiUrl('/api/mobile/auth-logout'), { method: 'POST', credentials: 'include', headers: nxAuthHeaders() });
+    } catch (e) {}
+    try {
+        await fetch(nxApiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' });
     } catch (e) {}
     __nxState.authUser = null;
     __nxState.isLoggedIn = false;
@@ -2339,12 +2395,24 @@ async function logoutMobileAccount() {
     __nxState.previewAsNormalUser = false;
     __nxState.emailVerified = false;
     __nxState.cardCvvUnlocked = false;
+    localStorage.removeItem('nvx_explicit_login');
+    localStorage.removeItem('nvidia_user');
     localStorage.removeItem('nexora_mobile_auth_user');
     localStorage.removeItem('auth_user');
     localStorage.removeItem('nvx_current_user');
     localStorage.removeItem('user_info');
+    try {
+        const delKeys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && (k.startsWith('nvx_cat_chat_') || k.startsWith('nvx_active_store_chat_'))) delKeys.push(k);
+        }
+        delKeys.forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+    sessionStorage.setItem('nx_explicit_logged_out', '1');
+    localStorage.setItem('nvx_logout_event_ts', String(Date.now()));
     closeNxModal('nxThemeModal');
-    nxToast('Đã đăng xuất khỏi tài khoản Nexora!');
+    nxToast('Đã đăng xuất an toàn và xóa sạch phiên chat!');
     await syncMobileBridge();
 }
 
@@ -2540,11 +2608,11 @@ window.handleAndroidHardwareBackButton = function() {
 
 function openMiniGameCenterModal(gameType = 'wheel') {
     if (gameType === 'tree' || gameType === 'farm') {
-        openInAppWebGateway('/services/farm/farm.html', 'Nông Trại Cây Tiền Nexora Farm (Web Thật)');
+        openInAppWebGateway('/services/minigame/farm.html', 'Nông Trại Cây Tiền Nexora Farm (Web Thật)');
     } else if (gameType === 'voucher') {
-        openInAppWebGateway('/services/voucher/voucher.html', 'Kho Siêu Voucher & Săn Mã Giảm Giá');
+        openInAppWebGateway('/services/vouchers_deals/vouchers.html', 'Kho Siêu Voucher & Săn Mã Giảm Giá');
     } else {
-        openInAppWebGateway('/services/minigame/lucky-wheel.html', 'Vòng Quay & Mini-Game Săn Xu (Web Thật)');
+        openInAppWebGateway('/services/minigame/minigame.html', 'Vòng Quay & Mini-Game Săn Xu (Web Thật)');
     }
 }
 
@@ -2732,7 +2800,27 @@ function syncAppStateIntoWebIframe(iframeEl) {
     };
 }
 
-function openInAppWebGateway(targetUrl, title) {
+async function fetchSignedSsoTicketForWebGateway() {
+    if (!__nxState.isLoggedIn || !__nxState.authUser || !__nxState.authUser.id) return '';
+    try {
+        const res = await fetch(nxApiUrl('/api/auth/sso-ticket'), {
+            method: 'POST',
+            credentials: 'include',
+            headers: nxAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+                user_id: __nxState.authUser.id,
+                username: __nxState.authUser.username || ''
+            })
+        });
+        if (!res.ok) return '';
+        const data = await res.json();
+        return (data && data.ok && data.sso_ticket) ? String(data.sso_ticket) : '';
+    } catch (e) {
+        return '';
+    }
+}
+
+async function openInAppWebGateway(targetUrl, title) {
     ensureV14SpaAndGatewayDom();
     const cleanUrl = targetUrl || '/services/home/index.html';
     __nxState.webGatewayUrl = cleanUrl;
@@ -2744,19 +2832,47 @@ function openInAppWebGateway(targetUrl, title) {
     const badgeEl = document.getElementById('nxWebGatewaySyncBadge');
     if (badgeEl) {
         badgeEl.textContent = __nxState.isLoggedIn
-            ? `Đã Đồng Bộ: ${__nxState.authUser.username || 'Member'}`
+            ? `Đã Đồng Bộ SSO: ${__nxState.authUser.username || 'Member'}`
             : 'Chế Độ Khách (Đã Đồng Bộ Giao Diện)';
+    }
+
+    if (__nxState.isLoggedIn && __nxState.authUser) {
+        persistAuthenticatedUserAcrossStorage(__nxState.authUser);
     }
 
     const modal = document.getElementById('nxWebGatewayViewportModal');
     const iframeEl = document.getElementById('nxWebGatewayIframe');
-    if (iframeEl) {
-        syncAppStateIntoWebIframe(iframeEl);
-        const sep = cleanUrl.includes('?') ? '&' : '?';
-        iframeEl.src = nxApiUrl(cleanUrl + sep + '_nx_inapp=1&_t=' + Date.now());
-    }
     if (modal) {
         modal.classList.add('show');
+    }
+
+    let ssoParam = '';
+    if (__nxState.isLoggedIn && __nxState.authUser && __nxState.authUser.id) {
+        const ssoTicket = await fetchSignedSsoTicketForWebGateway();
+        if (ssoTicket) {
+            ssoParam += `&_nx_sso=${encodeURIComponent(ssoTicket)}`;
+        }
+        ssoParam += `&auth_uid=${encodeURIComponent(__nxState.authUser.id)}&auth_user=${encodeURIComponent(__nxState.authUser.username || '')}`;
+    }
+
+    if (iframeEl) {
+        syncAppStateIntoWebIframe(iframeEl);
+        const origOnload = iframeEl.onload;
+        iframeEl.onload = function() {
+            if (typeof origOnload === 'function') origOnload.call(this);
+            try {
+                if (__nxState.isLoggedIn && __nxState.authUser && iframeEl.contentWindow) {
+                    iframeEl.contentWindow.postMessage({
+                        type: 'NEXORA_CROSS_AUTH_SYNC',
+                        user_profile: __nxState.authUser,
+                        active_theme: __nxState.themeId,
+                        cvd_mode: __nxState.cvdMode
+                    }, '*');
+                }
+            } catch (e) {}
+        };
+        const sep = cleanUrl.includes('?') ? '&' : '?';
+        iframeEl.src = nxApiUrl(cleanUrl + sep + '_nx_inapp=1' + ssoParam + '&_t=' + Date.now());
     }
 }
 
@@ -2783,8 +2899,18 @@ function toggleInAppWebGatewayFullscreen() {
     }
 }
 
-function openWebGatewayExternalBrowser() {
-    const url = nxApiUrl(__nxState.webGatewayUrl || '/services/home/index.html');
+async function openWebGatewayExternalBrowser() {
+    const base = __nxState.webGatewayUrl || '/services/home/index.html';
+    let ssoSuffix = '';
+    if (__nxState.isLoggedIn && __nxState.authUser && __nxState.authUser.id) {
+        persistAuthenticatedUserAcrossStorage(__nxState.authUser);
+        const ticket = await fetchSignedSsoTicketForWebGateway();
+        if (ticket) {
+            const sep = base.includes('?') ? '&' : '?';
+            ssoSuffix = sep + '_nx_sso=' + encodeURIComponent(ticket);
+        }
+    }
+    const url = nxApiUrl(base + ssoSuffix);
     window.open(url, '_blank');
 }
 
@@ -2794,6 +2920,7 @@ async function syncMobileBridge() {
             ? `?user_id=${encodeURIComponent(__nxState.authUser.id)}&_t=${Date.now()}`
             : `?_t=${Date.now()}`;
         const res = await fetch(nxApiUrl('/api/mobile/bridge-sync' + q), {
+            credentials: 'include',
             headers: nxAuthHeaders(),
             cache: 'no-store'
         });

@@ -149,12 +149,16 @@ function refreshSettingsQuickSummaryCards() {
         muji_warm_paper: 'Warm Ivory Paper (Dịu mắt)',
         nordic_snow: 'Nordic Ice Daylight',
         oxford_academic: 'Oxford Scholarly Classic',
+        matcha_zen_light: 'Matcha Zen Light (Trà Xanh)',
+        sunset_coral_warm: 'Sunset Coral Studio (San Hô)',
         bloomberg_terminal: 'Wall Street Night Terminal',
         obsidian_luxury: 'Obsidian Gold VIP (Tối)',
         emerald_tech: 'Nexora Emerald Matrix',
         ocean_breeze: 'Deep Ocean Breeze',
         kyoto_autumn: 'Kyoto Autumn Leaves',
-        tet_festival: 'Lễ Hội Tết Sum Vầy'
+        tet_festival: 'Lễ Hội Tết Sum Vầy',
+        cyberpunk_neon: 'Cyberpunk Neon Pulse (Tối)',
+        royal_indigo_pro: 'Royal Indigo Executive (Tối)'
     };
     const stTheme = document.getElementById('quickStatus_theme');
     if (stTheme) stTheme.textContent = skinLabels[curSkin] || curSkin;
@@ -191,19 +195,23 @@ function refreshSettingsQuickSummaryCards() {
 }
 window.refreshSettingsQuickSummaryCards = refreshSettingsQuickSummaryCards;
 
+var __settingsActiveIconPackId = 'default';
+
 async function switchActiveIconSetFromSettings(setId) {
     try {
         const res = await fetch('/api/settings/icon-sets', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'activate_set', set_id: setId })
+            body: JSON.stringify({ action: 'switch_set', set_id: setId })
         });
         const data = await res.json();
         if (res.ok && data.ok) {
+            __settingsActiveIconPackId = setId;
             localStorage.setItem('nvx_active_icon_set', setId);
-            if (typeof window.refreshAllDynamicSlotIconsOnDom === 'function') {
-                window.refreshAllDynamicSlotIconsOnDom(setId, Date.now());
+            if (typeof window.syncActiveIconSetAcrossWebsite === 'function') {
+                await window.syncActiveIconSetAcrossWebsite();
             }
+            renderSettingsPerSlotIconSwitches(data);
             refreshSettingsQuickSummaryCards();
             if (typeof notifyToast === 'function') {
                 notifyToast(data.message || `🖼️ Đã kích hoạt bộ Icon [${setId}] cho toàn bộ 14 vị trí!`, 'success');
@@ -212,6 +220,135 @@ async function switchActiveIconSetFromSettings(setId) {
     } catch (e) {}
 }
 window.switchActiveIconSetFromSettings = switchActiveIconSetFromSettings;
+
+async function loadSettingsIconStudioGrid(inspectSetId) {
+    var grid = document.getElementById('settingsPerSlotIconSwitchesGrid');
+    if (!grid) return;
+    try {
+        var qs = inspectSetId ? ('?inspect_set=' + encodeURIComponent(inspectSetId) + '&_t=' + Date.now()) : ('?_t=' + Date.now());
+        var res = await fetch('/api/settings/icon-sets' + qs, { cache: 'no-store' });
+        if (!res.ok) return;
+        var data = await res.json();
+        if (data && data.ok) {
+            __settingsActiveIconPackId = data.active_set || 'default';
+            localStorage.setItem('nvx_active_icon_set', __settingsActiveIconPackId);
+            renderSettingsPerSlotIconSwitches(data);
+        }
+    } catch (e) {}
+}
+window.loadSettingsIconStudioGrid = loadSettingsIconStudioGrid;
+
+function renderSettingsPerSlotIconSwitches(data) {
+    var grid = document.getElementById('settingsPerSlotIconSwitchesGrid');
+    if (!grid || !data) return;
+    var activeSet = data.active_set || 'default';
+    var slotsMap = data.active_slots || data.inspect_slots || {};
+    var schema = Array.isArray(data.slots_schema) ? data.slots_schema : Object.values(slotsMap);
+
+    document.querySelectorAll('[data-icon-pack-btn]').forEach(function (btn) {
+        var pid = btn.getAttribute('data-icon-pack-btn');
+        var isAct = (pid === activeSet);
+        btn.classList.toggle('btn-nvidia', isAct);
+        btn.classList.toggle('shadow', isAct);
+    });
+
+    grid.innerHTML = schema.map(function (item) {
+        var sk = item.slot_key;
+        var slotInfo = slotsMap[sk] || item;
+        var isCustomMode = (slotInfo.mode === 'custom');
+        var hasUploaded = Boolean(slotInfo.has_uploaded_file);
+        var modeBadge = isCustomMode
+            ? '<span class="badge bg-primary" style="font-size:10px;">📤 Ảnh Tải Lên</span>'
+            : '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:10px;">✨ Mặc Định Bộ</span>';
+        return (
+            '<div class="col-12 col-sm-6 col-xl-4">' +
+                '<div class="p-2 rounded-3 border h-100 d-flex flex-column justify-content-between" style="background:rgba(15,23,42,0.03);">' +
+                    '<div class="d-flex align-items-center gap-2 mb-2">' +
+                        '<img id="settingsSlotPrev_' + sk + '" src="' + (slotInfo.preview_url || '/assets/icons/icon.png') + '" alt="' + sk + '" style="width:42px;height:42px;object-fit:contain;border-radius:10px;border:1px solid rgba(148,163,184,0.45);background:#0f172a;padding:3px;flex-shrink:0;">' +
+                        '<div class="min-w-0 flex-fill">' +
+                            '<div class="fw-bold small text-truncate" title="' + (slotInfo.title || sk) + '">' + (slotInfo.title || sk) + '</div>' +
+                            '<div class="d-flex align-items-center gap-1 mt-1">' +
+                                modeBadge +
+                                (hasUploaded ? '<span class="badge bg-info-subtle text-info" style="font-size:9.5px;">Đã có ảnh</span>' : '') +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="d-flex justify-content-between align-items-center gap-2 pt-1 border-top">' +
+                        '<div class="form-check form-switch m-0">' +
+                            '<input class="form-check-input nvx-slot-mode-toggle" type="checkbox" id="slotModeSwitch_' + sk + '" data-slot-key="' + sk + '" ' + (isCustomMode ? 'checked' : '') + ' onchange="toggleSingleSlotIconMode(\'' + sk + '\', this.checked)">' +
+                            '<label class="form-check-label" style="font-size:11px;font-weight:700;" for="slotModeSwitch_' + sk + '">' + (isCustomMode ? 'Ảnh tải lên' : 'Mặc định') + '</label>' +
+                        '</div>' +
+                        '<label class="btn btn-outline-primary btn-sm py-0 px-2 mb-0 fw-bold" style="font-size:11px;cursor:pointer;">' +
+                            '📁 Tải ảnh' +
+                            '<input type="file" accept="image/*" class="d-none" onchange="uploadSingleSlotIconFromSettings(\'' + sk + '\', this)">' +
+                        '</label>' +
+                    '</div>' +
+                '</div>' +
+            '</div>'
+        );
+    }).join('');
+}
+
+async function toggleSingleSlotIconMode(slotKey, useCustomChecked) {
+    var desiredMode = useCustomChecked ? 'custom' : 'default';
+    try {
+        var res = await fetch('/api/settings/icon-sets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'toggle_slot_mode',
+                set_id: __settingsActiveIconPackId || 'default',
+                slot_key: slotKey,
+                mode: desiredMode
+            })
+        });
+        var data = await res.json();
+        if (res.ok && data.ok) {
+            renderSettingsPerSlotIconSwitches(data);
+            if (typeof window.syncActiveIconSetAcrossWebsite === 'function') {
+                await window.syncActiveIconSetAcrossWebsite();
+            }
+            if (typeof notifyToast === 'function') {
+                notifyToast(data.message || ('Đã đổi công tắc icon ' + slotKey), 'success');
+            }
+        }
+    } catch (e) {}
+}
+window.toggleSingleSlotIconMode = toggleSingleSlotIconMode;
+
+function uploadSingleSlotIconFromSettings(slotKey, fileInput) {
+    if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
+    var file = fileInput.files[0];
+    var reader = new FileReader();
+    reader.onload = async function (ev) {
+        try {
+            var res = await fetch('/api/settings/icon-sets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'save_slot',
+                    set_id: __settingsActiveIconPackId || 'default',
+                    slot_key: slotKey,
+                    filename: file.name || (slotKey + '.png'),
+                    image_base64: ev.target.result,
+                    auto_activate: false
+                })
+            });
+            var data = await res.json();
+            if (res.ok && data.ok) {
+                renderSettingsPerSlotIconSwitches(data);
+                if (typeof window.syncActiveIconSetAcrossWebsite === 'function') {
+                    await window.syncActiveIconSetAcrossWebsite();
+                }
+                if (typeof notifyToast === 'function') {
+                    notifyToast(data.message || ('✅ Đã tải ảnh icon cho ' + slotKey), 'success');
+                }
+            }
+        } catch (err) {}
+    };
+    reader.readAsDataURL(file);
+}
+window.uploadSingleSlotIconFromSettings = uploadSingleSlotIconFromSettings;
 
 function switchSettingsPwMethod(methodKey) {
     __settingsPwMethod = methodKey;
@@ -503,6 +640,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initSettings12ThemesStudio();
     initSettingsAccessibilityControls();
     loadUserSecurityProfileInSettings();
+    loadSettingsIconStudioGrid();
     /* Mặc định hiển thị tất cả 5 nhóm để mọi phần tử DOM luôn sẵn sàng đồng thời hỗ trợ lọc 1 chạm theo từng mục */
     switchSettingsMasterCategory('all');
 });

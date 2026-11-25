@@ -829,12 +829,12 @@ def _build_default_slot_svg_xml(slot_key):
         "cat_gpu": ("#059669", "GPU", "CARD ĐỒ HỌA"),
         "cat_cpu": ("#0ea5e9", "CPU", "VI XỬ LÝ"),
         "cat_mainboard": ("#38bdf8", "MB", "MAINBOARD"),
-        "cat_ram": ("#10b981", "SSD", "RAM & NVME"),
-        "cat_keyboard": ("#f59e0b", "GEAR", "PHÍM & CHUỘT"),
+        "cat_ram": ("#10b981", "SSD", "RAM &amp; NVME"),
+        "cat_keyboard": ("#f59e0b", "GEAR", "PHÍM &amp; CHUỘT"),
         "cat_headphones": ("#ec4899", "ANC", "TAI NGHE"),
-        "cat_home_living": ("#eab308", "HOME", "ĐÈN & SETUP"),
+        "cat_home_living": ("#eab308", "HOME", "ĐÈN &amp; SETUP"),
         "cat_health_care": ("#14b8a6", "FIT", "SỨC KHỎE"),
-        "cat_fashion": ("#6366f1", "BAG", "BALO & SẠC")
+        "cat_fashion": ("#6366f1", "BAG", "BALO &amp; SẠC")
     }
     accent, center_txt, sub_txt = slot_configs.get(slot_key, ("#059669", "NX", "NEXORA"))
 
@@ -3687,8 +3687,7 @@ def _deep_synchronized_qa_bot_audit():
         ("Cổng Thanh Toán QR 2 Bước & Chuyển Khoản Hộ", "/services/cart_checkout/checkout.html", "services/cart_checkout/checkout.js"),
         ("Ngân Hàng Số NVIDIA Pay & Kiểm Tra Hóa Đơn QR", "/services/cart_checkout/bank.html", "services/cart_checkout/bank.html"),
         ("Sàn Theo Dõi Giá Thị Trường VN (VN-TECH INDEX)", "/services/market_tracker/price-tracker.html", "services/market_tracker/price-tracker.js"),
-        ("Sàn Đấu Giá Kép Thời Gian Thực & Phản Xạ Esport 30s", "/services/auction/auction.html", "services/auction/auction.js"),
-        ("Sàn Đấu Thầu Ngược Reverse RFQ (24 Gian Hàng)", "/services/rfq/rfq.html", "services/rfq/rfq.js"),
+        ("Sàn Đấu Giá Ký Quỹ Robin Hood (+30s Anti-Sniping)", "/services/auction/auction.html", "services/auction/auction.js"),
         ("Kho Siêu Voucher Sự Kiện", "/services/vouchers_deals/vouchers.html", "services/vouchers_deals/vouchers.js"),
         ("Vòng Quay May Mắn", "/services/minigame/minigame.html", "services/minigame/minigame.js"),
         ("Nông Trại Cây Voucher", "/services/minigame/farm.html", "services/minigame/farm.js"),
@@ -3720,7 +3719,10 @@ def _deep_synchronized_qa_bot_audit():
     print("=" * 82, flush=True)
 
     client = app.test_client()
-    headers = {"X-Admin-Bot-Privilege": "1"}
+    headers = {
+        "X-Admin-Bot-Privilege": "1",
+        "X-Nexora-Internal-Qa-Token": str(app.config.get("_QA_BOT_INTERNAL_TOKEN") or "")
+    }
 
     # BOT 1: 25 Trang HTML, DOM, Header 3 Tầng Cố Định & 5 Tầng Z-Index
     for title, url, file_hint in pages_to_audit:
@@ -3810,8 +3812,8 @@ def _deep_synchronized_qa_bot_audit():
         ("Bot-04 (Escrow & Logistics Auditor)", "API Tự Động Nhận Diện Quét QR (Polling)", "/api/settings/bank-wallet/qr-transfer?poll=1", "app.py"),
         ("Bot-04 (Escrow & Logistics Auditor)", "API Vận Đơn 6 Bước NVX Express & Đồng Kiểm", "/api/tracking/order-lifecycle?order_id=1", "app.py"),
         ("Bot-04 (Escrow & Logistics Auditor)", "API Hộ Chiếu Thiết Bị Blockchain SHA-256", "/api/blockchain/device-passport?product_id=1", "app.py"),
-        ("Bot-05 (Auction & B2B RFQ Auditor)", "API Sàn Đấu Giá Kép Thời Gian Thực (+30s Anti-Snipe)", "/api/auctions/list", "app.py"),
-        ("Bot-05 (Auction & B2B RFQ Auditor)", "API Sàn Đấu Thầu Ngược Reverse RFQ", "/api/rfq/requests", "app.py"),
+        ("Bot-05 (Robin Hood Auction Auditor)", "API Sàn Đấu Giá Ký Quỹ Robin Hood (+30s Anti-Snipe)", "/api/auctions/list", "app.py"),
+        ("Bot-05 (Robin Hood Finance Auditor)", "API Chính Sách Quỹ & Nguồn Thu Robin Hood", "/api/admin-dispute/finance-policy", "core/v19_finnal_upgrade.py"),
         ("Bot-06 (Market Quant Indicators Bot)", "API Sàn Theo Dõi Giá VN & Chỉ Báo EMA-7/Bollinger/RSI-14", "/api/market-tracker/overview?product_id=1", "app.py"),
         ("Bot-06 (Market Quant Indicators Bot)", "API Danh Sách Canh Giá Watchlist Quota", "/api/market-tracker/watchlist?user_id=khach_hang_vip", "app.py"),
         ("Bot-07 (Accessibility & 5 CVD Modes Bot)", "API Cấu Hình Trợ Năng Mù Màu (5 Chế Độ CVD) & Đa Khuyết Tật", "/api/settings/accessibility?user_id=13", "app.py"),
@@ -3963,11 +3965,95 @@ def _deep_synchronized_qa_bot_audit():
     })
     _append_structured_server_log("BOT-10", "/api/settings/daily-checkin", 200 if bot10_ok else 500, bot10_elapsed, note=bot10_diag, is_bot=True)
 
+    # BOT 11: Kiểm Toán V19 (finnal) — Local Vendor Assets (0 CDN), Loại Bỏ Đấu Giá Ngược/RFQ (410), Visual Search & Công Tắc Từng Icon
+    p0 = time.perf_counter()
+    cdn_scan_re = re.compile(r"https?://(cdn\.|cdnjs\.|unpkg\.|jsdelivr)", re.I)
+    cdn_leaks = 0
+    for r_dir, d_list, f_list in os.walk(BASE_DIR):
+        d_list[:] = [d for d in d_list if d not in ("venv", ".git", "__pycache__", "node_modules", "giaodienthamkhao", "android_nexora_app")]
+        for fn in f_list:
+            if fn.endswith((".html", ".js", ".css")):
+                try:
+                    with open(os.path.join(r_dir, fn), "r", encoding="utf-8", errors="ignore") as rf:
+                        if cdn_scan_re.search(rf.read()):
+                            cdn_leaks += 1
+                except Exception:
+                    pass
+    rfq_retired_resp = client.get("/api/rfq/requests")
+    dutch_retired_resp = client.post("/api/auctions/dutch-claim", json={"auction_id": 1})
+    vis_resp = client.post("/api/products/visual-search", json={"filename": "rtx_4090_gpu.png", "dominant_rgb": [20, 160, 40]})
+    vis_json = vis_resp.get_json(silent=True) or {}
+    icon_get_resp = client.get("/api/settings/icon-sets")
+    icon_get_json = icon_get_resp.get_json(silent=True) or {}
+    bot11_ok = (
+        cdn_leaks == 0
+        and rfq_retired_resp.status_code == 410
+        and dutch_retired_resp.status_code == 410
+        and vis_resp.status_code == 200
+        and len(vis_json.get("products") or []) >= 1
+        and icon_get_resp.status_code == 200
+        and "set_4" in (icon_get_json.get("sets_summary") or {})
+        and "mode" in ((icon_get_json.get("active_slots") or {}).get("brand_logo") or {})
+    )
+    if not bot11_ok:
+        issues_found += 1
+    bot11_elapsed = round((time.perf_counter() - p0) * 1000, 1)
+    bot11_diag = (
+        f"✔ 0 CDN ngoài • RFQ/Dutch trả HTTP 410 • Visual Search khớp {len(vis_json.get('products') or [])} SP • 5 Bộ Icon & Công tắc từng slot OK"
+        if bot11_ok else f"❌ Lỗi V19 Bot-11 (cdn_leaks={cdn_leaks}, rfq={rfq_retired_resp.status_code}, dutch={dutch_retired_resp.status_code}, vis={vis_resp.status_code})"
+    )
+    results.insert(2, {
+        "bot_name": "Bot-11 (V19 Local Vendor, No-Reverse-Auction, Visual Search & Icon Switch Bot)",
+        "target_name": "Kiểm Toán Thư Viện Local, Loại Bỏ Đấu Giá Ngược, Tìm Kiếm Hình Ảnh & 5 Bộ Icon Công Tắc Riêng",
+        "url": "/api/products/visual-search",
+        "status_code": 200 if bot11_ok else 500,
+        "latency_ms": bot11_elapsed,
+        "buttons_checked": 19,
+        "is_healthy": bot11_ok,
+        "diagnostic_note": bot11_diag,
+        "file_location": "assets/vendor/* • core/v19_finnal_upgrade.py"
+    })
+
+    # BOT 12: Kiểm Toán RBAC Trung Thực (401/403), Cách Ly Lịch Sử Chat, Quỹ Robin Hood & SSO Web App
+    p0 = time.perf_counter()
+    guest_client = app.test_client()
+    guest_fin = guest_client.get("/api/admin-dispute/finance-policy")
+    guest_chat = guest_client.get("/api/admin-dispute/store-chat/sessions")
+    pub_rh = guest_client.get("/api/finance/public-robinhood-summary")
+    adm_fin = client.get("/api/admin-dispute/finance-policy", headers=headers)
+    adm_fin_json = adm_fin.get_json(silent=True) or {}
+    bot12_ok = (
+        guest_fin.status_code == 401
+        and guest_chat.status_code == 401
+        and pub_rh.status_code == 200
+        and adm_fin.status_code == 200
+        and "revenue_streams" in adm_fin_json
+        and "robin_hood_fund" in adm_fin_json
+    )
+    if not bot12_ok:
+        issues_found += 1
+    bot12_elapsed = round((time.perf_counter() - p0) * 1000, 1)
+    bot12_diag = (
+        f"✔ RBAC Guest chặn Finance(HTTP {guest_fin.status_code}) & Chat(HTTP {guest_chat.status_code}) • Quỹ Robin Hood & Nguồn Thu OK"
+        if bot12_ok else f"❌ Lỗi RBAC/Finance Bot-12 (guest_fin={guest_fin.status_code}, guest_chat={guest_chat.status_code}, adm_fin={adm_fin.status_code})"
+    )
+    results.insert(3, {
+        "bot_name": "Bot-12 (Strict RBAC 401/403, Chat Isolation & Robin Hood Fund Policy Bot)",
+        "target_name": "Kiểm Toán Phân Quyền Chặt, Cách Ly Chat Không Rò Rỉ & Logic Quỹ Robin Hood Admin",
+        "url": "/api/admin-dispute/finance-policy",
+        "status_code": 200 if bot12_ok else 500,
+        "latency_ms": bot12_elapsed,
+        "buttons_checked": 12,
+        "is_healthy": bot12_ok,
+        "diagnostic_note": bot12_diag,
+        "file_location": "core/v19_finnal_upgrade.py • services/admin_dispute/api.py"
+    })
+
     total_ms = round((time.perf_counter() - t_start) * 1000, 1)
     summary_msg = (
-        f"🤖 Đội Quân 10 Bot QA (V12.0) đã kiểm thử sâu {len(pages_to_audit)} Trang ({total_buttons_verified} nút, {total_js_handlers_verified} hàm JS onclick), "
-        f"{len(apis_to_probe)} API, 45 Mã [FEAT], Điểm danh 7 ngày, OTP +20K Xu, Cất/Gọi Mèo & Mèo báo màu 2s trong {total_ms} ms — "
-        f"Đạt chuẩn 100% ({issues_found} lỗi)!"
+        f"🤖 Đội Quân 12 Bot QA (V19.0 finnal) đã kiểm thử trung thực {len(pages_to_audit)} Trang ({total_buttons_verified} nút, {total_js_handlers_verified} hàm JS onclick), "
+        f"{len(apis_to_probe)} API, 0 CDN ngoài, Loại bỏ Đấu giá ngược, Tìm kiếm Ảnh, 5 Bộ Icon Công tắc, RBAC 401/403 & Quỹ Robin Hood trong {total_ms} ms — "
+        f"Kết quả: {issues_found} lỗi!"
     )
     print("=" * 82, flush=True)
     print(summary_msg, flush=True)
@@ -3975,9 +4061,9 @@ def _deep_synchronized_qa_bot_audit():
     passed_checks = total_checks - issues_found
     return jsonify({
         "ok": True,
-        "squad_version": "V12.0-10-BOTS",
-        "bot_squad_version": "V12.0-10-BOTS",
-        "bots_deployed": 10,
+        "squad_version": "V19.0-12-BOTS-HONEST",
+        "bot_squad_version": "V19.0-12-BOTS-HONEST",
+        "bots_deployed": 12,
         "status": "PASS" if issues_found == 0 else "WARN",
         "overall_status": "PASS" if issues_found == 0 else "WARN",
         "passed": passed_checks,
@@ -13516,6 +13602,30 @@ app.wsgi_app = _no_cache_304_wsgi_middleware
 
 if "mobile_android_bridge_sync_api" in app.view_functions:
     app.view_functions["mobile_android_bridge_sync_api"] = _build_enriched_mobile_bridge_payload
+
+
+# ==============================================================================
+# NEXORA V19.0 (finnal) — ĐĂNG KÝ NÂNG CẤP TOÀN DIỆN (FINANCE/ROBIN HOOD, VISUAL SEARCH,
+# RBAC + CHAT ISOLATION, 5 ICON PACKS + PER-SLOT TOGGLE, MOBILE OTP & SIGNED SSO, NO REVERSE AUCTION)
+# ==============================================================================
+from core.v19_finnal_upgrade import register_v19_finnal_upgrades
+
+register_v19_finnal_upgrades(
+    app,
+    {
+        "get_conn": _get_direct_sqlite_conn,
+        "icons_root_dir": ICONS_ROOT_DIR,
+        "icon_manifest_path": ICON_SETS_MANIFEST_PATH,
+        "icon_slots_schema": ICON_SLOTS_SCHEMA,
+        "base_dir": BASE_DIR,
+        "send_otp_resend": _send_otp_email_via_resend_engine,
+        "ensure_acc_schema": _ensure_account_security_and_settings_schema,
+        "email_otp_store": _EMAIL_OTP_VERIFICATION_STORE,
+        "resolve_mobile_user": _resolve_authenticated_mobile_user,
+        "build_virtual_card": _build_virtual_card_metadata,
+        "resolve_recipient_name": _resolve_recipient_display_name_safe,
+    },
+)
 
 
 if __name__ == "__main__":

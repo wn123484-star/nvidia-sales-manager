@@ -6,7 +6,7 @@
     <title>Trung Tâm Quản Trị Admin, Dự Báo Xu Hướng Voucher/Cây &amp; Trọng Tài AI - Nexora Mall</title>
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/admin_dispute/admin-center.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/assets/vendor/chart.umd.min.js"></script>
 </head>
 <body>
     <div id="header-placeholder"></div>
@@ -70,6 +70,137 @@
                         <div class="small text-muted fw-semibold">Tranh Chấp &amp; Trợ Lý AI</div>
                         <div class="fs-5 fw-bold text-warning" id="ovTotalDisputes">0 vụ</div>
                         <small class="fw-bold" id="ovAiStatus">Đang Hoạt Động</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [FEAT-FIN-012] QUẢN TRỊ QUỸ, PHÂN RÕ NGUỒN THU (BÁN HÀNG + PHÍ SÀN + ĐẤU GIÁ ROBIN HOOD) & CHÍNH SÁCH ĐỘNG -->
+            <div id="adminFinanceRobinHoodSection" class="bg-surface border border-2 border-success p-3 rounded-3 shadow-sm mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 border-bottom pb-2">
+                    <div>
+                        <span class="badge bg-success me-1">💰 CƠ CHẾ QUỸ &amp; KINH TẾ TUẦN HOÀN ROBIN HOOD (V19)</span>
+                        <strong class="fs-6">Phân Rõ Nguồn Thu Bán Hàng • Phí Sàn Giao Dịch • Quỹ Đấu Giá Tài Trợ Giảm Phí Sàn &amp; Voucher Wishlist</strong>
+                    </div>
+                    <button type="button" class="btn btn-outline-success btn-sm fw-bold py-0" onclick="if(typeof loadAdminFinancePolicyDashboard==='function') loadAdminFinancePolicyDashboard();">🔄 Đồng Bộ Dòng Tiền SQLite</button>
+                </div>
+
+                <div class="row g-2 mb-3" id="adminFinanceBreakdownCards">
+                    <div class="col-6 col-md-4 col-xl-2">
+                        <div class="p-2 rounded-3 border h-100" style="background:rgba(16,185,129,0.08);">
+                            <div class="small text-muted fw-semibold">1. Nguồn Thu Bán Hàng (GMV)</div>
+                            <div class="fw-bold text-nvidia fs-6" id="finDirectSalesGmv">0 ₫</div>
+                            <small class="text-muted" id="finSellerNetSub">Thực nhận Shop: 0 ₫</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-xl-2">
+                        <div class="p-2 rounded-3 border h-100" style="background:rgba(14,165,233,0.08);">
+                            <div class="small text-muted fw-semibold">2. Nguồn Thu Phí Sàn</div>
+                            <div class="fw-bold text-info fs-6" id="finNetPlatformFee">0 ₫</div>
+                            <small class="text-muted" id="finFeeRateSub">Gốc 5.0% → Thực thu --%</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-xl-2">
+                        <div class="p-2 rounded-3 border h-100" style="background:rgba(245,158,11,0.1);">
+                            <div class="small text-muted fw-semibold">3. Nguồn Thu Đấu Giá</div>
+                            <div class="fw-bold text-warning fs-6" id="finAuctionFeeRev">0 ₫</div>
+                            <small class="text-muted" id="finAuctionGmvSub">GMV Đấu giá: 0 ₫</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-xl-2">
+                        <div class="p-2 rounded-3 border h-100" style="background:rgba(34,197,94,0.1);">
+                            <div class="small text-muted fw-semibold">Quỹ Giảm Phí Sàn</div>
+                            <div class="fw-bold text-success fs-6" id="finFeeSubsidyFund">0 ₫</div>
+                            <small class="text-success" id="finFeeDiscountSub">Giảm trực tiếp: -0%</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-xl-2">
+                        <div class="p-2 rounded-3 border h-100" style="background:rgba(236,72,153,0.08);">
+                            <div class="small text-muted fw-semibold">Quỹ Voucher Wishlist</div>
+                            <div class="fw-bold text-danger fs-6" id="finVoucherFundAvail">0 ₫</div>
+                            <small class="text-muted" id="finVoucherCapSub">Cấp được ~0 mã</small>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-xl-2">
+                        <div class="p-2 rounded-3 border h-100" style="background:rgba(99,102,241,0.1);">
+                            <div class="small text-muted fw-semibold">Tổng Doanh Thu Sàn</div>
+                            <div class="fw-bold text-primary fs-6" id="finTotalPlatformIncome">0 ₫</div>
+                            <small class="text-muted" id="finOpsReserveSub">Dự phòng Escrow: 0 ₫</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-lg-7">
+                        <form id="adminFinancePolicyForm" class="p-3 rounded-3 border" onsubmit="saveAdminFinancePolicy(event)">
+                            <div class="fw-bold small text-nvidia mb-2">⚙️ Tùy Chỉnh Chính Sách Phí Sàn &amp; Tỷ Lệ Phân Bổ Quỹ Đấu Giá Robin Hood (Tổng = 100%)</div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label small fw-bold mb-1">Phí sàn gốc (%)</label>
+                                    <input type="number" step="0.1" min="0.5" max="25" id="polBaseFeePct" class="form-control form-control-sm fw-bold" value="5.0" required>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label small fw-bold mb-1">Phí đấu giá (%)</label>
+                                    <input type="number" step="0.1" min="1" max="30" id="polAuctionFeePct" class="form-control form-control-sm fw-bold" value="8.0" required>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label small fw-bold mb-1">Giảm phí tối đa (%)</label>
+                                    <input type="number" step="0.1" min="0" max="15" id="polMaxDiscPct" class="form-control form-control-sm fw-bold" value="2.5" required>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label small fw-bold mb-1">Giá trị 1 Voucher (₫)</label>
+                                    <input type="number" step="10000" min="10000" id="polVoucherUnitCost" class="form-control form-control-sm fw-bold" value="50000" required>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-4">
+                                    <label class="form-label small fw-bold mb-1 text-success">% Trích Giảm Phí Sàn</label>
+                                    <input type="number" step="1" min="0" max="100" id="polSubRatio" class="form-control form-control-sm fw-bold" value="45" required>
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label small fw-bold mb-1 text-danger">% Trích Voucher Wishlist</label>
+                                    <input type="number" step="1" min="0" max="100" id="polVchRatio" class="form-control form-control-sm fw-bold" value="40" required>
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label small fw-bold mb-1 text-primary">% Dự Phòng Escrow</label>
+                                    <input type="number" step="1" min="0" max="100" id="polOpsRatio" class="form-control form-control-sm fw-bold" value="15" required>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <input type="text" id="polNoteInput" class="form-control form-control-sm" placeholder="Ghi chú quyết định chính sách (lưu nhật ký kiểm toán Quỹ)...">
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <button type="submit" class="btn btn-nvidia btn-sm fw-bold px-3">💾 Lưu Chính Sách Quỹ &amp; Cập Nhật Phí Sàn</button>
+                                <span id="adminFinancePolicyStatusMsg" class="small fw-bold text-success"></span>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="col-lg-5">
+                        <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="fw-bold small text-warning mb-2">🎟️ Giải Ngân Quỹ Đấu Giá → Phát Hành Voucher Wishlist Thật</div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-5">
+                                        <label class="form-label small fw-bold mb-1">Mã Voucher</label>
+                                        <input type="text" id="rhIssueCode" class="form-control form-control-sm font-monospace fw-bold" value="ROBINHOOD50K">
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="form-label small fw-bold mb-1">Mệnh giá (₫)</label>
+                                        <input type="number" step="10000" min="10000" id="rhIssueDiscount" class="form-control form-control-sm fw-bold" value="50000">
+                                    </div>
+                                    <div class="col-3">
+                                        <label class="form-label small fw-bold mb-1">Số lượng</label>
+                                        <input type="number" min="1" max="200" id="rhIssueQty" class="form-control form-control-sm fw-bold" value="5">
+                                    </div>
+                                </div>
+                                <button type="button" id="btnIssueRobinHoodVoucher" class="btn btn-warning text-dark btn-sm w-100 fw-bold mb-2" onclick="issueRobinHoodVouchersFromAdmin()">
+                                    🚀 Giải Ngân Quỹ Đấu Giá &amp; Bơm Mã Vào Kho Voucher
+                                </button>
+                                <div id="rhIssueStatusMsg" class="small fw-bold mb-2"></div>
+                            </div>
+                            <div class="small text-muted" style="max-height:88px;overflow-y:auto;" id="adminFinanceLedgerList">
+                                Chưa có giao dịch sổ cái quỹ mới.
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Trung Tâm Cài Đặt Khoa Học 2 Cột: 12 Giao Diện, Cỡ Chữ, Độ Cao Header, CVD &amp; Bảo Mật OTP - Nexora Mall</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/assets/vendor/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/core/global.css">
     <link rel="stylesheet" href="/services/settings/settings.css">
 </head>
@@ -202,7 +202,7 @@
 
                     <div class="row g-3 align-items-center mb-3">
                         <div class="col-md-8">
-                            <label class="form-label small fw-bold mb-1">🎨 Chọn Chủ Đề Giao Diện (12 Themes):</label>
+                            <label class="form-label small fw-bold mb-1">🎨 Chọn Chủ Đề Giao Diện (16 Themes — Sáng / Tối / Sáng Tạo):</label>
                             <select id="settingsThemeSkinSelector" class="form-select form-select-sm fw-bold" onchange="applyNvidiaVisualSkin(this.value); if(typeof refreshSettingsQuickSummaryCards==='function') refreshSettingsQuickSummaryCards();">
                                 <option value="executive_light">⚪ 1. Executive Pearl Light (Sáng Công Sở Thanh Lịch - Mặc định)</option>
                                 <option value="swiss_finance">🏛️ 2. Swiss Financial Banking (Ngân Hàng Thụy Sĩ Nghiêm Túc)</option>
@@ -210,12 +210,16 @@
                                 <option value="muji_warm_paper">📜 4. Warm Ivory Paper (Giấy Kem Dịu Mắt Cho Người Lớn Tuổi)</option>
                                 <option value="nordic_snow">❄️ 5. Nordic Ice Daylight (Bắc Âu Tinh Khiết)</option>
                                 <option value="oxford_academic">🎓 6. Oxford Scholarly Classic (Cổ Điển Học Thuật)</option>
-                                <option value="bloomberg_terminal">📈 7. Wall Street Night Terminal (Chuyên Gia Dữ Liệu Tối)</option>
-                                <option value="obsidian_luxury">👑 8. Obsidian Gold VIP (Đen Kim Tước Sang Trọng)</option>
-                                <option value="emerald_tech">🟢 9. Nexora Emerald Matrix (Công Nghệ Xanh Lục Bảo)</option>
-                                <option value="ocean_breeze">🌊 10. Deep Ocean Breeze (Đại Dương Xanh Thẳm)</option>
-                                <option value="kyoto_autumn">🍁 11. Kyoto Autumn Leaves (Mùa Thu Lá Đỏ Kyoto)</option>
-                                <option value="tet_festival">🧧 12. Lễ Hội Tết Sum Vầy (Đặc Biệt Mùa Lễ Hội)</option>
+                                <option value="matcha_zen_light">🍵 7. Matcha Zen Light (Sáng Trà Xanh Dịu Mắt — Mới V19)</option>
+                                <option value="sunset_coral_warm">🌅 8. Sunset Coral Studio (Sáng San Hô Ấm Áp — Mới V19)</option>
+                                <option value="bloomberg_terminal">📈 9. Wall Street Night Terminal (Chuyên Gia Dữ Liệu Tối)</option>
+                                <option value="obsidian_luxury">👑 10. Obsidian Gold VIP (Đen Kim Tước Sang Trọng)</option>
+                                <option value="emerald_tech">🟢 11. Nexora Emerald Matrix (Công Nghệ Xanh Lục Bảo)</option>
+                                <option value="ocean_breeze">🌊 12. Deep Ocean Breeze (Đại Dương Xanh Thẳm)</option>
+                                <option value="kyoto_autumn">🍁 13. Kyoto Autumn Leaves (Mùa Thu Lá Đỏ Kyoto)</option>
+                                <option value="tet_festival">🧧 14. Lễ Hội Tết Sum Vầy (Đặc Biệt Mùa Lễ Hội)</option>
+                                <option value="cyberpunk_neon">⚡ 15. Cyberpunk Neon Pulse (Tối Tím Neon Tương Lai — Mới V19)</option>
+                                <option value="royal_indigo_pro">💠 16. Royal Indigo Executive (Xanh Hoàng Gia VIP — Mới V19)</option>
                             </select>
                         </div>
 
@@ -406,7 +410,11 @@
                                     </div>
                                     <div class="form-check form-switch">
                                         <input class="form-check-input" type="checkbox" id="settingsHoverColorInspectorSwitch" onchange="toggleHoverColorInspector(this.checked); if(typeof refreshSettingsQuickSummaryCards==='function') refreshSettingsQuickSummaryCards();">
-                                        <label class="form-check-label small fw-bold text-primary" for="settingsHoverColorInspectorSwitch">🔍 Bật/Tắt Mèo Báo Màu Khi Di Chuột 2 Giây (Hover Color Inspector)</label>
+                                        <label class="form-check-label small fw-bold text-primary" for="settingsHoverColorInspectorSwitch">🔍 Bật/Tắt Mèo Đọc Màu Nhanh Vùng Pixel Dưới Chuột (Alt+C)</label>
+                                    </div>
+                                    <div class="mt-2 w-100 d-flex flex-wrap gap-2">
+                                        <button type="button" class="btn btn-outline-info btn-sm fw-bold" onclick="if(typeof openAccessibilityHotkeysModal==='function') openAccessibilityHotkeysModal();">⌨️ Xem Bảng Phím Tắt Cho Người Khuyết Tật (Alt+/)</button>
+                                        <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="if(typeof startCatVoiceCommand==='function') startCatVoiceCommand();">🎙️ Ra Lệnh Giọng Nói Cho Mèo (F2 / Alt+V)</button>
                                     </div>
                                 </div>
                             </div>
@@ -591,35 +599,53 @@
                     </div>
 
                     <div class="row g-3 mb-3">
-                        <div class="col-md-6">
+                        <div class="col-md-7">
                             <div class="p-3 rounded-3 border h-100">
-                                <div class="fw-bold small mb-2">🎨 Chọn Nhanh Bộ Icon Hiển Thị Trên Toàn Sàn (14 Vị Trí):</div>
+                                <div class="fw-bold small mb-2">🎨 Chọn Nhanh 5 Bộ Icon Khác Nhau (Áp Dụng Toàn Sàn 14 Vị Trí):</div>
                                 <div class="d-flex flex-wrap gap-2" id="settingsIconSetsQuickPicker">
-                                    <button type="button" class="btn btn-sm btn-nvidia fw-bold" onclick="switchActiveIconSetFromSettings('default')">Bộ Mặc Định (SVG)</button>
-                                    <button type="button" class="btn btn-sm btn-outline-success fw-bold" onclick="switchActiveIconSetFromSettings('set_1')">Bộ Icon #1</button>
-                                    <button type="button" class="btn btn-sm btn-outline-info fw-bold" onclick="switchActiveIconSetFromSettings('set_2')">Bộ Icon #2</button>
-                                    <button type="button" class="btn btn-sm btn-outline-warning fw-bold" onclick="switchActiveIconSetFromSettings('set_3')">Bộ Icon #3</button>
+                                    <button type="button" class="btn btn-sm btn-nvidia fw-bold" data-icon-pack-btn="default" onclick="switchActiveIconSetFromSettings('default')">1. Mặc Định (Emerald SVG)</button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger fw-bold" data-icon-pack-btn="set_1" onclick="switchActiveIconSetFromSettings('set_1')">2. Cyber Neon (#1)</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold" data-icon-pack-btn="set_2" onclick="switchActiveIconSetFromSettings('set_2')">3. Minimal Line (#2)</button>
+                                    <button type="button" class="btn btn-sm btn-outline-warning fw-bold" data-icon-pack-btn="set_3" onclick="switchActiveIconSetFromSettings('set_3')">4. Luxury Gold (#3)</button>
+                                    <button type="button" class="btn btn-sm btn-outline-success fw-bold" data-icon-pack-btn="set_4" onclick="switchActiveIconSetFromSettings('set_4')">5. Pastel Matcha (#4)</button>
                                 </div>
                                 <div class="small text-muted mt-2" id="settingsActiveIconSetNote">
-                                    Hỗ trợ đầy đủ 14 vị trí Icon (`brand_logo`, `cat_avatar`, `nav_bank`, `nav_ai_cat`, `cat_gpu`... `cat_headphones`) chống lỗi lưu đệm Cache-Busting `?v=timestamp`.
+                                    Mỗi vị trí trong 14 Icon bên dưới có <strong>Công Tắc Riêng</strong> để chuyển tức thì giữa <em>Icon Mặc Định (theo Bộ Icon)</em> và <em>Ảnh Icon Tải Lên</em>!
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-5">
                             <div class="p-3 rounded-3 border h-100">
-                                <div class="fw-bold small mb-2">🔊 Cài Đặt Âm Thanh &amp; Trạng Thái Linh Vật Mèo AI:</div>
+                                <div class="fw-bold small mb-2">🔊 Âm Thanh, Giọng Nói &amp; Linh Vật Mèo AI:</div>
                                 <div class="d-flex flex-wrap gap-2">
                                     <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="if(typeof summonAiCatFromBehindChat==='function') summonAiCatFromBehindChat();">
-                                        😺 Gọi Mèo AI Ra Trèo Leo
+                                        😺 Gọi Mèo Ra
                                     </button>
                                     <button type="button" class="btn btn-sm btn-outline-secondary fw-bold" onclick="if(typeof tuckAiCatBehindChatBox==='function') tuckAiCatBehindChatBox(true);">
-                                        🫣 Cất Mèo Ra Sau Khung Chat
+                                        🫣 Cất Mèo
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-success fw-bold" onclick="if(typeof startCatVoiceCommand==='function') startCatVoiceCommand();">
+                                        🎙️ Nói Với Mèo
                                     </button>
                                 </div>
                                 <div class="small text-muted mt-2">
-                                    Mẹo: Nháy đúp (Double-Click) trực tiếp vào chú Mèo AI để cất gọn ra sau khung chat (mèo sẽ thò đầu ngó ra mỗi 8 giây).
+                                    Bạn có thể nói "Đổi bộ icon 1", "Đổi giao diện cyberpunk", "Tăng cỡ chữ" để Mèo tự thay đổi tức thì.
                                 </div>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- [FEAT-ICO-015] BẢNG CÔNG TẮC RIÊNG CHO TỪNG VỊ TRÍ TRONG 14 ICON (MẶC ĐỊNH vs ẢNH TẢI LÊN) -->
+                    <div class="p-3 rounded-4 border mb-3" style="background: rgba(139, 92, 246, 0.04); border-color: rgba(139, 92, 246, 0.32) !important;">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div>
+                                <div class="fw-bold small">🔀 Công Tắc Từng Vị Trí Icon (14 Vị Trí): TẮT = Icon Mặc Định theo Bộ | BẬT = Ảnh Tải Lên Riêng</div>
+                                <div class="small text-muted" style="font-size:11.5px;">Tải ảnh riêng cho bất kỳ biểu tượng nào và gạt công tắc bất cứ lúc nào để chuyển qua lại mà không mất ảnh đã tải.</div>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 fw-bold" onclick="loadSettingsIconStudioGrid()">🔄 Làm Mới 14 Vị Trí</button>
+                        </div>
+                        <div id="settingsPerSlotIconSwitchesGrid" class="row g-2">
+                            <div class="col-12 text-center py-3 text-muted small">Đang tải danh sách 14 vị trí Icon &amp; công tắc tùy chỉnh...</div>
                         </div>
                     </div>
 

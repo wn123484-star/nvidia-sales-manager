@@ -19,18 +19,22 @@
    ========================================================================== */
 
 const NV_SEASONAL_THEMES = [
-    { key: 'executive_light', label: '⚪ 1. Executive Pearl Light (Sáng Công Sở Thanh Lịch - Mặc định)', dark: false, serious: true, group: 'light' },
-    { key: 'swiss_finance', label: '🏛️ 2. Swiss Financial Banking (Ngân Hàng Thụy Sĩ Nghiêm Túc)', dark: false, serious: true, group: 'light' },
-    { key: 'apple_cupertino', label: '🍎 3. Minimalist Cupertino Silver (Tối Giản Hiện Đại)', dark: false, serious: true, group: 'light' },
-    { key: 'muji_warm_paper', label: '📜 4. Warm Ivory Paper (Giấy Kem Dịu Mắt Cho Người Lớn Tuổi)', dark: false, serious: true, group: 'light' },
-    { key: 'nordic_snow', label: '❄️ 5. Nordic Ice Daylight (Bắc Âu Tinh Khiết)', dark: false, serious: true, group: 'light' },
-    { key: 'oxford_academic', label: '🎓 6. Oxford Scholarly Classic (Cổ Điển Học Thuật)', dark: false, serious: true, group: 'light' },
-    { key: 'bloomberg_terminal', label: '📈 7. Wall Street Night Terminal (Chuyên Gia Dữ Liệu Tối)', dark: true, serious: true, group: 'dark' },
-    { key: 'obsidian_luxury', label: '👑 8. Obsidian Gold VIP (Đen Kim Tước Sang Trọng)', dark: true, serious: true, group: 'dark' },
-    { key: 'emerald_tech', label: '🟢 9. Nexora Emerald Matrix (Công Nghệ Xanh Lục Bảo)', dark: true, serious: false, group: 'dark' },
-    { key: 'ocean_breeze', label: '🌊 10. Deep Ocean Breeze (Đại Dương Xanh Thẳm)', dark: true, serious: false, group: 'dark' },
-    { key: 'kyoto_autumn', label: '🍁 11. Kyoto Autumn Leaves (Mùa Thu Lá Đỏ Kyoto)', dark: true, serious: false, group: 'dark' },
-    { key: 'tet_festival', label: '🧧 12. Lễ Hội Tết Sum Vầy (Đặc Biệt Mùa Lễ Hội)', dark: true, serious: false, group: 'dark' }
+    { key: 'executive_light', label: '⚪ 1. Executive Pearl Light (Sáng Công Sở - Mặc định)', dark: false, serious: true, group: 'light', swatch: '#059669' },
+    { key: 'swiss_finance', label: '🏛️ 2. Swiss Financial Banking (Ngân Hàng Thụy Sĩ)', dark: false, serious: true, group: 'light', swatch: '#1d4ed8' },
+    { key: 'apple_cupertino', label: '🍎 3. Minimalist Cupertino Silver (Tối Giản Hiện Đại)', dark: false, serious: true, group: 'light', swatch: '#475569' },
+    { key: 'muji_warm_paper', label: '📜 4. Warm Ivory Paper (Giấy Kem Dịu Mắt)', dark: false, serious: true, group: 'light', swatch: '#b45309' },
+    { key: 'nordic_snow', label: '❄️ 5. Nordic Ice Daylight (Bắc Âu Tinh Khiết)', dark: false, serious: true, group: 'light', swatch: '#0284c7' },
+    { key: 'oxford_academic', label: '🎓 6. Oxford Scholarly Classic (Cổ Điển Học Thuật)', dark: false, serious: true, group: 'light', swatch: '#1e3a8a' },
+    { key: 'matcha_zen_light', label: '🍵 7. Matcha Zen Light (Sáng Trà Xanh Dịu Mắt)', dark: false, serious: true, group: 'light', swatch: '#16a34a' },
+    { key: 'sunset_coral_warm', label: '🌅 8. Sunset Coral Studio (Sáng San Hô Ấm Áp)', dark: false, serious: false, group: 'light', swatch: '#ea580c' },
+    { key: 'bloomberg_terminal', label: '📈 9. Wall Street Night Terminal (Dữ Liệu Tối)', dark: true, serious: true, group: 'dark', swatch: '#f97316' },
+    { key: 'obsidian_luxury', label: '👑 10. Obsidian Gold VIP (Đen Kim Tước Sang Trọng)', dark: true, serious: true, group: 'dark', swatch: '#eab308' },
+    { key: 'emerald_tech', label: '🟢 11. Nexora Emerald Matrix (Công Nghệ Lục Bảo)', dark: true, serious: false, group: 'dark', swatch: '#10b981' },
+    { key: 'ocean_breeze', label: '🌊 12. Deep Ocean Breeze (Đại Dương Xanh Thẳm)', dark: true, serious: false, group: 'dark', swatch: '#0ea5e9' },
+    { key: 'kyoto_autumn', label: '🍁 13. Kyoto Autumn Leaves (Mùa Thu Lá Đỏ Kyoto)', dark: true, serious: false, group: 'dark', swatch: '#dc2626' },
+    { key: 'tet_festival', label: '🧧 14. Lễ Hội Tết Sum Vầy (Đặc Biệt Mùa Lễ Hội)', dark: true, serious: false, group: 'dark', swatch: '#e11d48' },
+    { key: 'cyberpunk_neon', label: '⚡ 15. Cyberpunk Neon Pulse (Tối Tím Neon Tương Lai)', dark: true, serious: false, group: 'dark', swatch: '#ec4899' },
+    { key: 'royal_indigo_pro', label: '💠 16. Royal Indigo Executive (Xanh Hoàng Gia VIP)', dark: true, serious: true, group: 'dark', swatch: '#6366f1' }
 ];
 window.NV_SEASONAL_THEMES = NV_SEASONAL_THEMES;
 
@@ -118,7 +122,25 @@ async function logoutUser() {
     localStorage.removeItem('nvx_explicit_login');
     localStorage.removeItem('nvidia_user');
     localStorage.removeItem('auth_user');
+    localStorage.removeItem('nexora_mobile_auth_user');
+    localStorage.removeItem('nvx_current_user');
+    localStorage.removeItem('user_info');
+    if (typeof window.wipeAllClientChatCachesOnLogout === 'function') {
+        window.wipeAllClientChatCachesOnLogout();
+    } else {
+        try {
+            var keysRm = [];
+            for (var ki = 0; ki < localStorage.length; ki++) {
+                var kStr = localStorage.key(ki);
+                if (kStr && (kStr.indexOf('nvx_cat_chat_') === 0 || kStr.indexOf('nvx_active_store_chat_') === 0)) {
+                    keysRm.push(kStr);
+                }
+            }
+            keysRm.forEach(function(k) { localStorage.removeItem(k); });
+        } catch (e) {}
+    }
     sessionStorage.clear();
+    sessionStorage.setItem('nx_explicit_logged_out', '1');
     __nvxStreakState = null;
     __nvNotificationsCache = [];
     __nvMessengerOpenWindows = [];
@@ -128,13 +150,20 @@ async function logoutUser() {
     document.getElementById('nvGlobalNotifDrawer')?.remove();
     const slotEl = document.getElementById('nvMessengerWindowsSlot');
     if (slotEl) slotEl.innerHTML = '';
+    const threadEl = document.getElementById('nvMessengerInlineThreadBox');
+    if (threadEl) { threadEl.innerHTML = ''; threadEl.classList.add('d-none'); }
+    const catHistEl = document.getElementById('nvxCatChatHistoryBox');
+    if (catHistEl) catHistEl.innerHTML = '';
     const cntEl = document.getElementById('nvMessengerActiveCount');
     if (cntEl) cntEl.textContent = '0';
     const pillCntEl = document.getElementById('nvMessengerPillCount');
     if (pillCntEl) pillCntEl.textContent = '0';
     localStorage.setItem('nvx_logout_event_ts', String(Date.now()));
     try {
-        await fetch('/api/auth/logout', { method: 'POST' });
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch (e) {}
+    try {
+        await fetch('/api/mobile/auth-logout', { method: 'POST', credentials: 'same-origin' });
     } catch (e) {}
     window.location.replace('/services/auth/auth.html');
 }
@@ -547,7 +576,7 @@ function _applySlotIconToElement(el, slotKey, slotObj, activeSet) {
         return;
     }
     var existingImg = el.querySelector('img.nvx-dynamic-slot-icon');
-    var shouldDisplay = Boolean(slotObj.has_custom);
+    var shouldDisplay = Boolean(slotObj.has_custom || slotObj.use_pack_icon || (activeSet && activeSet !== 'default'));
     if (!shouldDisplay) {
         if (existingImg) existingImg.remove();
         return;
@@ -2836,8 +2865,7 @@ function renderGlobalHeaderAndFooter() {
                                 <button type="button" class="nv-topbar-dropdown-btn">📈 Sàn Giao Dịch ▾</button>
                                 <div class="nv-topbar-dropdown-menu nvx-dropdown-menu">
                                     <a href="/services/market_tracker/price-tracker.html" class="nv-topbar-dropdown-item">📈 Theo Dõi Giá Thị Trường VN</a>
-                                    <a href="/services/auction/auction.html" class="nv-topbar-dropdown-item">🔨 Sàn Đấu Giá Kép (Live)</a>
-                                    <a href="/services/rfq/rfq.html" class="nv-topbar-dropdown-item">📋 Đấu Thầu Ngược B2B (RFQ)</a>
+                                    <a href="/services/auction/auction.html" class="nv-topbar-dropdown-item">🔨 Sàn Đấu Giá Ký Quỹ Robin Hood</a>
                                 </div>
                             </div>
 
@@ -2848,6 +2876,7 @@ function renderGlobalHeaderAndFooter() {
                                 <div class="nv-topbar-dropdown-menu nvx-dropdown-menu">
                                     <a href="/services/mobile/mobile-app.html" class="nv-topbar-dropdown-item text-info fw-bold">📱 Siêu App Nexora Mobile</a>
                                     <a href="/services/pc_builder/pc-builder.html" class="nv-topbar-dropdown-item">🛠️ Trạm Build PC AI</a>
+                                    <a href="/services/warranty/warranty-check.html" class="nv-topbar-dropdown-item text-warning fw-bold">🛡️ Hộ Chiếu Bảo Hành Số</a>
                                     <a href="/services/compare/compare.html" class="nv-topbar-dropdown-item">⚖️ So Sánh &amp; Wishlist</a>
                                     <a href="/services/order_tracking/tracking.html" class="nv-topbar-dropdown-item">🚚 Tra Cứu Vận Đơn NX Express</a>
                                     <a href="/services/legal/terms.html" class="nv-topbar-dropdown-item">📜 Điều Khoản Bảo Lãnh Escrow</a>
@@ -2856,9 +2885,25 @@ function renderGlobalHeaderAndFooter() {
 
                             <a href="/services/cart_checkout/bank.html" id="headerBankBalanceBtn" data-nv-slot="nav_bank" class="btn btn-nvidia btn-sm py-0 px-2 fw-bold nv-bank-qr-nav-link text-nowrap" style="font-size: 11.5px;">🏦 Nexora Pay</a>
                         </div>
-                        <div class="d-flex align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
                             ${sellerPreviewToggleBtnHtml}
-                            <a href="/services/settings/settings.html#themeStudioSection" id="headerThemeStudioLinkBtn" class="nv-topbar-dropdown-btn" style="border-color:#10b981;color:#a7f3d0;">🎨 Giao Diện &amp; Cài Đặt</a>
+                            <div class="nv-topbar-dropdown nvx-dropdown" id="headerColorToneDropdown">
+                                <button type="button" id="headerColorToneBtn" class="nv-topbar-dropdown-btn" style="border-color:#38bdf8;color:#7dd3fc;" title="Đổi nhanh Tông màu &amp; Giao diện chuyên nghiệp (Alt+T)">🎨 Tông Màu ▾</button>
+                                <div class="nv-topbar-dropdown-menu nvx-dropdown-menu" style="min-width:265px;right:0;left:auto;max-height:380px;overflow-y:auto;">
+                                    <div class="px-2 py-1 small fw-bold text-info border-bottom border-secondary border-opacity-25">✨ Đổi Nhanh Tông Màu (16 Style)</div>
+                                    ${NV_SEASONAL_THEMES.map(t => `
+                                        <button type="button" class="nv-topbar-dropdown-item w-100 text-start border-0 bg-transparent d-flex align-items-center gap-2" onclick="applyNvidiaVisualSkin('${t.key}'); if(typeof notifyToast==='function') notifyToast('🎨 Đã đổi tông màu: ${t.label.replace(/'/g, '')}', 'success');">
+                                            <span style="width:12px;height:12px;border-radius:50%;display:inline-block;flex-shrink:0;background:${t.swatch || '#059669'};border:1px solid #fff;"></span>
+                                            <span class="text-truncate" style="font-size:11.5px;">${t.label}</span>
+                                        </button>
+                                    `).join('')}
+                                    <div class="border-top border-secondary border-opacity-25 mt-1 pt-1 px-2 d-flex gap-1">
+                                        <button type="button" class="btn btn-outline-warning btn-sm py-0 px-2 flex-fill" style="font-size:11px;" onclick="toggleHoverColorInspector()">🔍 Đọc Màu Pixel</button>
+                                        <button type="button" class="btn btn-outline-info btn-sm py-0 px-2 flex-fill" style="font-size:11px;" onclick="openAccessibilityHotkeysModal()">⌨️ Phím Tắt</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <a href="/services/settings/settings.html#themeStudioSection" id="headerThemeStudioLinkBtn" class="nv-topbar-dropdown-btn" style="border-color:#10b981;color:#a7f3d0;">⚙️ Cài Đặt</a>
                         </div>
                     </div>
 
@@ -2874,7 +2919,8 @@ function renderGlobalHeaderAndFooter() {
 
                         <div class="nv-header-search-col">
                             <form onsubmit="handleGlobalHeaderSearch(event)" class="d-flex">
-                                <input type="search" id="globalSearchInput" class="form-control form-control-sm rounded-start-3" placeholder="${sellerModeActive ? '⚡ Tìm nhanh đơn hàng SOP-01, mã vận đơn NVX, sản phẩm tồn kho hoặc yêu cầu báo giá B2B RFQ của Shop...' : '✨ Tìm kiếm sản phẩm, thương hiệu, linh kiện PC trên Nexora Mall...'}">
+                                <input type="search" id="globalSearchInput" class="form-control form-control-sm rounded-start-3" placeholder="${sellerModeActive ? '⚡ Tìm nhanh đơn hàng SOP-01, mã vận đơn NVX, sản phẩm tồn kho của Shop...' : '✨ Tìm kiếm sản phẩm, thương hiệu, linh kiện PC trên Nexora Mall...'}">
+                                <button type="button" id="headerImageSearchBtn" class="btn btn-dark border-top border-bottom border-secondary btn-sm px-2 text-success" title="Tìm kiếm bằng Hình ảnh AI (Alt+I)" onclick="openVisualImageSearchModal()">📷</button>
                                 <button type="button" id="headerVoiceSearchBtn" class="btn btn-dark border-top border-bottom border-secondary btn-sm px-2 text-info" title="Tìm kiếm bằng Giọng nói AI (Mèo AI tự động bấm tìm)" onclick="startGlobalVoiceSearch()">🎙️</button>
                                 <button type="submit" id="globalSearchBtn" class="btn btn-nvidia btn-sm px-3 rounded-end-3 fw-bold">🔍</button>
                             </form>
@@ -3577,24 +3623,34 @@ function initMultiWindowMessengerDock() {
                             </div>
                         </div>
 
-                        <!-- Nhóm 4: ✨ 4. Hô Biến Sáng/Tối & Trợ Năng Mù Màu (5 nút) ▾ -->
+                        <!-- Nhóm 4: ✨ 4. Đổi Giao Diện, Icon, Cỡ Chữ & Trợ Năng Mù Màu ▾ -->
                         <div class="nv-cat-acc-item" id="catAccItem_magic">
                             <button type="button" class="nv-cat-acc-header" onclick="toggleCatAccordionGroup('magic')">
-                                <span>✨ 4. Hô Biến Sáng/Tối &amp; Trợ Năng Mù Màu (5 nút)</span>
+                                <span>✨ 4. Giao Diện, Icon, Cỡ Chữ &amp; Trợ Năng (10 nút)</span>
                                 <span class="nv-cat-acc-arrow">▾</span>
                             </button>
                             <div class="nv-cat-acc-body" id="catGrpPane_magic">
-                                <button type="button" class="cat-action-chip" onclick="window.__nividaCatInstance ? window.__nividaCatInstance.performMagicThemeToggle('dark') : applyNvidiaVisualSkin('emerald_tech')">🌙 Hô Biến Nền Tối</button>
-                                <button type="button" class="cat-action-chip" onclick="window.__nividaCatInstance ? window.__nividaCatInstance.performMagicThemeToggle('light') : applyNvidiaVisualSkin('executive_light')">☀️ Hô Biến Nền Sáng</button>
-                                <button type="button" class="cat-action-chip" style="border-color:#38bdf8;color:#7dd3fc;" onclick="window.__nividaCatInstance ? window.__nividaCatInstance.openColorblindPreviewFromCat() : openColorblindPreviewModal()">♿ Bộ Lọc &amp; Xem Trước Mù Màu</button>
-                                <button type="button" class="cat-action-chip" style="border-color:#f59e0b;color:#fde047;" onclick="window.__nividaCatInstance ? window.__nividaCatInstance.inspectProductColorsForAccessibility() : describeVisibleProductColorByCat()">🎨 Soi Màu Sản Phẩm</button>
-                                <button type="button" id="catHoverColorToggleBtn" class="cat-action-chip" style="border-color:#10b981;color:#6ee7b7;grid-column:span 2;" onclick="toggleHoverColorInspector()">🔍 Bật/Tắt Báo Màu Khi Di Chuột 2 Giây</button>
+                                <button type="button" class="cat-action-chip" onclick="window.__nividaCatInstance ? window.__nividaCatInstance.performMagicThemeToggle('dark') : applyNvidiaVisualSkin('emerald_tech')">🌙 Nền Tối</button>
+                                <button type="button" class="cat-action-chip" onclick="window.__nividaCatInstance ? window.__nividaCatInstance.performMagicThemeToggle('light') : applyNvidiaVisualSkin('executive_light')">☀️ Nền Sáng</button>
+                                <button type="button" class="cat-action-chip" style="border-color:#ec4899;color:#f9a8d4;" onclick="cycleNextNexoraTheme()">🎨 Đổi Style (16)</button>
+                                <button type="button" class="cat-action-chip" style="border-color:#a855f7;color:#d8b4fe;" onclick="cycleOrSetNexoraIconPack('next')">🖼️ Đổi Bộ Icon (5)</button>
+                                <button type="button" class="cat-action-chip" onclick="stepNexoraFontScale(1)">🔤 Cỡ Chữ A+</button>
+                                <button type="button" class="cat-action-chip" onclick="stepNexoraFontScale(-1)">🔤 Cỡ Chữ A-</button>
+                                <button type="button" class="cat-action-chip" style="border-color:#38bdf8;color:#7dd3fc;" onclick="window.__nividaCatInstance ? window.__nividaCatInstance.openColorblindPreviewFromCat() : openColorblindPreviewModal()">♿ Lọc Mù Màu</button>
+                                <button type="button" class="cat-action-chip" style="border-color:#f59e0b;color:#fde047;" onclick="openAccessibilityHotkeysModal()">⌨️ Phím Tắt (Alt+/)</button>
+                                <button type="button" class="cat-action-chip" style="border-color:#22c55e;color:#86efac;" onclick="openVisualImageSearchModal()">📷 Tìm Ảnh</button>
+                                <button type="button" id="catHoverColorToggleBtn" class="cat-action-chip" style="border-color:#10b981;color:#6ee7b7;" onclick="toggleHoverColorInspector()">🔍 Đọc Màu Pixel</button>
                             </div>
                         </div>
                     </div>
 
+                    <div id="nvxCatChatHistoryBox" class="mt-2 p-2 rounded-3" style="max-height:125px;overflow-y:auto;background:rgba(2,6,23,0.72);border:1px solid rgba(148,163,184,0.28);">
+                        <div class="text-center py-1" style="font-size:11px;color:#94a3b8;">🐾 Mèo AI sẵn sàng nhận lệnh bằng chữ hoặc giọng nói!</div>
+                    </div>
+
                     <form id="nividaCatCmdForm" onsubmit="submitUnifiedCatCommand(event)" class="d-flex gap-1 mt-2">
-                        <input type="text" id="nividaCatCmdInput" class="form-control form-control-sm" style="background:rgba(15,23,42,0.92);color:#fff;border-color:#76b900;font-size:12px;" placeholder="💬 Gõ lệnh cho Mèo (VD: mua 2 tai nghe, ăn cá)..." required>
+                        <button type="button" id="nividaCatVoiceBtn" class="btn btn-outline-info btn-sm px-2 fw-bold" title="Ra lệnh bằng Giọng nói cho Mèo AI (F2 / Alt+V)" onclick="startCatVoiceCommand()">🎙️</button>
+                        <input type="text" id="nividaCatCmdInput" class="form-control form-control-sm" style="background:rgba(15,23,42,0.92);color:#fff;border-color:#76b900;font-size:12px;" placeholder="💬 Nói/gõ lệnh (đổi giao diện, đổi icon, tăng cỡ chữ)..." required>
                         <button type="submit" class="btn btn-nvidia btn-sm px-3 fw-bold">Gửi</button>
                     </form>
                 </div>
@@ -3753,21 +3809,30 @@ async function loadMessengerContactsList() {
     if (hintEl) hintEl.classList.remove('d-none');
     const u = getAuthUser();
     try {
-        const res = await fetch(`/api/admin-dispute/store-chat/sessions?seller_id=${(u && u.id) || 1}&role=admin`);
-        const data = await res.json();
-        let list = Array.isArray(data) ? data : (data.sessions || []);
-        if (!list.length) {
-            list = [
-                { id: 1, buyer_id: 101, buyer_name: 'Nguyễn Văn Khách (VIP)', seller_id: 1, seller_store_name: 'ASUS ROG Official Mall', chat_mode: 'ai' },
-                { id: 2, buyer_id: 102, buyer_name: 'Trần Minh Quân (Build PC)', seller_id: 2, seller_store_name: 'MSI Gaming Flagship', chat_mode: 'human' },
-                { id: 3, buyer_id: 103, buyer_name: 'Lê Hoàng Hải (Săn Deal)', seller_id: 3, seller_store_name: 'Logitech G Official', chat_mode: 'ai' }
-            ];
+        const res = await fetch(`/api/admin-dispute/store-chat/sessions?_t=${Date.now()}`, {
+            credentials: 'same-origin',
+            cache: 'no-store'
+        });
+        if (res.status === 401) {
+            if (cntEl) cntEl.textContent = '0';
+            if (pillCntEl) pillCntEl.textContent = '0';
+            if (box) {
+                box.classList.remove('d-none');
+                box.innerHTML = `<div class="p-3 rounded-3 text-center" style="background:rgba(15,23,42,0.92);border:1px dashed rgba(16,185,129,0.55);"><div class="fw-bold small text-white mb-2">🔒 Phiên đăng nhập đã hết hạn — vui lòng đăng nhập lại để xem chat bảo mật.</div><a href="/services/auth/auth.html" class="btn btn-nvidia btn-sm rounded-pill px-3 fw-bold">Đăng Nhập</a></div>`;
+            }
+            return;
         }
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.sessions || []);
         __nvMessengerSessionsCache = list;
         if (cntEl) cntEl.textContent = String(list.length);
         if (pillCntEl) pillCntEl.textContent = String(list.length);
 
         if (!box) return;
+        if (!list.length) {
+            box.innerHTML = '<div class="small text-center py-3" style="color:#94a3b8;">Chưa có cuộc trò chuyện nào của tài khoản này.</div>';
+            return;
+        }
         box.innerHTML = list.map(s => `
             <div class="nv-chat-contact-item" onclick="openMessengerChatWindow(${s.id}, '${(s.buyer_name || 'Khách hàng').replace(/'/g, '')}', '${(s.seller_store_name || 'Gian hàng').replace(/'/g, '')}', '${s.chat_mode || 'ai'}')">
                 <div class="text-truncate pe-2">
@@ -3779,12 +3844,33 @@ async function loadMessengerContactsList() {
                 </span>
             </div>
         `).join('');
+
+        // Tự động khôi phục phiên chat gần nhất của ĐÚNG user này sau khi tải lại trang (F5)
+        if (u && u.id && !__nvMessengerOpenWindows.length) {
+            const savedSid = Number(localStorage.getItem('nvx_active_store_chat_u_' + u.id) || 0);
+            if (savedSid > 0) {
+                const matched = list.find(x => Number(x.id) === savedSid);
+                if (matched) {
+                    __nvMessengerOpenWindows = [{
+                        sessionId: Number(matched.id),
+                        buyerName: matched.buyer_name || 'Khách hàng',
+                        storeName: matched.seller_store_name || 'Shop',
+                        chatMode: matched.chat_mode || 'ai',
+                        minimized: false
+                    }];
+                    renderMessengerWindowsDock();
+                    fetchSingleMessengerWindowHistory(Number(matched.id));
+                }
+            }
+        }
     } catch (e) {}
 }
 window.loadMessengerContactsList = loadMessengerContactsList;
 
 function backToMessengerContactList() {
     __nvMessengerOpenWindows = [];
+    const u = getAuthUser();
+    if (u && u.id) localStorage.removeItem('nvx_active_store_chat_u_' + u.id);
     document.getElementById('nvMessengerInlineThreadBox')?.classList.add('d-none');
     document.getElementById('nvMessengerContactList')?.classList.remove('d-none');
     document.getElementById('nvMessengerContactHeaderHint')?.classList.remove('d-none');
@@ -3799,6 +3885,10 @@ async function openMessengerChatWindow(sessionId, buyerName = 'Khách hàng', st
         return;
     }
     const sid = Number(sessionId || 1);
+    const u = getAuthUser();
+    if (u && u.id) {
+        try { localStorage.setItem('nvx_active_store_chat_u_' + u.id, String(sid)); } catch (e) {}
+    }
     __nvMessengerOpenWindows = [{
         sessionId: sid,
         buyerName: buyerName,
@@ -3880,9 +3970,12 @@ function renderMessengerWindowsDock() {
 
 async function fetchSingleMessengerWindowHistory(sessionId) {
     const box = document.getElementById(`msgHistoryBox_${sessionId}`);
-    if (!box) return;
+    if (!box || !isUserLoggedIn()) return;
     try {
-        const res = await fetch(`/api/admin-dispute/store-chat/session/${sessionId}`);
+        const res = await fetch(`/api/admin-dispute/store-chat/session/${sessionId}?_t=${Date.now()}`, {
+            credentials: 'same-origin',
+            cache: 'no-store'
+        });
         if (!res.ok) return;
         const data = await res.json();
         const msgs = data.messages || [];
@@ -3954,11 +4047,13 @@ async function submitMessengerWindowSend(e, sessionId) {
     inp.value = '';
 
     const u = getAuthUser();
+    if (!u || !u.id) return;
     const isSellerOrAdmin = u && (u.role === 'seller' || u.role === 'admin');
     try {
         if (isSellerOrAdmin) {
             await fetch('/api/admin-dispute/store-chat/seller-reply', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     session_id: sessionId,
@@ -3969,12 +4064,12 @@ async function submitMessengerWindowSend(e, sessionId) {
         } else {
             await fetch('/api/admin-dispute/store-chat/send', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     session_id: sessionId,
-                    buyer_id: (u && u.id) || 1,
-                    buyer_name: (u && (u.full_name || u.username)) || 'Khách hàng',
-                    seller_id: 1,
+                    buyer_id: u.id,
+                    buyer_name: u.full_name || u.username || 'Khách hàng',
                     message: msg
                 })
             });
@@ -4726,11 +4821,15 @@ function toggleHoverColorInspector(forceState = undefined, saveToDb = true) {
     updateHoverColorInspectorUiButtons(nextState);
     initHover2sColorInspectorEngine();
 
+    if (!nextState) {
+        var loupeEl = document.getElementById('nvxPixelColorLoupe');
+        if (loupeEl) loupeEl.style.display = 'none';
+    }
     if (saveToDb) {
         syncAccessibilityPreferencesToDb();
         const msg = nextState
-            ? '🐾 Đã BẬT chế độ Mèo Báo Màu Khi Di Chuột 2 Giây! Hãy giữ chuột 2 giây trên bất kỳ nút, thẻ sản phẩm hay nến giá nào để Mèo đọc màu sắc.'
-            : 'Đã TẮT chế độ Mèo Báo Màu Khi Di Chuột 2 Giây.';
+            ? '🐾 Đã BẬT chế độ Mèo Đọc Màu Nhanh Vùng Pixel! Di chuột tới bất kỳ ảnh, biểu đồ hay nút bấm nào, Mèo sẽ đọc ngay tên màu & mã HEX.'
+            : 'Đã TẮT chế độ Mèo Đọc Màu Nhanh Vùng Pixel.';
         notifyToast(msg, nextState ? 'success' : 'info');
         if (nextState && window.__nividaCatInstance && typeof window.__nividaCatInstance.showSpeechBubble === 'function') {
             window.__nividaCatInstance.showSpeechBubble('🎨 Đã bật Báo Màu 2 Giây! Giữ chuột 2s ở nút hoặc SP bất kỳ nhé!', 4200);
@@ -4971,6 +5070,12 @@ function initNvidiaPlatformBootstrap() {
     initSmartSearchSuggestionRotator();
     initMultiWindowMessengerDock();
     ensureCatWidgetScriptLoaded();
+    if (!document.getElementById('nvxV19UxAccessibilityScript')) {
+        var v19s = document.createElement('script');
+        v19s.id = 'nvxV19UxAccessibilityScript';
+        v19s.src = '/core/v19_ux_accessibility.js';
+        (document.head || document.documentElement).appendChild(v19s);
+    }
 
     document.querySelectorAll('img').forEach(img => {
         if (!img.dataset.nvFallbackBound) {
@@ -5080,23 +5185,9 @@ function persistNexoraCrossAuthProfile(profileObj) {
 
     if (typeof window.setAuthUser === 'function') {
         try { window.setAuthUser(profileObj); } catch (e) {}
+    } else {
+        try { localStorage.setItem('nvx_explicit_login', '1'); } catch (e) {}
     }
-    return true;
-}
-
-function persistNexoraCrossAuthProfile(profileObj) {
-    if (!profileObj || typeof profileObj !== 'object') return false;
-    var uid = Number(profileObj.id || profileObj.user_id || 0);
-    if (uid <= 0) return false;
-    profileObj.id = uid;
-    profileObj.user_id = uid;
-    var rawJson = JSON.stringify(profileObj);
-    try {
-        localStorage.setItem('auth_user', rawJson);
-        localStorage.setItem('nvx_current_user', rawJson);
-        localStorage.setItem('user_info', rawJson);
-        localStorage.setItem('nexora_mobile_auth_user', rawJson);
-    } catch (e) {}
     return true;
 }
 
@@ -5303,22 +5394,6 @@ function rescueAllVoucherAndEventLinks() {
     });
 }
 window.rescueAllVoucherAndEventLinks = rescueAllVoucherAndEventLinks;
-
-function persistNexoraCrossAuthProfile(profileObj) {
-    if (!profileObj || typeof profileObj !== 'object') return false;
-    var uid = Number(profileObj.id || profileObj.user_id || 0);
-    if (uid <= 0) return false;
-    profileObj.id = uid;
-    profileObj.user_id = uid;
-    var rawJson = JSON.stringify(profileObj);
-    try {
-        localStorage.setItem('auth_user', rawJson);
-        localStorage.setItem('nvx_current_user', rawJson);
-        localStorage.setItem('user_info', rawJson);
-        localStorage.setItem('nexora_mobile_auth_user', rawJson);
-    } catch (e) {}
-    return true;
-}
 
 function initNexoraStickyHeaderLock() {
     var path = (window.location.pathname || '').toLowerCase();
@@ -6328,73 +6403,8 @@ async function initNexoraV18CrossAuthAndQrBridge() {
 }
 window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
 window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
-if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-            initNexoraV18CrossAuthAndQrBridge();
-        });
-    } else {
-        initNexoraV18CrossAuthAndQrBridge();
-    }
-}
-window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
-window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
-if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-            initNexoraV18CrossAuthAndQrBridge();
-        });
-    } else {
-        initNexoraV18CrossAuthAndQrBridge();
-    }
-}
-window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
-window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
-if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-            initNexoraV18CrossAuthAndQrBridge();
-        });
-    } else {
-        initNexoraV18CrossAuthAndQrBridge();
-    }
-}
-window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
-window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
-if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-            initNexoraV18CrossAuthAndQrBridge();
-        });
-    } else {
-        initNexoraV18CrossAuthAndQrBridge();
-    }
-}
-window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
-window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
-if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-            initNexoraV18CrossAuthAndQrBridge();
-        });
-    } else {
-        initNexoraV18CrossAuthAndQrBridge();
-    }
-}
-window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
-window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
-if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-            initNexoraV18CrossAuthAndQrBridge();
-        });
-    } else {
-        initNexoraV18CrossAuthAndQrBridge();
-    }
-}
-window.initNexoraV18CrossAuthAndQrBridge = initNexoraV18CrossAuthAndQrBridge;
-window.persistNexoraCrossAuthProfile = persistNexoraCrossAuthProfile;
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && !window.__nxV18BridgeDomBound) {
+    window.__nxV18BridgeDomBound = true;
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() {
             initNexoraV18CrossAuthAndQrBridge();

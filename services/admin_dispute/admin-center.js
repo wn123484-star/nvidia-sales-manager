@@ -2437,3 +2437,141 @@ if (typeof document !== 'undefined') {
         initNexoraV18AdminCenterTools();
     }
 }
+
+
+/* ==========================================================================
+   [FEAT-FIN-012] ADMIN FINANCIAL FUND, REVENUE STREAMS & ROBIN HOOD POLICY UI
+   ========================================================================== */
+function _fmtFinVnd(val) {
+    return Number(val || 0).toLocaleString('vi-VN') + ' ₫';
+}
+
+function renderAdminFinancePolicyDashboard(data) {
+    if (!data || !data.ok) return;
+    var rs = data.revenue_streams || {};
+    var rh = data.robin_hood_fund || {};
+    var pol = data.policy || {};
+
+    var setTxt = function(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
+    var setVal = function(id, v) { var el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+
+    setTxt('finDirectSalesGmv', _fmtFinVnd(rs.direct_sales_gmv));
+    setTxt('finSellerNetSub', 'Thực nhận Shop: ' + _fmtFinVnd(rs.seller_net_sales_revenue));
+    setTxt('finNetPlatformFee', _fmtFinVnd(rs.net_platform_fee_revenue));
+    setTxt('finFeeRateSub', 'Gốc ' + Number(rh.base_platform_fee_pct || 5).toFixed(1) + '% → Thực thu ' + Number(rh.effective_platform_fee_pct || 5).toFixed(2) + '%');
+    setTxt('finAuctionFeeRev', _fmtFinVnd(rs.auction_fee_revenue));
+    setTxt('finAuctionGmvSub', 'GMV Đấu giá: ' + _fmtFinVnd(rs.auction_gmv));
+    setTxt('finFeeSubsidyFund', _fmtFinVnd(rh.fee_subsidy_fund));
+    setTxt('finFeeDiscountSub', 'Giảm trực tiếp: -' + Number(rh.fee_discount_pct || 0).toFixed(2) + '%');
+    setTxt('finVoucherFundAvail', _fmtFinVnd(rh.voucher_fund_available));
+    setTxt('finVoucherCapSub', 'Cấp được ~' + Number(rh.estimated_vouchers_fundable || 0) + ' mã');
+    setTxt('finTotalPlatformIncome', _fmtFinVnd(rs.total_platform_revenue));
+    setTxt('finOpsReserveSub', 'Dự phòng Escrow: ' + _fmtFinVnd(rh.ops_reserve_fund));
+
+    setVal('polBaseFeePct', pol.base_platform_fee_pct);
+    setVal('polAuctionFeePct', pol.auction_fee_pct);
+    setVal('polMaxDiscPct', pol.max_fee_discount_pct);
+    setVal('polVoucherUnitCost', pol.voucher_unit_cost);
+    setVal('polSubRatio', pol.robin_hood_fee_subsidy_ratio);
+    setVal('polVchRatio', pol.robin_hood_voucher_ratio);
+    setVal('polOpsRatio', pol.robin_hood_ops_reserve_ratio);
+    setVal('polNoteInput', pol.policy_note || '');
+
+    var ledEl = document.getElementById('adminFinanceLedgerList');
+    if (ledEl) {
+        var rows = Array.isArray(data.ledger) ? data.ledger : [];
+        if (!rows.length) {
+            ledEl.innerHTML = '<div class="text-muted">Chưa có biến động sổ cái Quỹ Robin Hood.</div>';
+        } else {
+            ledEl.innerHTML = rows.slice(0, 6).map(function(r) {
+                return '<div class="py-1 border-bottom border-secondary border-opacity-25">' +
+                    '<span class="badge bg-secondary me-1" style="font-size:9px;">' + (r.event_type || 'LOG') + '</span>' +
+                    '<span>' + (r.detail || '') + '</span>' +
+                    ' <small class="text-muted">(' + (r.created_at || '') + ')</small>' +
+                '</div>';
+            }).join('');
+        }
+    }
+}
+
+async function loadAdminFinancePolicyDashboard() {
+    var statusEl = document.getElementById('adminFinancePolicyStatusMsg');
+    try {
+        var res = await fetch('/api/admin-dispute/finance-policy?_t=' + Date.now(), {
+            credentials: 'same-origin',
+            cache: 'no-store'
+        });
+        var data = await res.json();
+        if (res.ok && data.ok) {
+            renderAdminFinancePolicyDashboard(data);
+        } else if (statusEl) {
+            statusEl.className = 'small fw-bold text-danger';
+            statusEl.textContent = data.error || ('Lỗi phân quyền HTTP ' + res.status);
+        }
+    } catch (e) {}
+}
+window.loadAdminFinancePolicyDashboard = loadAdminFinancePolicyDashboard;
+
+async function saveAdminFinancePolicy(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    var statusEl = document.getElementById('adminFinancePolicyStatusMsg');
+    var payload = {
+        base_platform_fee_pct: Number((document.getElementById('polBaseFeePct') || {}).value || 5),
+        auction_fee_pct: Number((document.getElementById('polAuctionFeePct') || {}).value || 8),
+        max_fee_discount_pct: Number((document.getElementById('polMaxDiscPct') || {}).value || 2.5),
+        voucher_unit_cost: Number((document.getElementById('polVoucherUnitCost') || {}).value || 50000),
+        robin_hood_fee_subsidy_ratio: Number((document.getElementById('polSubRatio') || {}).value || 45),
+        robin_hood_voucher_ratio: Number((document.getElementById('polVchRatio') || {}).value || 40),
+        robin_hood_ops_reserve_ratio: Number((document.getElementById('polOpsRatio') || {}).value || 15),
+        policy_note: ((document.getElementById('polNoteInput') || {}).value || '').trim()
+    };
+    try {
+        var res = await fetch('/api/admin-dispute/finance-policy', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        var data = await res.json();
+        if (res.ok && data.ok) {
+            renderAdminFinancePolicyDashboard(data);
+            if (statusEl) { statusEl.className = 'small fw-bold text-success'; statusEl.textContent = data.message || 'Đã lưu chính sách!'; }
+            if (typeof notifyToast === 'function') notifyToast(data.message || 'Đã lưu chính sách Quỹ Robin Hood!', 'success');
+        } else {
+            if (statusEl) { statusEl.className = 'small fw-bold text-danger'; statusEl.textContent = data.error || 'Không thể lưu chính sách!'; }
+            if (typeof notifyToast === 'function') notifyToast(data.error || 'Lỗi lưu chính sách!', 'warning');
+        }
+    } catch (e) {}
+}
+window.saveAdminFinancePolicy = saveAdminFinancePolicy;
+
+async function issueRobinHoodVouchersFromAdmin() {
+    var stEl = document.getElementById('rhIssueStatusMsg');
+    var payload = {
+        code: ((document.getElementById('rhIssueCode') || {}).value || 'ROBINHOOD50K').trim(),
+        discount_value: Number((document.getElementById('rhIssueDiscount') || {}).value || 50000),
+        quantity: Number((document.getElementById('rhIssueQty') || {}).value || 5)
+    };
+    try {
+        var res = await fetch('/api/admin-dispute/finance-policy/issue-robinhood-vouchers', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        var data = await res.json();
+        if (res.ok && data.ok) {
+            renderAdminFinancePolicyDashboard(data);
+            if (stEl) { stEl.className = 'small fw-bold text-success mb-2'; stEl.textContent = data.message || 'Đã phát hành Voucher!'; }
+            if (typeof notifyToast === 'function') notifyToast(data.message || 'Đã bơm Voucher Robin Hood!', 'success');
+        } else {
+            if (stEl) { stEl.className = 'small fw-bold text-danger mb-2'; stEl.textContent = data.error || 'Không thể giải ngân!'; }
+            if (typeof notifyToast === 'function') notifyToast(data.error || 'Lỗi giải ngân Quỹ!', 'warning');
+        }
+    } catch (e) {}
+}
+window.issueRobinHoodVouchersFromAdmin = issueRobinHoodVouchersFromAdmin;
+
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(loadAdminFinancePolicyDashboard, 250);
+});

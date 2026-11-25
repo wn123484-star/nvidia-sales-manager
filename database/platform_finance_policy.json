@@ -1,0 +1,13 @@
+{
+  "id": 1,
+  "base_platform_fee_pct": 5.0,
+  "auction_fee_pct": 8.0,
+  "robin_hood_fee_subsidy_ratio": 45.0,
+  "robin_hood_voucher_ratio": 40.0,
+  "robin_hood_ops_reserve_ratio": 15.0,
+  "voucher_unit_cost": 50000.0,
+  "max_fee_discount_pct": 2.5,
+  "policy_note": "Chính sách Quỹ Robin Hood V19: Phí đấu giá 8% -> 45% giảm phí sàn, 40% tài trợ Voucher Wishlist, 15% dự phòng Escrow.",
+  "updated_by": "quantri",
+  "updated_at": "2026-11-25 18:03:06"
+}
