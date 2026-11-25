@@ -551,6 +551,8 @@ def register_svc_orders_routes(app):
             buyer_phone = "0912.888.999"
         if not buyer_addr:
             buyer_addr = "Số 1 Đại Cồ Việt, Quận Hai Bà Trưng, TP. Hà Nội (Giao giờ hành chính)"
+        buyer_addr = re.sub(r"\s*\([^)]*(?:Đấu Thầu Ngược|RFQ)[^)]*\)", "", buyer_addr, flags=re.I).strip()
+        buyer_addr = buyer_addr.replace("Đấu Thầu Ngược", "").replace("RFQ", "").strip(" -•,")
 
         addr_low = buyer_addr.lower()
         if any(k in addr_low for k in ("hồ chí minh", "hcm", "sài gòn", "gò vấp", "tân bình", "quận 1", "thủ đức", "quận 7")):

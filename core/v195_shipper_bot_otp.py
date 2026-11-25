@@ -1576,6 +1576,8 @@ def register_v195_upgrades(app, helpers):
         last_run_ts = 0.0
         while True:
             time.sleep(5)
+            if globals().get("_V205_REALTIME_ENGINE_ACTIVE"):
+                return
             try:
                 conn = get_conn()
                 cur = conn.cursor()

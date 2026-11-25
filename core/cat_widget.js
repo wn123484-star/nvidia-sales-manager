@@ -667,9 +667,10 @@
             if (dock && !dock.classList.contains('d-none')) {
                 const dr = dock.getBoundingClientRect();
                 if (dr.width > 0) {
+                    /* Đặt Mèo lấp ló ở khoảng trống giữa thanh tiêu đề (cách nút Mờ & nút ✕ tối thiểu 145px để KHÔNG BAO GIỜ chạm vùng hover tắt khung chat) */
                     return {
-                        x: Math.max(this.leftWallX, Math.min(this.rightWallX, dr.right - 48)),
-                        y: Math.max(this.ceilingY + 24, dr.top + 4),
+                        x: Math.max(this.leftWallX, Math.min(this.rightWallX, dr.right - 152)),
+                        y: Math.max(this.ceilingY + 24, dr.top - 1),
                         anchorMode: 'dock'
                     };
                 }
@@ -679,7 +680,7 @@
                 if (br.width > 0) {
                     return {
                         x: Math.max(this.leftWallX, Math.min(this.rightWallX, br.left + br.width * 0.5)),
-                        y: Math.max(this.ceilingY + 24, br.top + 6),
+                        y: Math.max(this.ceilingY + 24, br.top + 4),
                         anchorMode: 'fab'
                     };
                 }
@@ -1476,8 +1477,12 @@
 
                 this.softBody.stepShape(dt);
                 if (this.hitbox) {
-                    this.hitbox.style.left = (this.softBody.x - 52) + 'px';
-                    this.hitbox.style.top = (this.softBody.y - 44) + 'px';
+                    /* Khi thu gọn sau khung chat: thu nhỏ vùng chạm chỉ đúng phần chỏm tai nhô phía TRÊN viền (cao 18px, rộng 34px, đáy nằm trên viền khung chat) để tuyệt đối không đè lên nút ✕ hay thanh tiêu đề */
+                    this.hitbox.style.width = '34px';
+                    this.hitbox.style.height = '18px';
+                    this.hitbox.style.left = Math.round(this.softBody.x - 17) + 'px';
+                    this.hitbox.style.top = Math.round(this.softBody.y - 22) + 'px';
+                    this.hitbox.style.zIndex = '2147483495';
                 }
                 for (let i = this.particles.length - 1; i >= 0; i--) {
                     const p = this.particles[i];
@@ -1538,8 +1543,21 @@
             const cx = this.softBody.x;
             const cy = this.softBody.y;
             if (this.hitbox) {
+                this.hitbox.style.width = '104px';
+                this.hitbox.style.height = '84px';
                 this.hitbox.style.left = (cx - 52) + 'px';
                 this.hitbox.style.top = (cy - 44) + 'px';
+                /* Nếu khung Chat đang mở và Mèo đứng gần vùng khung Chat, hạ z-index hitbox xuống dưới khung Chat để người dùng luôn bấm được nút ✕ / các tab trong khung Chat */
+                const openDock = document.getElementById('nvUnifiedHubDock');
+                if (openDock && !openDock.classList.contains('d-none') && !this.isDragging) {
+                    const dr = openDock.getBoundingClientRect();
+                    const overlapsDock = (cx + 54 > dr.left) && (cx - 54 < dr.right) && (cy + 46 > dr.top - 12) && (cy - 46 < dr.bottom + 12);
+                    this.hitbox.style.zIndex = overlapsDock ? '2147483490' : '2147483645';
+                    this.hitbox.style.pointerEvents = overlapsDock ? 'none' : 'auto';
+                } else {
+                    this.hitbox.style.zIndex = '2147483645';
+                    this.hitbox.style.pointerEvents = 'auto';
+                }
             }
 
             /* QUY TẮC BONG BÓNG THOẠI: CÁCH ĐỈNH ĐẦU MÈO 14PX, KHÔNG BAO GIỜ ĐÈ LÊN THÂN MÈO */

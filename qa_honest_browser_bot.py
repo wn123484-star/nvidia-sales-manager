@@ -1090,10 +1090,19 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
         (async () => {
             const hasBotSec = Boolean(document.getElementById('adminEcosystemBotSection'));
             const hasShipSec = Boolean(document.getElementById('adminShipperTierSection'));
+            for (let i = 0; i < 15; i++) {
+                if (document.querySelectorAll('#adminShippersTierBody tr').length >= 4) break;
+                if (typeof window.loadAdminShippersTierPanel === 'function' && i === 2) await window.loadAdminShippersTierPanel();
+                await new Promise(r => setTimeout(r, 200));
+            }
             const shipRows = document.querySelectorAll('#adminShippersTierBody tr').length;
-            const runBtn = document.getElementById('btnEcoBotRunTick');
-            if (runBtn) runBtn.click();
-            await new Promise(r => setTimeout(r, 900));
+            if (typeof window.triggerAdminEcosystemBotTick === 'function') {
+                await window.triggerAdminEcosystemBotTick();
+            } else {
+                const runBtn = document.getElementById('btnEcoBotRunTick');
+                if (runBtn) runBtn.click();
+                await new Promise(r => setTimeout(r, 1200));
+            }
             const ticksAfter = Number((document.getElementById('ecoBotStatTicks') || {}).textContent || 0);
             // Cleanly purge bot test records via API so DB stays clean
             await fetch('/api/admin-dispute/ecosystem-bot/purge', {method: 'POST', credentials: 'same-origin'});
@@ -1125,6 +1134,111 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             "Admin Center 8-Microservices Topology Table & Live Event Bus Ping UI",
             isinstance(adm_v20_ms_ui, dict) and adm_v20_ms_ui.get("msRows") == 8 and adm_v20_ms_ui.get("evMsgOk") is True,
             str(adm_v20_ms_ui)
+        )
+
+        # E2E-7B: Real-Time 24/7 Supply-Demand Stream (Start -> Live Stream -> Stop Anytime -> Resume Anytime -> Purge)
+        adm_rt_sim = cdp.eval_js("""
+        (async () => {
+            const spdSel = document.getElementById('ecoBotSpeedMultiplier');
+            const modeSel = document.getElementById('ecoBotTrafficMode');
+            if (spdSel) spdSel.value = '4';
+            if (modeSel) modeSel.value = 'peak_rush';
+            const btnStart = document.getElementById('btnEcoBotRealtimeStart');
+            const btnStop = document.getElementById('btnEcoBotRealtimeStop');
+            if (!btnStart || !btnStop) return {ok: false, reason: 'missing buttons'};
+
+            btnStart.click();
+            await new Promise(r => setTimeout(r, 2100));
+            const st1 = await (await fetch('/api/admin-dispute/ecosystem-bot/status', {credentials: 'same-origin'})).json();
+            const ticks1 = Number((st1.config || {}).total_ticks || 0);
+            const sdRows = document.querySelectorAll('#adminSupplyDemandMatrixBody tr').length;
+
+            btnStop.click();
+            await new Promise(r => setTimeout(r, 500));
+            const st2 = await (await fetch('/api/admin-dispute/ecosystem-bot/status', {credentials: 'same-origin'})).json();
+            const stoppedOk = !(st2.config || {}).enabled;
+
+            btnStart.click();
+            await new Promise(r => setTimeout(r, 900));
+            const st3 = await (await fetch('/api/admin-dispute/ecosystem-bot/status', {credentials: 'same-origin'})).json();
+            const resumedOk = Boolean((st3.config || {}).enabled) && Number((st3.config || {}).total_ticks || 0) > ticks1;
+
+            await fetch('/api/admin-dispute/ecosystem-bot/purge', {method: 'POST', credentials: 'same-origin'});
+            return {ticks1, sdRows, stoppedOk, resumedOk};
+        })()
+        """)
+        rec_e2e(
+            "Admin 24/7 Real-Time Supply-Demand Simulator (Start -> Live Stream -> Stop -> Resume)",
+            isinstance(adm_rt_sim, dict) and adm_rt_sim.get("ticks1", 0) >= 1 and adm_rt_sim.get("sdRows", 0) >= 5 and adm_rt_sim.get("stoppedOk") is True and adm_rt_sim.get("resumedOk") is True,
+            str(adm_rt_sim)
+        )
+
+        # E2E-7C: Cat Hitbox Never Blocks Chat Close Button (✕) When Tucked or Open
+        cat_close_ui = cdp.eval_js("""
+        (async () => {
+            if (typeof toggleUnifiedHubDock === 'function') toggleUnifiedHubDock(true);
+            if (window.__nividaCatInstance) {
+                window.__nividaCatInstance.setCatState('TUCKED_BEHIND_CHAT', 9999, 'uwu', false);
+                window.__nividaCatInstance.updateCatBehavior(0.016);
+            }
+            await new Promise(r => setTimeout(r, 200));
+            const closeBtn = document.getElementById('nvUnifiedHubCloseBtn');
+            const hb = document.getElementById('nividaCatHitbox');
+            if (!closeBtn || !hb) return {ok: false};
+            const cr = closeBtn.getBoundingClientRect();
+            const hr = hb.getBoundingClientRect();
+            const overlapsClose = !(hr.right <= cr.left || hr.left >= cr.right || hr.bottom <= cr.top || hr.top >= cr.bottom);
+            const cx = Math.round(cr.left + cr.width / 2);
+            const cy = Math.round(cr.top + cr.height / 2);
+            const hitEl = document.elementFromPoint(cx, cy);
+            const hitIsClose = Boolean(hitEl && (hitEl === closeBtn || closeBtn.contains(hitEl)));
+            closeBtn.click();
+            const closedNow = document.getElementById('nvUnifiedHubDock').classList.contains('d-none');
+            return {overlapsClose, hitIsClose, closedNow};
+        })()
+        """)
+        rec_e2e(
+            "Cat Hitbox Zero-Overlap With Chat Close Button (✕) & Clean Close Click",
+            isinstance(cat_close_ui, dict) and cat_close_ui.get("overlapsClose") is False and cat_close_ui.get("hitIsClose") is True and cat_close_ui.get("closedNow") is True,
+            str(cat_close_ui)
+        )
+
+        # E2E-7D: Product Detail Page Has Zero Embedded Price Chart & Clean Copy
+        navigate_and_wait(f"{BASE_URL}/services/product/product-detail.html?id=1", 1440, 900, 1.2)
+        prod_no_chart = cdp.eval_js("""
+        (() => {
+            const hasChartCanvas = Boolean(document.getElementById('detailMiniPriceChartCanvas'));
+            const bodyTxt = document.body ? document.body.innerText : '';
+            const hasChartHeading = /VN-TECH INDEX|Biểu Đồ Lịch Sử Giá Thị Trường VN/i.test(bodyTxt);
+            const hasRawFeatTag = /\\[FEAT-/i.test(bodyTxt);
+            return {hasChartCanvas, hasChartHeading, hasRawFeatTag};
+        })()
+        """)
+        rec_e2e(
+            "Product Detail Page Excludes Market Price Chart & Technical Tags",
+            isinstance(prod_no_chart, dict) and prod_no_chart.get("hasChartCanvas") is False and prod_no_chart.get("hasChartHeading") is False and prod_no_chart.get("hasRawFeatTag") is False,
+            str(prod_no_chart)
+        )
+
+        # E2E-7E: Waybill Invoice Single-Page Print Verification via Chrome Page.printToPDF
+        navigate_and_wait(f"{BASE_URL}/services/order_tracking/tracking.html", 1440, 900, 1.3)
+        wb_prep = cdp.eval_js("""
+        (() => {
+            document.body.classList.add('nx-printing-v18-waybill');
+            const wbEl = document.getElementById('nxPrintableWaybillTicketWrap');
+            const txt = wbEl ? wbEl.innerText : '';
+            return {hasWaybill: Boolean(wbEl), hasLegacyRfq: /Đấu Thầu Ngược|RFQ/i.test(txt)};
+        })()
+        """)
+        pdf_res = cdp.call("Page.printToPDF", {"printBackground": True, "preferCSSPageSize": True})
+        import base64 as _b64, re as _re
+        pdf_bytes = _b64.b64decode(((pdf_res.get("result") or {}).get("data") or ""))
+        pdf_pages = len(_re.findall(rb"/Type\s*/Page\b", pdf_bytes))
+        cdp.eval_js("document.body.classList.remove('nx-printing-v18-waybill');")
+        rec_e2e(
+            "Waybill Invoice Prints Cleanly on Exactly 1 Single PDF Page (Zero Split, Zero RFQ Text)",
+            isinstance(wb_prep, dict) and wb_prep.get("hasWaybill") is True and wb_prep.get("hasLegacyRfq") is False and pdf_pages == 1,
+            f"pdf_pages={pdf_pages}, hasWaybill={wb_prep.get('hasWaybill') if isinstance(wb_prep, dict) else None}, hasLegacyRfq={wb_prep.get('hasLegacyRfq') if isinstance(wb_prep, dict) else None}"
         )
 
         # E2E-8: Spawn Standalone Microservice Process (svc_warranty :18106) & Verify Dedicated DB Health

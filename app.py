@@ -97,6 +97,7 @@ def create_gateway_app() -> Flask:
     # Layer V19.0, V19.5, V19.7 RBAC/Privacy Guards & Honest QA 1000+ Suite
     from core.v19_finnal_upgrade import register_v19_finnal_upgrades
     from core.v195_shipper_bot_otp import register_v195_upgrades
+    from core.v205_realtime_market_simulator import register_v205_realtime_market_simulator
     from core.v197_rbac_privacy_guard import register_v197_rbac_privacy_guards
     from core.qa_1000_engine import register_qa_1000_routes
 
@@ -117,6 +118,7 @@ def create_gateway_app() -> Flask:
         "get_conn": _get_direct_sqlite_conn,
         "send_otp_email": _send_otp_email_via_resend_engine,
     })
+    register_v205_realtime_market_simulator(gateway_app, _get_direct_sqlite_conn)
     register_v197_rbac_privacy_guards(gateway_app, {
         "get_conn": _get_direct_sqlite_conn,
         "resolve_mobile_user": _resolve_authenticated_mobile_user,

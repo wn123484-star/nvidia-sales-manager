@@ -167,13 +167,42 @@
             margin-top: 8px;
             font-size: 13px;
         }
+        @page { size: A4 portrait; margin: 8mm; }
         @media print {
-            .no-print { display: none !important; }
-            body, .nvx-waybill-sheet {
+            html, body, main, main.container {
+                width: 100% !important;
+                height: auto !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print, .nx-no-print, #header-placeholder, header, nav, #nvxHeaderStickySpacer,
+            #nxHeaderFixedSpacer, #footer-placeholder, footer, #nividaLiquidCatCanvas,
+            #nividaCatHitbox, #nividaCatSpeechBubble, #nvMessengerLauncherBar, #nvUnifiedHubDock {
+                display: none !important;
+            }
+            body:not(.nx-printing-v18-waybill) #nxWaybillInspectorSection {
+                display: none !important;
+            }
+            .nvx-waybill-sheet {
                 background: #ffffff !important;
                 color: #000000 !important;
                 border-color: #000000 !important;
                 box-shadow: none !important;
+                max-width: 186mm !important;
+                width: 100% !important;
+                margin: 0 auto !important;
+                padding: 12px 14px !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid-page !important;
+                page-break-after: avoid !important;
+            }
+            .nvx-header-row, .nvx-addr-grid, .nvx-body-grid, .nvx-footer-grid {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
             }
             .nvx-brand-main, .nvx-route-code-bar, .nvx-cod-amount, .nvx-bottom-banner {
                 color: #000000 !important;

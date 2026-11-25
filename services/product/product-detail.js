@@ -277,44 +277,10 @@ function renderProductDetailView(p, extraData) {
                         '</div>' +
                         '<div class="col-12 mt-2">' +
                             '<button type="button" id="btnCatInspectProductDetailColors" class="btn btn-outline-info btn-sm w-100 py-2 fw-bold" style="border-style:dashed;" onclick="inspectCurrentProductDetailColors()">' +
-                                '🎨 Mèo Báo Màu &amp; Ngoại Hình SP Này (Hỗ Trợ Thị Giác / Mù Màu [FEAT-ACC-009.4])' +
+                                '🎨 Mèo Đọc Màu &amp; Mô Tả Ngoại Hình Sản Phẩm (Hỗ Trợ Thị Giác / Mù Màu)' +
                             '</button>' +
                             '<div id="detailCatColorAccessibilityReportBox" class="mt-2 p-2 rounded-3 border border-info small d-none" style="background:rgba(15,23,42,0.88);color:#f8fafc;"></div>' +
                         '</div>' +
-                    '</div>' +
-                '</div>' +
-            '</div>' +
-        '</div>' +
-
-        '<!-- KHỐI 1.5: BIỂU ĐỒ LỊCH SỬ GIÁ THỊ TRƯỜNG VN 30 PHIÊN & ĐẶT BÁO ĐỘNG GIẢM GIÁ (STAGE 3) -->' +
-        '<div class="nv-adaptive-card p-4 mb-4 rounded-4 border shadow-sm" style="border-color:rgba(56,189,248,0.45)!important;">' +
-            '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom border-secondary border-opacity-25 pb-2 mb-3">' +
-                '<div>' +
-                    '<span class="badge bg-info text-dark fw-bold me-2">VN-TECH INDEX</span>' +
-                    '<strong class="text-nvidia fs-6">📈 Biểu Đồ Lịch Sử Giá Thị Trường VN (30 Phiên) &amp; Đặt Báo Động Giảm Giá</strong>' +
-                '</div>' +
-                '<div class="d-flex gap-2">' +
-                    '<a href="/services/market_tracker/price-tracker.html?product_id=' + p.id + '" class="btn btn-outline-info btn-sm fw-bold">📊 Mở Bảng Điện Tử Toàn Sàn</a>' +
-                    '<button type="button" class="btn btn-danger btn-sm fw-bold" onclick="simulateFlashDropFromDetail(' + p.id + ')">📉 Giả Lập Hạ Giá Chạm Mốc (Demo)</button>' +
-                '</div>' +
-            '</div>' +
-            '<div class="row g-3 align-items-center">' +
-                '<div class="col-lg-8">' +
-                    '<div class="p-2 rounded-3 border" style="background:#060b14;border-color:rgba(56,189,248,0.3)!important;">' +
-                        '<canvas id="detailMiniPriceChartCanvas" width="640" height="210" style="width:100%;height:210px;display:block;"></canvas>' +
-                    '</div>' +
-                    '<div id="detailPriceTrackerStatsBar" class="small text-info mt-2">Đang đồng bộ dữ liệu lịch sử giá 30 phiên tại thị trường Việt Nam...</div>' +
-                '</div>' +
-                '<div class="col-lg-4">' +
-                    '<div class="p-3 rounded-3 border h-100" style="background:rgba(118,185,0,0.08);border-color:rgba(118,185,0,0.38)!important;">' +
-                        '<div class="fw-bold text-nvidia small mb-1">🔔 Gắn Theo Dõi &amp; Nhận Báo Động Chuông</div>' +
-                        '<p class="small opacity-85 mb-2">Giới hạn Quota <strong>6 vật phẩm/tài khoản</strong>. Hệ thống tự phát báo động đỏ lên Chuông 🔔 khi giá chạm mốc mục tiêu:</p>' +
-                        '<div class="input-group input-group-sm mb-2">' +
-                            '<input type="number" id="detailTargetPriceInput" class="form-control fw-bold" value="' + Math.round(priceNum * 0.93) + '" step="50000">' +
-                            '<span class="input-group-text">₫</span>' +
-                        '</div>' +
-                        '<button type="button" class="btn btn-nvidia btn-sm w-100 fw-bold py-2 mb-2" onclick="trackProductPriceFromDetail(' + p.id + ')">🔔 Gắn Theo Dõi Giá Sản Phẩm Này</button>' +
-                        '<div id="detailWatchQuotaNote" class="small text-warning fw-bold text-center">Quota theo dõi: Đang kiểm tra...</div>' +
                     '</div>' +
                 '</div>' +
             '</div>' +
@@ -328,7 +294,7 @@ function renderProductDetailView(p, extraData) {
                 '<div class="nv-adaptive-card p-4 h-100 rounded-4 border shadow-sm">' +
                     '<div class="d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-25 pb-2 mb-3">' +
                         '<h6 class="fw-bold m-0 text-nvidia">📜 Lịch Sử Chính Sách &amp; Bảo Hành Minh Bạch (SOP-01)</h6>' +
-                        '<span class="badge bg-success">Bất biến trên SQLite</span>' +
+                        '<span class="badge bg-success">Chứng thực điện tử bất biến</span>' +
                     '</div>' +
                     '<div class="d-flex flex-column gap-3">' +
                         normalizedPolicyHistory.map(function(ph) {
@@ -402,7 +368,6 @@ function renderProductDetailView(p, extraData) {
         ) : '');
 
     setTimeout(function() {
-        loadDetailPriceTrackerWidget(p.id);
         if (typeof window.loadDetailBlockchainPassportWidget === 'function') {
             window.loadDetailBlockchainPassportWidget(p.id);
         }

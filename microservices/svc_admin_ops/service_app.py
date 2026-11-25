@@ -66,6 +66,8 @@ def create_standalone_service_app() -> Flask:
         "get_conn": _get_direct_sqlite_conn,
         "send_otp_email": _send_otp_email_via_resend_engine,
     })
+    from core.v205_realtime_market_simulator import register_v205_realtime_market_simulator
+    register_v205_realtime_market_simulator(svc_app, _get_direct_sqlite_conn)
     register_v197_rbac_privacy_guards(svc_app, {
         "get_conn": _get_direct_sqlite_conn,
         "resolve_mobile_user": _resolve_authenticated_mobile_user,

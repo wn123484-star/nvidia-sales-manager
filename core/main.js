@@ -3611,9 +3611,9 @@ function initMultiWindowMessengerDock() {
                         <span style="font-size:15px;">🐱</span>
                         <strong class="small text-nvidia">Trạm Mèo Lỏng AI &amp; Chat Sàn</strong>
                     </div>
-                    <div class="d-flex align-items-center gap-1">
-                        <button type="button" class="cat-action-chip py-0 px-2" title="Làm mờ khung để nhìn xuyên thấu" onclick="document.getElementById('nvUnifiedHubDock')?.classList.toggle('hub-translucent')">👁️ Mờ</button>
-                        <button type="button" class="btn btn-sm text-light p-0 px-1 border-0 fw-bold" title="Thu gọn trạm" onclick="toggleUnifiedHubDock(false)">✕</button>
+                    <div class="d-flex align-items-center gap-1" style="position:relative;z-index:10;">
+                        <button type="button" id="nvUnifiedHubTranslucentBtn" class="cat-action-chip py-0 px-2" title="Làm mờ khung để nhìn xuyên thấu" onclick="document.getElementById('nvUnifiedHubDock')?.classList.toggle('hub-translucent')">👁️ Làm mờ</button>
+                        <button type="button" id="nvUnifiedHubCloseBtn" class="btn btn-sm text-light py-0 px-2 border-0 fw-bold" style="font-size:16px;line-height:1.3;cursor:pointer;" title="Đóng khung Trợ lý &amp; Chat" onclick="toggleUnifiedHubDock(false)">✕</button>
                     </div>
                 </div>
 
@@ -6098,19 +6098,43 @@ function injectNexoraWaybillStylesOnce() {
         '    color: #0f172a;' +
         '    background: #f8fafc;' +
         '}' +
+        '@page { size: A4 portrait; margin: 8mm; }' +
         '@media print {' +
-        '    body * { visibility: hidden !important; }' +
-        '    #nxPrintableWaybillTicketWrap, #nxPrintableWaybillTicketWrap * { visibility: visible !important; }' +
-        '    #nxPrintableWaybillTicketWrap {' +
-        '        position: absolute !important;' +
-        '        left: 0 !important;' +
-        '        top: 0 !important;' +
-        '        width: 100% !important;' +
-        '        margin: 0 !important;' +
-        '        padding: 0 !important;' +
-        '        box-shadow: none !important;' +
+        '    html, body {' +
+        '        width: 100% !important; height: auto !important; min-height: 0 !important;' +
+        '        margin: 0 !important; padding: 0 !important; overflow: visible !important;' +
+        '        background: #ffffff !important; color: #0f172a !important;' +
         '    }' +
-        '    .nx-no-print { display: none !important; }' +
+        '    #header-placeholder, header, nav, #nvxHeaderStickySpacer, #nxHeaderFixedSpacer,' +
+        '    #footer-placeholder, footer, #nividaLiquidCatCanvas, #nividaCatHitbox,' +
+        '    #nividaCatSpeechBubble, #nvMessengerLauncherBar, #nvUnifiedHubDock,' +
+        '    #nvUnifiedHubPanel, .no-print, .nx-no-print {' +
+        '        display: none !important;' +
+        '    }' +
+        '    body.nx-printing-v18-waybill main > *:not(#nxWaybillInspectorSection):not(.container):not(.container-fluid),' +
+        '    body.nx-printing-v18-waybill main .container > *:not(#nxWaybillInspectorSection),' +
+        '    body.nx-printing-v18-waybill main .container-fluid > *:not(#nxWaybillInspectorSection),' +
+        '    body:not(.nx-printing-v18-waybill) #nxWaybillInspectorSection {' +
+        '        display: none !important;' +
+        '    }' +
+        '    main, main .container, main .container-fluid, #nxWaybillInspectorSection, #nxWaybillInspectorSection > div, #nxPrintableWaybillTicketWrap {' +
+        '        position: static !important; display: block !important;' +
+        '        width: 100% !important; max-width: 100% !important;' +
+        '        height: auto !important; min-height: 0 !important;' +
+        '        margin: 0 !important; padding: 0 !important;' +
+        '        border: 0 !important; box-shadow: none !important; background: #ffffff !important;' +
+        '    }' +
+        '    .nx-waybill-paper {' +
+        '        max-width: 186mm !important; width: 100% !important; margin: 0 auto !important;' +
+        '        border: 2px solid #0f172a !important; box-shadow: none !important;' +
+        '        page-break-inside: avoid !important; break-inside: avoid-page !important;' +
+        '        page-break-before: avoid !important; page-break-after: avoid !important;' +
+        '    }' +
+        '    .nx-wb-row {' +
+        '        page-break-inside: avoid !important; break-inside: avoid !important;' +
+        '    }' +
+        '    .nx-wb-col-left, .nx-wb-col-right { padding: 8px 11px !important; }' +
+        '    .nx-wb-sort-code { font-size: 24px !important; padding: 5px 10px !important; }' +
         '}';
     (document.head || document.documentElement).appendChild(st);
 }
@@ -6307,7 +6331,14 @@ async function loadAndRenderNexoraWaybill(orderRef) {
 window.loadAndRenderNexoraWaybill = loadAndRenderNexoraWaybill;
 
 function printCurrentNexoraWaybill() {
+    document.body.classList.add('nx-printing-v18-waybill');
+    var cleanupPrintMode = function() {
+        document.body.classList.remove('nx-printing-v18-waybill');
+        window.removeEventListener('afterprint', cleanupPrintMode);
+    };
+    window.addEventListener('afterprint', cleanupPrintMode);
     window.print();
+    setTimeout(cleanupPrintMode, 1200);
 }
 window.printCurrentNexoraWaybill = printCurrentNexoraWaybill;
 

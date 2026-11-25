@@ -894,6 +894,36 @@ def run_comprehensive_1000_qa_audit(app, get_conn, base_dir: str):
                r_b_prg.status_code == 200 and bp_st.get("bot_sellers") == 0 and bp_st.get("bot_buyers") == 0 and bp_st.get("bot_orders") == 0,
                "bot_sellers=0, bot_buyers=0, bot_orders=0", str(bp_st), 2.0, "HIGH")
 
+        # V20.5: 24/7 Real-Time Supply-Demand Engine & Start/Stop Anytime RBAC + Economics Checks
+        r_sd_g = client.get("/api/admin-dispute/ecosystem-bot/supply-demand")
+        r_sd_b = c_buyer.get("/api/admin-dispute/ecosystem-bot/supply-demand")
+        r_sd_a = c_admin.get("/api/admin-dispute/ecosystem-bot/supply-demand")
+        sd_aj = r_sd_a.get_json(silent=True) or {}
+        sd_mat = sd_aj.get("supply_demand_matrix") or []
+        tr_24 = (sd_aj.get("traffic_24_7") or {}).get("hourly_curve_24h") or []
+        add_tc("09_DB_AI_LOGIC", bot9, "/api/admin-dispute/ecosystem-bot/supply-demand",
+               "RBAC & Phân tích Quy luật Cung – Cầu đa ngành + Đường cong lưu lượng 24 giờ",
+               r_sd_g.status_code == 401 and r_sd_b.status_code == 403 and r_sd_a.status_code == 200 and len(sd_mat) >= 5 and len(tr_24) == 24,
+               "G=401, B=403, A=200, categories>=5, curve=24h",
+               f"G={r_sd_g.status_code}, B={r_sd_b.status_code}, A={r_sd_a.status_code}, cats={len(sd_mat)}, hours={len(tr_24)}",
+               0.6, "CRITICAL")
+
+        r_rt_start = c_admin.post("/api/admin-dispute/ecosystem-bot/start", json={"traffic_mode": "peak_rush", "speed_multiplier": 4.0})
+        st_j1 = r_rt_start.get_json(silent=True) or {}
+        r_rt_stop = c_admin.post("/api/admin-dispute/ecosystem-bot/stop")
+        st_j2 = r_rt_stop.get_json(silent=True) or {}
+        r_rt_resume = c_admin.post("/api/admin-dispute/ecosystem-bot/start", json={"traffic_mode": "auto_24_7", "speed_multiplier": 2.0})
+        st_j3 = r_rt_resume.get_json(silent=True) or {}
+        c_admin.post("/api/admin-dispute/ecosystem-bot/purge")
+        add_tc("09_DB_AI_LOGIC", bot9, "/api/admin-dispute/ecosystem-bot/start-stop",
+               "Điều khiển Bot Real-Time: Bắt đầu → Dừng bất cứ lúc nào → Chạy lại tức thì",
+               r_rt_start.status_code == 200 and (st_j1.get("config") or {}).get("enabled") is True
+               and r_rt_stop.status_code == 200 and (st_j2.get("config") or {}).get("enabled") is False
+               and r_rt_resume.status_code == 200 and (st_j3.get("config") or {}).get("enabled") is True,
+               "Start(True) -> Stop(False) -> Resume(True)",
+               f"start={(st_j1.get('config') or {}).get('enabled')}, stop={(st_j2.get('config') or {}).get('enabled')}, resume={(st_j3.get('config') or {}).get('enabled')}",
+               1.2, "CRITICAL")
+
         # -------------------------------------------------------------------
         # BOT 10: STATIC VENDOR LIBS, CORE ASSETS, ANDROID SYNC & .BAT LAUNCHER (40+ TCs)
         # -------------------------------------------------------------------
