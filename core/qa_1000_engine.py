@@ -230,10 +230,12 @@ def run_comprehensive_1000_qa_audit(app, get_conn, base_dir: str):
                no_dutch_leak, "Đã gỡ sạch Đấu Giá Ngược", f"clean={no_dutch_leak}", 0.1, "MEDIUM")
 
         if "/mobile/" not in page_url:
-            has_hdr_ftr = ('id="header-placeholder"' in html_txt) and ('id="footer-placeholder"' in html_txt)
+            has_hdr = ('id="header-placeholder"' in html_txt)
+            has_ftr = ('id="footer-placeholder"' in html_txt)
+            has_hdr_ftr = has_hdr and has_ftr
             add_tc("01_HTML_PAGES", bot1, page_url, f"Đồng bộ Header & Footer toàn sàn ({os.path.basename(page_url)})",
                    has_hdr_ftr, "Có #header-placeholder & #footer-placeholder",
-                   f"hdr={'id=\"header-placeholder\"' in html_txt}, ftr={'id=\"footer-placeholder\"' in html_txt}", 0.05, "HIGH")
+                   f"hdr={has_hdr}, ftr={has_ftr}", 0.05, "HIGH")
 
         # Bot 02: Audit EVERY individual inline handler binding on this page!
         page_scripts = script_src_re.findall(html_txt)
