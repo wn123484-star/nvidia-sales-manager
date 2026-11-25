@@ -2937,15 +2937,17 @@ function renderGlobalHeaderAndFooter() {
                             ${sellerPreviewToggleBtnHtml}
                             <div class="nv-topbar-dropdown nvx-dropdown" id="headerColorToneDropdown">
                                 <button type="button" id="headerColorToneBtn" class="nv-topbar-dropdown-btn" style="border-color:#38bdf8;color:#7dd3fc;" title="Đổi nhanh Tông màu &amp; Giao diện chuyên nghiệp (Alt+T)">🎨 Tông Màu ▾</button>
-                                <div class="nv-topbar-dropdown-menu nvx-dropdown-menu" style="min-width:265px;right:0;left:auto;max-height:380px;overflow-y:auto;">
-                                    <div class="px-2 py-1 small fw-bold text-info border-bottom border-secondary border-opacity-25">✨ Đổi Nhanh Tông Màu (16 Style)</div>
-                                    ${NV_SEASONAL_THEMES.map(t => `
-                                        <button type="button" class="nv-topbar-dropdown-item w-100 text-start border-0 bg-transparent d-flex align-items-center gap-2" onclick="applyNvidiaVisualSkin('${t.key}'); if(typeof notifyToast==='function') notifyToast('🎨 Đã đổi tông màu: ${t.label.replace(/'/g, '')}', 'success');">
-                                            <span style="width:12px;height:12px;border-radius:50%;display:inline-block;flex-shrink:0;background:${t.swatch || '#059669'};border:1px solid #fff;"></span>
-                                            <span class="text-truncate" style="font-size:11.5px;">${t.label}</span>
-                                        </button>
-                                    `).join('')}
-                                    <div class="border-top border-secondary border-opacity-25 mt-1 pt-1 px-2 d-flex gap-1">
+                                <div id="headerColorToneMenu" class="nv-topbar-dropdown-menu nvx-dropdown-menu nvx-theme-dropdown-menu">
+                                    <div class="nvx-theme-menu-head px-2 py-1 small fw-bold text-info border-bottom border-secondary border-opacity-25">✨ Đổi Nhanh Tông Màu (16 Style)</div>
+                                    <div class="nvx-theme-list-scroll">
+                                        ${NV_SEASONAL_THEMES.map(t => `
+                                            <button type="button" class="nv-topbar-dropdown-item w-100 text-start border-0 bg-transparent d-flex align-items-center gap-2" onclick="applyNvidiaVisualSkin('${t.key}'); if(typeof notifyToast==='function') notifyToast('🎨 Đã đổi tông màu: ${t.label.replace(/'/g, '')}', 'success');">
+                                                <span style="width:12px;height:12px;border-radius:50%;display:inline-block;flex-shrink:0;background:${t.swatch || '#059669'};border:1px solid #fff;"></span>
+                                                <span class="text-truncate" style="font-size:11.5px;">${t.label}</span>
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                    <div class="nvx-theme-menu-foot border-top border-secondary border-opacity-25 pt-1 px-2 d-flex gap-1">
                                         <button type="button" class="btn btn-outline-warning btn-sm py-0 px-2 flex-fill" style="font-size:11px;" onclick="toggleHoverColorInspector()">🔍 Đọc Màu Pixel</button>
                                         <button type="button" class="btn btn-outline-info btn-sm py-0 px-2 flex-fill" style="font-size:11px;" onclick="openAccessibilityHotkeysModal()">⌨️ Phím Tắt</button>
                                     </div>

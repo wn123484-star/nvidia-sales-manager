@@ -2707,6 +2707,40 @@ function renderAdminEcosystemBotPanel(data) {
     setTxt('ecoBotOnlineVisitorsBadge', '👥 Khách online: ~' + Number(tr.online_visitors_est || 0).toLocaleString('vi-VN'));
     setTxt('ecoBotTargetRateBadge', '⚡ Lưu lượng: ~' + (tr.target_events_per_min || 0) + ' sự kiện/phút');
 
+    var curveBox = document.getElementById('ecoBotHourlyCurveBars');
+    if (curveBox && Array.isArray(tr.hourly_curve_24h) && tr.hourly_curve_24h.length === 24) {
+        curveBox.innerHTML = tr.hourly_curve_24h.map(function(h) {
+            var pctH = Math.max(12, Math.min(100, Math.round((Number(h.load_factor || 0.2) / 2.0) * 100)));
+            var barColor = h.tier === 'peak' ? '#10b981' : (h.tier === 'busy' ? '#f59e0b' : (h.tier === 'low' ? '#64748b' : '#38bdf8'));
+            var activeStyle = h.is_current_hour ? 'box-shadow:0 0 10px ' + barColor + ';border:1.5px solid #ffffff;' : 'opacity:0.78;';
+            return '<div class="flex-fill d-flex flex-column align-items-center justify-content-end h-100" title="' + h.hour + ' (' + h.load_factor + 'x • ~' + h.estimated_visitors + ' khách) — ' + (h.label || '') + '">' +
+                '<div style="width:100%;height:' + pctH + '%;min-height:6px;background:' + barColor + ';border-radius:3px 3px 1px 1px;' + activeStyle + '"></div>' +
+                '<span style="font-size:8.5px;line-height:1;margin-top:2px;font-weight:' + (h.is_current_hour ? '800' : '400') + ';">' + (Number(h.hour_num) % 3 === 0 || h.is_current_hour ? h.hour_num : '') + '</span>' +
+            '</div>';
+        }).join('');
+    }
+
+    var bhBar = document.getElementById('ecoBotBehaviorBreakdownBar');
+    if (bhBar && data.behavior_breakdown) {
+        var bb = data.behavior_breakdown;
+        var pillMap = [
+            ['catalog_supply', '🆕 SP Mới'],
+            ['price_equilibrium', '⚖️ Cung–Cầu'],
+            ['gamification', '🌱 Nông Trại/Xu'],
+            ['buyer_demand', '🛒 Xem/Giỏ'],
+            ['chat_ai', '💬 Chat AI'],
+            ['order_escrow', '🧾 Đơn Escrow'],
+            ['shipper_logistics', '🚚 Shipper 6 Chặng'],
+            ['aftersales_warranty', '🛡️ BH & Review'],
+            ['robin_hood_auction', '🔨 Đấu Giá'],
+            ['trade_in_ai', '♻️ Thu Cũ'],
+            ['arbitration_ai', '⚖️ Trọng Tài']
+        ];
+        bhBar.innerHTML = pillMap.filter(function(p) { return Number(bb[p[0]] || 0) > 0; }).map(function(p) {
+            return '<span class="badge bg-dark border border-secondary">' + p[1] + ': ' + bb[p[0]] + '</span>';
+        }).join('');
+    }
+
     setVal('ecoBotTrafficMode', cfg.traffic_mode || 'auto_24_7');
     setVal('ecoBotSpeedMultiplier', cfg.speed_multiplier || 1);
     setVal('ecoBotIntervalSec', cfg.interval_sec || 15);

@@ -678,9 +678,10 @@
             if (btn) {
                 const br = btn.getBoundingClientRect();
                 if (br.width > 0) {
+                    /* Căn đúng chính giữa tâm ngang của nút tròn #nvUnifiedHubToggleBtn (không bị kẹp bởi rightWallX) */
                     return {
-                        x: Math.max(this.leftWallX, Math.min(this.rightWallX, br.left + br.width * 0.5)),
-                        y: Math.max(this.ceilingY + 24, br.top + 4),
+                        x: Math.round(br.left + br.width * 0.5),
+                        y: Math.max(this.ceilingY + 24, Math.round(br.top + 3)),
                         anchorMode: 'fab'
                     };
                 }
@@ -1454,9 +1455,13 @@
 
             /* [FEAT-CAT-002.6] VÒNG LẶP LẤP LÓ SAU KHUNG CHAT (TUCKED_BEHIND_CHAT PEEK LOOP) */
             if (this.state === 'TUCKED_BEHIND_CHAT') {
+                /* Khi Mèo đang thu gọn: hạ canvas xuống z-index 2147483490 (nằm thực sự PHÍA SAU nút tròn 2147483500 & khung chat 2147483500) để viền tròn và badge (1) luôn sắc nét phía trước */
+                if (this.canvas) {
+                    this.canvas.style.setProperty('z-index', '2147483490', 'important');
+                }
                 const hideCoords = this.getChatTopHideCoords();
-                this.softBody.x = lerpVal(this.softBody.x, hideCoords.x, dt * 12);
-                this.softBody.y = lerpVal(this.softBody.y, hideCoords.y, dt * 12);
+                this.softBody.x = lerpVal(this.softBody.x, hideCoords.x, dt * 14);
+                this.softBody.y = lerpVal(this.softBody.y, hideCoords.y, dt * 14);
 
                 if (this.peekGestureDurationLeft > 0) {
                     this.peekGestureDurationLeft -= dt;
@@ -1494,6 +1499,9 @@
                 return;
             }
 
+            if (this.canvas) {
+                this.canvas.style.setProperty('z-index', '2147483645', 'important');
+            }
             if (!this.isDragging) {
                 if (this.targetX !== null && this.targetY !== null) {
                     const dx = this.targetX - this.softBody.x;
@@ -1598,8 +1606,8 @@
             if (st === 'TUCKED_BEHIND_CHAT') {
                 const hideMeta = this.getChatTopHideCoords();
                 const isFabAnchor = hideMeta.anchorMode !== 'dock';
-                const peekScale = isFabAnchor ? 0.72 : 0.84;
-                const breathY = Math.sin(t * 2.6) * 1.1;
+                const peekScale = isFabAnchor ? 0.68 : 0.80;
+                const breathY = Math.sin(t * 2.6) * 0.9;
 
                 ctx.save();
                 ctx.translate(cx, cy + breathY);

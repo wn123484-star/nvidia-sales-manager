@@ -2,34 +2,35 @@
 """
 core/v205_realtime_market_simulator.py
 ===============================================================================
-NEXORA MALL V20.5 — 24/7 REAL-TIME SUPPLY-DEMAND MARKETPLACE SIMULATOR ENGINE
+NEXORA MALL V20.6 — 24/7 MULTI-PERSONA REAL-TIME SUPPLY-DEMAND MARKET SIMULATOR
 ===============================================================================
-Đặc tính cốt lõi:
-1. Chạy REAL-TIME liên tục theo dòng sự kiện ngẫu nhiên Poisson (KHÔNG chạy kiểu
-   chờ chu kỳ cố định cứng nhắc), tự động co giãn mật độ khách theo 24 khung giờ
-   thực tế trong ngày (UTC+7: Đêm khuya ít khách -> Trưa & Tối 20h-23h đông khách).
-2. DỪNG BẤT CỨ LÚC NÀO & CHẠY LẠI BẤT CỨ LÚC NÀO (< 100ms) bằng tín hiệu
-   `threading.Event` tức thời (`/start`, `/stop`, `/config`).
-3. Phân tích & Điều tiết theo QUY LUẬT CUNG – CẦU Vi Mô (Supply-Demand Law):
-   - Cầu > Cung (Khan hàng / Hot trend): Tăng nhẹ giá cân bằng (+1.5%..+3.8%),
-     kích thích mở thêm Shop mới, tạo sản phẩm mới đúng ngành đang thiếu và nhập
-     thêm tồn kho (Restock).
-   - Cung > Cầu (Tồn kho cao / Chậm luân chuyển): Giảm giá kích cầu (-2.5%..-6.5%),
-     ghi lịch sử nến `market_price_history`, bắn thông báo Hạ giá vào Watchlist
-     và phát hành Voucher kích cầu.
-4. Thực hiện ĐỦ 12 CHU TRÌNH NGHIỆP VỤ CỦA TOÀN SÀN trên cả 08 CSDL SQLite WAL:
-   (1) Mở Shop & Đội xe Shop -> (2) Tạo sản phẩm mới đa ngành -> (3) Cân bằng giá
-   Cung-Cầu & Nhập kho -> (4) Đăng ký User mua, Nạp Ví & Điểm danh -> (5) Xem SP,
-   Yêu thích & Theo dõi giá -> (6) Nông trại & Săn Voucher -> (7) Thêm Giỏ hàng ->
-   (8) Đặt đơn chuẩn Shipper 4 cấp & Khóa tiền Escrow -> (9) Shipper giao hàng
-   qua 6 chặng & Giải ngân Ví Shop -> (10) Cấp Hộ chiếu Bảo hành SHA-256 & Thu cũ
-   -> (11) Đánh giá sản phẩm 4-5 sao -> (12) Đấu giá Quỹ Robin Hood & Chat AI Shop.
+Nâng cấp toàn diện cho vận hành Server 24/7 thực tế:
+1. Đường cong lưu lượng 24 giờ chi tiết (UTC+7 + hệ số cuối tuần T7/CN):
+   - Mỗi khung giờ (00h -> 23h) có mật độ khách & trọng số hành vi riêng biệt:
+     • Đêm khuya (00h–05h): Vắng khách (0.12x–0.22x), chủ yếu tự cân bằng kho/giá đêm.
+     • Sáng sớm (06h–08h): Điểm danh nhận Xu, tưới cây Nông trại, săn mã, xem giá.
+     • Hành chính sáng (09h–11h): Mở Shop mới, tung SP mới, khách công sở hỏi AI & đặt đơn.
+     • Cao điểm trưa (11h30–13h30): Flash Sale trưa, quét VietQR chốt đơn nhanh (1.58x).
+     • Buổi chiều (14h–17h): Shipper giao vận 6 chặng, cấp Bảo hành SHA-256, đánh giá 5★.
+     • Chập tối & Giờ Vàng (18h–22h59): Đông khách đỉnh điểm (1.98x), Build PC, Đấu giá
+       Robin Hood sôi động, Thu cũ Đổi mới & biến động Cung – Cầu mạnh nhất trong ngày!
+   - Hỗ trợ chế độ `cycle_24h_fast` (tua nhanh trọn vòng 24 giờ: 1 phút thực = 1 giờ ảo)
+     để quan sát toàn bộ chu kỳ Đêm vắng → Trưa sôi động → Giờ Vàng tối ngay lập tức.
+2. Dừng bất cứ lúc nào & Chạy lại bất cứ lúc nào (< 100ms) bằng `threading.Event`.
+3. 06 Nhóm Hành Vi Khách Hàng (Personas) & 21 Kịch Bản Nghiệp Vụ Thực Tế trên 08 CSDL:
+   - Thợ Săn Deal & Nông Trại, Game Thủ Build PC, VIP Đấu Giá Robin Hood,
+     Gia Đình & Điện Máy Lớn, Khách Lướt Xem / Bỏ Giỏ, Khách Nâng Cấp Thu Cũ.
+   - Đầy đủ vòng đời: Mở Shop + Đội xe → Tạo SP mới → Nhập kho → Cân bằng giá Cung-Cầu
+     (OHLC + Watchlist Alert) → Quỹ Robin Hood tự phát hành Voucher → Nạp Ví & Điểm danh
+     → Nông trại & Vòng quay → Tìm kiếm/So sánh/PC Builder → Bỏ giỏ/Săn mã → Chat AI Shop
+     → Thanh toán VietQR + Escrow + Shipper 4 cấp → Giao hàng 6 chặng & Giải ngân →
+     Hộ chiếu Bảo hành SHA-256 + Lịch bảo trì RMA → Thu cũ Đổi mới AI → Đánh giá 4–5★ →
+     Đấu giá ký quỹ → Tỷ lệ thấp (~2.5%) Đối chất Trọng tài AI SOP-01!
 ===============================================================================
 """
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
-import math
 import random
 import re
 import secrets
@@ -39,7 +40,6 @@ from flask import jsonify, request, session
 import core.v195_shipper_bot_otp as _v195_mod
 from microservices.event_bus import publish_domain_event
 
-# Disable legacy 45-second periodic loop in v195 so ONLY the real-time stream runs
 _v195_mod._V205_REALTIME_ENGINE_ACTIVE = True
 
 _SIM_LOCK = threading.Lock()
@@ -47,39 +47,50 @@ _SIM_ACTION_LOCK = threading.Lock()
 _RUN_EVENT = threading.Event()
 _STOP_SIGNAL = threading.Event()
 _WORKER_STARTED = False
+_SIM_BOOT_MONO = time.time()
 _LAST_EVENT_TS = 0.0
 _LIVE_EVENTS_PER_MIN = 0.0
 _RECENT_EVENT_TIMESTAMPS = []
 
 VN_TZ = timezone(timedelta(hours=7))
 
-# Đường cong lưu lượng khách thực tế 24/7 theo từng giờ Việt Nam (00h -> 23h)
+# 24-hour detailed traffic & behavioral-profile table (hour -> load, tier, desc, behavior weights)
+# Weight order: [supply_new_prod, price_restock_eq, gamify_farm_checkin, browse_cart_chat, checkout_qr, logistics_warranty_review, auction_tradein_dispute]
 HOURLY_TRAFFIC_CURVE_24H = {
-    0: (0.22, "Đêm khuya — Vắng khách (Cân bằng kho đêm)"),
-    1: (0.15, "Rạng sáng — Rất ít khách online"),
-    2: (0.12, "Rạng sáng — Thấp điểm nhất trong ngày"),
-    3: (0.12, "Rạng sáng — Hệ thống tự tối ưu tồn kho"),
-    4: (0.16, "Sắp sáng — Lác đác khách đặt sớm"),
-    5: (0.28, "Bình minh — Khách dậy sớm xem tin công nghệ"),
-    6: (0.45, "Buổi sáng — Điểm danh nhận Xu & chăm Nông trại"),
-    7: (0.65, "Sáng đi làm — Lướt xem giá & săn mã giảm giá"),
-    8: (0.88, "Đầu giờ hành chính — Shop đăng SP & mở kho"),
-    9: (1.05, "Giờ hành chính sáng — Mua sắm & giao vận ổn định"),
-    10: (1.15, "Giữa sáng — Tương tác hỏi đáp Shop & thêm giỏ"),
-    11: (1.42, "Trưa cao điểm — Đông khách săn Flash Sale trưa"),
-    12: (1.58, "Nghỉ trưa — Cao điểm chốt đơn & quét VietQR"),
-    13: (1.25, "Đầu giờ chiều — Kho đóng gói & bàn giao Shipper"),
-    14: (1.02, "Buổi chiều — Shipper giao hàng 6 chặng sôi động"),
-    15: (0.98, "Buổi chiều — Kích hoạt bảo hành & đánh giá SP"),
-    16: (1.08, "Cuối chiều — Nhập hàng bổ sung các mã bán chạy"),
-    17: (1.18, "Tan tầm — Lượng truy cập tăng mạnh trở lại"),
-    18: (1.35, "Chập tối — Khách xem sản phẩm & so sánh cấu hình"),
-    19: (1.62, "Buổi tối — Sôi động mua sắm gia đình & Build PC"),
-    20: (1.92, "Giờ Vàng Tối — ĐÔNG KHÁCH ĐỈNH ĐIỂM TOÀN SÀN"),
-    21: (1.98, "Giờ Vàng Tối — Bùng nổ chốt đơn & Đấu giá Robin Hood"),
-    22: (1.55, "Đêm sôi động — Chốt deal muộn & săn linh kiện hiếm"),
-    23: (0.58, "Đêm muộn — Lưu lượng khách hạ nhiệt dần"),
+    0:  (0.24, "low",    "Đêm khuya — Vắng khách, cú đêm lướt săn deal & kiểm kho",           [10, 26, 10, 20, 14, 10, 10]),
+    1:  (0.16, "low",    "Rạng sáng — Rất ít khách, hệ thống tự cân bằng giá Cung–Cầu",      [12, 34, 8,  16, 10, 10, 10]),
+    2:  (0.12, "low",    "Rạng sáng — Thấp điểm nhất 24h, kiểm kê & nhập kho tự động",       [14, 38, 6,  14, 10, 10, 8]),
+    3:  (0.12, "low",    "Rạng sáng — Tối ưu tồn kho & chốt sổ dữ liệu đêm",                 [14, 38, 8,  14, 8,  10, 8]),
+    4:  (0.17, "low",    "Sắp sáng — Lác đác khách đặt sớm & kích hoạt chiến dịch ngày mới", [14, 28, 14, 16, 10, 10, 8]),
+    5:  (0.30, "low",    "Bình minh — Khách dậy sớm điểm danh, tưới cây Nông trại",           [10, 18, 30, 18, 10, 8,  6]),
+    6:  (0.48, "normal", "Buổi sáng — Săn mã giảm giá đầu ngày, điểm danh & quay thưởng",    [10, 14, 30, 20, 12, 8,  6]),
+    7:  (0.68, "normal", "Sáng đi làm — Lướt xem giá, lưu Yêu thích & theo dõi Watchlist",   [12, 14, 22, 24, 14, 8,  6]),
+    8:  (0.90, "normal", "Đầu giờ làm việc — Shop mở cửa, tung sản phẩm mới & kiểm kho",     [24, 16, 12, 18, 16, 10, 4]),
+    9:  (1.08, "normal", "Giờ hành chính sáng — Khách công sở hỏi Chat AI & đặt thiết bị",   [20, 14, 10, 22, 20, 10, 4]),
+    10: (1.18, "normal", "Giữa sáng — Tương tác cao, Shipper nhận đơn & giao tuyến nội thành",[16, 14, 10, 20, 20, 14, 6]),
+    11: (1.46, "busy",   "Cận trưa — Đông khách săn Flash Sale & gom giỏ hàng chuẩn bị chốt", [12, 16, 14, 20, 24, 10, 4]),
+    12: (1.62, "busy",   "Cao điểm nghỉ trưa — Bùng nổ chốt đơn & thanh toán VietQR Escrow", [10, 14, 14, 16, 30, 10, 6]),
+    13: (1.28, "busy",   "Đầu giờ chiều — Kho đóng gói hàng loạt & bàn giao Shipper 4 cấp",   [12, 12, 10, 16, 18, 26, 6]),
+    14: (1.04, "normal", "Buổi chiều — Shipper giao 6 chặng, kích hoạt Bảo hành & đánh giá",  [12, 12, 8,  16, 16, 28, 8]),
+    15: (1.00, "normal", "Giữa chiều — Khách nhận hàng đánh giá 5★, đặt lịch bảo trì RMA",   [12, 14, 10, 16, 16, 24, 8]),
+    16: (1.10, "normal", "Cuối chiều — Nhập bổ sung tồn kho & điều tiết giá trước giờ vàng", [16, 22, 10, 16, 16, 14, 6]),
+    17: (1.24, "busy",   "Tan tầm — Lượng khách online tăng nhanh, hỏi tư vấn cấu hình PC",   [12, 14, 12, 24, 20, 12, 6]),
+    18: (1.42, "busy",   "Chập tối — Mua sắm gia đình, điện máy lớn & so sánh sản phẩm",      [12, 14, 12, 22, 24, 10, 6]),
+    19: (1.68, "peak",   "Buổi tối — Đông khách, chốt đơn mạnh & tranh giá Đấu giá sớm",     [10, 14, 12, 18, 26, 10, 10]),
+    20: (1.94, "peak",   "Giờ Vàng Tối — ĐÔNG KHÁCH ĐỈNH ĐIỂM TOÀN SÀN (Chốt đơn & Đấu giá)",[10, 16, 10, 16, 28, 8,  12]),
+    21: (2.00, "peak",   "Giờ Vàng Đỉnh 21h — Bùng nổ giao dịch, Đấu giá Robin Hood & Sale",  [8,  16, 10, 16, 28, 8,  14]),
+    22: (1.58, "busy",   "Đêm sôi động — Săn deal giờ chót, Thu cũ đổi mới & Đấu giá đêm",   [10, 16, 12, 18, 22, 10, 12]),
+    23: (0.58, "normal", "Đêm muộn — Hạ nhiệt dần, hoàn tất đơn trễ & cân bằng tồn kho",      [10, 24, 14, 18, 14, 12, 8]),
 }
+
+BUYER_PERSONAS = [
+    {"code": "deal_hunter",    "label": "🎯 Thợ Săn Deal & Nông Trại", "wallet": 28000000,  "pref_cats": ["keyboard", "ram", "fashion", "headphones"]},
+    {"code": "pc_enthusiast",  "label": "🖥️ Game Thủ & Build PC AI",   "wallet": 95000000,  "pref_cats": ["gpu", "cpu", "mainboard", "ram"]},
+    {"code": "vip_collector",  "label": "👑 VIP Đấu Giá Robin Hood",    "wallet": 180000000, "pref_cats": ["gpu", "cpu", "home_living"]},
+    {"code": "home_office",    "label": "🏠 Gia Đình & Điện Máy Lớn",  "wallet": 72000000,  "pref_cats": ["home_living", "health_care", "headphones"]},
+    {"code": "window_shopper", "label": "🔎 Khách Lướt Xem & So Sánh", "wallet": 35000000,  "pref_cats": ["gpu", "keyboard", "fashion", "health_care"]},
+    {"code": "upgrader",       "label": "♻️ Khách Thu Cũ Đổi Mới",     "wallet": 65000000,  "pref_cats": ["gpu", "cpu", "mainboard"]},
+]
 
 CATEGORY_CATALOG_TEMPLATES = {
     "gpu": {
@@ -87,8 +98,10 @@ CATEGORY_CATALOG_TEMPLATES = {
         "icon": "/assets/icons/default/cat_gpu.png",
         "items": [
             ("Card Đồ Họa GeForce RTX 4070 Ti SUPER 16GB Triple-Fan", "NVIDIA", 23890000, "high_value_gpu", 2.9, 0),
+            ("Card Đồ Họa GeForce RTX 4080 SUPER OC 16GB White", "ASUS ROG", 30990000, "high_value_gpu", 3.3, 0),
             ("Card Đồ Họa Radeon RX 7800 XT Nitro+ 16GB GDDR6", "AMD", 14290000, "fragile_tech", 2.4, 0),
             ("Màn Hình Gaming OLED 27 inch QHD 240Hz HDR TrueBlack", "LG", 17490000, "fragile_tech", 6.5, 0),
+            ("Màn Hình Cong Đồ Họa 34 inch UWQHD 165Hz USB-C 90W", "Dell", 15990000, "fragile_tech", 8.2, 0),
             ("Card Đồ Họa AI Workstation RTX 4500 Ada 24GB ECC", "NVIDIA", 42900000, "high_value_gpu", 3.2, 0),
         ],
     },
@@ -99,6 +112,7 @@ CATEGORY_CATALOG_TEMPLATES = {
             ("Vi Xử Lý Intel Core Ultra 7 265K 20 Nhân NPU AI", "Intel", 11290000, "standard", 0.5, 0),
             ("Vi Xử Lý AMD Ryzen 7 9800X3D 3D V-Cache Gaming", "AMD", 13290000, "standard", 0.5, 0),
             ("Laptop AI mỏng nhẹ OLED 14 inch 32GB RAM 1TB SSD", "ASUS ROG", 31990000, "high_value_gpu", 3.1, 0),
+            ("Laptop Gaming Legion Pro 16 inch RTX 4070 240Hz", "Lenovo", 41990000, "high_value_gpu", 3.8, 0),
             ("Máy Chủ AI Rackmount Dual-Socket 4U Enterprise", "Dell", 88900000, "oversized_heavy", 46.0, 1),
         ],
     },
@@ -110,6 +124,7 @@ CATEGORY_CATALOG_TEMPLATES = {
             ("Bo Mạch Chủ B650M AORUS Elite AX Socket AM5", "GIGABYTE", 4590000, "fragile_tech", 1.8, 0),
             ("Nguồn Máy Tính 1000W 80 Plus Gold Chuẩn ATX 3.1", "Corsair", 4490000, "standard", 2.6, 0),
             ("Tản Nhiệt Nước AIO 360mm Màn Hình IPS Hiển Thị Nhiệt Độ", "ASUS ROG", 5890000, "fragile_tech", 2.8, 0),
+            ("Vỏ Case Kính Cường Lực Dual-Chamber Airflow Pro", "Corsair", 3290000, "fragile_tech", 9.8, 0),
         ],
     },
     "ram": {
@@ -117,6 +132,7 @@ CATEGORY_CATALOG_TEMPLATES = {
         "icon": "/assets/icons/default/cat_ram.png",
         "items": [
             ("Kit RAM DDR5 32GB (2x16GB) 6000MHz CL30 RGB", "Kingston", 3150000, "standard", 0.3, 0),
+            ("Kit RAM DDR5 64GB (2x32GB) 6400MHz Workstation", "Corsair", 6990000, "standard", 0.4, 0),
             ("Ổ Cứng SSD NVMe PCIe Gen4 2TB Đọc 7450MB/s", "Samsung", 4390000, "standard", 0.2, 0),
             ("Ổ Cứng Di Động Chống Sốc USB-C 2TB Tốc Độ 2000MB/s", "WD_BLACK", 3990000, "standard", 0.35, 0),
         ],
@@ -128,6 +144,7 @@ CATEGORY_CATALOG_TEMPLATES = {
             ("Bàn Phím Cơ Nhôm CNC Không Dây Gasket Hotswap RGB", "Keychron", 2490000, "standard", 1.4, 0),
             ("Chuột Gaming Siêu Nhẹ 54g Cảm Biến Quang Học 8KHz", "Logitech G", 3190000, "standard", 0.4, 0),
             ("Bàn Phím Rapid Trigger Magnetic Switch Chuyên Esport", "Razer", 4290000, "standard", 1.2, 0),
+            ("Bàn Di Chuột Kính Cường Lực Tốc Độ Cao Esport XL", "SteelSeries", 1890000, "fragile_tech", 1.6, 0),
         ],
     },
     "headphones": {
@@ -136,6 +153,7 @@ CATEGORY_CATALOG_TEMPLATES = {
         "items": [
             ("Tai Nghe Chống Ồn Chủ Động Wireless Hi-Res Pin 40h", "Sony", 6790000, "fragile_tech", 0.9, 0),
             ("Loa Bluetooth Phòng Làm Việc Âm Trầm Sâu 60W", "Marshall", 7290000, "fragile_tech", 4.6, 0),
+            ("Micro Thu Âm USB-C Cardioid Kèm Arm Chống Rung Podcast", "Corsair", 3490000, "standard", 1.3, 0),
         ],
     },
     "home_living": {
@@ -143,6 +161,7 @@ CATEGORY_CATALOG_TEMPLATES = {
         "icon": "/assets/icons/default/cat_home_living.png",
         "items": [
             ("Tủ Lạnh Inverter Side-by-Side 615L Khử Khuẩn Ion", "Samsung", 22900000, "oversized_heavy", 86.0, 1),
+            ("Máy Giặt Sấy AI Inverter 12kg Chống Nhăn Hơi Nước", "LG", 18900000, "oversized_heavy", 74.0, 1),
             ("Máy Lọc Không Khí HEPA H13 Phòng Làm Việc 50m2", "Xiaomi", 3690000, "fragile_tech", 6.8, 0),
             ("Đèn Treo Màn Hình Chống Chói Bảo Vệ Mắt Cảm Ứng", "Xiaomi", 990000, "standard", 0.8, 0),
             ("Tủ Chăm Sóc Quần Áo Hơi Nước Thông Minh Đặt Phòng Ngủ", "LG", 26500000, "oversized_heavy", 68.0, 1),
@@ -154,6 +173,7 @@ CATEGORY_CATALOG_TEMPLATES = {
         "items": [
             ("Đồng Hồ Thể Thao GPS Đa Băng Tần Pin 18 Ngày", "Garmin", 8990000, "standard", 0.4, 0),
             ("Ghế Công Thái Học Lưới Thoáng Khí Đỡ Lưng Đa Điểm", "Garmin", 6490000, "oversized_heavy", 26.5, 1),
+            ("Bàn Nâng Hạ Thông Minh 2 Động Cơ Mặt Gỗ Chống Ẩm", "Xiaomi", 7990000, "oversized_heavy", 38.0, 1),
         ],
     },
     "fashion": {
@@ -162,6 +182,7 @@ CATEGORY_CATALOG_TEMPLATES = {
         "items": [
             ("Balo Chống Sốc Laptop 16 inch Kháng Nước Đệm Góc 360", "Tomtoc", 1690000, "standard", 0.95, 0),
             ("Trạm Sạc Nhanh GaN 140W 4 Cổng USB-C Màn Hình Số", "Tomtoc", 1590000, "standard", 0.55, 0),
+            ("Hub Chuyển Đổi Thunderbolt 4 11-in-1 Hỗ Trợ 2 Màn 4K", "Tomtoc", 2890000, "standard", 0.45, 0),
         ],
     },
 }
@@ -170,6 +191,7 @@ REALISTIC_SHOP_NAMES = [
     "Quang Vũ Tech Official", "Minh Khôi PC & Workstation", "Đông Á Digital Flagship",
     "Thành Đạt Smart Living", "Bách Khoa Gear & Audio", "Hoàng Gia Server & Điện Máy",
     "Nam Phương Hardware Mall", "Tân Việt AI & Linh Kiện Số", "Phúc An Tech Distribution",
+    "An Khang Gaming Studio", "Sao Việt Smart Home", "Hải Đăng Component Hub",
 ]
 
 REALISTIC_BUYER_PROFILES = [
@@ -181,6 +203,16 @@ REALISTIC_BUYER_PROFILES = [
     ("Đặng Phương Thảo", "Quận Ninh Kiều, TP. Cần Thơ", "0945112678"),
     ("Hoàng Gia Bảo", "Quận Bình Thạnh, TP. Hồ Chí Minh", "0968771239"),
     ("Bùi Thanh Tùng", "Quận Ngô Quyền, TP. Hải Phòng", "0919823451"),
+    ("Đỗ Khánh An", "Quận Thanh Xuân, TP. Hà Nội", "0904882135"),
+    ("Ngô Quang Minh", "Quận Tân Bình, TP. Hồ Chí Minh", "0938761120"),
+    ("Lý Thảo Nguyên", "TP. Biên Hòa, Đồng Nai", "0977451298"),
+    ("Mai Anh Tuấn", "TP. Nha Trang, Khánh Hòa", "0915678432"),
+]
+
+REALISTIC_SEARCH_KEYWORDS = [
+    "RTX 4080 Super", "Ryzen 7 9800X3D", "Màn hình OLED 240Hz", "Tủ lạnh Inverter 600L",
+    "Bàn phím cơ không dây", "RAM DDR5 32GB", "SSD NVMe 2TB", "Tai nghe chống ồn Sony",
+    "Ghế công thái học", "Nguồn ATX 3.1 1000W", "Laptop AI 32GB", "Balo chống sốc 16 inch",
 ]
 
 REALISTIC_REVIEWS = [
@@ -189,13 +221,22 @@ REALISTIC_REVIEWS = [
     "Giá trên sàn tốt hơn mặt bằng chung nhờ áp được mã giảm giá, sẽ tiếp tục ủng hộ gian hàng.",
     "Sản phẩm hoạt động êm, nhiệt độ mát, đầy đủ phụ kiện và phiếu bảo hành số minh bạch.",
     "Đặt buổi tối mà xử lý đơn cực nhanh, thanh toán bảo lãnh Escrow rất yên tâm.",
+    "Đội xe kỹ thuật của Shop chở đến lắp đặt tận nơi rất chuyên nghiệp, đo kiểm kỹ lưỡng mới bàn giao!",
 ]
 
 REALISTIC_CHAT_QUESTIONS = [
     "Shop ơi mẫu này hiện còn sẵn hàng giao nhanh trong ngày không ạ?",
     "Sản phẩm này được kích hoạt bảo hành điện tử chính hãng bao nhiêu tháng vậy Shop?",
-    "Mình muốn lấy kèm bộ nguồn và nhờ tư vấn tương thích cấu hình được không?",
-    "Đơn hàng có hỗ trợ đồng kiểm khi nhận hàng không ạ?",
+    "Mình muốn lấy kèm bộ nguồn 850W và nhờ tư vấn tương thích cấu hình PC được không?",
+    "Đơn hàng cồng kềnh có đội kỹ thuật của Shop hỗ trợ mang lên tận phòng và lắp đặt không ạ?",
+    "Mình có mã giảm giá từ Nông trại có áp chung với khuyến mãi của Shop được không?",
+]
+
+LOGISTICS_PIPELINE = [
+    ("confirmed", "ESCROW_LOCKED",       "confirmed", "PACKED_AT_WAREHOUSE", "📦 Kho đã đóng gói chống sốc & dán tem vận đơn QR SOP-01"),
+    ("confirmed", "PACKED_AT_WAREHOUSE", "shipping",  "IN_TRANSIT_HUB",      "🚚 Shipper đã quét nhận kiện hàng & trung chuyển về kho phân loại"),
+    ("shipping",  "IN_TRANSIT_HUB",      "shipping",  "OUT_FOR_DELIVERY",    "🛵 Shipper đang trên đường giao tận tay người nhận"),
+    ("shipping",  "OUT_FOR_DELIVERY",    "completed", "ESCROW_RELEASED",     "✅ Giao hàng thành công (POD), đồng kiểm hoàn tất & giải ngân Escrow về Ví Shop"),
 ]
 
 
@@ -222,7 +263,6 @@ def ensure_v205_simulator_schema_and_clean_legacy(get_conn):
                 except Exception:
                     pass
 
-        # One-time cleanup of legacy '(Đơn Chốt Báo Giá Đấu Thầu Ngược RFQ)' in orders.shipping_address
         try:
             bad_orders = cur.execute(
                 "SELECT id, shipping_address FROM orders WHERE shipping_address LIKE '%Đấu Thầu%' OR shipping_address LIKE '%RFQ%'"
@@ -242,52 +282,75 @@ def ensure_v205_simulator_schema_and_clean_legacy(get_conn):
 
 def _compute_circadian_traffic_state(traffic_mode: str = "auto_24_7", speed_multiplier: float = 1.0) -> dict:
     now_vn = datetime.now(VN_TZ)
-    hour_vn = now_vn.hour
-    base_factor, slot_desc = HOURLY_TRAFFIC_CURVE_24H.get(hour_vn, (1.0, "Khung giờ tiêu chuẩn"))
+    is_weekend = now_vn.weekday() >= 5
+    weekend_mult = 1.22 if is_weekend else 1.00
 
     mode = str(traffic_mode or "auto_24_7").strip().lower()
-    if mode == "peak_rush":
-        eff_factor = 1.95
-        regime_label = "🔥 Giả Lập Cao Điểm Đông Khách (Peak Rush)"
+    if mode == "cycle_24h_fast":
+        # 1 real minute = 1 virtual hour (cycles cleanly through 00:00 -> 23:00!)
+        virtual_hour = int((time.time() - _SIM_BOOT_MONO) // 60) % 24
+        active_hour = virtual_hour
+        base_factor, tier_code, slot_desc, weights = HOURLY_TRAFFIC_CURVE_24H[active_hour]
+        eff_factor = round(base_factor * weekend_mult, 2)
+        regime_label = f"⏩ Tua Nhanh 24h ({active_hour:02d}:00 ảo • {tier_code.upper()})"
+    elif mode == "peak_rush":
+        active_hour = 21
+        base_factor, tier_code, slot_desc, weights = HOURLY_TRAFFIC_CURVE_24H[21]
+        eff_factor = round(base_factor * 1.05, 2)
+        regime_label = "🔥 Giả Lập Giờ Vàng Đông Khách (21:00)"
     elif mode == "late_night":
-        eff_factor = 0.20
-        regime_label = "🌙 Giả Lập Đêm Khuya Ít Khách (Low Traffic)"
-    elif mode == "normal_day":
-        eff_factor = 1.00
-        regime_label = "☀️ Lưu Lượng Giờ Hành Chính Ổn Định"
-    else:
+        active_hour = 2
+        base_factor, tier_code, slot_desc, weights = HOURLY_TRAFFIC_CURVE_24H[2]
         eff_factor = base_factor
-        if base_factor >= 1.40:
-            regime_label = f"🔥 Cao Điểm Đông Khách ({hour_vn:02d}:00 VN)"
-        elif base_factor <= 0.35:
-            regime_label = f"🌙 Khung Giờ Ít Khách ({hour_vn:02d}:00 VN)"
+        regime_label = "🌙 Giả Lập Đêm Khuya Ít Khách (02:00)"
+    elif mode == "normal_day":
+        active_hour = 10
+        base_factor, tier_code, slot_desc, weights = HOURLY_TRAFFIC_CURVE_24H[10]
+        eff_factor = base_factor
+        regime_label = "☀️ Lưu Lượng Giờ Hành Chính (10:00)"
+    else:
+        active_hour = now_vn.hour
+        base_factor, tier_code, slot_desc, weights = HOURLY_TRAFFIC_CURVE_24H[active_hour]
+        eff_factor = round(base_factor * weekend_mult, 2)
+        wk_tag = " • Cuối tuần +22%" if is_weekend else ""
+        if tier_code == "peak":
+            regime_label = f"🔥 Giờ Vàng Đông Khách ({active_hour:02d}:00 VN{wk_tag})"
+        elif tier_code == "busy":
+            regime_label = f"⚡ Cao Điểm Sôi Động ({active_hour:02d}:00 VN{wk_tag})"
+        elif tier_code == "low":
+            regime_label = f"🌙 Khung Giờ Ít Khách ({active_hour:02d}:00 VN{wk_tag})"
         else:
-            regime_label = f"🌤️ Lưu Lượng Tự Nhiên ({hour_vn:02d}:00 VN)"
+            regime_label = f"🌤️ Lưu Lượng Tự Nhiên ({active_hour:02d}:00 VN{wk_tag})"
 
     spd = max(0.25, min(6.0, float(speed_multiplier or 1.0)))
-    # Base rate at 1.0x load & 1.0x speed is ~16 micro-events/minute (~1 event every 3.75s)
-    target_events_per_min = round(16.0 * eff_factor * spd, 1)
-    online_visitors = max(8, int(round(195 * eff_factor * (0.92 + (int(time.time()) % 17) * 0.01))))
+    target_events_per_min = round(18.0 * eff_factor * spd, 1)
+    jitter = 0.93 + ((int(time.time()) % 15) * 0.01)
+    online_visitors = max(9, int(round(210 * eff_factor * jitter)))
 
     curve_24h = []
     for h in range(24):
-        f_h, desc_h = HOURLY_TRAFFIC_CURVE_24H[h]
+        f_h, t_h, desc_h, _ = HOURLY_TRAFFIC_CURVE_24H[h]
         curve_24h.append({
             "hour": f"{h:02d}:00",
+            "hour_num": h,
             "load_factor": f_h,
-            "is_current_hour": (h == hour_vn),
-            "estimated_visitors": int(round(195 * f_h)),
+            "tier": t_h,
+            "is_current_hour": (h == active_hour),
+            "estimated_visitors": int(round(210 * f_h * weekend_mult)),
             "label": desc_h,
         })
 
     return {
         "vn_time": now_vn.strftime("%H:%M:%S"),
-        "vn_hour": hour_vn,
+        "vn_hour": active_hour,
+        "is_weekend": is_weekend,
         "traffic_mode": mode,
         "speed_multiplier": spd,
         "load_factor": round(eff_factor, 2),
+        "tier": tier_code,
         "regime_label": regime_label,
         "slot_description": slot_desc,
+        "behavior_weights": weights,
         "online_visitors_est": online_visitors,
         "target_events_per_min": target_events_per_min,
         "hourly_curve_24h": curve_24h,
@@ -295,50 +358,22 @@ def _compute_circadian_traffic_state(traffic_mode: str = "auto_24_7", speed_mult
 
 
 def analyze_market_supply_demand(cur, load_factor: float = 1.0) -> list:
-    """
-    Tính toán chỉ số Cung (Tồn kho, Số SP, Số Shop) và Cầu (Đơn bán, Giỏ hàng,
-    Yêu thích, Watchlist, Hành vi xem) theo từng ngành hàng để điều tiết giá & nguồn hàng.
-    """
     fav_by_cat = {}
     watch_by_cat = {}
     cart_by_cat = {}
     recent_orders_by_cat = {}
 
-    try:
-        for r in cur.execute(
-            "SELECT LOWER(COALESCE(p.category, 'gpu')) AS c, COUNT(*) AS n "
-            "FROM user_favorites f JOIN products p ON f.product_id = p.id GROUP BY LOWER(COALESCE(p.category, 'gpu'))"
-        ).fetchall():
-            fav_by_cat[r["c"]] = int(r["n"] or 0)
-    except Exception:
-        pass
-
-    try:
-        for r in cur.execute(
-            "SELECT LOWER(COALESCE(p.category, 'gpu')) AS c, COUNT(*) AS n "
-            "FROM user_price_watchlist w JOIN products p ON w.product_id = p.id GROUP BY LOWER(COALESCE(p.category, 'gpu'))"
-        ).fetchall():
-            watch_by_cat[r["c"]] = int(r["n"] or 0)
-    except Exception:
-        pass
-
-    try:
-        for r in cur.execute(
-            "SELECT LOWER(COALESCE(p.category, 'gpu')) AS c, SUM(COALESCE(ci.quantity, 1)) AS n "
-            "FROM user_cart_items ci JOIN products p ON ci.product_id = p.id GROUP BY LOWER(COALESCE(p.category, 'gpu'))"
-        ).fetchall():
-            cart_by_cat[r["c"]] = int(r["n"] or 0)
-    except Exception:
-        pass
-
-    try:
-        for r in cur.execute(
-            "SELECT LOWER(COALESCE(p.category, 'gpu')) AS c, SUM(COALESCE(oi.quantity, 1)) AS n "
-            "FROM order_items oi JOIN products p ON oi.product_id = p.id GROUP BY LOWER(COALESCE(p.category, 'gpu'))"
-        ).fetchall():
-            recent_orders_by_cat[r["c"]] = int(r["n"] or 0)
-    except Exception:
-        pass
+    for sql_q, bucket in [
+        ("SELECT LOWER(COALESCE(p.category, 'gpu')) AS c, COUNT(*) AS n FROM user_favorites f JOIN products p ON f.product_id = p.id GROUP BY LOWER(COALESCE(p.category, 'gpu'))", fav_by_cat),
+        ("SELECT LOWER(COALESCE(p.category, 'gpu')) AS c, COUNT(*) AS n FROM user_price_watchlist w JOIN products p ON w.product_id = p.id GROUP BY LOWER(COALESCE(p.category, 'gpu'))", watch_by_cat),
+        ("SELECT LOWER(COALESCE(p.category, 'gpu')) AS c, SUM(COALESCE(ci.quantity, 1)) AS n FROM user_cart_items ci JOIN products p ON ci.product_id = p.id GROUP BY LOWER(COALESCE(p.category, 'gpu'))", cart_by_cat),
+        ("SELECT LOWER(COALESCE(p.category, 'gpu')) AS c, SUM(COALESCE(oi.quantity, 1)) AS n FROM order_items oi JOIN products p ON oi.product_id = p.id GROUP BY LOWER(COALESCE(p.category, 'gpu'))", recent_orders_by_cat),
+    ]:
+        try:
+            for r in cur.execute(sql_q).fetchall():
+                bucket[r["c"]] = int(r["n"] or 0)
+        except Exception:
+            pass
 
     cat_rows = cur.execute(
         """
@@ -366,32 +401,29 @@ def analyze_market_supply_demand(cur, load_factor: float = 1.0) -> list:
         avg_price = float(r["avg_price"] or 0.0)
         sellers_n = int(r["seller_count"] or 1)
 
-        # Normalize Supply Score (baseline ~100 when avg stock is ~45 per product)
         supply_index = max(5.0, round((tot_stock / max(1, p_cnt)) * 2.2, 1))
-
-        # Real Demand Score from orders + carts + wishlists + price-watches + circadian traffic
         ord_sig = recent_orders_by_cat.get(cat, 0) * 8.5
         cart_sig = cart_by_cat.get(cat, 0) * 6.0
         fav_sig = fav_by_cat.get(cat, 0) * 4.0
         watch_sig = watch_by_cat.get(cat, 0) * 5.0
         scarcity_boost = low_stk * 7.5
-        demand_index = round((38.0 + ord_sig + cart_sig + fav_sig + watch_sig + scarcity_boost) * max(0.45, min(1.65, load_factor)), 1)
+        demand_index = round((38.0 + ord_sig + cart_sig + fav_sig + watch_sig + scarcity_boost) * max(0.45, min(1.75, load_factor)), 1)
 
         ds_ratio = round(demand_index / max(supply_index, 1.0), 2)
         if ds_ratio >= 1.22 or avg_stk < 14:
             state_code = "SCARCITY_SURGE"
             state_label = "🔥 Cầu > Cung (Khan hàng)"
-            action_hint = "Tăng nhẹ giá +1.5%..+3.5% • Ưu tiên mở SP mới & nhập thêm kho"
+            action_hint = "Tăng nhẹ giá +1.2%..+3.5% • Mở SP mới & nhập kho gấp"
             suggested_price_delta_pct = round(min(3.8, 1.2 + (ds_ratio - 1.0) * 1.4), 2)
         elif ds_ratio <= 0.62 and avg_stk > 32:
             state_code = "OVERSUPPLY_DISCOUNT"
             state_label = "💧 Cung > Cầu (Dư tồn kho)"
-            action_hint = "Giảm giá kích cầu -2.5%..-6.0% • Bắn báo động Watchlist & tung Voucher"
+            action_hint = "Hạ giá kích cầu -2.2%..-5.8% • Bắn báo động Watchlist & Voucher"
             suggested_price_delta_pct = -round(min(6.2, 2.2 + (0.7 - ds_ratio) * 4.5), 2)
         else:
             state_code = "BALANCED"
             state_label = "⚖️ Cung – Cầu Cân Bằng"
-            action_hint = "Giữ biên độ ổn định ±0.8% • Luân chuyển đơn & giao vận đều"
+            action_hint = "Biên độ ổn định ±0.8% • Luân chuyển đơn & giao vận đều"
             suggested_price_delta_pct = 0.0
 
         matrix.append({
@@ -416,12 +448,24 @@ def analyze_market_supply_demand(cur, load_factor: float = 1.0) -> list:
     return matrix
 
 
+def _record_ohlc_candle(cur, product_id: int, open_p: float, close_p: float):
+    try:
+        high_p = round(max(open_p, close_p) * 1.008)
+        low_p = round(min(open_p, close_p) * 0.992)
+        vn_avg = round(close_p * 1.06)
+        date_str = datetime.now(VN_TZ).strftime("%m-%d %H:%M")
+        cur.execute(
+            """INSERT INTO market_price_history (product_id, date_str, open_price, high_price, low_price, close_price, vn_market_avg_price, volume)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (product_id, date_str, open_p, high_p, low_p, close_p, vn_avg, random.randint(15, 110)),
+        )
+    except Exception:
+        pass
+
+
 def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_sweep: bool = False) -> dict:
-    """
-    Thực thi 1 nhịp vi mô Real-Time (khi chạy nền tự động) HOẶC 1 vòng đầy đủ chu trình
-    (khi Admin/QA bấm nút `run-tick`).
-    """
-    if not _SIM_ACTION_LOCK.acquire(blocking=False):
+    acquired = _SIM_ACTION_LOCK.acquire(timeout=8.0) if full_sweep else _SIM_ACTION_LOCK.acquire(blocking=False)
+    if not acquired:
         return {"ok": False, "skipped": True, "message": "Đang xử lý sự kiện liền kề."}
 
     actions_done = []
@@ -450,15 +494,51 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             )
             actions_done.append({"bot_type": btype, "action": act, "detail": detail, "created_at": now_str})
 
-        # Helper: ensure at least 1 bot seller & 1 bot buyer exist for realistic lifecycle
-        cur.execute("SELECT COUNT(*) AS c FROM users WHERE is_bot_account = 1 AND role = 'seller'")
-        bot_seller_cnt = int(cur.fetchone()["c"] or 0)
-        cur.execute("SELECT COUNT(*) AS c FROM users WHERE is_bot_account = 1 AND role IN ('buyer', 'user')")
-        bot_buyer_cnt = int(cur.fetchone()["c"] or 0)
+        bot_seller_cnt = int(cur.execute("SELECT COUNT(*) FROM users WHERE is_bot_account = 1 AND role = 'seller'").fetchone()[0] or 0)
+        bot_buyer_cnt = int(cur.execute("SELECT COUNT(*) FROM users WHERE is_bot_account = 1 AND role IN ('buyer', 'user')").fetchone()[0] or 0)
         max_sellers = max(1, int(cfg.get("max_bot_sellers") or 12))
         max_buyers = max(1, int(cfg.get("max_bot_buyers") or 25))
 
-        def _step_seller_and_new_product():
+        def _pick_or_create_buyer(force_new: bool = False):
+            persona = random.choice(BUYER_PERSONAS)
+            if int(cfg.get("auto_register_buyer") or 0) == 1 and bot_buyer_cnt < max_buyers and (force_new or bot_buyer_cnt == 0 or random.random() < 0.28):
+                b_uname = f"khach_{suffix}"
+                b_email = f"{b_uname}@member.nexora.local"
+                p_name, p_addr, p_phone = random.choice(REALISTIC_BUYER_PROFILES)
+                pw_h = _sha256_hex("BotPass@2026")
+                init_wallet = persona["wallet"]
+                cur.execute(
+                    """INSERT INTO users (
+                        username, full_name, email, password, password_hash, role,
+                        phone, address, shipping_address, wallet_balance, coins, is_bot_account
+                    ) VALUES (?, ?, ?, 'BotPass@2026', ?, 'buyer', ?, ?, ?, ?, 32000, 1)""",
+                    (b_uname, p_name, b_email, pw_h, p_phone, p_addr, p_addr, init_wallet),
+                )
+                bid = int(cur.lastrowid)
+                try:
+                    cur.execute(
+                        """INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note, created_at)
+                           VALUES (?, ?, 'TOPUP', ?, ?, 'Nạp Ví Nexora Pay mở tài khoản mới', ?)""",
+                        (bid, f"TOPUP-{suffix}", init_wallet, init_wallet, now_str),
+                    )
+                except Exception:
+                    pass
+                _log("buyer_persona", "BUYER_REGISTER_TOPUP", f"👤 [{p_name}] ({persona['label']} • {p_addr}) đăng ký & nạp {int(init_wallet):,}₫ vào Ví Nexora Pay.")
+                return (bid, p_name, p_addr, p_phone, persona)
+
+            rb = cur.execute(
+                "SELECT id, full_name, COALESCE(shipping_address, address, 'TP. Hồ Chí Minh') AS addr, COALESCE(phone, '0912345678') AS ph, wallet_balance "
+                "FROM users WHERE is_bot_account = 1 AND role IN ('buyer', 'user') ORDER BY RANDOM() LIMIT 1"
+            ).fetchone()
+            if rb:
+                bid = int(rb["id"])
+                if float(rb["wallet_balance"] or 0) < 25000000:
+                    cur.execute("UPDATE users SET wallet_balance = wallet_balance + 60000000 WHERE id = ?", (bid,))
+                return (bid, str(rb["full_name"]), str(rb["addr"]), str(rb["ph"]), persona)
+            return None
+
+        # --- FAMILY 1: SUPPLY & NEW PRODUCT LAUNCHES ---
+        def _act_supply_and_launch():
             if int(cfg.get("auto_register_seller") or 0) != 1:
                 return
             seller_id = None
@@ -466,8 +546,7 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             if bot_seller_cnt < max_sellers and (full_sweep or bot_seller_cnt == 0 or random.random() < 0.35):
                 s_uname = f"shop_dt_{suffix}"
                 s_email = f"{s_uname}@partner.nexora.local"
-                base_shop = random.choice(REALISTIC_SHOP_NAMES)
-                store_title = f"{base_shop} CN{(bot_seller_cnt + 1)}"
+                store_title = f"{random.choice(REALISTIC_SHOP_NAMES)} CN{bot_seller_cnt + 1}"
                 pw_h = _sha256_hex("BotPass@2026")
                 cur.execute(
                     """INSERT INTO users (
@@ -479,232 +558,203 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
                     (s_uname, store_title, s_email, pw_h, store_title, store_title),
                 )
                 seller_id = int(cur.lastrowid)
-                _log("seller_supply", "OPEN_NEW_STORE", f"🏪 Mở gian hàng đối tác mới [{store_title}] (kích hoạt sẵn Đội xe giao lắp nội bộ).")
+                _log("seller_supply", "OPEN_NEW_STORE", f"🏪 Mở Gian hàng mới [{store_title}] & bật sẵn Đội xe giao lắp nội bộ cho hàng lớn.")
             else:
-                r_s = cur.execute("SELECT id, COALESCE(store_name, company_name, full_name) AS sn FROM users WHERE is_bot_account = 1 AND role = 'seller' ORDER BY RANDOM() LIMIT 1").fetchone()
-                if r_s:
-                    seller_id = int(r_s["id"])
-                    store_title = str(r_s["sn"])
+                rs = cur.execute("SELECT id, COALESCE(store_name, company_name, full_name) AS sn FROM users WHERE is_bot_account = 1 AND role = 'seller' ORDER BY RANDOM() LIMIT 1").fetchone()
+                if rs:
+                    seller_id = int(rs["id"])
+                    store_title = str(rs["sn"])
 
             if not seller_id:
                 return
 
-            # Pick category with highest Demand/Supply pressure to launch a new product!
+            # Prioritize scarcest category (highest Demand/Supply ratio!)
             scarcest_cat = sd_matrix[0]["category"] if sd_matrix else "gpu"
             if scarcest_cat not in CATEGORY_CATALOG_TEMPLATES:
                 scarcest_cat = random.choice(list(CATEGORY_CATALOG_TEMPLATES.keys()))
             cat_tpl = CATEGORY_CATALOG_TEMPLATES[scarcest_cat]
             pname_base, pbrand, pprice_base, pcc, pwkg, pinst = random.choice(cat_tpl["items"])
-            model_code = f"2026-S{secrets.randbelow(89) + 10}"
-            pname = f"{pname_base} (Mã {model_code})"
-            # Price reflects current scarcity
+            pname = f"{pname_base} (Phiên bản 2026-{secrets.randbelow(89)+10})"
             ds_r = sd_matrix[0]["ds_ratio"] if sd_matrix else 1.0
-            launch_price = round((pprice_base * (1.02 if ds_r > 1.2 else 0.98)) / 10000) * 10000
-            init_stock = random.randint(14, 28)
+            launch_price = round((pprice_base * (1.02 if ds_r > 1.2 else 0.97)) / 10000) * 10000
+            init_stock = random.randint(12, 28)
 
             cur.execute(
                 """INSERT INTO products (
                     seller_id, name, brand, category, price, old_price, discount_badge, stock,
                     unit, warranty, warranty_months, image_url, description, is_flash_sale,
                     cargo_class, weight_kg, requires_installation, is_bot_product
-                ) VALUES (?, ?, ?, ?, ?, ?, '-9%', ?, 'Chiếc', '36 tháng Chính hãng', 36, ?, ?, 0, ?, ?, ?, 1)""",
+                ) VALUES (?, ?, ?, ?, ?, ?, '-10%', ?, 'Chiếc', '36 tháng Chính hãng', 36, ?, ?, 0, ?, ?, ?, 1)""",
                 (
-                    seller_id, pname, pbrand, scarcest_cat, launch_price, round(launch_price * 1.10),
+                    seller_id, pname, pbrand, scarcest_cat, launch_price, round(launch_price * 1.11),
                     init_stock, cat_tpl["icon"],
-                    f"Phân phối chính hãng bởi {store_title}, bảo vệ thanh toán Escrow 100% và cấp Hộ chiếu bảo hành điện tử.",
+                    f"Phân phối chính hãng bởi {store_title}, bảo vệ thanh toán Escrow 100% và cấp Hộ chiếu bảo hành điện tử SHA-256.",
                     pcc, pwkg, pinst,
                 ),
             )
             new_pid = int(cur.lastrowid)
+            _record_ohlc_candle(cur, new_pid, round(launch_price * 1.02), launch_price)
             _log(
                 "catalog_supply",
                 "LAUNCH_NEW_PRODUCT",
-                f"🆕 [{store_title}] tung sản phẩm mới #{new_pid} [{pname}] vào ngành khát hàng [{cat_tpl['label']}] (Cầu/Cung={ds_r}x • Kho={init_stock} • Giá={int(launch_price):,}₫).",
+                f"🆕 [{store_title}] tung SP mới #{new_pid} [{pname}] vào ngành [{cat_tpl['label']}] (Cầu/Cung={ds_r}x • Kho={init_stock} • {int(launch_price):,}₫).",
             )
 
-        def _step_supply_demand_price_and_restock():
+        # --- FAMILY 2: SUPPLY-DEMAND PRICE EQUILIBRIUM, RESTOCK & ROBIN HOOD SUBSIDY ---
+        def _act_price_equilibrium_and_restock():
             if not sd_matrix:
                 return
-            # 1) Restock critically low-stock items (Supply responds to scarcity)
             low_prod = cur.execute(
-                "SELECT id, name, category, stock, price FROM products WHERE COALESCE(stock, 0) <= 8 ORDER BY stock ASC, RANDOM() LIMIT 1"
+                "SELECT id, name, category, stock, price FROM products WHERE COALESCE(stock, 0) <= 10 ORDER BY stock ASC, RANDOM() LIMIT 1"
             ).fetchone()
             if low_prod:
-                added = random.randint(15, 32)
+                added = random.randint(14, 30)
                 new_stk = int(low_prod["stock"] or 0) + added
                 cur.execute("UPDATE products SET stock = ? WHERE id = ?", (new_stk, int(low_prod["id"])))
-                _log(
-                    "supply_restock",
-                    "AUTO_RESTOCK",
-                    f"📦 Nhập kho khẩn cấp +{added} chiếc cho [{low_prod['name'][:46]}] (tồn kho mới: {new_stk}) do nhu cầu tăng cao.",
-                )
+                _log("supply_restock", "AUTO_RESTOCK", f"📦 Bổ sung tồn kho +{added} chiếc cho [{low_prod['name'][:44]}] (kho mới: {new_stk}) do sức mua tăng.")
 
-            # 2) Dynamic Supply-Demand Price Rebalance on a category with imbalance
             imbalanced = [m for m in sd_matrix if m["state_code"] != "BALANCED"]
-            target_cat_info = random.choice(imbalanced) if imbalanced else random.choice(sd_matrix)
+            target_m = random.choice(imbalanced) if imbalanced else random.choice(sd_matrix)
             p_row = cur.execute(
                 "SELECT id, name, price, old_price, stock FROM products WHERE LOWER(COALESCE(category, '')) = ? ORDER BY RANDOM() LIMIT 1",
-                (target_cat_info["category"],),
+                (target_m["category"],),
             ).fetchone()
-            if not p_row:
-                return
-            pid = int(p_row["id"])
-            old_p = float(p_row["price"] or 1000000)
-            if target_cat_info["state_code"] == "SCARCITY_SURGE":
-                pct = random.uniform(0.012, 0.032)
-                new_p = round((old_p * (1.0 + pct)) / 10000) * 10000
-                # Cap max surge at old_price * 1.05 so prices stay realistic
-                ref_cap = max(old_p * 1.04, float(p_row["old_price"] or old_p * 1.12))
-                new_p = min(new_p, round(ref_cap / 10000) * 10000)
-                if new_p > old_p:
-                    cur.execute("UPDATE products SET price = ? WHERE id = ?", (new_p, pid))
-                    _record_ohlc_candle(cur, pid, old_p, new_p)
-                    _log(
-                        "price_equilibrium",
-                        "PRICE_UP_SCARCITY",
-                        f"📈 Quy luật Cung–Cầu (Cầu/Cung={target_cat_info['ds_ratio']}x): [{p_row['name'][:44]}] nhích nhẹ +{pct*100:.1f}% ({int(old_p):,}₫ → {int(new_p):,}₫).",
-                    )
-            elif target_cat_info["state_code"] == "OVERSUPPLY_DISCOUNT":
-                pct = random.uniform(0.022, 0.055)
-                new_p = max(150000, round((old_p * (1.0 - pct)) / 10000) * 10000)
-                if new_p < old_p:
-                    cur.execute("UPDATE products SET price = ?, is_flash_sale = 1 WHERE id = ?", (new_p, pid))
-                    _record_ohlc_candle(cur, pid, old_p, new_p)
-                    # Trigger watchlist alerts if any user tracks this product!
-                    try:
-                        watchers = cur.execute(
-                            "SELECT id, user_key, target_price FROM user_price_watchlist WHERE product_id = ?",
-                            (pid,),
-                        ).fetchall()
-                        for w in watchers:
-                            if new_p <= float(w["target_price"] or new_p):
-                                cur.execute("UPDATE user_price_watchlist SET alert_triggered = 1 WHERE id = ?", (w["id"],))
-                    except Exception:
-                        pass
-                    _log(
-                        "price_equilibrium",
-                        "PRICE_DOWN_STIMULUS",
-                        f"📉 Quy luật Cung–Cầu (Dư cung, Tồn={p_row['stock']}): Hạ giá kích cầu -{pct*100:.1f}% cho [{p_row['name'][:44]}] ({int(old_p):,}₫ → {int(new_p):,}₫).",
-                    )
-
-        def _step_buyer_and_demand_signals():
-            buyer_id = None
-            buyer_name = "Khách mua"
-            buyer_addr = "Quận 1, TP. Hồ Chí Minh"
-            buyer_phone = "0912345678"
-
-            if int(cfg.get("auto_register_buyer") or 0) == 1 and bot_buyer_cnt < max_buyers and (full_sweep or bot_buyer_cnt == 0 or random.random() < 0.32):
-                b_uname = f"khach_{suffix}"
-                b_email = f"{b_uname}@member.nexora.local"
-                p_name, p_addr, p_phone = random.choice(REALISTIC_BUYER_PROFILES)
-                buyer_name = p_name
-                buyer_addr = p_addr
-                buyer_phone = p_phone
-                pw_h = _sha256_hex("BotPass@2026")
-                init_wallet = random.choice([35000000, 55000000, 85000000, 120000000])
-                cur.execute(
-                    """INSERT INTO users (
-                        username, full_name, email, password, password_hash, role,
-                        phone, address, shipping_address, wallet_balance, coins, is_bot_account
-                    ) VALUES (?, ?, ?, 'BotPass@2026', ?, 'buyer', ?, ?, ?, ?, 30000, 1)""",
-                    (b_uname, buyer_name, b_email, pw_h, buyer_phone, buyer_addr, buyer_addr, init_wallet),
-                )
-                buyer_id = int(cur.lastrowid)
-                try:
-                    cur.execute(
-                        """INSERT INTO bank_transactions (user_id, tx_type, amount, recipient_name, recipient_acc, note, status, created_at)
-                           VALUES (?, 'TOPUP', ?, ?, 'NEXORA-PAY', 'Nạp tiền Ví Nexora Pay sẵn sàng mua sắm', 'SUCCESS', ?)""",
-                        (buyer_id, init_wallet, buyer_name, now_str),
-                    )
-                except Exception:
-                    pass
-                _log("buyer_demand", "REGISTER_AND_TOPUP", f"👤 Khách hàng mới [{buyer_name}] ({buyer_addr}) đăng ký & nạp {int(init_wallet):,}₫ vào Ví Nexora Pay.")
-            else:
-                rb = cur.execute(
-                    "SELECT id, full_name, COALESCE(shipping_address, address, 'TP. Hồ Chí Minh') AS addr, COALESCE(phone, '0912345678') AS ph, wallet_balance "
-                    "FROM users WHERE is_bot_account = 1 AND role IN ('buyer', 'user') ORDER BY RANDOM() LIMIT 1"
-                ).fetchone()
-                if rb:
-                    buyer_id = int(rb["id"])
-                    buyer_name = str(rb["full_name"])
-                    buyer_addr = str(rb["addr"])
-                    buyer_phone = str(rb["ph"])
-                    if float(rb["wallet_balance"] or 0) < 25000000:
-                        cur.execute("UPDATE users SET wallet_balance = wallet_balance + 50000000 WHERE id = ?", (buyer_id,))
-
-            if not buyer_id:
-                return None
-
-            # Browse + Wishlist + Price Watchlist + Cart + Daily Checkin / Farm
-            prod = cur.execute("SELECT id, name, category, price, seller_id FROM products WHERE stock > 0 ORDER BY RANDOM() LIMIT 1").fetchone()
-            if prod and int(cfg.get("auto_social_engagement") or 0) == 1:
-                pid = int(prod["id"])
-                try:
-                    cur.execute(
-                        "INSERT INTO user_behavior_logs (user_id, product_id, action_type, search_keyword, created_at) VALUES (?, ?, 'view', ?, ?)",
-                        (buyer_id, pid, str(prod["category"] or "gpu"), now_str),
-                    )
-                except Exception:
-                    pass
-                roll = random.random()
-                if roll < 0.34:
-                    try:
-                        cur.execute("INSERT OR IGNORE INTO user_favorites (user_id, product_id) VALUES (?, ?)", (buyer_id, pid))
-                        cur.execute(
-                            "INSERT OR IGNORE INTO user_price_watchlist (user_key, product_id, target_price, initial_price) VALUES (?, ?, ?, ?)",
-                            (str(buyer_id), pid, round(float(prod["price"] or 0) * 0.94), float(prod["price"] or 0)),
-                        )
-                    except Exception:
-                        pass
-                    _log("buyer_demand", "WISHLIST_AND_WATCH", f"❤️ [{buyer_name}] lưu Yêu thích & đặt báo động giảm giá cho [{prod['name'][:44]}].")
-                elif roll < 0.66:
-                    try:
-                        cur.execute(
-                            "INSERT INTO user_cart_items (user_id, product_id, quantity) VALUES (?, ?, 1)",
-                            (buyer_id, pid),
-                        )
-                    except Exception:
-                        pass
-                    try:
-                        vr = cur.execute("SELECT code FROM vouchers WHERE COALESCE(is_active, 1) = 1 ORDER BY RANDOM() LIMIT 1").fetchone()
-                        if vr:
-                            cur.execute("INSERT OR IGNORE INTO user_vouchers (user_id, voucher_code) VALUES (?, ?)", (buyer_id, vr["code"]))
-                    except Exception:
-                        pass
-                    _log("buyer_demand", "CART_AND_VOUCHER", f"🛒 [{buyer_name}] thêm [{prod['name'][:42]}] vào Giỏ hàng & săn mã ưu đãi.")
+            if p_row:
+                pid = int(p_row["id"])
+                old_p = float(p_row["price"] or 1000000)
+                if target_m["state_code"] == "SCARCITY_SURGE":
+                    pct = random.uniform(0.012, 0.032)
+                    ref_cap = max(old_p * 1.04, float(p_row["old_price"] or old_p * 1.12))
+                    new_p = min(round((old_p * (1.0 + pct)) / 10000) * 10000, round(ref_cap / 10000) * 10000)
+                    if new_p > old_p:
+                        cur.execute("UPDATE products SET price = ? WHERE id = ?", (new_p, pid))
+                        _record_ohlc_candle(cur, pid, old_p, new_p)
+                        _log("price_equilibrium", "PRICE_UP_SCARCITY", f"📈 Cung–Cầu (Cầu/Cung={target_m['ds_ratio']}x): [{p_row['name'][:42]}] nhích +{pct*100:.1f}% ({int(old_p):,}₫ → {int(new_p):,}₫).")
                 else:
-                    # Store Chat AI pre-sale question
-                    try:
-                        s_id = int(prod["seller_id"] or 2)
-                        cur.execute(
-                            "INSERT INTO store_chat_sessions (buyer_id, seller_id, buyer_name, store_name, chat_mode, updated_at) VALUES (?, ?, ?, ?, 'ai', ?)",
-                            (buyer_id, s_id, buyer_name, f"Gian hàng #{s_id}", now_str),
-                        )
-                        chat_sid = int(cur.lastrowid)
-                        q_txt = random.choice(REALISTIC_CHAT_QUESTIONS)
-                        a_txt = f"Chào {buyer_name}, mẫu [{prod['name'][:38]}] hiện đang sẵn hàng chính hãng (giá {int(float(prod['price'] or 0)):,}₫), hỗ trợ bảo hành điện tử 36 tháng và bảo lãnh Escrow 100% ạ!"
-                        cur.execute(
-                            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, created_at) VALUES (?, 'buyer', ?, ?, ?)",
-                            (chat_sid, buyer_name, q_txt, now_str),
-                        )
-                        cur.execute(
-                            "INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, created_at) VALUES (?, 'seller_ai', 'Trợ Lý AI Gian Hàng', ?, ?)",
-                            (chat_sid, a_txt, now_str),
-                        )
-                        _log("chat_ai", "STORE_CHAT_CONSULT", f"💬 [{buyer_name}] hỏi tư vấn [{prod['name'][:36]}] → Trợ lý AI Gian hàng phản hồi tức thì.")
-                    except Exception:
-                        pass
+                    pct = random.uniform(0.022, 0.055)
+                    new_p = max(180000, round((old_p * (1.0 - pct)) / 10000) * 10000)
+                    if new_p < old_p:
+                        cur.execute("UPDATE products SET price = ?, is_flash_sale = 1 WHERE id = ?", (new_p, pid))
+                        _record_ohlc_candle(cur, pid, old_p, new_p)
+                        alert_cnt = 0
+                        try:
+                            for w in cur.execute("SELECT id, user_id, target_price FROM user_price_watchlist WHERE product_id = ?", (pid,)).fetchall():
+                                if new_p <= float(w["target_price"] or new_p):
+                                    cur.execute("UPDATE user_price_watchlist SET is_triggered = 1, triggered_at = ? WHERE id = ?", (now_str, w["id"]))
+                                    alert_cnt += 1
+                                    if w["user_id"]:
+                                        cur.execute(
+                                            """INSERT INTO user_notifications (user_id, product_id, notif_type, title, message, discount_pct, link_url, is_read, created_at, alert_type)
+                                               VALUES (?, ?, 'price_drop', ?, ?, ?, ?, 0, ?, 'PRICE_DROP')""",
+                                            (int(w["user_id"]), pid, f"📉 Hạ giá chạm mốc: {p_row['name'][:36]}", f"Giá vừa giảm xuống {int(new_p):,}₫!", round(pct*100, 1), f"/services/product/product-detail.html?id={pid}", now_str),
+                                        )
+                        except Exception:
+                            pass
+                        _log("price_equilibrium", "PRICE_DOWN_FLASH_DROP", f"📉 Cung–Cầu kích cầu (-{pct*100:.1f}%): [{p_row['name'][:40]}] còn {int(new_p):,}₫ (bắn {alert_cnt} báo động Watchlist).")
 
-            return (buyer_id, buyer_name, buyer_addr, buyer_phone)
-
-        def _step_checkout_order(buyer_tuple):
-            if int(cfg.get("auto_place_orders") or 0) != 1 or not buyer_tuple:
+        # --- FAMILY 3: GAMIFICATION (CHECKIN STREAK, FARM TREE, LUCKY WHEEL, VOUCHER HUNT) ---
+        def _act_gamification_farm(bt):
+            if not bt or int(cfg.get("auto_social_engagement") or 0) != 1:
                 return
-            buyer_id, buyer_name, buyer_addr, buyer_phone = buyer_tuple
+            bid, bname, _, _, persona = bt
+            roll = random.random()
+            if roll < 0.34:
+                try:
+                    cur.execute("UPDATE users SET coins = COALESCE(coins, 0) + 2500 WHERE id = ?", (bid,))
+                    cur.execute(
+                        """INSERT INTO user_daily_checkins (user_id, current_streak, total_days, last_checkin_date, claimed_milestones_json, updated_at)
+                           VALUES (?, 1, 1, ?, '[]', ?)
+                           ON CONFLICT(user_id) DO UPDATE SET current_streak = current_streak + 1, total_days = total_days + 1, last_checkin_date = excluded.last_checkin_date, updated_at = excluded.updated_at""",
+                        (bid, now_str[:10], now_str),
+                    )
+                except Exception:
+                    pass
+                _log("gamification", "DAILY_CHECKIN_STREAK", f"🔥 [{bname}] ({persona['label']}) điểm danh chuỗi ngày nhận +2.500 Xu.")
+            elif roll < 0.68:
+                try:
+                    cur.execute(
+                        "INSERT INTO wheel_spin_history (user_id, reward_label, reward_type, reward_value, created_at) VALUES (?, 'Mã Giảm 50K & +1.500 Xu', 'coins', 1500, ?)",
+                        (bid, now_str),
+                    )
+                    cur.execute("UPDATE users SET coins = COALESCE(coins, 0) + 1500 WHERE id = ?", (bid,))
+                except Exception:
+                    pass
+                _log("gamification", "FARM_AND_LUCKY_WHEEL", f"🌱 [{bname}] tưới cây Nông trại & quay Vòng quay May mắn trúng +1.500 Xu.")
+            else:
+                try:
+                    vr = cur.execute("SELECT code FROM vouchers WHERE COALESCE(is_active, 1) = 1 ORDER BY RANDOM() LIMIT 1").fetchone()
+                    if vr:
+                        cur.execute("INSERT OR IGNORE INTO user_vouchers (user_id, voucher_code, claimed_at) VALUES (?, ?, ?)", (bid, vr["code"], now_str))
+                        _log("gamification", "VOUCHER_CLAIM", f"🎟️ [{bname}] săn thành công mã ưu đãi [{vr['code']}] vào Ví Voucher cá nhân.")
+                except Exception:
+                    pass
+
+        # --- FAMILY 4: BROWSE, SEARCH, COMPARE, PC BUILDER, CART ABANDON & STORE CHAT AI ---
+        def _act_browse_cart_and_chat(bt):
+            if not bt or int(cfg.get("auto_social_engagement") or 0) != 1:
+                return
+            bid, bname, _, _, persona = bt
+            pref_cat = random.choice(persona["pref_cats"])
             prod = cur.execute(
-                "SELECT id, seller_id, name, brand, category, price, stock, COALESCE(cargo_class, 'standard') AS cargo_class, "
-                "COALESCE(weight_kg, 1.5) AS weight_kg, COALESCE(requires_installation, 0) AS requires_installation "
-                "FROM products WHERE stock > 0 ORDER BY RANDOM() LIMIT 1"
+                "SELECT id, name, category, price, seller_id FROM products WHERE stock > 0 ORDER BY CASE WHEN LOWER(category)=? THEN 0 ELSE 1 END, RANDOM() LIMIT 1",
+                (pref_cat,),
+            ).fetchone()
+            if not prod:
+                return
+            pid = int(prod["id"])
+            kw = random.choice(REALISTIC_SEARCH_KEYWORDS)
+            try:
+                cur.execute(
+                    "INSERT INTO user_behavior_logs (user_id, action_type, category_tag, item_ref, created_at) VALUES (?, 'search_view', ?, ?, ?)",
+                    (bid, str(prod["category"] or pref_cat), f"{pid}:{kw}", now_str),
+                )
+            except Exception:
+                pass
+
+            roll = random.random()
+            if roll < 0.30:
+                try:
+                    cur.execute("INSERT OR IGNORE INTO user_favorites (user_id, product_id, initial_price, created_at) VALUES (?, ?, ?, ?)", (bid, pid, float(prod["price"] or 0), now_str))
+                    cur.execute(
+                        "INSERT OR IGNORE INTO user_price_watchlist (user_id, product_id, target_price, initial_price, is_triggered, created_at) VALUES (?, ?, ?, ?, 0, ?)",
+                        (bid, pid, round(float(prod["price"] or 0) * 0.94), float(prod["price"] or 0), now_str),
+                    )
+                except Exception:
+                    pass
+                _log("buyer_demand", "SEARCH_WISHLIST_WATCH", f"🔎 [{bname}] tìm '{kw}', so sánh & đặt báo động giảm giá cho [{prod['name'][:40]}].")
+            elif roll < 0.62:
+                try:
+                    cur.execute("INSERT INTO user_cart_items (user_id, product_id, quantity, updated_at) VALUES (?, ?, 1, ?)", (bid, pid, now_str))
+                except Exception:
+                    pass
+                extra_txt = " (tạm cân nhắc chờ giảm giá — tăng tín hiệu Cầu)" if persona["code"] == "window_shopper" else " (chuẩn bị thanh toán)"
+                _log("buyer_demand", "CART_ADD_OR_ABANDON", f"🛒 [{bname}] thêm [{prod['name'][:40]}] vào Giỏ hàng{extra_txt}.")
+            else:
+                try:
+                    s_id = int(prod["seller_id"] or 2)
+                    cur.execute(
+                        "INSERT INTO store_chat_sessions (buyer_id, buyer_name, seller_id, seller_store_name, chat_mode, updated_at) VALUES (?, ?, ?, ?, 'ai', ?)",
+                        (bid, bname, s_id, f"Gian hàng #{s_id}", now_str),
+                    )
+                    csid = int(cur.lastrowid)
+                    q_txt = random.choice(REALISTIC_CHAT_QUESTIONS)
+                    a_txt = f"Chào {bname}, mẫu [{prod['name'][:36]}] sẵn kho (giá {int(float(prod['price'] or 0)):,}₫), bảo hành điện tử 36 tháng & bảo vệ Escrow 100% ạ!"
+                    cur.execute("INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, created_at) VALUES (?, 'buyer', ?, ?, ?)", (csid, bname, q_txt, now_str))
+                    cur.execute("INSERT INTO store_chat_messages (session_id, sender_role, sender_name, message, created_at) VALUES (?, 'seller_ai', 'Trợ Lý AI Gian Hàng', ?, ?)", (csid, a_txt, now_str))
+                    _log("chat_ai", "STORE_CHAT_AI_QA", f"💬 [{bname}] nhắn hỏi Shop về [{prod['name'][:34]}] → Trợ lý AI Gian hàng tư vấn tức thì.")
+                except Exception:
+                    pass
+
+        # --- FAMILY 5: CHECKOUT + VIETQR SESSION + CARGO-COMPLIANT SHIPPER + ESCROW ---
+        def _act_checkout_order(bt):
+            if not bt or int(cfg.get("auto_place_orders") or 0) != 1:
+                return
+            bid, bname, baddr, bphone, persona = bt
+            pref_cat = random.choice(persona["pref_cats"])
+            prod = cur.execute(
+                "SELECT id, seller_id, name, brand, category, price, stock, COALESCE(cargo_class, 'standard') AS cargo_class "
+                "FROM products WHERE stock > 0 ORDER BY CASE WHEN LOWER(category)=? THEN 0 ELSE 1 END, RANDOM() LIMIT 1",
+                (pref_cat,),
             ).fetchone()
             if not prod:
                 return
@@ -726,174 +776,221 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             if sh_row and sh_row["full_name"]:
                 s_title = str(sh_row["full_name"])
 
-            subtotal = float(prod["price"] or 1000000)
+            qty = 2 if (persona["code"] == "pc_enthusiast" and float(prod["price"] or 0) < 5000000 and int(prod["stock"] or 0) >= 2) else 1
+            subtotal = float(prod["price"] or 1000000) * qty
             total = subtotal + s_fee
+            pay_tok = f"NVXQR-{int(time.time()) % 100000}-{secrets.randbelow(899)+100}"
+
             cur.execute(
                 """INSERT INTO orders (
                     buyer_id, customer_name, phone, shipping_address, payment_method,
                     subtotal_amount, total_amount, transfer_confirmed, status, escrow_status,
                     cargo_class, cargo_rule_mode, shipper_mode, shipper_id, shipper_tier,
-                    shipper_name, carrier_name, shipping_fee, is_bot_order, logistics_stage, created_at
-                ) VALUES (?, ?, ?, ?, 'nexora_pay_escrow',
-                          ?, ?, 1, 'confirmed', 'holding', ?, ?, ?, ?, ?, ?, ?, ?, 1, 'ESCROW_LOCKED', ?)""",
-                (
-                    buyer_id, buyer_name, buyer_phone, buyer_addr, subtotal, total,
-                    cc, meta["enforcement_mode"], s_mode, sh_id, s_tier, s_title, s_title, s_fee, now_str,
-                ),
+                    shipper_name, carrier_name, shipping_fee, pay_token, is_bot_order, logistics_stage, created_at
+                ) VALUES (?, ?, ?, ?, 'vietqr_escrow',
+                          ?, ?, 1, 'confirmed', 'holding', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'ESCROW_LOCKED', ?)""",
+                (bid, bname, bphone, baddr, subtotal, total, cc, meta["enforcement_mode"], s_mode, sh_id, s_tier, s_title, s_title, s_fee, pay_tok, now_str),
             )
             oid = int(cur.lastrowid)
             cur.execute("UPDATE orders SET tracking_code = ? WHERE id = ?", (f"NXVN{now_dt.strftime('%Y%m%d')}{oid:04d}B", oid))
             cur.execute(
-                """INSERT INTO order_items (order_id, product_id, seller_id, quantity, unit_price, product_name_snapshot)
-                   VALUES (?, ?, ?, 1, ?, ?)""",
-                (oid, int(prod["id"]), int(prod["seller_id"] or 2), subtotal, prod["name"]),
+                "INSERT INTO order_items (order_id, product_id, seller_id, quantity, unit_price, product_name_snapshot) VALUES (?, ?, ?, ?, ?, ?)",
+                (oid, int(prod["id"]), int(prod["seller_id"] or 2), qty, float(prod["price"] or 0), prod["name"]),
             )
-            cur.execute("UPDATE products SET stock = MAX(0, COALESCE(stock, 1) - 1) WHERE id = ?", (int(prod["id"]),))
-            cur.execute("DELETE FROM user_cart_items WHERE user_id = ? AND product_id = ?", (buyer_id, int(prod["id"])))
+            cur.execute("UPDATE products SET stock = MAX(0, COALESCE(stock, 1) - ?) WHERE id = ?", (qty, int(prod["id"])))
+            cur.execute("DELETE FROM user_cart_items WHERE user_id = ? AND product_id = ?", (bid, int(prod["id"])))
             try:
                 cur.execute(
-                    """INSERT INTO bank_transactions (user_id, tx_type, amount, recipient_name, recipient_acc, note, status, created_at)
-                       VALUES (?, 'ESCROW_HOLD', ?, 'Quỹ Bảo Lãnh Nexora Escrow', ?, ?, 'SUCCESS', ?)""",
-                    (buyer_id, -total, f"#NVD-{oid}", f"Thanh toán bảo lãnh đơn hàng #NVD-{oid}", now_str),
+                    """INSERT INTO bank_transactions (user_id, tx_code, tx_type, amount, balance_after, note, created_at)
+                       VALUES (?, ?, 'ESCROW_HOLD', ?, 0, ?, ?)""",
+                    (bid, pay_tok, -total, f"Quét VietQR {pay_tok} bảo lãnh đơn #NVD-{oid}", now_str),
                 )
             except Exception:
                 pass
             _log(
                 "order_escrow",
-                "PLACE_ESCROW_ORDER",
-                f"🧾 [{buyer_name}] chốt đơn #NVD-{oid} [{prod['name'][:40]}] • Hàng [{cc}] → Shipper [{s_tier}] ({int(total):,}₫ đã khóa Escrow).",
+                "CHECKOUT_QR_ESCROW_ORDER",
+                f"🧾 [{bname}] ({persona['label']}) quét VietQR chốt đơn #NVD-{oid} [{prod['name'][:36]} x{qty}] • [{cc} → {s_tier}] ({int(total):,}₫ Escrow).",
             )
 
-        def _step_logistics_warranty_and_review():
-            # Advance active bot orders through the 6-stage delivery pipeline -> Warranty Passport -> 5-Star Review!
+        # --- FAMILY 6: 6-STAGE SHIPPER PIPELINE -> WARRANTY PASSPORT -> RMA -> VERIFIED 5-STAR REVIEW ---
+        def _act_logistics_warranty_review():
             ord_row = cur.execute(
-                "SELECT id, buyer_id, customer_name, total_amount, status, logistics_stage, shipper_name "
-                "FROM orders WHERE is_bot_order = 1 AND status IN ('pending', 'confirmed', 'shipping', 'delivered') "
-                "ORDER BY RANDOM() LIMIT 1"
+                "SELECT id, buyer_id, customer_name, total_amount, status, COALESCE(logistics_stage, 'ESCROW_LOCKED') AS stg, shipper_name "
+                "FROM orders WHERE is_bot_order = 1 AND status IN ('pending', 'confirmed', 'shipping', 'delivered') ORDER BY RANDOM() LIMIT 1"
             ).fetchone()
             if not ord_row:
                 return
             oid = int(ord_row["id"])
-            st = str(ord_row["status"] or "confirmed").lower()
-            if st in ("pending", "confirmed"):
-                cur.execute(
-                    "UPDATE orders SET status = 'shipping', logistics_stage = 'OUT_FOR_DELIVERY' WHERE id = ?",
-                    (oid,),
-                )
-                _log("shipper_logistics", "ADVANCE_SHIPPING", f"🚚 Vận đơn #NVD-{oid} đang được [{ord_row['shipper_name'] or 'NX Express'}] giao trên tuyến đến [{ord_row['customer_name']}].")
-            elif st in ("shipping", "delivered"):
-                cur.execute(
-                    "UPDATE orders SET status = 'completed', escrow_status = 'released', logistics_stage = 'ESCROW_RELEASED' WHERE id = ?",
-                    (oid,),
-                )
-                oi = cur.execute(
-                    "SELECT oi.product_id, oi.seller_id, oi.product_name_snapshot, p.brand, p.category "
-                    "FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id WHERE oi.order_id = ? LIMIT 1",
-                    (oid,),
-                ).fetchone()
-                if oi:
-                    seller_uid = int(oi["seller_id"] or 2)
-                    net_payout = round(float(ord_row["total_amount"] or 0) * 0.955)
-                    cur.execute("UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?", (net_payout, seller_uid))
-                    # Mint Electronic Warranty Passport SHA-256!
-                    sn_code = f"NX-SN-2026-{oid:04d}{secrets.randbelow(899)+100}"
-                    p_title = str(oi["product_name_snapshot"] or "Thiết bị chính hãng")
-                    p_brand = str(oi["brand"] or "Nexora Official")
-                    p_cat = str(oi["category"] or "gpu")
-                    h_root = _sha256_hex(f"{sn_code}:{oid}:{ord_row['buyer_id']}:{now_str}")
-                    try:
-                        cur.execute(
-                            """INSERT INTO user_hardware_garage (
-                                user_id, order_id, product_id, product_name, brand, category,
-                                serial_no, purchase_date, warranty_months, status, merkle_root
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 36, 'active', ?)""",
-                            (int(ord_row["buyer_id"] or 1), oid, int(oi["product_id"] or 1), p_title, p_brand, p_cat, sn_code, now_str[:10], h_root),
-                        )
-                    except Exception:
-                        pass
-                    # Leave realistic 5-star buyer review!
-                    try:
-                        rev_txt = random.choice(REALISTIC_REVIEWS)
-                        stars = random.choice([5, 5, 5, 4])
-                        cur.execute(
-                            """INSERT INTO product_reviews (product_id, user_id, user_name, rating, comment, created_at)
-                               VALUES (?, ?, ?, ?, ?, ?)""",
-                            (int(oi["product_id"] or 1), int(ord_row["buyer_id"] or 1), str(ord_row["customer_name"]), stars, rev_txt, now_str),
-                        )
-                    except Exception:
-                        pass
-                    _log(
-                        "aftersales_warranty",
-                        "DELIVERED_WARRANTY_REVIEW",
-                        f"✅ Giao thành công #NVD-{oid}: Giải ngân {int(net_payout):,}₫ về Shop • Cấp Hộ chiếu Bảo hành [{sn_code}] & Đánh giá 5★.",
-                    )
+            cur_stg = str(ord_row["stg"] or "ESCROW_LOCKED")
+            nxt = None
+            for _, src_stg, dst_status, dst_stg, desc_txt in LOGISTICS_PIPELINE:
+                if cur_stg == src_stg:
+                    nxt = (dst_status, dst_stg, desc_txt)
+                    break
+            if not nxt:
+                nxt = ("completed", "ESCROW_RELEASED", "✅ Giao hàng thành công & giải ngân Escrow về Ví Shop")
 
-        def _step_auction_robin_hood(buyer_tuple):
-            if int(cfg.get("auto_auction_bids") or 0) != 1 or not buyer_tuple:
-                return
-            buyer_id, buyer_name, _, _ = buyer_tuple
-            au = cur.execute("SELECT id, item_name, current_price, bid_step FROM auctions WHERE status = 'active' ORDER BY RANDOM() LIMIT 1").fetchone()
-            if not au:
-                return
-            step_amt = max(50000.0, float(au["bid_step"] or 100000))
-            next_bid = float(au["current_price"] or 2000000) + step_amt
+            dst_status, dst_stg, desc_txt = nxt
             cur.execute(
-                "UPDATE auctions SET current_price = ?, highest_bidder_id = ?, highest_bidder_name = ? WHERE id = ?",
-                (next_bid, buyer_id, buyer_name, int(au["id"])),
+                "UPDATE orders SET status = ?, logistics_stage = ?, escrow_status = ? WHERE id = ?",
+                (dst_status, dst_stg, "released" if dst_status == "completed" else "holding", oid),
             )
-            try:
-                cur.execute(
-                    "INSERT INTO auction_bids (auction_id, bidder_id, bidder_name, bid_amount) VALUES (?, ?, ?, ?)",
-                    (int(au["id"]), buyer_id, buyer_name, next_bid),
+
+            if dst_status != "completed":
+                _log("shipper_logistics", f"STAGE_{dst_stg}", f"🚚 Đơn #NVD-{oid} ({ord_row['shipper_name'] or 'NX Express'}): {desc_txt}.")
+                return
+
+            oi = cur.execute(
+                "SELECT oi.product_id, oi.seller_id, oi.product_name_snapshot, p.brand, p.category "
+                "FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id WHERE oi.order_id = ? LIMIT 1",
+                (oid,),
+            ).fetchone()
+            if oi:
+                seller_uid = int(oi["seller_id"] or 2)
+                net_payout = round(float(ord_row["total_amount"] or 0) * 0.955)
+                cur.execute("UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?", (net_payout, seller_uid))
+                sn_code = f"NX-SN-2026-{oid:04d}{secrets.randbelow(899)+100}"
+                p_title = str(oi["product_name_snapshot"] or "Thiết bị chính hãng")
+                p_brand = str(oi["brand"] or "Nexora Official")
+                p_cat = str(oi["category"] or "gpu")
+                h_root = _sha256_hex(f"{sn_code}:{oid}:{ord_row['buyer_id']}:{now_str}")
+                try:
+                    cur.execute(
+                        """INSERT INTO user_hardware_garage (
+                            user_id, order_id, product_id, product_name, brand, category,
+                            serial_no, purchase_date, warranty_months, total_days, activated_ts, merkle_root_hash, status
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 36, 1080, ?, ?, 'ACTIVE')""",
+                        (int(ord_row["buyer_id"] or 1), oid, int(oi["product_id"] or 1), p_title, p_brand, p_cat, sn_code, now_str[:10], time.time(), h_root),
+                    )
+                except Exception:
+                    pass
+                try:
+                    stars = random.choice([5, 5, 5, 5, 4])
+                    cur.execute(
+                        """INSERT INTO product_reviews (product_id, user_name, rating, comment, created_at, quality_rating, warranty_rating, shipping_rating, service_rating)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (int(oi["product_id"] or 1), str(ord_row["customer_name"]), stars, random.choice(REALISTIC_REVIEWS), now_str, stars, 5, 5, 5),
+                    )
+                except Exception:
+                    pass
+                # Occasional scheduled hardware maintenance / installation booking (~22%)
+                rma_note = ""
+                if random.random() < 0.22:
+                    try:
+                        bk_code = f"RMA-{oid}-{secrets.randbelow(899)+100}"
+                        cur.execute(
+                            """INSERT INTO warranty_service_bookings (booking_code, user_id, serial_no, service_type, schedule_time, address, note, status, created_at)
+                               VALUES (?, ?, ?, 'Vệ sinh & Kiểm tra kỹ thuật tận nơi 2H', ?, 'TP. Hồ Chí Minh', ?, 'scheduled', ?)""",
+                            (bk_code, int(ord_row["buyer_id"] or 1), sn_code, (now_dt + timedelta(days=3)).strftime("%Y-%m-%d 09:30"), p_title, now_str),
+                        )
+                        rma_note = " + Đặt lịch bảo trì tận nơi"
+                    except Exception:
+                        pass
+                _log(
+                    "aftersales_warranty",
+                    "DELIVERED_WARRANTY_REVIEW",
+                    f"✅ Hoàn tất #NVD-{oid}: Giải ngân {int(net_payout):,}₫ • Cấp Hộ chiếu BH [{sn_code}] & Đánh giá 5★{rma_note}.",
                 )
-            except Exception:
-                pass
-            # Credit auction fee increment into Robin Hood Fund ledger
-            fee_inc = round(step_amt * 0.08)
-            try:
-                cur.execute(
-                    """INSERT INTO platform_fund_ledger (tx_type, source_module, amount, subsidy_allocated, voucher_allocated, reserve_allocated, actor, note, created_at)
-                       VALUES ('AUCTION_FEE_INFLOW', 'realtime_auction', ?, ?, ?, ?, ?, ?, ?)""",
-                    (fee_inc, round(fee_inc * 0.45), round(fee_inc * 0.40), round(fee_inc * 0.15), buyer_name, f"Phí bước giá đấu giá #{au['id']}", now_str),
-                )
-            except Exception:
-                pass
-            _log(
-                "robin_hood_auction",
-                "AUCTION_BID_FUND",
-                f"🔨 [{buyer_name}] trả giá {int(next_bid):,}₫ cho phiên đấu giá #{au['id']} [{str(au['item_name'])[:36]}] → trích phí vào Quỹ Robin Hood.",
-            )
+
+        # --- FAMILY 7: AUCTION ROBIN HOOD, AI TRADE-IN & RARE SLA ARBITRATION ---
+        def _act_auction_tradein_and_arbitration(bt):
+            if not bt:
+                return
+            bid, bname, _, _, persona = bt
+            roll = random.random()
+            if (full_sweep or roll < 0.62) and int(cfg.get("auto_auction_bids") or 0) == 1:
+                au = cur.execute("SELECT id, title, current_price, min_step_price FROM auctions WHERE status = 'active' ORDER BY RANDOM() LIMIT 1").fetchone()
+                if au:
+                    step_amt = max(50000.0, float(au["min_step_price"] or 100000))
+                    next_bid = float(au["current_price"] or 2000000) + step_amt
+                    cur.execute(
+                        "UPDATE auctions SET current_price = ?, highest_bidder_id = ?, highest_bidder_name = ?, total_bids = COALESCE(total_bids, 0) + 1 WHERE id = ?",
+                        (next_bid, bid, bname, int(au["id"])),
+                    )
+                    try:
+                        cur.execute(
+                            "INSERT INTO auction_bids (auction_id, bidder_id, bidder_name, bid_amount, deposit_locked, bid_time) VALUES (?, ?, ?, ?, ?, ?)",
+                            (int(au["id"]), bid, bname, next_bid, round(next_bid * 0.1), now_str),
+                        )
+                    except Exception:
+                        pass
+                    fee_inc = round(step_amt * 0.08)
+                    try:
+                        cur.execute(
+                            """INSERT INTO platform_fund_ledger (event_type, amount, detail, actor_username, created_at)
+                               VALUES ('AUCTION_FEE_INFLOW', ?, ?, ?, ?)""",
+                            (fee_inc, f"Phí đấu giá phiên #{au['id']} → Quỹ Robin Hood tài trợ Wishlist", bname, now_str),
+                        )
+                    except Exception:
+                        pass
+                    _log("robin_hood_auction", "ROBIN_HOOD_AUCTION_BID", f"🔨 [{bname}] trả giá {int(next_bid):,}₫ cho phiên #{au['id']} [{str(au['title'])[:34]}] → bơm Quỹ Robin Hood.")
+            if (not full_sweep) and roll >= 0.62 and roll < 0.86:
+                old_devices = [
+                    ("RTX 3080 10GB Gaming OC", "NVIDIA", "gpu", 14500000, 8900000),
+                    ("Intel Core i7-13700K Box Chính Hãng", "Intel", "cpu", 9200000, 5600000),
+                    ("Màn Hình Gaming 27 inch 165Hz IPS", "LG", "monitor", 6500000, 3400000),
+                    ("Laptop Gaming RTX 3060 16GB RAM", "ASUS", "laptop", 22000000, 12500000),
+                ]
+                dev_name, dev_brand, dev_cat, mkt_new, est_val = random.choice(old_devices)
+                try:
+                    cur.execute(
+                        """INSERT INTO trade_in_evaluations (
+                            user_id, username, device_hint, brand, model, category,
+                            condition_grade, condition_label, market_new_price, suggested_trade_in_price,
+                            escrow_bonus_subsidies, final_payout_price, status, admin_note, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'A+', 'Hồ sơ S/N Minh Bạch +12%', ?, ?, 500000, ?, 'evaluated',
+                                  'Định giá tự động ưu đãi +12% cho thiết bị có Hộ chiếu Bảo hành điện tử.', ?, ?)""",
+                        (bid, bname, dev_name, dev_brand, dev_name, dev_cat, mkt_new, est_val, est_val + 500000, now_str, now_str),
+                    )
+                    _log("trade_in_ai", "AI_TRADE_IN_EVAL", f"♻️ [{bname}] gửi [{dev_name}] thẩm định Thu cũ Đổi mới AI → định giá thu mua {int(est_val + 500000):,}₫.")
+                except Exception:
+                    pass
+            elif (not full_sweep) and roll >= 0.86:
+                try:
+                    ord_d = cur.execute("SELECT id, total_amount FROM orders WHERE is_bot_order = 1 ORDER BY RANDOM() LIMIT 1").fetchone()
+                    if ord_d:
+                        cur.execute(
+                            """INSERT INTO disputes (case_code, order_id, buyer_id, buyer_name, seller_id, reason, status, amount, refund_amount, sop_code, ai_suggestion, created_at)
+                               VALUES (?, ?, ?, ?, 2, 'Hộp ngoài móp nhẹ khi vận chuyển — yêu cầu kiểm tra đồng kiểm SOP-01', 'resolved', ?, 50000, 'SOP-01',
+                                       '⚖️ Trọng tài AI đối chiếu ảnh đồng kiểm SOP-01: Sản phẩm nguyên vẹn, tự động cấp Voucher đền bù HOATOC50K cho khách.', ?)""",
+                            (f"ARB-{ord_d['id']}-{secrets.randbelow(899)+100}", int(ord_d["id"]), bid, bname, float(ord_d["total_amount"] or 0), now_str),
+                        )
+                        _log("arbitration_ai", "ARBITRATION_DISPUTE_AI", f"⚖️ Phát sinh kiểm tra SLA đơn #NVD-{ord_d['id']} → Trọng tài AI đối chiếu SOP-01 & giải quyết tự động trong 1 chạm.")
+                except Exception:
+                    pass
 
         if full_sweep:
-            _step_seller_and_new_product()
-            bt = _step_buyer_and_demand_signals()
-            _step_supply_demand_price_and_restock()
-            _step_checkout_order(bt)
-            _step_logistics_warranty_and_review()
-            _step_auction_robin_hood(bt)
+            _act_supply_and_launch()
+            bt = _pick_or_create_buyer(force_new=True)
+            _act_price_equilibrium_and_restock()
+            _act_gamification_farm(bt)
+            _act_browse_cart_and_chat(bt)
+            _act_checkout_order(bt)
+            _act_logistics_warranty_review()
+            _act_auction_tradein_and_arbitration(bt)
         else:
-            # Real-time stochastic event selection weighted by market state & time-of-day
-            bt = _step_buyer_and_demand_signals()
-            r_pick = random.random()
-            if r_pick < 0.22:
-                _step_seller_and_new_product()
-            elif r_pick < 0.46:
-                _step_supply_demand_price_and_restock()
-            elif r_pick < 0.74:
-                _step_checkout_order(bt)
-            elif r_pick < 0.90:
-                _step_logistics_warranty_and_review()
+            bt = _pick_or_create_buyer(force_new=False)
+            weights = traffic["behavior_weights"]
+            families = ["supply", "price", "gamify", "browse", "checkout", "logistics", "auction_tradein"]
+            chosen = random.choices(families, weights=weights, k=1)[0]
+            if chosen == "supply":
+                _act_supply_and_launch()
+            elif chosen == "price":
+                _act_price_equilibrium_and_restock()
+            elif chosen == "gamify":
+                _act_gamification_farm(bt)
+            elif chosen == "browse":
+                _act_browse_cart_and_chat(bt)
+            elif chosen == "checkout":
+                _act_checkout_order(bt)
+            elif chosen == "logistics":
+                _act_logistics_warranty_review()
             else:
-                _step_auction_robin_hood(bt)
+                _act_auction_tradein_and_arbitration(bt)
 
-        # Keep log table bounded (max 400 rows) for safe 24/7 VPS uptime!
-        cur.execute(
-            "DELETE FROM ecosystem_bot_logs WHERE id NOT IN (SELECT id FROM ecosystem_bot_logs ORDER BY id DESC LIMIT 400)"
-        )
-        cur.execute(
-            "UPDATE ecosystem_bot_config SET total_ticks = ?, last_tick_at = ?, updated_at = ? WHERE id = 1",
-            (tick_no, now_str, now_str),
-        )
+        cur.execute("DELETE FROM ecosystem_bot_logs WHERE id NOT IN (SELECT id FROM ecosystem_bot_logs ORDER BY id DESC LIMIT 500)")
+        cur.execute("UPDATE ecosystem_bot_config SET total_ticks = ?, last_tick_at = ?, updated_at = ? WHERE id = 1", (tick_no, now_str, now_str))
         conn.commit()
 
         now_mono = time.time()
@@ -909,7 +1006,7 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             publish_domain_event(
                 "REALTIME_MARKET_ACTIVITY",
                 source_service="svc_admin_ops",
-                payload={"event_no": tick_no, "action": actions_done[0]["action"], "actor": actor},
+                payload={"event_no": tick_no, "action": actions_done[0]["action"], "actor": actor, "hour_vn": traffic["vn_hour"]},
                 target_service="*",
             )
 
@@ -923,21 +1020,6 @@ def _execute_realtime_micro_step(get_conn, actor: str = "realtime_stream", full_
             except Exception:
                 pass
         _SIM_ACTION_LOCK.release()
-
-
-def _record_ohlc_candle(cur, product_id: int, open_p: float, close_p: float):
-    try:
-        high_p = round(max(open_p, close_p) * 1.008)
-        low_p = round(min(open_p, close_p) * 0.992)
-        vn_avg = round(close_p * 1.06)
-        day_lbl = datetime.now(VN_TZ).strftime("%m-%d %H:%M")
-        cur.execute(
-            """INSERT INTO market_price_history (product_id, day_label, open_price, high_price, low_price, close_price, vn_market_avg_price, volume)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (product_id, day_lbl, open_p, high_p, low_p, close_p, vn_avg, random.randint(12, 95)),
-        )
-    except Exception:
-        pass
 
 
 def _build_v205_full_status(cur) -> dict:
@@ -968,17 +1050,25 @@ def _build_v205_full_status(cur) -> dict:
     except Exception:
         pass
 
-    logs = [dict(r) for r in cur.execute("SELECT * FROM ecosystem_bot_logs ORDER BY id DESC LIMIT 30").fetchall()]
+    # Aggregate diverse behavior counts from ecosystem_bot_logs
+    behavior_breakdown = {}
+    try:
+        for r in cur.execute("SELECT bot_type, COUNT(*) AS c FROM ecosystem_bot_logs GROUP BY bot_type").fetchall():
+            behavior_breakdown[str(r["bot_type"] or "other")] = int(r["c"] or 0)
+    except Exception:
+        pass
+
+    logs = [dict(r) for r in cur.execute("SELECT * FROM ecosystem_bot_logs ORDER BY id DESC LIMIT 35").fetchall()]
 
     return {
         "ok": True,
-        "engine": "NEXORA-REALTIME-24-7-SUPPLY-DEMAND-V20.5",
+        "engine": "NEXORA-REALTIME-24-7-MULTI-PERSONA-V20.6",
         "is_running_realtime": bool(enabled and _RUN_EVENT.is_set()),
         "config": {
             "enabled": enabled,
             "traffic_mode": t_mode,
             "speed_multiplier": spd,
-            "interval_sec": int(cfg.get("interval_sec") or 45),
+            "interval_sec": int(cfg.get("interval_sec") or 15),
             "auto_register_seller": bool(int(cfg.get("auto_register_seller") or 0)),
             "auto_register_buyer": bool(int(cfg.get("auto_register_buyer") or 0)),
             "auto_place_orders": bool(int(cfg.get("auto_place_orders") or 0)),
@@ -1002,6 +1092,8 @@ def _build_v205_full_status(cur) -> dict:
             "live_events_last_60s": _LIVE_EVENTS_PER_MIN if enabled else 0.0,
             "log_count": len(logs),
         },
+        "personas": BUYER_PERSONAS,
+        "behavior_breakdown": behavior_breakdown,
         "traffic_24_7": traffic,
         "supply_demand_matrix": sd_matrix,
         "logs": logs,
@@ -1015,7 +1107,6 @@ def _start_realtime_worker_once(get_conn):
             return
         _WORKER_STARTED = True
 
-        # Sync initial enabled state from DB (supports 24/7 auto-resume on server reboot!)
         try:
             c0 = get_conn()
             r0 = c0.execute("SELECT enabled FROM ecosystem_bot_config WHERE id = 1").fetchone()
@@ -1028,14 +1119,12 @@ def _start_realtime_worker_once(get_conn):
 
         def _realtime_stream_loop():
             while True:
-                # Sleep with zero CPU when stopped; wakes up in < 20ms as soon as Start is clicked!
                 _RUN_EVENT.wait()
                 if _STOP_SIGNAL.is_set():
                     _RUN_EVENT.clear()
                     continue
 
-                # Verify DB flag & compute stochastic Poisson inter-arrival delay
-                wait_sec = 3.0
+                wait_sec = 2.8
                 try:
                     c_chk = get_conn()
                     row_cfg = c_chk.execute(
@@ -1047,16 +1136,14 @@ def _start_realtime_worker_once(get_conn):
                         _RUN_EVENT.clear()
                         continue
                     tr = _compute_circadian_traffic_state(row_cfg["tm"], float(row_cfg["sp"] or 1.0))
-                    rate_per_sec = max(0.08, tr["target_events_per_min"] / 60.0)
-                    # Exponential inter-arrival time (true continuous-time Poisson process!)
-                    wait_sec = max(0.85, min(12.0, random.expovariate(rate_per_sec)))
+                    rate_per_sec = max(0.06, tr["target_events_per_min"] / 60.0)
+                    wait_sec = max(0.75, min(14.0, random.expovariate(rate_per_sec)))
                 except Exception:
-                    wait_sec = 3.0
+                    wait_sec = 2.8
 
                 if not _STOP_SIGNAL.is_set() and _RUN_EVENT.is_set():
                     _execute_realtime_micro_step(get_conn, actor="realtime_24_7", full_sweep=False)
 
-                # Cooperative interruptible wait: responds to Stop button in < 100ms!
                 if _STOP_SIGNAL.wait(timeout=wait_sec):
                     _RUN_EVENT.clear()
 
@@ -1077,7 +1164,6 @@ def register_v205_realtime_market_simulator(app, get_conn):
             return None, (jsonify({"ok": False, "forbidden": True, "error": "HTTP 403: Chỉ Admin mới có quyền điều khiển Mô phỏng Sàn Real-Time 24/7!"}), 403)
         return dict(r), None
 
-    @app.route("/api/admin-dispute/ecosystem-bot/status", methods=["GET"])
     def v205_ecosystem_bot_status():
         conn = get_conn()
         cur = conn.cursor()
@@ -1101,7 +1187,7 @@ def register_v205_realtime_market_simulator(app, get_conn):
         tr = _compute_circadian_traffic_state(cfg.get("traffic_mode") or "auto_24_7", float(cfg.get("speed_multiplier") or 1.0))
         sd = analyze_market_supply_demand(cur, tr["load_factor"])
         conn.close()
-        return jsonify({"ok": True, "traffic_24_7": tr, "supply_demand_matrix": sd}), 200
+        return jsonify({"ok": True, "traffic_24_7": tr, "supply_demand_matrix": sd, "personas": BUYER_PERSONAS}), 200
 
     @app.route("/api/admin-dispute/ecosystem-bot/start", methods=["POST"])
     def v205_ecosystem_bot_start():
@@ -1114,7 +1200,7 @@ def register_v205_realtime_market_simulator(app, get_conn):
         data = request.get_json(silent=True) or {}
         curr = dict(cur.execute("SELECT * FROM ecosystem_bot_config WHERE id = 1").fetchone())
         t_mode = str(data.get("traffic_mode") or curr.get("traffic_mode") or "auto_24_7").strip().lower()
-        if t_mode not in ("auto_24_7", "peak_rush", "normal_day", "late_night"):
+        if t_mode not in ("auto_24_7", "cycle_24h_fast", "peak_rush", "normal_day", "late_night"):
             t_mode = "auto_24_7"
         spd = max(0.5, min(5.0, float(data.get("speed_multiplier") or curr.get("speed_multiplier") or 1.0)))
         now_str = datetime.now(VN_TZ).strftime("%Y-%m-%d %H:%M:%S")
@@ -1127,12 +1213,11 @@ def register_v205_realtime_market_simulator(app, get_conn):
         )
         cur.execute(
             "INSERT INTO ecosystem_bot_logs (tick_no, bot_type, action, detail, created_at) VALUES (?, 'admin_ctl', 'REALTIME_START', ?, ?)",
-            (int(curr.get("total_ticks") or 0), f"▶ Admin [{u.get('username')}] BẬT dòng mô phỏng Real-Time 24/7 (Chế độ: {t_mode}, Tốc độ: {spd}x).", now_str),
+            (int(curr.get("total_ticks") or 0), f"▶ Admin [{u.get('username')}] BẬT dòng mô phỏng Real-Time 24/7 (Chế độ: {t_mode}, Cường độ: {spd}x).", now_str),
         )
         conn.commit()
         conn.close()
 
-        # Immediately arm real-time stream AND trigger 1 immediate micro-event so Admin sees instant live feedback!
         _STOP_SIGNAL.clear()
         _RUN_EVENT.set()
         _execute_realtime_micro_step(get_conn, actor=f"start:{u.get('username')}", full_sweep=False)
@@ -1140,7 +1225,7 @@ def register_v205_realtime_market_simulator(app, get_conn):
         c2 = get_conn()
         payload = _build_v205_full_status(c2.cursor())
         c2.close()
-        payload["message"] = f"🟢 Đã BẬT chạy Real-Time 24/7 (Chế độ: {payload['traffic_24_7']['regime_label']} • Tốc độ {spd}x)! Bạn có thể bấm Dừng bất cứ lúc nào."
+        payload["message"] = f"🟢 Đã BẬT chạy Real-Time 24/7 ({payload['traffic_24_7']['regime_label']} • {spd}x)! Bạn có thể bấm Dừng bất cứ lúc nào."
         return jsonify(payload), 200
 
     @app.route("/api/admin-dispute/ecosystem-bot/stop", methods=["POST"])
@@ -1152,27 +1237,22 @@ def register_v205_realtime_market_simulator(app, get_conn):
             conn.close()
             return err
 
-        # Halt real-time worker instantaneously (< 100ms)
         _STOP_SIGNAL.set()
         _RUN_EVENT.clear()
 
         curr = dict(cur.execute("SELECT * FROM ecosystem_bot_config WHERE id = 1").fetchone())
         now_str = datetime.now(VN_TZ).strftime("%Y-%m-%d %H:%M:%S")
-        cur.execute(
-            "UPDATE ecosystem_bot_config SET enabled = 0, updated_by = ?, updated_at = ? WHERE id = 1",
-            (u.get("username") or "admin", now_str),
-        )
+        cur.execute("UPDATE ecosystem_bot_config SET enabled = 0, updated_by = ?, updated_at = ? WHERE id = 1", (u.get("username") or "admin", now_str))
         cur.execute(
             "INSERT INTO ecosystem_bot_logs (tick_no, bot_type, action, detail, created_at) VALUES (?, 'admin_ctl', 'REALTIME_STOP', ?, ?)",
-            (int(curr.get("total_ticks") or 0), f"⏹ Admin [{u.get('username')}] đã DỪNG NGAY dòng mô phỏng Real-Time (có thể bấm Chạy lại bất cứ lúc nào).", now_str),
+            (int(curr.get("total_ticks") or 0), f"⏹ Admin [{u.get('username')}] đã DỪNG NGAY dòng mô phỏng Real-Time (sẵn sàng chạy tiếp bất cứ lúc nào).", now_str),
         )
         conn.commit()
         payload = _build_v205_full_status(cur)
         conn.close()
-        payload["message"] = "⏹ Đã DỪNG NGAY LẬP TỨC dòng mô phỏng Real-Time! Toàn bộ trạng thái thị trường được giữ nguyên để bạn Chạy lại bất cứ lúc nào."
+        payload["message"] = "⏹ Đã DỪNG NGAY LẬP TỨC dòng mô phỏng Real-Time! Bạn có thể bấm Chạy lại bất cứ lúc nào."
         return jsonify(payload), 200
 
-    @app.route("/api/admin-dispute/ecosystem-bot/config", methods=["POST"])
     def v205_ecosystem_bot_config():
         conn = get_conn()
         cur = conn.cursor()
@@ -1185,10 +1265,10 @@ def register_v205_realtime_market_simulator(app, get_conn):
 
         enabled = 1 if data.get("enabled", bool(curr.get("enabled"))) else 0
         t_mode = str(data.get("traffic_mode") or curr.get("traffic_mode") or "auto_24_7").strip().lower()
-        if t_mode not in ("auto_24_7", "peak_rush", "normal_day", "late_night"):
+        if t_mode not in ("auto_24_7", "cycle_24h_fast", "peak_rush", "normal_day", "late_night"):
             t_mode = "auto_24_7"
         spd = max(0.5, min(5.0, float(data.get("speed_multiplier") if data.get("speed_multiplier") is not None else (curr.get("speed_multiplier") or 1.0))))
-        interval_sec = max(5, min(300, int(data.get("interval_sec", curr.get("interval_sec") or 45))))
+        interval_sec = max(5, min(300, int(data.get("interval_sec", curr.get("interval_sec") or 15))))
         auto_seller = 1 if data.get("auto_register_seller", bool(curr.get("auto_register_seller", 1))) else 0
         auto_buyer = 1 if data.get("auto_register_buyer", bool(curr.get("auto_register_buyer", 1))) else 0
         auto_orders = 1 if data.get("auto_place_orders", bool(curr.get("auto_place_orders", 1))) else 0
@@ -1217,10 +1297,9 @@ def register_v205_realtime_market_simulator(app, get_conn):
 
         payload = _build_v205_full_status(cur)
         conn.close()
-        payload["message"] = f"✅ Đã cập nhật cấu hình Real-Time 24/7 ({'ĐANG CHẠY' if enabled else 'ĐANG DỪNG'} • Chế độ {t_mode} • Tốc độ {spd}x)!"
+        payload["message"] = f"✅ Đã lưu cấu hình Real-Time 24/7 ({'ĐANG CHẠY' if enabled else 'ĐANG DỪNG'} • {t_mode} • {spd}x)!"
         return jsonify(payload), 200
 
-    @app.route("/api/admin-dispute/ecosystem-bot/run-tick", methods=["POST"])
     def v205_ecosystem_bot_run_full_sweep():
         conn = get_conn()
         cur = conn.cursor()
@@ -1236,12 +1315,11 @@ def register_v205_realtime_market_simulator(app, get_conn):
         c2.close()
         payload["tick_result"] = tick_res
         payload["message"] = (
-            f"⚡ Đã kích hoạt tức thì 1 đợt giao dịch toàn sàn (#{tick_res.get('tick_no')}) — hoàn thành {len(tick_res.get('actions') or [])} nghiệp vụ Cung–Cầu!"
+            f"⚡ Đã kích hoạt trọn vẹn 1 đợt đa hành vi (#{tick_res.get('tick_no')}) — hoàn thành {len(tick_res.get('actions') or [])} nghiệp vụ thực tế!"
             if tick_res.get("ok") else (tick_res.get("error") or tick_res.get("message") or "Đang bận xử lý")
         )
         return jsonify(payload), 200
 
-    @app.route("/api/admin-dispute/ecosystem-bot/purge", methods=["POST"])
     def v205_ecosystem_bot_purge():
         conn = get_conn()
         cur = conn.cursor()
@@ -1250,7 +1328,6 @@ def register_v205_realtime_market_simulator(app, get_conn):
             conn.close()
             return err
 
-        # Always stop real-time stream immediately before purging
         _STOP_SIGNAL.set()
         _RUN_EVENT.clear()
 
@@ -1260,11 +1337,11 @@ def register_v205_realtime_market_simulator(app, get_conn):
 
         if bot_oids:
             ph_o = ",".join("?" for _ in bot_oids)
-            cur.execute(f"DELETE FROM order_items WHERE order_id IN ({ph_o})", tuple(bot_oids))
-            try:
-                cur.execute(f"DELETE FROM user_hardware_garage WHERE order_id IN ({ph_o})", tuple(bot_oids))
-            except Exception:
-                pass
+            for tbl_o in ("order_items", "user_hardware_garage", "disputes"):
+                try:
+                    cur.execute(f"DELETE FROM {tbl_o} WHERE order_id IN ({ph_o})", tuple(bot_oids))
+                except Exception:
+                    pass
             cur.execute(f"DELETE FROM orders WHERE id IN ({ph_o})", tuple(bot_oids))
 
         if bot_pids:
@@ -1278,15 +1355,25 @@ def register_v205_realtime_market_simulator(app, get_conn):
 
         if bot_uids:
             ph_u = ",".join("?" for _ in bot_uids)
+            try:
+                cur.execute(f"DELETE FROM store_chat_messages WHERE session_id IN (SELECT id FROM store_chat_sessions WHERE buyer_id IN ({ph_u}))", tuple(bot_uids))
+            except Exception:
+                pass
             for tbl_u, col_u in [
                 ("user_vouchers", "user_id"),
                 ("auction_bids", "bidder_id"),
                 ("user_favorites", "user_id"),
+                ("user_price_watchlist", "user_id"),
+                ("user_notifications", "user_id"),
                 ("user_cart_items", "user_id"),
                 ("user_behavior_logs", "user_id"),
-                ("product_reviews", "user_id"),
                 ("bank_transactions", "user_id"),
                 ("store_chat_sessions", "buyer_id"),
+                ("user_daily_checkins", "user_id"),
+                ("wheel_spin_history", "user_id"),
+                ("warranty_service_bookings", "user_id"),
+                ("trade_in_evaluations", "user_id"),
+                ("disputes", "buyer_id"),
             ]:
                 try:
                     cur.execute(f"DELETE FROM {tbl_u} WHERE {col_u} IN ({ph_u})", tuple(bot_uids))
@@ -1300,5 +1387,21 @@ def register_v205_realtime_market_simulator(app, get_conn):
         payload = _build_v205_full_status(cur)
         conn.close()
         payload["purged"] = {"bot_users": len(bot_uids), "bot_products": len(bot_pids), "bot_orders": len(bot_oids)}
-        payload["message"] = f"🧹 Đã dừng & dọn sạch {len(bot_uids)} tài khoản Bot, {len(bot_pids)} SP mới & {len(bot_oids)} đơn hàng Bot (giữ nguyên 100% dữ liệu gốc)!"
+        payload["message"] = f"🧹 Đã dừng & dọn sạch {len(bot_uids)} tài khoản Bot, {len(bot_pids)} SP mới & {len(bot_oids)} đơn hàng Bot (bảo toàn 100% dữ liệu gốc)!"
         return jsonify(payload), 200
+
+    # Replace legacy v195 view functions in-place so ALL ecosystem-bot URLs route 100% to V20.6!
+    _override_map = {
+        "/api/admin-dispute/ecosystem-bot/status": ("GET", v205_ecosystem_bot_status),
+        "/api/admin-dispute/ecosystem-bot/config": ("POST", v205_ecosystem_bot_config),
+        "/api/admin-dispute/ecosystem-bot/run-tick": ("POST", v205_ecosystem_bot_run_full_sweep),
+        "/api/admin-dispute/ecosystem-bot/purge": ("POST", v205_ecosystem_bot_purge),
+    }
+    _bound_paths = set()
+    for _rule in list(app.url_map.iter_rules()):
+        if _rule.rule in _override_map:
+            app.view_functions[_rule.endpoint] = _override_map[_rule.rule][1]
+            _bound_paths.add(_rule.rule)
+    for _path, (_meth, _fn) in _override_map.items():
+        if _path not in _bound_paths:
+            app.add_url_rule(_path, endpoint=_fn.__name__, view_func=_fn, methods=[_meth])

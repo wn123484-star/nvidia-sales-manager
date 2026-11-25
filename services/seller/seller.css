@@ -3,6 +3,25 @@
     min-height: calc(100vh - 140px);
 }
 
+@media (max-width: 991.98px) {
+    .dashboard-layout {
+        flex-direction: column;
+    }
+    .dashboard-sidebar {
+        width: 100% !important;
+        border-right: none !important;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .dashboard-sidebar .nav-pills {
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+    }
+    .dashboard-sidebar .nav-link {
+        width: auto !important;
+        flex: 1 1 140px;
+    }
+}
+
 .dashboard-sidebar {
     width: 260px;
     background-color: #111317;

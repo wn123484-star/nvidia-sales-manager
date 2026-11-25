@@ -260,15 +260,22 @@
                     </div>
                 </div>
 
-                <!-- Thanh trạng thái Khung giờ Đông/Vắng 24/7 thời gian thực -->
-                <div class="p-2 rounded-3 border mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2 small" style="background:rgba(14,165,233,0.08);border-color:rgba(56,189,248,0.35)!important;">
-                    <div>
-                        <span class="badge bg-primary me-1" id="ecoBotTrafficRegimeBadge">🌤️ Tự động 24/7</span>
-                        <strong id="ecoBotTrafficDescText">Tự động điều tiết mật độ khách Đông / Vắng theo giờ thực tế Việt Nam (UTC+7)</strong>
+                <!-- Thanh trạng thái Khung giờ Đông/Vắng 24/7 & Biểu đồ 24 khung giờ trực quan -->
+                <div class="p-2 rounded-3 border mb-3 small" style="background:rgba(14,165,233,0.07);border-color:rgba(56,189,248,0.35)!important;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <span class="badge bg-primary me-1" id="ecoBotTrafficRegimeBadge">🌤️ Tự động 24/7</span>
+                            <strong id="ecoBotTrafficDescText">Tự động điều tiết mật độ khách Đông / Vắng theo 24 khung giờ Việt Nam (UTC+7)</strong>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="badge bg-dark border text-info" id="ecoBotOnlineVisitorsBadge">👥 Khách online: --</span>
+                            <span class="badge bg-dark border text-warning" id="ecoBotTargetRateBadge">⚡ Tốc độ: -- sự kiện/phút</span>
+                        </div>
                     </div>
-                    <div class="d-flex flex-wrap gap-2">
-                        <span class="badge bg-dark border text-info" id="ecoBotOnlineVisitorsBadge">👥 Khách online: --</span>
-                        <span class="badge bg-dark border text-warning" id="ecoBotTargetRateBadge">⚡ Tốc độ: -- sự kiện/phút</span>
+                    <div id="ecoBotHourlyCurveBars" class="d-flex align-items-end gap-1 pt-2 px-1" style="height:64px;border-top:1px dashed rgba(148,163,184,0.28);" title="Biểu đồ lưu lượng khách theo 24 khung giờ (00h -> 23h)"></div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-1" style="font-size:10.5px;">
+                        <span class="text-muted">00h–05h: 🌙 Ít khách đêm • 06h–10h: 🌤️ Khởi động • 11h–13h: ⚡ Cao điểm trưa • 19h–22h: 🔥 Giờ Vàng đỉnh điểm</span>
+                        <div id="ecoBotBehaviorBreakdownBar" class="d-flex flex-wrap gap-1"></div>
                     </div>
                 </div>
 
@@ -297,7 +304,8 @@
                     <div class="col-6 col-md-3">
                         <label class="form-label fw-bold mb-1">Mô hình Lưu lượng Khách 24/7</label>
                         <select id="ecoBotTrafficMode" class="form-select form-select-sm fw-bold" onchange="saveAdminEcosystemBotConfig()">
-                            <option value="auto_24_7">🕒 Tự động 24/7 (Giờ VN: Đông/Vắng thực tế)</option>
+                            <option value="auto_24_7">🕒 Tự động 24/7 (Giờ VN: Đông/Vắng + Cuối tuần)</option>
+                            <option value="cycle_24h_fast">⏩ Tua nhanh trọn vòng 24 giờ (1 phút = 1 giờ ảo)</option>
                             <option value="peak_rush">🔥 Cao điểm Giờ Vàng (Đông khách 20h–23h)</option>
                             <option value="normal_day">☀️ Giờ Hành chính (Ổn định ban ngày)</option>
                             <option value="late_night">🌙 Đêm khuya &amp; Rạng sáng (Ít khách 00h–05h)</option>

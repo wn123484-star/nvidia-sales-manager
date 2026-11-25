@@ -312,8 +312,8 @@
             if (ev && ev.preventDefault) ev.preventDefault();
             var inp = document.getElementById('warrantySerialInput');
             var sn = (inp ? inp.value : '').trim();
-            if (!sn) return;
-            performWarrantyLookup(sn);
+            if (!sn) return Promise.resolve();
+            return performWarrantyLookup(sn);
         }
         window.submitWarrantySerialLookup = submitWarrantySerialLookup;
 

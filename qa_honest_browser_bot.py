@@ -971,8 +971,12 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
 
             // Search a real serial as Guest -> must show masked owner & zero bottom clipping of hash box!
             document.getElementById('warrantySerialInput').value = 'NX-SN-2026-18718982';
-            submitWarrantySerialLookup(null);
-            await new Promise(r => setTimeout(r, 600));
+            await submitWarrantySerialLookup(null);
+            for (let i = 0; i < 15; i++) {
+                const curOwner = (document.getElementById('ppOwnerName') || {}).textContent || '';
+                if (curOwner && curOwner !== '-') break;
+                await new Promise(r => setTimeout(r, 200));
+            }
             const ownerTxt = (document.getElementById('ppOwnerName') || {}).textContent || '';
             const cardRect = document.getElementById('passport3DCard').getBoundingClientRect();
             const hashRect = document.getElementById('ppMerkleRootHash').getBoundingClientRect();
@@ -1173,7 +1177,27 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             str(adm_rt_sim)
         )
 
-        # E2E-7C: Cat Hitbox Never Blocks Chat Close Button (✕) When Tucked or Open
+        # E2E-7B2: Admin 24-Hour Traffic Bar Chart & Multi-Persona Diverse Behaviors Check
+        adm_24h_div = cdp.eval_js("""
+        (async () => {
+            if (typeof window.triggerAdminEcosystemBotTick === 'function') {
+                await window.triggerAdminEcosystemBotTick();
+            }
+            const bars24 = document.querySelectorAll('#ecoBotHourlyCurveBars > div').length;
+            const st = await (await fetch('/api/admin-dispute/ecosystem-bot/status', {credentials: 'same-origin'})).json();
+            const personaCnt = (st.personas || []).length;
+            const bhKeys = Object.keys(st.behavior_breakdown || {}).length;
+            await fetch('/api/admin-dispute/ecosystem-bot/purge', {method: 'POST', credentials: 'same-origin'});
+            return {bars24, personaCnt, bhKeys};
+        })()
+        """)
+        rec_e2e(
+            "Admin 24-Hour Live Curve Bars (24h) & 6-Persona Multi-Behavior Diversity",
+            isinstance(adm_24h_div, dict) and adm_24h_div.get("bars24") == 24 and adm_24h_div.get("personaCnt") >= 6 and adm_24h_div.get("bhKeys", 0) >= 4,
+            str(adm_24h_div)
+        )
+
+        # E2E-7C: Cat Hitbox Never Blocks Chat Close Button (✕), Cat Tucked Centered Behind FAB, & Theme Dropdown Zero Overflow
         cat_close_ui = cdp.eval_js("""
         (async () => {
             if (typeof toggleUnifiedHubDock === 'function') toggleUnifiedHubDock(true);
@@ -1194,12 +1218,61 @@ def run_real_chrome_responsive_and_e2e(report, u1_name, u2_name):
             const hitIsClose = Boolean(hitEl && (hitEl === closeBtn || closeBtn.contains(hitEl)));
             closeBtn.click();
             const closedNow = document.getElementById('nvUnifiedHubDock').classList.contains('d-none');
-            return {overlapsClose, hitIsClose, closedNow};
+
+            // Verify tucked Cat sits cleanly BEHIND and DEAD-CENTER on the collapsed circular FAB!
+            for (let k = 0; k < 20; k++) {
+                if (window.__nividaCatInstance) window.__nividaCatInstance.updateCatBehavior(0.025);
+            }
+            const fab = document.getElementById('nvUnifiedHubToggleBtn');
+            const canvas = document.getElementById('nividaLiquidCatCanvas');
+            const fabR = fab ? fab.getBoundingClientRect() : null;
+            const catBehindFab = Boolean(canvas && fab && Number(getComputedStyle(canvas).zIndex) < Number(getComputedStyle(fab).zIndex));
+            const catCenterDiff = (fabR && window.__nividaCatInstance) ? Math.abs(window.__nividaCatInstance.softBody.x - (fabR.left + fabR.width * 0.5)) : 999;
+
+            // Verify 16-Style Theme Dropdown has ZERO overflow outside its dark box & viewport!
+            const tDrop = document.getElementById('headerColorToneDropdown');
+            const tMenu = document.getElementById('headerColorToneMenu');
+            let themeDropdownClean = false;
+            let themeDebug = {};
+            if (tDrop && tMenu) {
+                tDrop.classList.add('open');
+                await new Promise(r => setTimeout(r, 120));
+                const mr = tMenu.getBoundingClientRect();
+                const sc = tMenu.querySelector('.nvx-theme-list-scroll');
+                const foot = tMenu.querySelector('.nvx-theme-menu-foot');
+                const fr = foot ? foot.getBoundingClientRect() : mr;
+                const scCs = sc ? getComputedStyle(sc) : null;
+                themeDebug = {
+                    menuBottom: Math.round(mr.bottom),
+                    footBottom: Math.round(fr.bottom),
+                    menuRight: Math.round(mr.right),
+                    winW: window.innerWidth,
+                    winH: window.innerHeight,
+                    scrollOvY: scCs ? scCs.overflowY : '',
+                    scrollH: sc ? sc.scrollHeight : 0,
+                    clientH: sc ? sc.clientHeight : 0
+                };
+                themeDropdownClean = (
+                    fr.bottom <= mr.bottom + 2 &&
+                    mr.right <= window.innerWidth + 2 &&
+                    mr.bottom <= window.innerHeight + 2 &&
+                    scCs && scCs.overflowY === 'auto' &&
+                    sc.scrollHeight > sc.clientHeight
+                );
+                tDrop.classList.remove('open');
+            }
+            return {overlapsClose, hitIsClose, closedNow, catBehindFab, catCenterDiff: Math.round(catCenterDiff), themeDropdownClean, themeDebug};
         })()
         """)
         rec_e2e(
-            "Cat Hitbox Zero-Overlap With Chat Close Button (✕) & Clean Close Click",
-            isinstance(cat_close_ui, dict) and cat_close_ui.get("overlapsClose") is False and cat_close_ui.get("hitIsClose") is True and cat_close_ui.get("closedNow") is True,
+            "Cat Centered Behind FAB, Zero Close-Btn Overlap & 16-Theme Dropdown Contained Scroll",
+            isinstance(cat_close_ui, dict)
+            and cat_close_ui.get("overlapsClose") is False
+            and cat_close_ui.get("hitIsClose") is True
+            and cat_close_ui.get("closedNow") is True
+            and cat_close_ui.get("catBehindFab") is True
+            and cat_close_ui.get("catCenterDiff", 99) <= 6
+            and cat_close_ui.get("themeDropdownClean") is True,
             str(cat_close_ui)
         )
 
